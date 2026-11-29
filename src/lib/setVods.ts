@@ -1,5 +1,6 @@
 // The VOD library: reading the video links added to sets, and working out what a set is when a
 // link is added (players, tournament, round) so the list can be searched. Server-only.
+import { cacheLife, cacheTag } from "next/cache";
 import "server-only";
 import { getSet } from "./brackets";
 import { bracketPlayers, loadEngineSets, toBracket } from "./hostedBracket";
@@ -30,9 +31,17 @@ const toVod = (r: Row): Vod => ({ id: r.id, source: r.source, setId: r.set_id, u
 // A VOD of a set in an event moderators hid is hidden with it.
 const shown = (r: Row) => !r.event?.removed_at;
 
-/** The VODs of one set, oldest first (the first one added plays at the top). */
+/**
+ * The VODs of one set, oldest first (the first one added plays at the top). Kept and shared by every server (round
+ * 1055: asked on every set page, about 10,000 times a day); adding or removing one clears it at once (vodsTag).
+ */
+export const vodsTag = (source: VodSource, setId: string) => `vods:${source}:${setId}`;
 export async function getSetVods(source: VodSource, setId: string): Promise<Vod[]> {
-  const supabase = await createClient();
+  "use cache: remote";
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
+  cacheTag(vodsTag(source, setId));
+  // The guest connection: VODs are public, and a kept answer can't read the visitor's sign-in.
+  const supabase = createGuestClient();
   const { data } = await supabase.from("set_vods").select(FIELDS).eq("source", source).eq("set_id", setId).order("created_at").limit(20);
   return ((data ?? []) as unknown as Row[]).filter(shown).map(toVod);
 }

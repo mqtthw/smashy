@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-vi.mock("next/cache", () => ({ cacheLife: () => {} }));
+vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {} }));
 
 const year = new Date().getFullYear();
 const ADULT = `${year - 30}-01-01`;
@@ -50,6 +50,7 @@ vi.mock("@/lib/supabase/admin", () => ({
         select: () => q,
         in: (col: string, values: unknown[]) => ((rows = rows.filter((r) => values.map(String).includes(String(r[col])))), q),
         eq: (col: string, value: unknown) => ((rows = rows.filter((r) => String(r[col]) === String(value))), q),
+        limit: () => q,
         maybeSingle: async () => (broken ? { data: null, error: new Error("database is down") } : { data: rows[0] ?? null, error: null }),
         then: (resolve: (v: unknown) => unknown) => resolve(result()),
       };

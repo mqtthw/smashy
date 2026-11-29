@@ -99,4 +99,10 @@ export const alertEs: Record<keyof typeof alertEn, string> = {
   "alert.bot.tbd": "por definir",
   "alert.bot.unknown": "Smashy no conoce ese comando.",
   "alert.bot.error": "Algo salió mal. Inténtalo de nuevo en un minuto.",
+  "alert.bot.compMajors": "Majors: {majors} · top 8: {top8} · victorias: {wins}",
+  "alert.bot.compPlacing": "{place}.º en {major} ({game}, {year})",
+  "alert.bot.compNoMajors": "Aún sin resultados en los majors del historial de Smashy.",
+  "alert.bot.h2hNotFound": "No encontré a un único jugador llamado \"{tag}\". Usa su tag tal como aparece en start.gg.",
+  "alert.bot.h2hNever": "{a} y {b} no se han enfrentado en un major del historial de Smashy. Compáralos: {url}",
+  "alert.bot.h2hRecord": "En los majors: **{a} {aWins}–{bWins} {b}**",
 };

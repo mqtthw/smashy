@@ -99,4 +99,10 @@ export const alertJa: Record<keyof typeof alertEn, string> = {
   "alert.bot.tbd": "未定",
   "alert.bot.unknown": "Smashyはそのコマンドを知りません。",
   "alert.bot.error": "問題が発生しました。少し待ってからもう一度お試しください。",
+  "alert.bot.compMajors": "メジャー：{majors} · トップ8：{top8} · 優勝：{wins}",
+  "alert.bot.compPlacing": "{major}で{place}位（{game}、{year}年）",
+  "alert.bot.compNoMajors": "Smashyの記録にあるメジャーではまだ入賞がありません。",
+  "alert.bot.h2hNotFound": "「{tag}」というプレイヤーを1人に特定できませんでした。start.ggの表記どおりのタグを使ってください。",
+  "alert.bot.h2hNever": "{a}と{b}はSmashyの記録にあるメジャーで対戦していません。比較：{url}",
+  "alert.bot.h2hRecord": "メジャーでの対戦：**{a} {aWins}–{bWins} {b}**",
 };

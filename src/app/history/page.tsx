@@ -172,19 +172,24 @@ export default function HistoryPage(props: PageProps<"/history">) {
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold"><T k="history.title" /></h1>
         {/* History's three parts as one line of words, this one underlined (round 873: two bare links
-            stacked under the title looked unfinished). */}
+            stacked under the title looked unfinished). The links are thumb-sized (round 1030: about 40 px tall,
+            the extra taken back with negative margins so the line looks the same). */}
         <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           <span aria-current="page" className="font-bold underline decoration-brand decoration-2 underline-offset-[6px]"><T k="ui.guest.majors" /></span>
-          <Link href="/history/timeline" className="text-muted hover:text-foreground"><T k="history.timeline.link" /></Link>
-          <Link href="/history/records" className="text-muted hover:text-foreground"><T k="history.records.link" /></Link>
-          <Link href="/arcade" className="text-muted hover:text-foreground"><T k="history.arcade.link" /></Link>
+          <Link href="/history/timeline" className="-my-2.5 py-2.5 text-muted hover:text-foreground"><T k="history.timeline.link" /></Link>
+          <Link href="/history/records" className="-my-2.5 py-2.5 text-muted hover:text-foreground"><T k="history.records.link" /></Link>
+          {/* Round 1066: which characters are played at majors and how they do. */}
+          <Link href="/history/characters" className="-my-2.5 py-2.5 text-muted hover:text-foreground"><T k="history.chars.link" /></Link>
+          {/* Round 1081: players ranked by their majors in the last year. */}
+          <Link href="/rankings" className="-my-2.5 py-2.5 text-muted hover:text-foreground"><T k="history.rank.link" /></Link>
+          <Link href="/arcade" className="-my-2.5 py-2.5 text-muted hover:text-foreground"><T k="history.arcade.link" /></Link>
         </nav>
       </header>
       <Suspense fallback={<CardListSkeleton count={6} />}>
         <Archive searchParams={props.searchParams} />
       </Suspense>
       <Documentaries />
-      <Link href="/history/suggest" className="text-sm font-semibold text-brand"><T k="history.suggest.link" /></Link>
+      <Link href="/history/suggest" className="-my-2.5 py-2.5 text-sm font-semibold text-brand"><T k="history.suggest.link" /></Link>
       <p className="text-meta text-muted"><T k="history.source" /></p>
     </section>
   );

@@ -174,3 +174,37 @@ export function allTracks(anim) {
   return { frames, joints };
 }
 export const valueAt = at;
+
+/**
+ * A stage part's animation (round 1044): an HSD_AnimJoint tree (aobj.h: child, next, AObjDesc, -, flags) shaped like
+ * its joint tree, each with an AObjDesc (flags, end frame, first FObjDesc) whose FObjDescs (fobj.h: next, length,
+ * start frame as a float, type, value and slope formats, data) are tracks as in a figatree. Returns each joint's
+ * tracks in the same order as model.mjs walks the joints (a joint, then its children, then its next sibling).
+ */
+export function animJointTracks(d, root) {
+  const joints = [];
+  const walk = (p) => {
+    for (; p; p = d.u32(p + 4)) {
+      const mine = {};
+      const aobj = d.u32(p + 8);
+      for (let fo = aobj ? d.u32(aobj + 8) : 0; fo; fo = d.u32(fo)) {
+        const track = { length: d.u32(fo + 4), start: Math.round(d.f32(fo + 8)), type: d.data[fo + 12], fracValue: d.data[fo + 13], fracSlope: d.data[fo + 14], ad: d.u32(fo + 16) };
+        if (track.ad && track.length) mine[track.type] = keys(d.data, track);
+      }
+      joints.push(mine);
+      if (d.u32(p)) walk(d.u32(p));
+    }
+  };
+  walk(root);
+  return joints;
+}
+
+/** An AObjDesc's tracks by type (round 1045: a texture animation's picture number is a track too). */
+export function aobjTracks(d, aobj) {
+  const mine = {};
+  for (let fo = aobj ? d.u32(aobj + 8) : 0; fo; fo = d.u32(fo)) {
+    const track = { length: d.u32(fo + 4), start: Math.round(d.f32(fo + 8)), type: d.data[fo + 12], fracValue: d.data[fo + 13], fracSlope: d.data[fo + 14], ad: d.u32(fo + 16) };
+    if (track.ad && track.length) mine[track.type] = keys(d.data, track);
+  }
+  return mine;
+}

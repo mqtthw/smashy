@@ -6,34 +6,35 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Confetti, NextPuzzle, Pips, useLift } from "@/components/arcade/ArcadeBits";
 import { showToast } from "@/components/ui/Toaster";
-import { PLAYER_TRIES, addResult, matchOptions, playerHint, readStats, savedGuesses, shareSquares, type Compare, type PlayerOption } from "@/lib/arcade";
+import { PLAYER_TRIES, addResult, matchOptions, playerHint, savedGuesses, shareSquares, type Compare, type PlayerOption } from "@/lib/arcade";
 import { useT } from "@/lib/i18n/client";
-import { useStoredState } from "@/lib/useStoredState";
+import type { GameKey } from "@/lib/games";
+import OtherDaily from "@/components/arcade/OtherDaily";
+import { useDailyGuesses, useDailyStats } from "@/components/arcade/useDaily";
 
 const ARROW: Record<Compare, string> = { higher: "↑", lower: "↓", same: "✓" };
 const tone = (same: boolean) => `arcade-flip badge border font-normal ${same ? "border-success text-success" : "border-line"}`;
 const at = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
-export default function GuessPlayer({ day, gameLabel, answer, answerHref, options }: { day: number; gameLabel: string; answer: PlayerOption; answerHref: string; options: PlayerOption[] }) {
+export default function GuessPlayer({ day, game, gameLabel, answer, answerHref, options }: { day: number; game: GameKey; gameLabel: string; answer: PlayerOption; answerHref: string; options: PlayerOption[] }) {
   const t = useT();
-  const [stored, setStored] = useStoredState("arcade.player", "");
-  const [statsStored, setStats] = useStoredState("arcade.player.stats", "");
+  const [stored, setStored] = useDailyGuesses("player", game);
+  const [stats, setStats] = useDailyStats("player", game, day);
   const [typed, setTyped] = useState("");
   const bySlug = useMemo(() => new Map(options.map((o) => [o.slug, o])), [options]);
   const guesses = useMemo(() => savedGuesses(stored, day).filter((s) => bySlug.has(s)).slice(0, PLAYER_TRIES), [stored, day, bySlug]);
   const won = guesses.includes(answer.slug);
   const done = won || guesses.length >= PLAYER_TRIES;
-  const stats = readStats(statsStored);
   const matches = matchOptions(options, typed, guesses);
   const lift = useLift();
   const guess = (slug: string) => {
     const next = [...guesses, slug];
     setStored(JSON.stringify({ day, guesses: next }));
-    if (slug === answer.slug || next.length >= PLAYER_TRIES) setStats(JSON.stringify(addResult(stats, day, slug === answer.slug)));
+    if (slug === answer.slug || next.length >= PLAYER_TRIES) setStats(addResult(stats, day, slug === answer.slug));
     setTyped("");
   };
   const share = async () => {
-    const text = `${t("history.arcade.player.title")} #${day}\n${shareSquares(guesses.map((s) => s === answer.slug), PLAYER_TRIES)}\nhttps://smashy.gg/arcade/player`;
+    const text = `${t("history.arcade.player.title")} · ${gameLabel} #${day}\n${shareSquares(guesses.map((s) => s === answer.slug), PLAYER_TRIES)}\nhttps://smashy.gg/arcade/player?game=${game}`;
     try {
       await navigator.clipboard.writeText(text);
       showToast(t("ui.copied"));
@@ -103,6 +104,7 @@ export default function GuessPlayer({ day, gameLabel, answer, answerHref, option
             <button type="button" onClick={share} className="btn btn-md btn-inverse">{t("history.arcade.share")}</button>
             <Link href="/arcade" className="text-sm font-semibold text-brand">{t("history.arcade.more")}</Link>
           </div>
+          <OtherDaily puzzle="player" game={game} day={day} />
           <NextPuzzle />
         </div>
       ) : (
@@ -110,6 +112,9 @@ export default function GuessPlayer({ day, gameLabel, answer, answerHref, option
           <label className="flex flex-col gap-1">
             <span className="text-meta text-muted">{t("history.arcade.major.triesLeft", { n: PLAYER_TRIES - guesses.length })}</span>
             <input
+              // A search box: Safari offers "AutoFill Contact" over the keyboard on a text box that asks for a name
+              // (round 1026), and never on a search box. Keyboard and Go key stay the same.
+              type="search"
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               onFocus={lift.onFocus}

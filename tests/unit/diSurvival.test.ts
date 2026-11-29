@@ -192,3 +192,30 @@ describe("the touch stick (round 985)", () => {
     }
   });
 });
+
+describe("the DI trainer's hits as drawn (round 1020)", async () => {
+  const { MOVE_LOOKS } = await import("@/lib/diVisuals.data");
+  const { DI_MORE_LOOKS } = await import("@/lib/diMoreMoves.data");
+  const { hitScene, hurtboxesAt, toSegment } = await import("@/lib/diVisuals");
+  const { DI_VICTIMS, diBand } = await import("@/lib/diSurvival");
+  it("has a picture for every hit, touching each victim from the side they're sent away from", () => {
+    for (const m of DI_MOVES) {
+      const look = MOVE_LOOKS[m.key] ?? DI_MORE_LOOKS[m.key];
+      expect(look, m.key).toBeTruthy();
+      if (look.shot) continue;
+      for (const v of DI_VICTIMS)
+        for (const f of [1, -1] as const) {
+          const sc = hitScene(m.key, v, 0, f, launchAngle(m, f), 100, () => 0.5)!;
+          const box = look.boxes.find((b) => b[0] === sc.hit)!;
+          const touches = hurtboxesAt(v, 0, (-f) as 1 | -1).some((b) => toSegment(sc.ax + sc.facing * box[1], sc.ay + box[2], b) <= b[4] + box[3]);
+          expect(touches, `${m.key} on ${v}`).toBe(true);
+          expect(Math.sign(-sc.ax), `${m.key} from the right side`).toBe(f);
+          // A back air is done facing away from the victim.
+          expect(sc.facing, m.key).toBe(m.key.endsWith("-bair") ? -f : f);
+        }
+    }
+  });
+  it("gives every hit a percent band where DI decides it, somewhere on Final Destination", () => {
+    for (const m of DI_MOVES) expect([-1, 0, 1].some((x) => DI_VICTIMS.some((v) => diBand({ move: m, x0: Math.round(x * STAGE.edge * 0.35), facing: 1 }, v))), m.key).toBe(true);
+  });
+});

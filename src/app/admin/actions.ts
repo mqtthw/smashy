@@ -1,5 +1,7 @@
 "use server";
 
+import { vodsTag } from "@/lib/setVods";
+import type { VodSource } from "@/lib/vods";
 import { randomUUID } from "node:crypto";
 import { refresh, updateTag } from "next/cache";
 import { after } from "next/server";
@@ -10,7 +12,7 @@ import { closeSuggestion } from "@/lib/communitySuggestions";
 import { addMoment, reviewMoment } from "@/lib/historyMoments";
 import { resolveReport } from "@/lib/historyReports";
 import { reviewMajorVod } from "@/lib/majorVods";
-import { linkAllExact, linkName, readPlayerId, unlinkName } from "@/lib/playerLinks";
+import { NAME_LINKS_TAG, linkAllExact, linkName, readPlayerId, unlinkName } from "@/lib/playerLinks";
 import { runRefresh } from "@/lib/refreshJobs";
 import { reviewSubmission } from "@/lib/reelSubmissions";
 import { INVITE_ONLY_TAG, createInviteCode, setInviteDisabled, setInviteOnly } from "@/lib/invites";
@@ -22,7 +24,7 @@ import { addReelChannel, addYouTubeChannel, approveReelChannel, setReelChannelBl
 import { notFound, redirect } from "next/navigation";
 import { REASON_LABELS } from "@/lib/moderation";
 import { isSiteAdmin } from "@/lib/scenes";
-import { setPlayerHidden } from "@/lib/playerIndex";
+import { HIDDEN_PLAYERS_TAG, setPlayerHidden } from "@/lib/playerIndex";
 import { playerRef } from "@/lib/playerSearch";
 import { getStartggPlayer, getStartggPlayerBySlug } from "@/lib/startggPlayers";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -85,7 +87,11 @@ export async function actOnLive(kind: "chat" | "lobby" | "highlight" | "reel" | 
     else if (kind === "reel") await db.from("reels").update({ hidden: true }).eq("clip_id", targetId);
     else if (kind === "profile") await clearProfile(targetId);
     else if (kind === "league") await db.from("leagues").update({ removed_at: new Date().toISOString() }).eq("id", targetId); // hidden from everyone but its organizer
-    else if (kind === "vod") await db.from("set_vods").delete().eq("id", targetId);
+    else if (kind === "vod") {
+      const { data: vod } = await db.from("set_vods").select("source, set_id").eq("id", targetId).maybeSingle();
+      await db.from("set_vods").delete().eq("id", targetId);
+      if (vod) updateTag(vodsTag(vod.source as VodSource, vod.set_id)); // round 1058: the set page's kept list
+    }
     else if (kind === "event") {
       // An event's extra brackets (Redemption, a second game) go with it.
       const hidden = { removed_at: new Date().toISOString(), removed_reason: reason ?? "other" };
@@ -226,7 +232,10 @@ export async function linkNameAction(name: string, suggested: string | null, _pr
   if (!playerId) return { error: "Paste a start.gg player id or a Smashy player page link (smashy.gg/players/…)." };
   // "game": one game only (a tag two people used in different games), or empty for every game.
   const res = await linkName(name, playerId, adminId, String(formData.get("game") ?? "") || null);
-  if (res.ok) refresh();
+  if (res.ok) {
+    updateTag(NAME_LINKS_TAG); // round 1058: the kept list of links
+    refresh();
+  }
   return res;
 }
 
@@ -235,6 +244,7 @@ export async function linkSuggestedAction(name: string, playerId: string) {
   const adminId = await requireModerator();
   const res = await linkName(name, playerId, adminId);
   if (res.error) throw new Error(res.error);
+  updateTag(NAME_LINKS_TAG);
   refresh();
 }
 
@@ -242,6 +252,7 @@ export async function linkSuggestedAction(name: string, playerId: string) {
 export async function linkAllExactAction() {
   const adminId = await requireModerator();
   await linkAllExact(adminId);
+  updateTag(NAME_LINKS_TAG);
   refresh();
 }
 
@@ -249,6 +260,7 @@ export async function linkAllExactAction() {
 export async function unlinkNameAction(key: string) {
   await requireModerator();
   await unlinkName(key);
+  updateTag(NAME_LINKS_TAG);
   refresh();
 }
 
@@ -438,6 +450,7 @@ export async function hideStartggPlayer(_prev: { done?: string; error?: string }
   if (player === undefined) return { error: "start.gg didn't answer. Try again in a minute." };
   if (!player) return { error: "No start.gg player matches that." };
   await setPlayerHidden(player.playerId, true, player);
+  updateTag(HIDDEN_PLAYERS_TAG); // round 1058: every server stops showing them at once
   await createAdminClient().from("moderation_actions").insert({ moderator_id: moderatorId, action: "hide_startgg_player", reason: `player ${player.playerId}` });
   refresh();
   return { done: `${player.tag} is hidden from player lookup.` };
@@ -447,6 +460,7 @@ export async function hideStartggPlayer(_prev: { done?: string; error?: string }
 export async function unhideStartggPlayer(playerId: string) {
   const moderatorId = await requireModerator();
   if (await setPlayerHidden(playerId, false)) {
+    updateTag(HIDDEN_PLAYERS_TAG);
     await createAdminClient().from("moderation_actions").insert({ moderator_id: moderatorId, action: "unhide_startgg_player", reason: `player ${playerId}` });
   }
   refresh();

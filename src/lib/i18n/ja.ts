@@ -107,6 +107,7 @@ const main: Record<Exclude<MessageKey, SectionKey>, string> = {
   // Videos on a set
   "vods.title": "動画",
   "vods.ofThisSet": "このセットの動画",
+  "vods.fromStartgg": "大会がstart.ggのセットに追加した動画です。",
   "vods.all": "すべての VOD →",
   "vods.add": "+ このセットの動画を追加",
   "vods.linkLabel": "動画のリンク",

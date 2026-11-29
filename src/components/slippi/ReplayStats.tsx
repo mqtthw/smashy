@@ -10,7 +10,7 @@ import { bestCombos, likelyMe, totalsFor, type ReplayGame } from "@/lib/slippiSt
 import { SLIPPIPEDIA_MAX_BYTES } from "@/lib/slippipediaRead";
 import { toSavedSummary } from "@/lib/replayProfile";
 import { REPLAY_BATCH, newestReplays, replaysInFolder, takeBatch, type DirHandle } from "@/lib/replayPick";
-import { SummaryView, TallyList } from "./ReplayParts";
+import { SummaryView, TallyList, VersusView } from "./ReplayParts";
 import BestCombos from "./BestCombos";
 import SaveReplayPanel, { type SavedState } from "./SaveReplayPanel";
 
@@ -233,6 +233,7 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
           <SummaryView s={summary!}>
             <TallyList title={t("play.replays.mostPlayed")} rows={totals.opponents} />
           </SummaryView>
+          {totals.vsOpponents && <VersusView vs={totals.vsOpponents} />}
           <p className="text-meta text-muted">
             {t("play.replays.how")}
           </p>

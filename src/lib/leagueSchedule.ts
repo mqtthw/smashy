@@ -67,3 +67,31 @@ export function roundRobinWeeks(ids: string[], weeks: number): Pairing[][] {
 export function weekDeadline(startsAtMs: number, week: number): Date {
   return new Date(startsAtMs + week * 7 * 86400_000 - 1000);
 }
+
+export type LeagueEntry = { user_id: string; division: number | null; seed: number | null; created_at: string };
+export type LeagueSetRow = { division: number; week: number; p1_id: string; p2_id: string; deadline: string };
+
+/**
+ * Every week's sets for a league about to start, or why it can't start yet: fewer than 2 players
+ * ("fewPlayers"), someone without a division ("unplaced"), or a division of one ("smallDivision").
+ * Inside a division, seed order (unseeded by sign-up time), so the schedule doesn't depend on chance.
+ */
+export function buildLeagueSets(
+  rows: LeagueEntry[],
+  startsAtMs: number,
+  weeks: number,
+): { sets: LeagueSetRow[] } | { error: "fewPlayers" | "unplaced" | "smallDivision" } {
+  if (rows.length < 2) return { error: "fewPlayers" };
+  if (rows.some((r) => !r.division)) return { error: "unplaced" };
+  const divisions = new Map<number, LeagueEntry[]>();
+  for (const r of rows) divisions.set(r.division!, [...(divisions.get(r.division!) ?? []), r]);
+  if ([...divisions.values()].some((d) => d.length < 2)) return { error: "smallDivision" };
+  const sets: LeagueSetRow[] = [];
+  for (const [division, members] of divisions) {
+    const order = [...members].sort((a, b) => (a.seed ?? Infinity) - (b.seed ?? Infinity) || a.created_at.localeCompare(b.created_at)).map((m) => m.user_id);
+    roundRobinWeeks(order, weeks).forEach((week, i) => {
+      for (const [p1, p2] of week) sets.push({ division, week: i + 1, p1_id: p1, p2_id: p2, deadline: weekDeadline(startsAtMs, i + 1).toISOString() });
+    });
+  }
+  return { sets };
+}

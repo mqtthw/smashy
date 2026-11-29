@@ -3274,6 +3274,7 @@ export type Database = {
           reel_clip_id: string | null
           removed_at: string | null
           removed_reason: string | null
+          replay_clip_id: string | null
           reply_count: number
           reply_to: string | null
           repost_count: number
@@ -3311,6 +3312,7 @@ export type Database = {
           reel_clip_id?: string | null
           removed_at?: string | null
           removed_reason?: string | null
+          replay_clip_id?: string | null
           reply_count?: number
           reply_to?: string | null
           repost_count?: number
@@ -3348,6 +3350,7 @@ export type Database = {
           reel_clip_id?: string | null
           removed_at?: string | null
           removed_reason?: string | null
+          replay_clip_id?: string | null
           reply_count?: number
           reply_to?: string | null
           repost_count?: number
@@ -3410,6 +3413,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "reels"
             referencedColumns: ["clip_id"]
+          },
+          {
+            foreignKeyName: "posts_replay_clip_id_fkey"
+            columns: ["replay_clip_id"]
+            isOneToOne: false
+            referencedRelation: "replay_clips"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "posts_reply_to_fkey"
@@ -3907,6 +3917,47 @@ export type Database = {
           saved_at?: string | null
         }
         Relationships: []
+      }
+      replay_clips: {
+        Row: {
+          created_at: string
+          data: string
+          frames: number
+          id: string
+          players: Json
+          stage: string
+          title: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          data: string
+          frames: number
+          id?: string
+          players: Json
+          stage: string
+          title: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          data?: string
+          frames?: number
+          id?: string
+          players?: Json
+          stage?: string
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "replay_clips_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       replay_stats: {
         Row: {

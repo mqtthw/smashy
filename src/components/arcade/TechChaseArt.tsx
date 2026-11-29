@@ -6,8 +6,9 @@
 // load, or where they aren't served (the public copy), the plain picture given as `fallback` shows. With reduced
 // motion: one frame, mid-roll.
 import { useEffect, useRef, useState } from "react";
-import { loadOutlines, outlinePath, type Outlines } from "@/lib/outlines";
+import { loadOutlines, outlinePath, drawDetail, type Outlines, loopFrame } from "@/lib/outlines";
 import { TECH_DATA } from "@/lib/techChase.data";
+import { playFrames } from "@/lib/frameLoop";
 
 const W = 200;
 const H = 110;
@@ -69,20 +70,25 @@ export default function TechChaseArt({ fallback }: { fallback: React.ReactNode }
       ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = ink;
       ctx.fillRect(14, GROUND, 172, 5);
-      const m = outlinePath(figs.marth, "marth", "Wait", 1, SCALE);
+      const idle = loopFrame(figs.marth, "Wait", t); // Marth's idle loop (round 1036)
+      const m = outlinePath(figs.marth, "marth", "Wait", idle, SCALE);
       if (m) {
         ctx.save();
         ctx.translate(MARTH_X, GROUND);
         ctx.fill(m, "evenodd");
+        drawDetail(ctx, figs.marth, "marth", "Wait", idle, SCALE);
         ctx.restore();
       }
-      const now = at(t);
+      const step = at(t);
+      // Standing between techs: Fox's idle loop (round 1036).
+      const now = step.state === "Wait" ? { ...step, frame: loopFrame(figs.fox, "Wait", t) } : step;
       const f = outlinePath(figs.fox, "fox", now.state, now.frame, SCALE);
       if (f) {
         ctx.save();
         ctx.translate(OPP_X + now.x, GROUND);
         ctx.fillStyle = "#fff";
         ctx.fill(f, "evenodd");
+        drawDetail(ctx, figs.fox, "fox", now.state, now.frame, SCALE); // round 1032: the inner lines
         ctx.restore();
       }
     };
@@ -90,12 +96,8 @@ export default function TechChaseArt({ fallback }: { fallback: React.ReactNode }
       drawAt(fox.tech.frames + 24 + 20); // mid forward roll
       return;
     }
-    const start = performance.now();
-    let id = requestAnimationFrame(function frame(now) {
-      drawAt(Math.floor(((now - start) * 60) / 1000));
-      id = requestAnimationFrame(frame);
-    });
-    return () => cancelAnimationFrame(id);
+    // Each game frame once, only while on screen (round 1060, lib/frameLoop.ts).
+    return playFrames(ctx.canvas, drawAt);
   }, [figs]);
   if (!figs) return <>{fallback}</>;
   return <canvas ref={canvas} width={W * 2} height={H * 2} aria-hidden="true" />;

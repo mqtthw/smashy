@@ -33,7 +33,7 @@ export const feedJa: Record<keyof typeof feedEn, string> = {
   "feed.starter.live": "● ライブ",
   "feed.starter.title": "フィードはまだ始まったばかりです",
   "feed.starter.signedIn": "あいさつしたり、今週の大会に誰が行くか聞いたり、アンケートを投稿したりしてみましょう。初期の投稿はみんなの目に留まります。",
-  "feed.starter.guest": "参加して投稿や結果のシェアをし、地元シーンのプレイヤーとつながりましょう。",
+  "feed.starter.guest": "多くの投稿はメンバー限定です。投稿や結果のシェアをして、地元シーンのプレイヤーとつながりましょう。",
   "feed.clips.title": "人気クリップ",
   "feed.clips.watch": "リールを見る",
   "feed.clips.clip": "クリップ",
@@ -371,4 +371,6 @@ export const feedJa: Record<keyof typeof feedEn, string> = {
   "feed.compose.toReelsPickGame": "先にゲームを選んでください（Reelsはゲーム別です）。",
   "feed.compose.toReelsNot": "投稿しましたが、クリップはReelsに送られませんでした：",
   "feed.compose.toReelsFailed": "問題が発生しました。Reelsのページから共有できます。",
+  "feed.newestInstead": "この30日間に新しい投稿がないため、最新の投稿を表示しています。",
+  "feed.starter.guestTitle": "参加するとコミュニティの投稿が見られます",
 };

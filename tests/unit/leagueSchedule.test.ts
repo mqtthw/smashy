@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roundRobinWeeks, suggestDivisions, suggestedDivisionCount, weekDeadline } from "@/lib/leagueSchedule";
+import { buildLeagueSets, roundRobinWeeks, suggestDivisions, suggestedDivisionCount, weekDeadline } from "@/lib/leagueSchedule";
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
 const key = (a: string, b: string) => [a, b].sort().join("-");
@@ -41,5 +41,24 @@ describe("weekly round robin (round 465)", () => {
   it("closes each week seven days after the last one", () => {
     const start = Date.parse("2026-11-16T06:00:00Z");
     expect(weekDeadline(start, 1).toISOString()).toBe("2026-11-23T05:59:59.000Z");
+  });
+});
+
+describe("starting a league (scheduled review, 2026-11-29)", () => {
+  const entry = (user_id: string, division: number | null, seed: number | null = null, created_at = "2026-11-01T00:00:00Z") => ({ user_id, division, seed, created_at });
+  const start = Date.parse("2026-12-01T00:00:00Z");
+  it("says why a league can't start", () => {
+    expect(buildLeagueSets([entry("a", 1)], start, 3)).toEqual({ error: "fewPlayers" });
+    expect(buildLeagueSets([entry("a", 1), entry("b", null)], start, 3)).toEqual({ error: "unplaced" });
+    expect(buildLeagueSets([entry("a", 1), entry("b", 1), entry("c", 2)], start, 3)).toEqual({ error: "smallDivision" });
+  });
+  it("builds every week's sets per division, in seed order, with deadlines", () => {
+    const built = buildLeagueSets([entry("a", 1, 2), entry("b", 1, 1), entry("c", 2), entry("d", 2), entry("e", 2)], start, 2);
+    if ("error" in built) throw new Error(built.error);
+    const div1 = built.sets.filter((s) => s.division === 1);
+    expect(div1).toHaveLength(2); // one set a week
+    expect(div1.every((s) => key(s.p1_id, s.p2_id) === "a-b")).toBe(true);
+    expect(built.sets.filter((s) => s.division === 2)).toHaveLength(2); // three players: one set a week, one bye
+    expect(built.sets.find((s) => s.week === 2)!.deadline).toBe(weekDeadline(start, 2).toISOString());
   });
 });

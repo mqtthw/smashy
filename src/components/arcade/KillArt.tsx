@@ -16,7 +16,8 @@ import { KILL_SETUPS } from "@/lib/killSetups.data";
 import { KILL_LOOKS, STAGE_SHAPES } from "@/lib/killVisuals.data";
 import { MELEE_STATS } from "@/lib/characterStats.melee";
 import { MELEE_MOVES } from "@/lib/meleeMoves.data";
-import { loadOutlines, outlinePath, type Outlines } from "@/lib/outlines";
+import { loadOutlines, outlinePath, drawDetail, type Outlines, loopFrame } from "@/lib/outlines";
+import { playFrames } from "@/lib/frameLoop";
 
 const W = 200;
 const H = 110;
@@ -80,6 +81,7 @@ export default function KillArt({ fallback }: { fallback: React.ReactNode }) {
       ctx.scale(dir * s, s);
       ctx.fillStyle = color;
       ctx.fill(p, "evenodd");
+      drawDetail(ctx, o, who, state, frame, 0.25); // round 1032: the inner lines
       ctx.restore();
     };
     const drawAt = (t: number) => {
@@ -125,11 +127,11 @@ export default function KillArt({ fallback }: { fallback: React.ReactNode }) {
       }
       // Falcon: standing, the knee up to its hit, held through the freeze, the rest of it, then standing.
       const fFrame = swing < 0 ? 0 : frozen < 0 ? Math.min(scene.hit, swing + 1) : flying <= 0 ? scene.hit : scene.hit + flying;
-      if (fFrame === 0 || fFrame > scene.frames) fig(figs.falcon, "captain-falcon", "Fall", 1, px(scene.ax), py(scene.ay), 1, cam.s, INK);
+      if (fFrame === 0 || fFrame > scene.frames) fig(figs.falcon, "captain-falcon", "Fall", loopFrame(figs.falcon, "Fall", t), px(scene.ax), py(scene.ay), 1, cam.s, INK);
       else fig(figs.falcon, "captain-falcon", scene.state, fFrame, px(scene.ax), py(scene.ay), 1, cam.s, INK);
       // Fox: standing, his hit pose shaking through the freeze, then along the launch.
       const shake = frozen >= 0 && flying <= 0 ? (frozen % 2 ? 0.6 : -0.6) : 0;
-      if (frozen < 0) fig(figs.fox, "fox", "Wait", 1, px(0), py(0), -1, cam.s, "#fff");
+      if (frozen < 0) fig(figs.fox, "fox", "Wait", loopFrame(figs.fox, "Wait", t), px(0), py(0), -1, cam.s, "#fff");
       else if (flying < pts.length) fig(figs.fox, "fox", scene.pose, 1 + Math.max(0, flying), px(at[0] + shake), py(at[1]), -1, cam.s, "#fff");
       // The KO, where he crossed the line.
       if (flying >= pts.length && flight.ko) {
@@ -155,12 +157,8 @@ export default function KillArt({ fallback }: { fallback: React.ReactNode }) {
       drawAt(length - 1);
       return;
     }
-    const start = performance.now();
-    let id = requestAnimationFrame(function frame(now) {
-      drawAt(Math.floor(((now - start) * 60) / 1000));
-      id = requestAnimationFrame(frame);
-    });
-    return () => cancelAnimationFrame(id);
+    // Each game frame once, only while on screen (round 1060, lib/frameLoop.ts).
+    return playFrames(ctx.canvas, drawAt);
   }, [figs]);
   if (!figs) return <>{fallback}</>;
   return <canvas ref={canvas} width={W * 2} height={H * 2} aria-hidden="true" />;

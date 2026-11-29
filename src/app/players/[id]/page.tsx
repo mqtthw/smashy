@@ -17,6 +17,7 @@ import { notFound } from "next/navigation";
 import { after, connection } from "next/server";
 import { cache, Suspense } from "react";
 import PlayerMajors from "@/components/history/PlayerMajors";
+import PlayerRating from "@/components/history/PlayerRating";
 import ImportHistory from "@/components/stats/ImportHistory";
 import PlayerResultsCard from "@/components/stats/PlayerResultsCard";
 import PlayerLiveCard from "@/components/stats/PlayerLiveCard";
@@ -33,7 +34,7 @@ import { guestLookup } from "@/lib/guestLookup";
 import { computeStats, getLinkedPlayer, getRecentSets, getVisibleRecentSets, headToHead, hideHiddenOpponents, playerOnSmashy, portraitCharacters } from "@/lib/playerStats";
 import { getPlayerResults, getStartggPlayer } from "@/lib/startggPlayers";
 import { getSavedPlayer } from "@/lib/playerIndex";
-import { getPlayerSnapshot, savePlayerSnapshot, snapshotStale, type PlayerSnapshot } from "@/lib/playerSnapshots";
+import { getPlayerSnapshot, lookupToKeep, savePlayerSnapshot, snapshotStale, type PlayerSnapshot } from "@/lib/playerSnapshots";
 import { isCrawler } from "@/lib/guestPages";
 import { playerSearchFacts } from "@/lib/playerSearchable";
 import { CONTACT_EMAIL } from "@/lib/contact";
@@ -126,8 +127,9 @@ async function PlayerContent({ params }: { params: PageProps<"/players/[id]">["p
     // limits and start.gg has room (the same two checks a live guest lookup passes). Crawlers never start one.
     if ((await guestLookup()) === "ok") {
       after(async () => {
-        const [sets, results] = await Promise.all([getRecentSets(id).catch(() => []), getPlayerResults(id).catch(() => [])]);
-        await savePlayerSnapshot({ playerId: id, sets, results, viewerSignedIn: false, hasCopy: true });
+        // A half that fails keeps the copy as it is (with its old date), rather than saving it empty.
+        const kept = lookupToKeep(...(await Promise.all([getRecentSets(id).catch(() => null), getPlayerResults(id).catch(() => null)])));
+        if (kept) await savePlayerSnapshot({ playerId: id, ...kept, viewerSignedIn: false, hasCopy: true });
       });
     }
   }
@@ -211,6 +213,10 @@ async function PlayerContent({ params }: { params: PageProps<"/players/[id]">["p
       {/* Top 8s at the majors in Smash history (docs/archive-plan.md, step A5). */}
       <Suspense fallback={null}>
         <PlayerMajors playerId={player.playerId} />
+      </Suspense>
+      {/* Their rating from majors, if they're in a game's Rating list (round 1084). */}
+      <Suspense fallback={null}>
+        <PlayerRating playerId={player.playerId} />
       </Suspense>
       {copy ? (
         <Suspense fallback={<CardListSkeleton count={3} label={t("people.player.loadingSets")} className="p-4" />}>
@@ -318,19 +324,24 @@ async function PlayerSets({ playerId, tag, viewerId }: { playerId: string; tag: 
   const isMe = viewer?.playerId === playerId;
   const claim = await getClaim(playerId).catch(() => null);
   const claimed = claim?.showStats ? claim : null; // a hidden claimed player never reaches here (see PlayerContent)
-  const [sets, mySets, fresh, saved, imported] = await Promise.all([
+  const [sets, mySets, freshOrNull, saved, imported] = await Promise.all([
     recentSets(playerId),
     viewer && !isMe ? getRecentSets(viewer.playerId).catch(() => null) : Promise.resolve(null),
-    getPlayerResults(playerId).catch(() => []),
+    getPlayerResults(playerId).catch(() => null),
     claimed ? getSavedResults(claimed.userId).catch(() => []) : Promise.resolve([]),
     claimed && isMe ? getImportState(claimed.userId).catch(() => null) : Promise.resolve(null),
   ]);
+  const fresh = freshOrNull ?? [];
   // A claimed page keeps its career: the latest results are saved once the page has been sent.
   if (claimed && fresh.length) after(() => saveResults(claimed.userId, fresh));
   // Keep this lookup's answer (docs/searchable-player-pages-plan.md, step S1): a later step shows guests the
   // saved copy instead of asking start.gg. The raw sets are saved (the same shared answer as above, so no
   // new start.gg request); who hides their stats is applied when a copy is shown.
-  if (sets) after(async () => savePlayerSnapshot({ playerId, sets: await getRecentSets(playerId).catch(() => []), results: fresh, viewerSignedIn: !!viewerId }));
+  // Either half failing saves nothing, so a good copy isn't replaced by empty lists.
+  if (sets && freshOrNull) after(async () => {
+    const kept = lookupToKeep(await getRecentSets(playerId).catch(() => null), freshOrNull);
+    if (kept) await savePlayerSnapshot({ playerId, ...kept, viewerSignedIn: !!viewerId });
+  });
   const results = claimed ? mergeResults(saved, fresh) : fresh;
   // start.gg didn't answer: say so, and still show the results Smashy has saved (a claimed page's career).
   if (!sets) {

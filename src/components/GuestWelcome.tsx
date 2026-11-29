@@ -12,7 +12,6 @@ import { getRegionEvents } from "@/lib/events";
 import { dateBadgeParts, formatEventDate, isRunning, whenLabel } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n/core";
 import { getLang, getT } from "@/lib/i18n/server";
-import { isInviteOnly } from "@/lib/invites";
 import { majorsFor, type Major } from "@/lib/majors";
 import { HOME_REGION, regionName } from "@/lib/regions";
 import { detectedRegion } from "@/lib/viewerRegion";
@@ -75,9 +74,9 @@ export default async function GuestWelcome({ majors = [] }: { majors?: Major[] }
   // Where the visitor is (roughly, from the request; nothing stored), else Texas, where Smashy started.
   const [detected, t, lang] = await Promise.all([detectedRegion(), getT(), getLang()]);
   const region = detected ?? HOME_REGION;
-  // Whether new people need an invite follows the switch on Admin > Invites (if it can't be read, say
-  // the careful thing).
-  const [events, inviteOnly] = await Promise.all([getRegionEvents(region).catch(() => null), isInviteOnly().catch(() => true)]);
+  // (Round 1054, Matthew: the "Smashy is invite-only during the beta" line under Join went, so the invite switch
+  // isn't read here any more; the sign-in page still says what a new player needs.)
+  const events = await getRegionEvents(region).catch(() => null);
   const upcoming = notOver(events?.tournaments ?? []).slice(0, 4);
   // The first one running right now gets the big glossy card at the top (round 492); the rest are rows.
   // Only a sizable one (16+ players) gets it (round 881): a 3-player weekly as the biggest thing on the
@@ -101,10 +100,9 @@ export default async function GuestWelcome({ majors = [] }: { majors?: Major[] }
       <div className="skin-new flex flex-col gap-4">
         {/* What's on, running across the top (round 909; its own component since round 915). */}
         <LiveTicker items={ticker} className="-mx-4 -mt-2" />
-        <div className="flex flex-col gap-1">
-          <h2 className="text-3xl leading-none">{t("ui.guest.new.headline")}</h2>
-          <p className="text-muted">{t("ui.guest.new.pitch")}</p>
-        </div>
+        {/* The headline alone (round 1053, Matthew: the "Start here." after it and the "free home for the Smash
+            community. Five ways in, no account needed." line under it went; the numbered steps say it). */}
+        <h2 className="text-3xl leading-none">{t("ui.guest.new.headline")}</h2>
         <ol className="menu-list flex flex-col gap-2">
           {STEPS.map((s, i) => (
             <li key={s.href}>
@@ -117,7 +115,12 @@ export default async function GuestWelcome({ majors = [] }: { majors?: Major[] }
                 {/* Something real on the entry: fighters to pick from, how many tournaments are coming up. */}
                 {s.href === "/games" && (
                   <span aria-hidden="true" className="menu-icons mr-3 flex shrink-0 gap-1">
-                    {MENU_FIGHTERS.map((icons, pile) => <RotatingCharacterIcon key={pile} icons={icons} size={24} />)}
+                    {/* Two on a phone (round 1053: four squeezed "Pick a character" onto two lines). */}
+                    {MENU_FIGHTERS.map((icons, pile) => (
+                      <span key={pile} className={pile >= 2 ? "max-sm:hidden" : undefined}>
+                        <RotatingCharacterIcon icons={icons} size={24} />
+                      </span>
+                    ))}
                   </span>
                 )}
                 {s.href === "/events" && comingUp > 0 && (
@@ -144,7 +147,6 @@ export default async function GuestWelcome({ majors = [] }: { majors?: Major[] }
             <Link href="/about" className="text-muted hover:text-foreground hover:underline">{t("ui.guest.whatIs")}</Link>
           </span>
         </div>
-        {inviteOnly && <p className="text-meta text-muted">{t("ui.guest.inviteOnly")}</p>}
       </div>
 
       <div className="skin-old flex flex-col gap-3">
@@ -170,7 +172,6 @@ export default async function GuestWelcome({ majors = [] }: { majors?: Major[] }
             <Link href="/help" className="text-muted hover:text-foreground hover:underline">{t("ui.guest.helpBuild")}</Link>
           </span>
         </div>
-        {inviteOnly && <p className="text-meta text-muted">{t("ui.guest.inviteOnly")}</p>}
       </div>
 
       {nextMajors.length > 0 && (

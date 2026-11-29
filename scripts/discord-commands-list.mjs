@@ -46,6 +46,19 @@ export const COMMANDS = [
     options: [{ type: 3, name: "tag", ...d("Their tag or @handle", "Su tag o @usuario", "タグまたは@ハンドル", "Son pseudo ou @identifiant"), required: true }],
   },
   {
+    name: "h2h",
+    ...d(
+      "Two players' head-to-head at majors",
+      "El cara a cara de dos jugadores en los majors",
+      "2人のプレイヤーのメジャーでの対戦成績",
+      "Le face-à-face de deux joueurs en major",
+    ),
+    options: [
+      { type: 3, name: "player1", ...d("A tag, exactly as on start.gg", "Un tag, tal como aparece en start.gg", "start.ggの表記どおりのタグ", "Un pseudo, tel qu'il est sur start.gg"), required: true },
+      { type: 3, name: "player2", ...d("The other tag", "El otro tag", "もう一方のタグ", "L'autre pseudo"), required: true },
+    ],
+  },
+  {
     name: "season",
     ...d(
       "This scene's season standings (top 10), or one player's rank",

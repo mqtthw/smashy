@@ -1,12 +1,13 @@
-// Guess the major: the Arcade's daily puzzle. Everyone gets the same major on a UTC day, picked from the
-// majors with a full top 8 and a known size.
+// Guess the major: one of the Arcade's daily puzzles. Everyone gets the same major on a UTC day, picked from the
+// majors with a full top 8 and a known size; each daily game has its own (round 1028), chosen with ?game=.
+import ArcadeExit from "@/components/arcade/ArcadeExit";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import DailyTabs from "@/components/arcade/DailyTabs";
 import GuessMajor from "@/components/arcade/GuessMajor";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
-import { dayNumber, majorOptions, majorPuzzlePool, pickDaily } from "@/lib/arcade";
+import { dailyGame, dayNumber, majorOptions, majorPuzzlePool, pickDaily } from "@/lib/arcade";
 import { arcadeMajors } from "@/lib/arcadeData";
 import { unixNow } from "@/lib/format";
 import { GAMES } from "@/lib/games";
@@ -18,27 +19,35 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT())("history.arcade.major.title"), description: "A daily Super Smash Bros. puzzle: a real major's top 8 with the tournament hidden. Five tries to name it." };
 }
 
-async function Puzzle() {
+async function Puzzle({ searchParams }: { searchParams: PageProps<"/arcade/major">["searchParams"] }) {
+  const game = dailyGame((await searchParams).game);
   await connection(); // today's puzzle
   const majors = await arcadeMajors().catch(() => null);
   const day = dayNumber(unixNow() * 1000);
-  const pick = majors ? pickDaily(majorPuzzlePool(majors), day) : null;
-  if (!majors || !pick) return <p className="card p-4 text-sm text-muted"><T k="history.arcade.unavailable" /></p>;
-  const options = majorOptions(majors, pick.game);
+  const pick = majors ? pickDaily(majorPuzzlePool(majors, game), day) : null;
+  const tabs = <DailyTabs puzzle="major" game={game} day={day} />;
+  if (!majors || !pick) return <>{tabs}<p className="card p-4 text-sm text-muted"><T k="history.arcade.unavailable" /></p></>;
+  const options = majorOptions(majors, game);
   const answer = options.find((o) => o.slug === pick.slug)!;
-  return <GuessMajor day={day} gameLabel={GAMES[pick.game].short} top8={pick.top8} answer={answer} answerHref={majorHref(pick.slug)} options={options} />;
+  return (
+    <>
+      {tabs}
+      {/* The key starts afresh when the game changes. */}
+      <GuessMajor key={game} day={day} game={game} gameLabel={GAMES[game].short} top8={pick.top8} answer={answer} answerHref={majorHref(pick.slug)} options={options} />
+    </>
+  );
 }
 
-export default function GuessMajorPage() {
+export default function GuessMajorPage(props: PageProps<"/arcade/major">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <Link href="/arcade" className="text-sm text-muted hover:text-foreground"><T k="history.arcade.back" /></Link>
+      <ArcadeExit />
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold"><T k="history.arcade.major.title" /></h1>
         <p className="text-sm text-muted"><T k="history.arcade.major.blurb" /></p>
       </header>
       <Suspense fallback={<CardListSkeleton count={2} />}>
-        <Puzzle />
+        <Puzzle searchParams={props.searchParams} />
       </Suspense>
     </section>
   );

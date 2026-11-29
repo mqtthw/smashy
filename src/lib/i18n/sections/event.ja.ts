@@ -295,4 +295,10 @@ export const eventJa: Record<keyof typeof eventEn, string> = {
   "event.board.waiting": "待機中",
   "event.board.final": "確定",
   "event.officialRunBy": "Smashy公式イベント · 運営：",
+  "event.comm.followsLive": "進行中で最も先のラウンドのセットを表示します。30秒ごとに自動で更新されます。",
+  "event.comm.followLive": "進行中のセットに戻る",
+  "event.comm.h2hRecent": "最近のセットでの対戦成績",
+  "event.comm.h2hNone": "最近のセットでは対戦していません。",
+  "event.comm.signInForRecent": "ログインすると、start.ggの最近のセットでの対戦成績も見られます。",
+  "event.comm.overlay": "配信用スコア表示（OBSでブラウザソースとして追加、1280×160）：",
 };

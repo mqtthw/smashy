@@ -14,9 +14,11 @@ import type { Hurtbox } from "@/lib/diVisuals.data";
 import { KILL_HITS, KILL_SETUPS } from "@/lib/killSetups.data";
 import { hitlag } from "@/lib/diSurvival";
 import { KILL_LOOKS, STAGE_SHAPES } from "@/lib/killVisuals.data";
-import { loadOutlines, outlinePath, type Outlines } from "@/lib/outlines";
+import { drawStage, drawStageArt } from "@/lib/stageDraw";
+import { loadOutlines, outlinePath, paintFigure, type Outlines, loopFrame } from "@/lib/outlines";
 import type { KillView } from "@/lib/ultimateKill";
 import { MELEE_MOVES, type MoveChar, type MoveKey } from "@/lib/meleeMoves.data";
+import { playFrames } from "@/lib/frameLoop";
 
 const W = 640;
 const H = 340;
@@ -102,28 +104,16 @@ export default function KillScene({ q, answered, dialLabel }: { q: KillView; ans
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
+      // The stage as the game draws it (round 1044), under the blast lines; its outline below when there's no picture.
+      const art = drawStageArt(ctx, q.stageKey, sx, sy);
       // The blast lines.
       ctx.strokeStyle = "rgba(255,90,79,0.75)";
       ctx.lineWidth = 2;
       ctx.setLineDash([8, 6]);
       ctx.strokeRect(sx(s.left), sy(s.top), (s.right - s.left) * cam.s, (s.top - s.bottom) * cam.s);
       ctx.setLineDash([]);
-      // The stage: its body, its top edge brighter, and its platforms.
-      ctx.fillStyle = "rgba(190,200,255,0.2)";
-      ctx.strokeStyle = "rgba(190,200,255,0.75)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      shape.body.forEach(([x, y], i) => (i ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y))));
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "rgba(190,200,255,0.85)";
-      for (const p of shape.platforms) {
-        ctx.beginPath();
-        p.forEach(([x, y], i) => (i ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y))));
-        ctx.stroke();
-      }
+      // The stage (round 1034: lib/stageDraw.ts): its body with a crisp edge, its standing surface, platforms, ledges.
+      if (!art) drawStage(ctx, shape, sx, sy, (px) => px);
       // The stage's name.
       ctx.fillStyle = "rgba(190,200,255,0.8)";
       ctx.font = "700 15px system-ui, sans-serif";
@@ -136,8 +126,7 @@ export default function KillScene({ q, answered, dialLabel }: { q: KillView; ans
         ctx.translate(sx(x), sy(y));
         if (path) {
           ctx.scale(dir, 1);
-          ctx.fillStyle = color;
-          ctx.fill(path, "evenodd");
+          paintFigure(ctx, o, who, state, frame, cam.s / 4, color); // round 1041: painted from the game
         } else {
           ctx.fillStyle = color;
           ctx.beginPath();
@@ -148,7 +137,7 @@ export default function KillScene({ q, answered, dialLabel }: { q: KillView; ans
       };
       // The attacker: standing, the move, held through the freeze, the rest of the move, then standing.
       if (moveFrame >= 1 && moveFrame <= scene.frames) figure(figs.a, q.attacker, scene.state, moveFrame, ax, scene.ay, face, RED);
-      else figure(figs.a, q.attacker, idleState, 1, ax, look.aerial ? ay : 0, face, RED);
+      else figure(figs.a, q.attacker, idleState, loopFrame(figs.a, idleState), ax, look.aerial ? ay : 0, face, RED);
 
       // The launch and the victim.
       let vx = 0;
@@ -190,7 +179,7 @@ export default function KillScene({ q, answered, dialLabel }: { q: KillView; ans
         // The freeze: the hit pose, shaking.
         figure(figs.v, q.victim, scene.pose, 1, (t % 2 ? 0.5 : -0.5), vy0, -1, Math.floor(t / 3) % 2 ? "#ffffff" : GOLD);
       } else {
-        figure(figs.v, q.victim, vy0 > 0 ? "Fall" : "Wait", 1, 0, vy0, -1, GOLD);
+        figure(figs.v, q.victim, vy0 > 0 ? "Fall" : "Wait", loopFrame(figs.v, vy0 > 0 ? "Fall" : "Wait"), 0, vy0, -1, GOLD);
       }
       // The percent, before the answer.
       if (before) {
@@ -241,14 +230,8 @@ export default function KillScene({ q, answered, dialLabel }: { q: KillView; ans
       draw(answered ? scene.windup + freeze + pts.length + 30 : IDLE + scene.windup + 1);
       return;
     }
-    let raf = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      draw(Math.floor(((now - start) * 60) / 1000));
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    // Each game frame once, only while on screen (round 1060, lib/frameLoop.ts).
+    return playFrames(el, draw);
   }, [figs, q, answered, dialLabel]);
 
   return <canvas ref={canvas} role="img" aria-label={q.stage.name} className="arcade-pop card block w-full" style={{ aspectRatio: `${W} / ${H}` }} />;

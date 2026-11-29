@@ -100,4 +100,10 @@ export const alertEn = {
   "alert.bot.tbd": "to be decided",
   "alert.bot.unknown": "Smashy doesn't know that command.",
   "alert.bot.error": "Something went wrong. Try again in a minute.",
+  "alert.bot.compMajors": "Majors: {majors} · top 8s: {top8} · wins: {wins}",
+  "alert.bot.compPlacing": "{place}. at {major} ({game}, {year})",
+  "alert.bot.compNoMajors": "No placings at the majors in Smashy's history yet.",
+  "alert.bot.h2hNotFound": "Couldn't find one player called \"{tag}\". Use their tag exactly as on start.gg.",
+  "alert.bot.h2hNever": "{a} and {b} haven't played each other at a major in Smashy's history. Compare them: {url}",
+  "alert.bot.h2hRecord": "At majors: **{a} {aWins}–{bWins} {b}**",
 } as const;

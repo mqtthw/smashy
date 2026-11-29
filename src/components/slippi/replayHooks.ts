@@ -1,0 +1,98 @@
+"use client";
+// What the replay player and the clip player share (round 1043): loading each character's figures, and playing
+// frames at 60 a second times the speed, looping between two frames when asked.
+import { useEffect, useMemo, useState } from "react";
+import { preloadSprites } from "@/lib/outlines";
+import { loadCostumes } from "@/lib/costume";
+import { stageArtImage } from "@/lib/stageDraw";
+import { REPLAY_CHARACTERS, figureFrame, loadFigures, shieldTilt, type ReplayFigures } from "@/lib/replayFigures";
+import type { Watch } from "@/lib/replayWatch";
+
+/** Each character's figures, fetched once (Zelda and Sheik both when a replay switches between them). */
+export function useFigures(watch: Watch | null): { figures: Record<number, ReplayFigures | null>; ready: boolean; missing: boolean } {
+  const [figures, setFigures] = useState<Record<number, ReplayFigures | null>>({});
+  const kinds = useMemo(() => {
+    const set = new Set<number>();
+    for (const tr of watch?.tracks ?? []) for (let i = 0; i < tr.kind.length; i += 30) if (tr.present[i]) set.add(tr.kind[i]);
+    return [...set];
+  }, [watch]);
+  useEffect(() => {
+    let live = true;
+    for (const k of kinds) {
+      const who = REPLAY_CHARACTERS[k];
+      if (!who) continue;
+      loadFigures(who).then((f) => live && setFigures((m) => ({ ...m, [k]: f })));
+    }
+    return () => {
+      live = false;
+    };
+  }, [kinds]);
+  const ready = kinds.every((k) => k in figures || !REPLAY_CHARACTERS[k]);
+  // The stage's picture (round 1044), loading from the start.
+  useEffect(() => {
+    stageArtImage(watch?.stage);
+    loadCostumes(); // the costume colours (round 1047)
+  }, [watch]);
+  // The painted sheets this replay will show (round 1042), each character's, downloading as soon as their figures are in.
+  useEffect(() => {
+    if (!watch) return;
+    for (const [k, f] of Object.entries(figures)) {
+      if (!f?.sprites) continue;
+      const kind = Number(k);
+      const need = new Set<number>();
+      for (const tr of watch.tracks) {
+        for (let i = 0; i < tr.kind.length; i++) {
+          if (!tr.present[i] || tr.kind[i] !== kind) continue;
+          const tilt = tr.state[i] === 179 ? shieldTilt(tr.jx, tr.jy, tr.facing, tr.state, i) : null;
+          const pick = figureFrame(f, tr.state[i], tr.counter[i], tilt);
+          const at = pick && f.sprites.frames[pick.anim]?.[pick.frame - 1];
+          if (at) need.add(at[0]);
+        }
+      }
+      preloadSprites(f, need);
+    }
+  }, [watch, figures]);
+  return { figures, ready, missing: ready && kinds.some((k) => figures[k] === null) };
+}
+
+/**
+ * Plays `frames` frames: while `playing`, the frame moves on at 60 a second times `speed`. With a loop [a, b] it goes
+ * back to a after b; without one it stops at the end (or, `wrap`, starts again: the clip player).
+ */
+export function usePlayback(
+  frames: number,
+  playing: boolean,
+  speed: number,
+  setFrame: (f: (prev: number) => number) => void,
+  setPlaying: (p: boolean) => void,
+  loop: [number, number] | null,
+  wrap = false,
+) {
+  useEffect(() => {
+    if (!playing || frames < 2) return;
+    let raf = 0;
+    let last = performance.now();
+    let carry = 0;
+    const step = (now: number) => {
+      carry += Math.min(0.25, (now - last) / 1000) * 60 * speed; // a backgrounded tab doesn't jump ahead
+      last = now;
+      const whole = Math.floor(carry);
+      if (whole > 0) {
+        carry -= whole;
+        setFrame((f) => {
+          const next = f + whole;
+          if (loop && f <= loop[1] && next > loop[1]) return loop[0];
+          if (next >= frames - 1) {
+            if (wrap) return loop ? loop[0] : 0;
+            setPlaying(false);
+            return frames - 1;
+          }
+          return next;
+        });
+      }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, frames, speed, setFrame, setPlaying, loop, wrap]);
+}

@@ -293,4 +293,10 @@ export const eventEn = {
   "event.board.waiting": "Waiting",
   "event.board.final": "Final",
   "event.officialRunBy": "Official Smashy event · run by",
+  "event.comm.followsLive": "Follows the deepest set being played. Updates itself every 30 seconds.",
+  "event.comm.followLive": "Follow the sets being played instead",
+  "event.comm.h2hRecent": "Head-to-head in their recent sets",
+  "event.comm.h2hNone": "They haven't played each other in their recent sets.",
+  "event.comm.signInForRecent": "Sign in to also see their head-to-head in their recent sets on start.gg.",
+  "event.comm.overlay": "Score overlay for your stream (add it in OBS as a browser source, 1280 × 160):",
 } as const;

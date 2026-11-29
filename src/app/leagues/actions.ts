@@ -10,7 +10,7 @@ import { contactInfoReason } from "@/lib/guardrails";
 import { getT } from "@/lib/i18n/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient, getVerifiedUserId } from "@/lib/supabase/server";
-import { roundRobinWeeks, weekDeadline } from "@/lib/leagueSchedule";
+import { buildLeagueSets } from "@/lib/leagueSchedule";
 import { cleanPublicText } from "@/lib/wordFilter";
 
 export type LeagueFormState = { error?: string };
@@ -141,29 +141,27 @@ export async function startLeague(id: string): Promise<ActionResult> {
   if ("error" in org) return org;
   const t = await getT();
   const db = createAdminClient();
-  const { data: players } = await db.from("league_players").select("user_id, division, seed, created_at").eq("league_id", id);
-  const rows = (players ?? []) as { user_id: string; division: number | null; seed: number | null; created_at: string }[];
-  if (rows.length < 2) return { error: t("league.err.fewPlayers") };
-  if (rows.some((r) => !r.division)) return { error: t("league.err.unplaced") };
-  const divisions = new Map<number, typeof rows>();
-  for (const r of rows) divisions.set(r.division!, [...(divisions.get(r.division!) ?? []), r]);
-  if ([...divisions.values()].some((d) => d.length < 2)) return { error: t("league.err.smallDivision") };
-
-  const start = Date.parse(org.league.starts_at);
-  const sets: { league_id: string; division: number; week: number; p1_id: string; p2_id: string; deadline: string }[] = [];
-  for (const [division, members] of divisions) {
-    // Seed order inside the division (unseeded by sign-up time), so the schedule doesn't depend on chance.
-    const order = [...members].sort((a, b) => (a.seed ?? Infinity) - (b.seed ?? Infinity) || a.created_at.localeCompare(b.created_at)).map((m) => m.user_id);
-    roundRobinWeeks(order, org.league.weeks).forEach((week, i) => {
-      for (const [p1, p2] of week) sets.push({ league_id: id, division, week: i + 1, p1_id: p1, p2_id: p2, deadline: weekDeadline(start, i + 1).toISOString() });
-    });
-  }
-  // The status changes first and only from "signups", so a double tap can't build the schedule twice.
+  // Sign-ups close first, and only from "signups", so a double tap can't build the schedule twice, and
+  // nobody can join or leave between reading the players and saving their sets (join_league and
+  // leave_league check the status under the league's lock; reading first left a late joiner with no
+  // matches: review 2026-11-22). If the league can't start after all, sign-ups reopen.
   const { data: started } = await db.from("leagues").update({ status: "running" }).eq("id", id).eq("status", "signups").select("id");
   if (!started?.length) return { error: t("league.err.started") };
-  const { error } = await db.from("league_sets").insert(sets);
+  const reopen = () => db.from("leagues").update({ status: "signups" }).eq("id", id).eq("status", "running");
+  const { data: players, error: readError } = await db.from("league_players").select("user_id, division, seed, created_at").eq("league_id", id);
+  if (readError) {
+    await reopen();
+    console.error("startLeague: players read failed", readError.code, readError.message);
+    return { error: t("league.err.save") };
+  }
+  const built = buildLeagueSets(players ?? [], Date.parse(org.league.starts_at), org.league.weeks);
+  if ("error" in built) {
+    await reopen();
+    return { error: t(`league.err.${built.error}`) };
+  }
+  const { error } = await db.from("league_sets").insert(built.sets.map((s) => ({ league_id: id, ...s })));
   if (error) {
-    await db.from("leagues").update({ status: "signups" }).eq("id", id);
+    await reopen();
     console.error("startLeague: sets insert failed", error.code, error.message);
     return { error: t("league.err.save") };
   }

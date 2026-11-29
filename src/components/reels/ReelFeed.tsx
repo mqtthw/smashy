@@ -240,6 +240,16 @@ function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtL
     setSeen({ active, soundPress });
     if (active) setTwitchMuted(!sound);
   }
+  // The player's frame is white until Twitch or YouTube has drawn in it: on a phone a bright box flashed for a second
+  // or two (round 1024). It stays see-through over the clip's thumbnail until it has loaded.
+  const frameSrc = active && hostname && reel.platform !== "smashy" ? embedUrl({ platform: reel.platform, clipId: reel.clipId }, hostname, true, true, reel.platform === "youtube" || twitchMuted) : "";
+  const [frameLoaded, setFrameLoaded] = useState("");
+  // Shown after 4 seconds whatever happens, so a player that never says it has loaded can't stay invisible.
+  useEffect(() => {
+    if (!frameSrc) return;
+    const id = setTimeout(() => setFrameLoaded(frameSrc), 4000);
+    return () => clearTimeout(id);
+  }, [frameSrc]);
   const likes = reel.likes + (liked ? 1 : 0) - (likedAtLoad ? 1 : 0);
   const like = async () => {
     const next = !liked;
@@ -275,19 +285,27 @@ function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtL
         <div className={`relative overflow-hidden rounded-xl bg-black shadow-2xl ring-1 ring-white/10 ${tall ? "aspect-[9/16] h-full max-h-[62dvh] max-w-full" : fill ? `aspect-video w-full ${FILL_BOX}` : "aspect-video w-full"}`}>
           {active && post ? (
             <PostVideoPlayer src={post.videoUrl} poster={reel.thumbnailUrl} sound={sound} title={reel.title || t("media.reels.clip")} onEnded={onEnded} />
-          ) : active && hostname && reel.platform !== "smashy" ? (
-            <iframe
-              ref={frameRef}
-              // Twitch starts with sound when it's on. YouTube always starts muted and is unmuted through
-              // its player, so switching sound doesn't restart the Short.
-              src={embedUrl({ platform: reel.platform, clipId: reel.clipId }, hostname, true, true, reel.platform === "youtube" || twitchMuted)}
-              title={reel.title || t("media.reels.frameTitle", { platform: platformName(reel.platform) })}
-              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-              allowFullScreen
-              referrerPolicy="strict-origin-when-cross-origin"
-              sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
-              className={`h-full w-full ${fill ? FILL_FRAME : ""}`}
-            />
+          ) : frameSrc ? (
+            <>
+              {reel.thumbnailUrl && frameLoaded !== frameSrc && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={reel.thumbnailUrl} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
+              )}
+              <iframe
+                ref={frameRef}
+                // Twitch starts with sound when it's on. YouTube always starts muted and is unmuted through
+                // its player, so switching sound doesn't restart the Short.
+                src={frameSrc}
+                onLoad={() => setFrameLoaded(frameSrc)}
+                title={reel.title || t("media.reels.frameTitle", { platform: reel.platform === "smashy" ? "Smashy" : platformName(reel.platform) })}
+                allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+                sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+                style={{ opacity: frameLoaded === frameSrc ? 1 : 0, transition: "opacity 0.15s" }}
+                className={`h-full w-full ${fill ? FILL_FRAME : "relative"}`}
+              />
+            </>
           ) : reel.thumbnailUrl ? (
             // Twitch's or YouTube's own thumbnail (a plain image request, not optimized through Next)
             // eslint-disable-next-line @next/next/no-img-element

@@ -9,6 +9,7 @@ import ReactionBar from "./ReactionBar";
 import RepostButton from "./RepostButton";
 import LinkifiedText from "./LinkifiedText";
 import PostMedia from "./PostMedia";
+import ReplayClipEmbed from "@/components/slippi/ReplayClipEmbed";
 import EmbedPlayer from "@/components/highlights/EmbedPlayer";
 import { playerLinks, tweetLinks, withoutEmbeddedLinkLines } from "@/lib/embeds";
 import TweetEmbed from "./TweetEmbed";
@@ -111,6 +112,8 @@ export default function PostCard({
       </div>
       {!post.removedReason && <TranslateButton text={post.title ? `${post.title}\n\n${post.body}` : post.body} source={{ kind: "post", id: post.id }} />}
       <PostMedia media={post.media} />
+      {/* A clip cut from a Slippi replay (round 1043), played in the replay player. */}
+      {post.replayClip && !post.removedReason && <div className="mt-2"><ReplayClipEmbed clip={post.replayClip} /></div>}
       {/* YouTube, Twitch and Streamable links play right in the post, up to 3 (round 450). */}
       {!post.removedReason && playerLinks(post.body, 3).map((embed) => (
         <div key={embed.src} className="mt-2"><EmbedPlayer embed={embed} /></div>

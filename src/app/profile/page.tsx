@@ -19,6 +19,7 @@ import MyInvites from "./MyInvites";
 import NotificationSettings from "./NotificationSettings";
 import MainIconsToggle from "./MainIconsToggle";
 import SpoilerModeToggle from "./SpoilerModeToggle";
+import DockSetting from "./DockSetting";
 import PushToggle from "@/components/push/PushToggle";
 import SignOutButton from "@/components/push/SignOutButton";
 import MutedWords from "./MutedWords";
@@ -74,6 +75,7 @@ function GuestProfile() {
         <h2 className="text-meta font-semibold uppercase tracking-wide text-muted"><T k="people.profile.theme" /></h2>
         <ThemeToggle />
       </section>
+      <DockSetting />
       {/* The top clips (round 837): the guest profile ended in half a screen of empty space. */}
       <Suspense fallback={null}>
         <TopClips headingId="profile-clips" bleed />
@@ -303,6 +305,8 @@ async function ProfileContent({ searchParams }: { searchParams: PageProps<"/prof
         <MainIconsToggle />
         <SpoilerModeToggle />
       </section>
+
+      <DockSetting />
 
       <section className="card flex flex-col gap-2 p-4">
         <h2 className="text-meta font-semibold uppercase tracking-wide text-muted">{t("people.profile.notifications")}</h2>

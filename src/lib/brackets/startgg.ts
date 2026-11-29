@@ -5,7 +5,7 @@ import { cacheLife } from "next/cache";
 import type { Podium } from "./podium";
 import { defaultGroupId, myEventRank, poolSettled, stillPlayingGroupId, type PhaseInfo } from "./phases";
 import { myStatus } from "./myStatus";
-import { gameKeyFromStartggId, gameOfEvent } from "../games";
+import { gameKeyFromStartggId, gameOfEvent, type GameKey } from "../games";
 import { rememberPlayers } from "../playerIndex";
 import { SUPPORTED_GAME_IDS, isTooComplex, playerSetEvents, startggQuery, type StartggOptions } from "../startgg";
 import { projectedWinners } from "./projected";
@@ -413,6 +413,7 @@ async function withFeeds(bracket: Bracket, pending: PendingSeeds): Promise<Brack
 
 type RawSetDetail = RawSet & {
   startedAt: number | null;
+  vodUrl: string | null;
   stream: { streamName: string | null; streamSource: string | null } | null;
   phaseGroup: { id: string | number } | null;
   event: RawEvent | null;
@@ -431,6 +432,7 @@ export async function getStartggSet(id: string): Promise<SetDetail | null> {
       ${SET_FIELDS}
       phaseGroup { id }
       startedAt
+      vodUrl
       stream { streamName streamSource }
       event { id name slug state videogame { id } tournament { name slug } }
       games { orderNum winnerId stage { name } selections { entrant { id } character { name } } }
@@ -461,6 +463,7 @@ export async function getStartggSet(id: string): Promise<SetDetail | null> {
     sourceUrl: `${event.sourceUrl}/set/${raw.id}`,
     stream: raw.stream?.streamName && raw.stream.streamSource ? { source: raw.stream.streamSource, name: raw.stream.streamName } : null,
     startedAt: raw.startedAt,
+    vodUrl: raw.vodUrl?.trim() || null,
     games: [...(raw.games ?? [])]
       .sort((a, b) => a.orderNum - b.orderNum)
       .map((g) => {
@@ -835,4 +838,42 @@ export async function findStartggEntrantPools(eventId: string, q: string): Promi
     }),
   );
   return out.filter((x): x is { tag: string; groupId: string } => !!x);
+}
+
+// ---------- Seeding by rating (round 1085) ----------
+
+export type SeedEntrant = { entrantId: string; name: string; seed: number | null; playerId: string | null };
+export type StartggSeedList = { eventId: string; eventName: string; tournamentName: string; game: GameKey | null; total: number; teams: boolean; entrants: SeedEntrant[] };
+const SEED_LIST_MAX = 1000;
+
+/**
+ * Everyone entered in a start.gg event with their seed and start.gg player id (for the seeding helper), up to
+ * SEED_LIST_MAX. Null when there's no such event. Shared for a few minutes: seeds change while a TO works on them.
+ */
+export async function getStartggSeedList(eventId: string): Promise<StartggSeedList | null> {
+  "use cache: remote";
+  cacheLife({ stale: 60, revalidate: 180, expire: 900 });
+  const query = `query SeedList($id: ID!, $page: Int!) {
+    event(id: $id) {
+      id name videogame { id } tournament { name }
+      entrants(query: { page: $page, perPage: 100 }) {
+        pageInfo { total totalPages }
+        nodes { id name initialSeedNum participants { gamerTag player { id } } }
+      }
+    }
+  }`;
+  type Raw = { event: { id: string | number; name: string; videogame: { id: string | number } | null; tournament: { name: string } | null; entrants: { pageInfo: { total: number; totalPages: number } | null; nodes: { id: string | number; name: string; initialSeedNum: number | null; participants: { gamerTag: string | null; player: { id: string | number } | null }[] | null }[] | null } | null } | null };
+  let list: StartggSeedList | null = null;
+  for (let page = 1; page <= SEED_LIST_MAX / 100; page++) {
+    const { event } = await startggQuery<Raw>(query, { id: eventId, page });
+    if (!event) break;
+    list ??= { eventId: String(event.id), eventName: event.name, tournamentName: event.tournament?.name ?? "", game: gameOfEvent(event), total: event.entrants?.pageInfo?.total ?? 0, teams: false, entrants: [] };
+    for (const e of event.entrants?.nodes ?? []) {
+      const people = e.participants ?? [];
+      if (people.length > 1) list.teams = true;
+      list.entrants.push({ entrantId: String(e.id), name: people[0]?.gamerTag || e.name, seed: e.initialSeedNum, playerId: people.length === 1 && people[0].player ? String(people[0].player.id) : null });
+    }
+    if (list.teams || page >= (event.entrants?.pageInfo?.totalPages ?? 1)) break;
+  }
+  return list;
 }

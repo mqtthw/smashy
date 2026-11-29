@@ -2,9 +2,9 @@
 // character's model is posed on a frame and traced into a flat side-on outline. Moved out of build-outlines.mjs
 // unchanged in round 1001 (its files come out the same); see that file's header for how and why.
 import { valueAt } from "./figatree.mjs";
-import { place, worldMatrices } from "./model.mjs";
-import { area, simplify, trace } from "./outline.mjs";
-import { fill } from "./raster.mjs";
+import { apply, place, worldMatrices } from "./model.mjs";
+import { area, innerLines, simplify, simplifyOpen, trace } from "./outline.mjs";
+import { fillDepth } from "./raster.mjs";
 
 // Each character's part defaults (costume 0), from those files.
 export const DEFAULT_PARTS = {
@@ -58,7 +58,28 @@ export function hiddenMeshes(parts, picked) {
   return hide;
 }
 
+/**
+ * How far apart (game units, front to back) two parts must be for a line between them, the shortest line kept (cells),
+ * and how closely lines follow the cells (round 1032).
+ */
+export const LINE_GAP = 0.6;
+const LINE_MIN = 10;
+const LINE_TOL = 0.8;
+
+/** A frame's outline loops (as frameShapes). */
 export function frameOutline(model, tracks, f, hide, scale, hang) {
+  return frameShapes(model, tracks, f, hide, scale, hang).loops;
+}
+
+/**
+ * A frame as drawn: `loops`, its outline (holes too), and `lines` (round 1032, Matthew: "make the outlines of every
+ * visual in each game more distinct to be accurate to the game's animations"), the inner lines where one part is in
+ * front of another (an arm across the body, the near leg over the far one). Seen as the game's camera sees a
+ * character facing right: the game turns a fighter a quarter turn about the vertical (facing * pi/2) so the model's
+ * Z points right and its X away from the camera (which looks along -Z from in front of the stage); the nearest part
+ * of a cell is the one with the smallest X. Both in stored quarter units, x across and y down from the floor.
+ */
+export function frameShapes(model, tracks, f, hide, scale, hang, swordJoint = -1, tolerance = 1.1, lineTolerance = LINE_TOL, lineGap = LINE_GAP) {
   const world = worldMatrices(model.joints, (j) => {
     const t = tracks.joints[j];
     if (hang.has(j)) return { hang: hang.get(j) };
@@ -77,12 +98,54 @@ export function frameOutline(model, tracks, f, hide, scale, hang) {
   const maxY = Math.ceil(Math.max(...flat.map((p) => p[1])) * CELLS) + 2;
   const w = maxX - minX;
   const h = maxY - minY;
-  const grid = fill(w, h, pts.map((t) => t.map((p) => [p[2] * CELLS - minX, maxY - p[1] * CELLS])));
+  const depth = fillDepth(w, h, pts.map((t) => t.map((p) => [p[2] * CELLS - minX, maxY - p[1] * CELLS, p[0]])));
+  const grid = depth.map((d) => (d === Infinity ? 0 : 1));
   // Back to units (y up), then to stored quarter units: x across, y down from the floor (for the canvas).
-  return trace(grid, w, h)
-    .map((loop) => simplify(loop, 1.1))
+  const stored = (run) => run.flatMap(([gx, gy]) => [Math.round(((gx + minX) / CELLS) * STORE), Math.round(((gy - maxY) / CELLS) * STORE)]);
+  const loops = trace(grid, w, h)
+    .map((loop) => simplify(loop, tolerance))
     .filter((loop) => loop.length >= 3 && Math.abs(area(loop)) >= 6)
-    .map((loop) => loop.flatMap(([gx, gy]) => [Math.round(((gx + minX) / CELLS) * STORE), Math.round(((gy - maxY) / CELLS) * STORE)]));
+    .map(stored);
+  const lines = innerLines(depth, w, h, lineGap, LINE_MIN).map((run) => stored(simplifyOpen(run, lineTolerance))).filter((run) => run.length >= 4);
+  // The sword (round 1032): where its joint is and which way its blade runs (the joint's own x axis, as the game's
+  // trail reads it, ftafterimage.c), in stored units seen from the side, the direction scaled to a game unit.
+  let sword = null;
+  if (swordJoint >= 0) {
+    const at = apply(world[swordJoint], [0, 0, 0]);
+    const along = apply(world[swordJoint], [1, 0, 0]);
+    const r2 = (v) => Math.round(v * 100) / 100;
+    // [x, y, depth, dx, dy, ddepth]: depth too, since the game curves the trail by turning the blade in 3D (round 1033).
+    sword = [Math.round(at[2] * scale * STORE), Math.round(-at[1] * scale * STORE), Math.round(at[0] * scale * STORE), r2((along[2] - at[2]) * scale * STORE), r2(-(along[1] - at[1]) * scale * STORE), r2((along[0] - at[0]) * scale * STORE)];
+  }
+  return { loops, lines, sword };
+}
+
+/**
+ * The sword trail (round 1032, from the game: ftafterimage.c, and Marth's attributes, PlMs.dat special attributes
+ * +0x78): which joint, where along the blade the ribbon runs, how it narrows on older frames, its colours (blade side,
+ * tip side) and how see-through. Null for a character without a sword of their own.
+ */
+export function swordTrail(pl, who) {
+  if (who !== "marth") return null;
+  const root = Object.entries(pl.roots).find(([n]) => n.startsWith("ftData"))[1];
+  const a = pl.u32(root + 4) + 0x78;
+  const b = (o) => pl.data[a + o];
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  return { joint: pl.u32(a + 0x14), from: r3(pl.f32(a + 0x18)), to: r3(pl.f32(a + 0x1c)), oldFrom: r3(pl.f32(a)), oldTo: r3(pl.f32(a + 4)), alpha: [b(8), b(9)], inner: [b(0xa), b(0xb), b(0xc)], outer: [b(0xe), b(0xf), b(0x10)] };
+}
+
+/**
+ * The frames (1 = the first) a state's sword trail records on: from a "C4" command switching it on (on frame N) until
+ * one switching it off, as the game records it each frame while it's on (a held item's sword is left out).
+ */
+export function trailFrames(events, frames) {
+  const on = new Set();
+  let since = null;
+  for (let f = 1; f <= frames; f++) {
+    for (const e of events) if (e.what === "trail" && !e.item && Math.max(1, e.frame) === f) since = e.on >= 0 ? f : null;
+    if (since !== null) on.add(f);
+  }
+  return on;
 }
 
 /** A loop as [x0, y0, dx1, dy1, ...]: smaller numbers to store. */

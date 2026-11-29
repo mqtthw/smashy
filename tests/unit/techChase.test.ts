@@ -133,3 +133,63 @@ describe("the tech-chase trainer, in Melee's frames", () => {
     expect([3, 4].map((f) => busy({ move: "tilt", since: 0, by: "falco" }, f))).toEqual([true, false]);
   });
 });
+
+describe("crouch canceling the getup attack (round 1023)", async () => {
+  const { ccMaxPercent, getupKnockback, CC_KB, TUMBLE_KB } = await import("@/lib/techChase");
+  // Fox, missed tech on his back, the shortest wait, a getup attack: bounce 26 + lying 10, so his attack's frame 17
+  // (the first hit, 17-19) is frame 53 of the round, and the second (24-26) frame 60.
+  const attack = newScript(fixed([0.99, 0, 0.99, 0.1]), "fox");
+  const first = 26 + 10 + 17;
+  const guard = (crouching: boolean, percent = 0, used = -1) => ({ crouching, percent, by: "marth" as const, used });
+
+  it("knocks a standing player down, even at 0%", () => {
+    expect(getupKnockback("fox", "up", 0, "marth", 0, false)).toBeGreaterThanOrEqual(TUMBLE_KB);
+    expect(judgeFrame(attack, first, 0, null, guard(false)).outcome).toMatchObject({ kind: "gotHit", crouched: false });
+  });
+  it("is crouch cancelled at two thirds of the knockback, until the percent is too high", () => {
+    expect(getupKnockback("fox", "up", 0, "marth", 0, true)).toBeCloseTo(getupKnockback("fox", "up", 0, "marth", 0, false) * CC_KB, 6);
+    expect(judgeFrame(attack, first, 0, null, guard(true, 0)).outcome).toMatchObject({ kind: "cc", window: 0, damage: 6 });
+    expect(judgeFrame(attack, first, 0, null, guard(true, 120)).outcome).toMatchObject({ kind: "gotHit", crouched: true });
+  });
+  it("lets each hit of the getup attack connect once", () => {
+    expect(judgeFrame(attack, first + 1, 0, null, guard(true, 6, 0)).outcome).toBeNull();
+    expect(judgeFrame(attack, 26 + 10 + 24, 0, null, guard(true, 6, 0)).outcome).toMatchObject({ kind: "cc", window: 1 });
+    expect(judgeFrame(attack, 26 + 10 + 24, 0, null, guard(false, 6, 0)).outcome).toMatchObject({ kind: "gotHit", crouched: false });
+  });
+  it("matches the highest percents worked out from the game's numbers", () => {
+    // 6%, base 80, growth 50 (Fox's): Marth to 97%, Captain Falcon to 106%, Fox to 90%; Jigglypuff's 8% hit: Marth
+    // to 74%; Peach's 8% base 70 hit: Marth to 101%. (The game counts in 32-bit floats: one percent either way.)
+    for (const [victim, by, max] of [["fox", "marth", 97], ["fox", "captain-falcon", 106], ["fox", "fox", 90], ["jigglypuff", "marth", 74], ["peach", "marth", 101]] as const) {
+      expect(Math.abs(ccMaxPercent(victim, by) - max), `${by} on ${victim}`).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe("the practice drills (round 1031)", () => {
+  const many = (drill: "techs" | "missed" | "getupAttack") => Array.from({ length: 300 }, (_, i) => newScript(() => ((i * 0.6180339) % 1), "fox", drill));
+  it("only techs: in place, left or right, never a missed tech", () => {
+    const opts = new Set(many("techs").map((s) => s.option));
+    expect([...opts].sort()).toEqual(["inPlace", "left", "right"]);
+  });
+  it("only missed techs, with every getup", () => {
+    const s = many("missed");
+    expect(new Set(s.map((x) => x.option))).toEqual(new Set(["missed"]));
+    expect(new Set(s.map((x) => x.getup)).size).toBe(4);
+  });
+  it("only getup attacks", () => {
+    expect(new Set(many("getupAttack").map((s) => `${s.option} ${s.getup}`))).toEqual(new Set(["missed attack"]));
+  });
+  it("leaves everything as it was", () => {
+    expect(newScript(fixed([0.99, 0, 0.99, 0.1]), "fox", "all")).toEqual(newScript(fixed([0.99, 0, 0.99, 0.1]), "fox"));
+  });
+});
+
+describe("the reaction time's starting point (round 1031)", async () => {
+  const { revealFrame } = await import("@/lib/techChase");
+  it("is the landing for a tech, and the getup's first frame after a missed tech", () => {
+    expect(revealFrame(script([0]))).toBe(1);
+    expect(revealFrame(script([0.3]))).toBe(1);
+    // Fox on his back: a 26-frame bounce, then 10 frames lying there.
+    expect(revealFrame(newScript(fixed([0.99, 0, 0.99, 0.1]), "fox"))).toBe(37);
+  });
+});

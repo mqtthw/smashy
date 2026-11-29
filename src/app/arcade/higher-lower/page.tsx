@@ -1,7 +1,7 @@
 // Higher or lower: the Arcade's endless game, played in the browser as a chain of famous players (major wins,
 // top 8s) and big majors (entrants), from Smash history's saved results.
+import ArcadeExit from "@/components/arcade/ArcadeExit";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ArcadeBanner, GAME_LOOK } from "@/components/arcade/ArcadeArt";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -37,7 +37,7 @@ async function Game({ searchParams }: { searchParams: PageProps<"/arcade/higher-
 export default function HigherLowerPage(props: PageProps<"/arcade/higher-lower">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <Link href="/arcade" className="text-sm text-muted hover:text-foreground"><T k="history.arcade.back" /></Link>
+      <ArcadeExit />
       <ArcadeBanner look={GAME_LOOK.hl} />
       <Suspense fallback={<CardListSkeleton count={2} />}>
         <Game searchParams={props.searchParams} />

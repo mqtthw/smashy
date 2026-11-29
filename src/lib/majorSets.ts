@@ -26,6 +26,7 @@ import { isParryggMajor } from "./majors";
 import { linkKey, linkedId, nameKey } from "./playerLinks";
 import { isTooComplex, startggLoad, startggQuery } from "./startgg";
 import { createAdminClient } from "./supabase/admin";
+import { allRows } from "./supabase/allRows";
 import { createGuestClient } from "./supabase/guest";
 import { createClient } from "./supabase/server";
 
@@ -273,25 +274,26 @@ async function saveBracket(budget: Budget, c: Candidate): Promise<number> {
 export async function fillMajorSets(opts: { slugs?: string[]; maxRequests?: number; until?: number } = {}): Promise<{ brackets: number; sets: number }> {
   const budget: Budget = { requests: opts.maxRequests ?? 200, until: opts.until ?? Date.now() + 120_000 };
   const db = createAdminClient();
-  let query = db
-    .from("major_events")
-    .select("major_slug, event_id, game, entrants, top8, startgg_tournament, major:majors!inner ( end_at, hidden )")
-    .eq("teams", false)
-    .eq("online", false)
-    .eq("major.hidden", false)
-    .lt("major.end_at", new Date(Date.now() - SETTLED_DAYS * 86400_000).toISOString())
-    .limit(5000);
-  if (opts.slugs) {
-    if (!opts.slugs.length) return { brackets: 0, sets: 0 };
-    query = query.in("major_slug", opts.slugs);
-  }
-  const [{ data, error }, { data: progress, error: progressError }, { data: standings }] = await Promise.all([
-    query,
+  if (opts.slugs && !opts.slugs.length) return { brackets: 0, sets: 0 };
+  // Every bracket, a thousand at a time (round 1068: one read stopped at 1,000 of 1,187, so 187 brackets never had
+  // their sets saved).
+  const candidates = (from: number, to: number) => {
+    let query = db
+      .from("major_events")
+      .select("major_slug, event_id, game, entrants, top8, startgg_tournament, major:majors!inner ( end_at, hidden )")
+      .eq("teams", false)
+      .eq("online", false)
+      .eq("major.hidden", false)
+      .lt("major.end_at", new Date(Date.now() - SETTLED_DAYS * 86400_000).toISOString());
+    if (opts.slugs) query = query.in("major_slug", opts.slugs);
+    return query.order("major_slug").order("event_id").range(from, to);
+  };
+  const [data, { data: progress, error: progressError }, { data: standings }] = await Promise.all([
+    allRows(candidates),
     (opts.slugs ? db.from("major_set_progress").select("major_slug, event_id, done_at, claimed_at").in("major_slug", opts.slugs) : db.from("major_set_progress").select("major_slug, event_id, done_at, claimed_at").limit(10000)),
     // Hand-added brackets that full standings already found on start.gg (saves looking them up again).
     db.from("major_standings").select("major_slug, event_id, startgg_event_id").like("major_slug", "manual/%").limit(5000),
   ]);
-  if (error) throw error;
   if (progressError) throw progressError;
   const startggIds = new Map((standings ?? []).map((r) => [`${r.major_slug}|${r.event_id}`, r.startgg_event_id as string]));
   const busy = new Set(

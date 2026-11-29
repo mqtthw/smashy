@@ -2,7 +2,7 @@
 // Pieces shared by /replays and the replay stats on a profile: number tiles and win–loss lists.
 import { useT } from "@/lib/i18n/client";
 import type { SavedReplaySummary } from "@/lib/replayProfile";
-import type { Tally } from "@/lib/slippiStats";
+import type { ReplayTotals, Tally } from "@/lib/slippiStats";
 
 export const pct = (n: number | null) => (n === null ? "–" : `${Math.round(n * 100)}%`);
 export const num = (n: number | null, digits = 1) => (n === null ? "–" : n.toFixed(digits));
@@ -71,5 +71,35 @@ export function SummaryView({ s, listLimit = 8, own = true, children }: { s: Sav
         {children}
       </div>
     </>
+  );
+}
+
+/**
+ * Compared with the opponents in the same games (round 1079, like Lucky Stats' OPK+ / NEU+ / OVR+): 100 is even with
+ * them, higher is better, coloured above and below. Nothing when there's too little to compare.
+ */
+export function VersusView({ vs }: { vs: NonNullable<ReplayTotals["vsOpponents"]> }) {
+  const t = useT();
+  const cells: { key: string; label: string; hint: string; v: number | null }[] = [
+    { key: "overall", label: t("play.replays.vs.overall"), hint: t("play.replays.vs.overallHint"), v: vs.overall },
+    { key: "punish", label: t("play.replays.vs.punish"), hint: t("play.replays.vs.punishHint"), v: vs.punish },
+    { key: "damage", label: t("play.replays.vs.damage"), hint: t("play.replays.vs.damageHint"), v: vs.damage },
+    { key: "neutral", label: t("play.replays.vs.neutral"), hint: t("play.replays.vs.neutralHint"), v: vs.neutral },
+  ];
+  if (cells.every((c) => c.v === null)) return null;
+  return (
+    <section className="flex flex-col gap-2" aria-labelledby="replay-vs">
+      <h3 id="replay-vs" className="font-bold">{t("play.replays.vs.title")}</h3>
+      <p className="text-meta text-muted">{t("play.replays.vs.intro")}</p>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {cells.map((c) => (
+          <div key={c.key} className="rounded-lg bg-surface-2 p-3">
+            <div className={`font-mono text-xl font-bold tabular-nums ${c.v === null ? "" : c.v >= 105 ? "text-success" : c.v <= 95 ? "text-danger" : ""}`}>{c.v ?? "–"}</div>
+            <div className="text-sm font-semibold">{c.label}</div>
+            <div className="text-meta text-muted">{c.hint}</div>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

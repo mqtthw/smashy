@@ -61,7 +61,10 @@ export async function createPost(_prev: ComposeState, formData: FormData): Promi
 
   const rulesetId = !parentId && formData.get("ruleset_id") ? String(formData.get("ruleset_id")) : null;
   const quoteOf = !parentId && formData.get("quote_of") ? String(formData.get("quote_of")) : null;
-  const gameRaw = String(formData.get("game") ?? "general");
+  // A replay clip from the replay player (round 1043): top-level posts only; the database checks it's the author's.
+  const clipRaw = !parentId ? String(formData.get("replay_clip") ?? "") : "";
+  const replayClip = /^[0-9a-f-]{36}$/i.test(clipRaw) ? clipRaw : null;
+  const gameRaw = String(formData.get("game") ?? (replayClip ? "melee" : "general"));
   let game: FeedGame = (FEED_GAMES as readonly string[]).includes(gameRaw) ? (gameRaw as FeedGame) : "general";
 
   // Character tag: picked in the composer, or found in hashtags like #SSBU_CLOUD / #fox.
@@ -109,6 +112,7 @@ export async function createPost(_prev: ComposeState, formData: FormData): Promi
       ...(vsCharacter ? { vs_character: vsCharacter } : {}),
       ...(rulesetId ? { ruleset_id: rulesetId } : {}),
       ...(quoteOf ? { quote_of: quoteOf } : {}),
+      ...(replayClip ? { replay_clip_id: replayClip } : {}),
     })
     .select("id")
     .single();

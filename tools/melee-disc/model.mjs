@@ -2,7 +2,8 @@
 // trainer can show each character's real outline, frame by frame. Matthew chose this on 2026-11-27 ("the outline has
 // to be accurate to the animation because the point is to help players recognize the visual cues of each
 // characters tech animations"), knowing the outlines are derived from Nintendo's models, and asked that the outline
-// files be kept out of the public open-source copy. Only shapes are read: no texture, colour or material.
+// files be kept out of the public open-source copy. Round 1041 (Matthew: "they don't have to just be outlines"):
+// normals, vertex colours and texture coordinates are read too, for the painted figures (texture.mjs, paint.mjs).
 //
 // The layouts (from the decompilation, github.com/doldecomp/melee: sysdolphin/baselib jobj.h, dobj.h, pobj.h, and
 // the GX enums in libs/dolphin):
@@ -21,6 +22,9 @@ import { parseDat } from "./disc.mjs";
 
 const POS = 9;
 const PNMTXIDX = 0;
+const NRM = 10;
+const CLR0 = 11;
+const TEX0 = 13; // to TEX7 = 20
 
 /** A 3 x 4 matrix as 12 numbers, row by row. */
 export function mul(a, b) {
@@ -49,6 +53,11 @@ export function srt([sx, sy, sz], [rx, ry, rz], [tx, ty, tz]) {
 export function readModel(bytes) {
   const d = parseDat(bytes);
   const rootName = Object.keys(d.roots).find((n) => n.endsWith("_joint") && !n.includes("matanim"));
+  return readModelAt(d, d.roots[rootName]);
+}
+
+/** A model from its root joint at `root` in a parsed file (round 1044: a stage's parts, from its map_head). */
+export function readModelAt(d, root) {
   const f = (o) => d.f32(o);
   const joints = [];
   const byPtr = new Map();
@@ -59,7 +68,8 @@ export function readModel(bytes) {
         ptr: p,
         parent,
         flags: d.u32(p + 4),
-        dobj: d.u32(p + 0x10),
+        // A particle or spline joint keeps something else where the meshes go (jobj.h JOBJ_PTCL, JOBJ_SPLINE): no meshes.
+        dobj: d.u32(p + 4) & ((1 << 5) | (1 << 14)) ? 0 : d.u32(p + 0x10),
         rot: [f(p + 0x14), f(p + 0x18), f(p + 0x1c)],
         scale: [f(p + 0x20), f(p + 0x24), f(p + 0x28)],
         pos: [f(p + 0x2c), f(p + 0x30), f(p + 0x34)],
@@ -70,7 +80,7 @@ export function readModel(bytes) {
       if (d.u32(p + 8)) walk(d.u32(p + 8), j.index);
     }
   };
-  walk(d.roots[rootName], -1);
+  walk(root, -1);
 
   // Triangles: each vertex is a position and how it is attached (one joint, or weighted joints).
   const tris = [];
@@ -102,6 +112,21 @@ export function readModel(bytes) {
         }
         const bound = kind === 0 && u ? byPtr.get(u) : null;
         if (kind === 1) continue; // shape animation (faces): skipped
+        // An indexed attribute's components (round 1041: normals, colours and texture coordinates too, for the
+        // coloured figures). Normals keep their fraction bits as stored; colours come back as 0-255 [r, g, b, a].
+        const readArr = (a, idx) => {
+          const base = a.array + idx * a.stride;
+          if (a.attr === CLR0 || a.attr === CLR0 + 1) return readColour(d.data, base, a.comp);
+          const size = [1, 1, 2, 2, 4][a.comp];
+          const n = a.attr === NRM ? 3 : a.attr >= TEX0 ? (a.cnt === 1 ? 2 : 1) : 3;
+          const out = [];
+          for (let k = 0; k < n; k++) {
+            const o = base + k * size;
+            const v = a.comp === 4 ? d.data.readFloatBE(o) : a.comp === 0 ? d.data[o] : a.comp === 1 ? d.data.readInt8(o) : a.comp === 2 ? d.data.readUInt16BE(o) : d.data.readInt16BE(o);
+            out.push(a.comp === 4 ? v : v / 2 ** a.frac);
+          }
+          return out;
+        };
         const readPos = (idx) => {
           const a = attrs.find((x) => x.attr === POS);
           const size = [1, 1, 2, 2, 4][a.comp];
@@ -135,9 +160,17 @@ export function readModel(bytes) {
           for (let v = 0; v < count; v++) {
             let pos = null;
             let mtx = null;
+            let nrm = null;
+            let clr = null;
+            const uv = [];
             for (const a of attrs) {
               let value;
               if (a.type === 1) {
+                if (a.attr === CLR0 || a.attr === CLR0 + 1) {
+                  if (a.attr === CLR0) clr = readColour(d.data, p, a.comp);
+                  p += directSize(a);
+                  continue;
+                }
                 value = d.data[p];
                 p += directSize(a);
               } else if (a.type === 2) value = d.data[p++];
@@ -147,8 +180,11 @@ export function readModel(bytes) {
               } else continue;
               if (a.attr === POS) pos = readPos(value);
               else if (a.attr === PNMTXIDX) mtx = value / 3;
+              else if (a.type !== 1 && a.attr === NRM) nrm = readArr(a, value);
+              else if (a.type !== 1 && a.attr === CLR0) clr = readArr(a, value);
+              else if (a.type !== 1 && a.attr >= TEX0 && a.attr <= TEX0 + 7) uv[a.attr - TEX0] = readArr(a, value);
             }
-            verts.push({ pos, bind: kind === 2 ? envelopes[mtx ?? 0] ?? null : null, joint: kind === 0 ? (bound ?? j.index) : null, rigidOwn: kind === 0 && !u });
+            verts.push({ pos, nrm, clr, uv, bind: kind === 2 ? envelopes[mtx ?? 0] ?? null : null, joint: kind === 0 ? (bound ?? j.index) : null, rigidOwn: kind === 0 && !u });
           }
           const tri = (a, b, c) => tris.push(Object.assign([verts[a], verts[b], verts[c]], { pobj, op, dobj: di }));
           if (op === 0x90) for (let i = 0; i + 2 < count; i += 3) tri(i, i + 1, i + 2);
@@ -164,7 +200,25 @@ export function readModel(bytes) {
       }
     }
   }
-  return { joints, tris, dobjs };
+  return { joints, tris, dobjs, dat: d };
+}
+
+/** A GX colour at `o` in format `comp` (RGB565, RGB8, RGBX8, RGBA4, RGBA6, RGBA8) as [r, g, b, a] 0-255. */
+function readColour(b, o, comp) {
+  if (comp === 0) {
+    const v = b.readUInt16BE(o);
+    return [((v >> 11) & 31) * 8.2258, ((v >> 5) & 63) * 4.0476, (v & 31) * 8.2258, 255];
+  }
+  if (comp === 1 || comp === 2) return [b[o], b[o + 1], b[o + 2], 255];
+  if (comp === 3) {
+    const v = b.readUInt16BE(o);
+    return [((v >> 12) & 15) * 17, ((v >> 8) & 15) * 17, ((v >> 4) & 15) * 17, (v & 15) * 17];
+  }
+  if (comp === 4) {
+    const v = (b[o] << 16) | (b[o + 1] << 8) | b[o + 2];
+    return [((v >> 18) & 63) * 4.0476, ((v >> 12) & 63) * 4.0476, ((v >> 6) & 63) * 4.0476, (v & 63) * 4.0476];
+  }
+  return [b[o], b[o + 1], b[o + 2], b[o + 3]];
 }
 
 /** Each joint's world matrix, given its rotation / scale / position (by default its own). */

@@ -4,6 +4,7 @@
 // stands still for people who ask for less of it.
 import { useEffect, useState, useRef } from "react";
 import { clock, untilNextPuzzle } from "@/lib/arcade";
+import type { TileLook } from "@/lib/cssTile";
 import { useT } from "@/lib/i18n/client";
 
 const COLORS = ["#ffd447", "#ff5a4f", "#5ad1ff", "#7dff9a", "#c58bff", "#ffffff"];
@@ -73,9 +74,10 @@ export function NextPuzzle({ className = "text-meta text-muted", bare = false }:
 /**
  * A row of choices. Characters (every option with a stock icon) show as slots like a character select screen (round
  * 993, Matthew: "edit this character selection to match melee visuals"; stock icons, no game portraits), the pick
- * marked with a coin: `token` "P1" (red) for your character, "CPU" (grey) for the opponent.
+ * marked with a coin: `token` "P1" (red) for your character, "CPU" (grey) for the opponent. Round 1046: an option
+ * with a `tile` (lib/cssTile.ts) shows Melee's own select-screen tile over its stock icon.
  */
-export function Picker<K extends string>({ label, options, value, onPick, locked = false, token }: { label: string; options: { key: K; label: string; icon?: string | null }[]; value: K; onPick: (k: K) => void; locked?: boolean; token?: "P1" | "CPU" }) {
+export function Picker<K extends string>({ label, options, value, onPick, locked = false, token }: { label: string; options: { key: K; label: string; icon?: string | null; tile?: TileLook | null }[]; value: K; onPick: (k: K) => void; locked?: boolean; token?: "P1" | "CPU" }) {
   const slots = options.length > 0 && options.every((o) => o.icon);
   // In a row that scrolls sideways, keep the picked one in sight (only the row scrolls, not the page).
   const row = useRef<HTMLDivElement>(null);
@@ -96,6 +98,11 @@ export function Picker<K extends string>({ label, options, value, onPick, locked
                 <span className="arcade-css-face">
                   {/* eslint-disable-next-line @next/next/no-img-element -- a small stock icon */}
                   <img src={o.icon!} alt="" width={24} height={24} />
+                  {o.tile && (
+                    <span aria-hidden="true" className="arcade-css-tile" style={o.tile.tile}>
+                      {o.tile.overlay && <span className="arcade-css-tile-icon" style={o.tile.overlay} />}
+                    </span>
+                  )}
                 </span>
                 <span className="arcade-css-name">{o.label}</span>
               </button>

@@ -31,7 +31,7 @@ export const feedEn = {
   "feed.starter.live": "● Live",
   "feed.starter.title": "The feed is just getting started",
   "feed.starter.signedIn": "Say hi, ask who's going to a local this week, or post a poll. Early posts get seen by everyone.",
-  "feed.starter.guest": "Join to post, share results and meet the players in your scene.",
+  "feed.starter.guest": "Many posts are only for members. Post, share your results and meet the players in your scene.",
   "feed.clips.title": "Top clips",
   "feed.clips.watch": "Watch Reels",
   "feed.clips.clip": "Clip",
@@ -369,4 +369,6 @@ export const feedEn = {
   "feed.compose.toReelsPickGame": "Pick a game first (Reels are sorted by game).",
   "feed.compose.toReelsNot": "Posted, but the clip wasn't sent to Reels:",
   "feed.compose.toReelsFailed": "Something went wrong. You can share it from the Reels page.",
+  "feed.newestInstead": "Nothing new in the last 30 days, so here are the newest posts.",
+  "feed.starter.guestTitle": "Join to see the community's posts",
 } as const;

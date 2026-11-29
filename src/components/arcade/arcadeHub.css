@@ -428,10 +428,24 @@
   .ah-hero {
     padding: 1.5rem 1.2rem 1.2rem;
   }
+  /* The full width of the banner, its three numbers spread out; the four daily pips shorter (round 1038). */
   .ah-board {
-    gap: 0.2rem 0.9rem;
+    width: 100%;
+    justify-content: space-between;
+    gap: 0.2rem 0.75rem;
+    padding: 0.7rem 0.85rem;
     & dd {
       font-size: 1.25rem;
+      gap: 0.35rem;
+    }
+    & dt {
+      white-space: nowrap;
+    }
+    & .arcade-pips {
+      gap: 0.2rem;
+      & > span {
+        width: 0.8rem;
+      }
     }
   }
   .ah-card:not(.ah-big) {

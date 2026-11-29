@@ -31,6 +31,8 @@
 // the opponent's choice, up to 220); and a browser can't promise that every frame is shown on time.
 
 import { CHASER_MOVES, TECH_DATA, type Chaser, type TechVictim, type Win } from "./techChase.data";
+import { MELEE_STATS } from "./characterStats.melee";
+import { knockback } from "./diSurvival";
 
 export type Slot = -1 | 0 | 1;
 export const FPS = 60;
@@ -82,14 +84,22 @@ const pick = <T>(list: readonly T[], rand: () => number): T => list[Math.min(lis
  * right is their forward getup roll, left their backward one. Every frame count is that character's own
  * (techChase.data.ts, read from the game).
  */
-export function newScript(rand: () => number, victim: TechVictim = "fox"): Script {
+/**
+ * What the opponent is limited to, to practise one situation (round 1031, Matthew: "improvements to the tech chase
+ * game to make it more practical"): everything; techs only (in place, left, right); missed techs only (then any
+ * getup); or getup attacks only (a missed tech, then the attack: crouch cancel practice).
+ */
+export type Drill = "all" | "techs" | "missed" | "getupAttack";
+export const DRILLS: Drill[] = ["all", "techs", "missed", "getupAttack"];
+
+export function newScript(rand: () => number, victim: TechVictim = "fox", drill: Drill = "all"): Script {
   const d = TECH_DATA[victim];
-  const option = pick(TECH_OPTIONS, rand);
+  const option = drill === "all" ? pick(TECH_OPTIONS, rand) : drill === "techs" ? pick(TECH_OPTIONS.slice(0, 3), rand) : "missed";
   if (option === "inPlace") return { victim, option, getup: null, face: null, phases: [phase("tech", d.tech)] };
   // Facing right: a roll to the right is the forward one.
   if (option === "left" || option === "right") return { victim, option, getup: null, face: null, phases: [roll("techRoll", d.techRoll, option === "left" ? -1 : 1, option === "left" ? d.techRoll.pathBack : d.techRoll.path)] };
   const wait = 10 + Math.floor(rand() * 31);
-  const getup = pick(GETUPS, rand);
+  const getup = drill === "getupAttack" ? "attack" : pick(GETUPS, rand);
   const face = rand() < 0.5 ? "up" : "down";
   const g = d[face];
   const up =
@@ -103,6 +113,12 @@ export function newScript(rand: () => number, victim: TechVictim = "fox"): Scrip
   };
 }
 
+/**
+ * The frame the opponent's choice can first be seen (round 1031, for the reaction time): the landing for a tech, the
+ * first frame of the getup after a missed tech (the bounce and the lying down don't give it away).
+ */
+export const revealFrame = (s: Script) => (s.option === "missed" ? s.phases[0].frames + s.phases[1].frames + 1 : 1);
+
 export const scriptFrames = (s: Script) => s.phases.reduce((n, p) => n + p.frames, 0);
 const within = (f: number, range: readonly [number, number] | null | undefined) => !!range && f >= range[0] && f <= range[1];
 
@@ -115,12 +131,13 @@ export function foxAt(s: Script, f: number) {
     if (pf <= p.frames) {
       const from = spot;
       const here: Slot = p.to !== undefined && pf >= (p.arrives ?? 1) ? p.to : spot;
-      return { phase: p, frame: pf, spot: here, from, vulnerable: !within(pf, p.intangible), downed: p.downed, hitting: (p.hits ?? []).some((h) => within(pf, h)), free: false, progress: pf / p.frames };
+      const win = (p.hits ?? []).findIndex((h) => within(pf, h));
+      return { phase: p, frame: pf, spot: here, from, vulnerable: !within(pf, p.intangible), downed: p.downed, hitting: win >= 0, window: win, free: false, progress: pf / p.frames };
     }
     start += p.frames;
     if (p.to !== undefined) spot = p.to;
   }
-  return { phase: null, frame: f - start, spot, from: spot, vulnerable: true, downed: false, hitting: false, free: true, progress: 1 };
+  return { phase: null, frame: f - start, spot, from: spot, vulnerable: true, downed: false, hitting: false, window: -1, free: true, progress: 1 };
 }
 
 /** What the player is doing: a move started on frame `since` (in Fox's frames), or nothing. */
@@ -132,14 +149,59 @@ export const striking = (a: Action, f: number) => !!a && within(moveFrame(a, f),
 
 export type Outcome =
   | { kind: "grab" | "hit"; frame: number; phase: PhaseName } // the punish landed
-  | { kind: "gotHit" } // his getup attack caught the player
+  | { kind: "gotHit"; crouched?: boolean; damage?: number } // his getup attack caught the player (crouched: too much damage to crouch cancel it)
+  | { kind: "cc"; window: number; damage: number; kb: number } // crouch cancelled: the round goes on (round 1023)
   | { kind: "escaped" }
   | null;
 /** Why a move that is out right now isn't connecting (for the hint under the stage). */
 export type Whiff = "intangible" | "downed" | "wrongSpot" | null;
 
+// ---------- Crouch canceling the getup attack (round 1023, Matthew: "Add crouch canceling to the tech chase game") ----------
+// From the game's code (github.com/doldecomp/melee) and Matthew's copy of it (NTSC 1.02, PlCo.dat):
+// - A hit on a crouching character (the Squat and SquatWait states, from the first frame; not standing back up) has
+//   its knockback times 0.6667 (x124, ftCo_Damage_CalcKnockback), and their own hitlag times 0.6667 too (x1A0,
+//   ftCommon_CalcHitlag). The attacker's hitlag doesn't change: hitlag = damage / 3 + 3 frames, at most 20.
+// - Knockback of 80 or more sends into tumble (hitstun = knockback * 0.4 frames, x154; 32 frames or more is tumble,
+//   x160): every getup attack does that to a standing character, even at 0%. Under 80, a crouching character held
+//   down is nudged into the floor (ASDI, x4BC) and lands (ftCo_Damage_Coll): an ordinary landing they can act out of
+//   on its frame 4 (each chaser's landing lag is 4).
+// - Every getup attack's hitboxes (Pl??.dat, DownAttackU / DownAttackD): Sakurai angle, growth 50, set knockback 0,
+//   6% with base 80; except Peach's (base 70; the second hit lying face down 8%) and Jigglypuff's, whose first
+//   hitbox is 8% (the strongest is used).
+// What is simplified: after the cancel the player can act 7 frames later (3 frames of their own hitlag and 4 of the
+// landing, read from the code, not tried in the game); the opponent is frozen for his own 5 frames of hitlag, so
+// that is 2 of his frames. The second hit of the getup attack connects again if the player isn't crouching by then.
+export const CC_KB = 0.6667;
+export const TUMBLE_KB = 80;
+/** The opponent's frames the player can't act for after a crouch cancel, and his freeze (hitlag) in real frames. */
+export const CC_LOCK = 2;
+export const CC_FREEZE = 5;
+
+/** The getup attack's hit lying face `face`, window `w` (0: the first hit, 1: the second). */
+export function getupHit(victim: TechVictim, face: "up" | "down" | null, w: number) {
+  if (victim === "peach") return { damage: face === "down" && w === 1 ? 8 : 6, base: 70, growth: 50 };
+  if (victim === "jigglypuff") return { damage: 8, base: 80, growth: 50 };
+  return { damage: 6, base: 80, growth: 50 };
+}
+
+/** The knockback a getup attack hit does to `by` at `percent`, crouching or not. */
+export function getupKnockback(victim: TechVictim, face: "up" | "down" | null, w: number, by: Chaser, percent: number, crouching: boolean) {
+  const kb = knockback(getupHit(victim, face, w), percent, MELEE_STATS[by]?.weight ?? 100);
+  return crouching ? kb * CC_KB : kb;
+}
+
+/** The highest percent `by` can still crouch cancel this opponent's strongest getup attack hit at. */
+export function ccMaxPercent(victim: TechVictim, by: Chaser): number {
+  let p = 0;
+  while (p < 300 && [0, 1].every((w) => (["up", "down"] as const).every((face) => getupKnockback(victim, face, w, by, p + 1, true) < TUMBLE_KB))) p++;
+  return p;
+}
+
+/** The player while the getup attack comes out: crouching or not, at what percent, and which hit already landed. */
+export type Guard = { crouching: boolean; percent: number; by: Chaser; used: number };
+
 /** One frame of the round: does the player's move connect, does Fox's attack, or has he got away? */
-export function judgeFrame(s: Script, f: number, playerSpot: Slot, action: Action): { outcome: Outcome; whiff: Whiff } {
+export function judgeFrame(s: Script, f: number, playerSpot: Slot, action: Action, guard?: Guard): { outcome: Outcome; whiff: Whiff } {
   const fox = foxAt(s, f);
   if (fox.free) return { outcome: { kind: "escaped" }, whiff: null };
   let whiff: Whiff = null;
@@ -149,7 +211,13 @@ export function judgeFrame(s: Script, f: number, playerSpot: Slot, action: Actio
     else if (action!.move === "grab" && fox.downed) whiff = "downed";
     else return { outcome: { kind: action!.move === "grab" ? "grab" : "hit", frame: fox.frame, phase: fox.phase!.name }, whiff: null };
   }
-  if (fox.hitting && playerSpot === fox.spot) return { outcome: { kind: "gotHit" }, whiff };
+  if (fox.hitting && playerSpot === fox.spot && (!guard || fox.window !== guard.used)) {
+    if (!guard) return { outcome: { kind: "gotHit" }, whiff };
+    const hit = getupHit(s.victim, s.face, fox.window);
+    const kb = getupKnockback(s.victim, s.face, fox.window, guard.by, guard.percent, guard.crouching);
+    if (guard.crouching && kb < TUMBLE_KB) return { outcome: { kind: "cc", window: fox.window, damage: hit.damage, kb }, whiff };
+    return { outcome: { kind: "gotHit", crouched: guard.crouching, damage: hit.damage }, whiff };
+  }
   return { outcome: null, whiff };
 }
 

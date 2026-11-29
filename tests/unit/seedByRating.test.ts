@@ -1,0 +1,22 @@
+// Seeding by rating (round 1085): only rated entrants move, within the spots they hold; the rest keep their seed.
+import { describe, expect, it } from "vitest";
+import { seedByRating } from "@/lib/seedByRating";
+
+const e = (name: string, seed: number | null, playerId: string | null = name) => ({ entrantId: name, name, seed, playerId });
+
+describe("seeding by rating", () => {
+  it("reorders rated entrants in their own spots and leaves the rest", () => {
+    const rows = seedByRating([e("a", 1), e("x", 2, null), e("b", 3), e("y", 4), e("c", 5)], new Map([["a", { rating: 1600, rd: 80 }], ["b", { rating: 1900, rd: 80 }], ["c", { rating: 1700, rd: 80 }]]));
+    expect(rows.map((r) => r.name)).toEqual(["b", "x", "c", "y", "a"]);
+    expect(rows.map((r) => r.suggested)).toEqual([1, 2, 3, 4, 5]);
+    expect(rows[0].moved).toBe(2); // b: 3rd → 1st
+    expect(rows[4].moved).toBe(-4); // a: 1st → 5th
+    expect(rows[1].moved).toBeNull(); // x has no rating
+  });
+
+  it("puts entrants with no seed last, and changes nothing with no ratings", () => {
+    const rows = seedByRating([e("z", null), e("a", 2), e("b", 1)], new Map());
+    expect(rows.map((r) => r.name)).toEqual(["b", "a", "z"]);
+    expect(rows.every((r) => r.moved === null)).toBe(true);
+  });
+});

@@ -124,7 +124,17 @@ export type ReplayTotals = {
   byOpponentCharacter: (Tally & { name: string })[];
   byStage: (Tally & { name: string })[];
   opponents: (Tally & { name: string })[];
+  /**
+   * Compared with the opponents in the same games (round 1079, docs/luckystats-parity-plan.md #8, like Lucky Stats'
+   * OPK+ / NEU+ / OVR+ but against the people actually played): 100 is even, above is better. `punish`: openings they
+   * needed per kill over yours; `damage`: your damage per opening over theirs; `neutral`: your neutral wins over
+   * theirs; `overall`: the three together (their geometric mean). Null where either side has nothing to count.
+   */
+  vsOpponents?: { punish: number | null; damage: number | null; neutral: number | null; overall: number | null };
 };
+
+/** "Yours over theirs" as an index: 100 even. Null without both. */
+export const versus = (mine: number | null, theirs: number | null): number | null => (mine !== null && theirs !== null && mine > 0 && theirs > 0 ? Math.round((mine / theirs) * 100) : null);
 
 /** How a player is told apart across games: their connect code, else their name. */
 export const playerKey = (p: Pick<ReplayPlayer, "code" | "name">): string | null => p.code?.trim() || p.name?.trim() || null;
@@ -156,6 +166,7 @@ const sorted = (map: Map<string, Tally>) => [...map].map(([name, t]) => ({ name,
  */
 export function totalsFor(games: ReplayGame[], me: string): ReplayTotals | null {
   let opk = ZERO, dpo = ZERO, neutral = ZERO, counter = ZERO, ipm = ZERO;
+  let oOpk = ZERO, oDpo = ZERO, oNeutral = ZERO;
   let lSuccess = 0, lFail = 0, kills = 0, frames = 0, n = 0, wins = 0, losses = 0;
   const chars = new Map<string, Tally>(), oppChars = new Map<string, Tally>(), stages = new Map<string, Tally>(), opps = new Map<string, Tally>();
   for (const g of games) {
@@ -168,6 +179,9 @@ export function totalsFor(games: ReplayGame[], me: string): ReplayTotals | null 
     if (mine.won === false) losses++;
     kills += mine.kills;
     opk = add(opk, mine.openingsPerKill);
+    oOpk = add(oOpk, opp.openingsPerKill);
+    oDpo = add(oDpo, opp.damagePerOpening);
+    oNeutral = add(oNeutral, opp.neutralWins);
     dpo = add(dpo, mine.damagePerOpening);
     neutral = add(neutral, mine.neutralWins);
     counter = add(counter, mine.counterHits);
@@ -180,6 +194,12 @@ export function totalsFor(games: ReplayGame[], me: string): ReplayTotals | null 
     tallyInto(opps, playerKey(opp) ?? "Unknown", mine.won);
   }
   if (!n) return null;
+  // Fewer openings per kill is better, so theirs over mine.
+  const punish = versus(ratio(oOpk), ratio(opk));
+  const damage = versus(ratio(dpo), ratio(oDpo));
+  const neutralVs = versus(ratio(neutral), ratio(oNeutral));
+  const parts = [punish, damage, neutralVs].filter((x): x is number => x !== null);
+  const overall = parts.length === 3 ? Math.round(Math.cbrt(parts[0] * parts[1] * parts[2])) : null;
   return {
     me,
     games: n,
@@ -197,5 +217,6 @@ export function totalsFor(games: ReplayGame[], me: string): ReplayTotals | null 
     byOpponentCharacter: sorted(oppChars),
     byStage: sorted(stages),
     opponents: sorted(opps),
+    vsOpponents: { punish, damage, neutral: neutralVs, overall },
   };
 }

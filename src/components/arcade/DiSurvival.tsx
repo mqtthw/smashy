@@ -15,13 +15,17 @@ import { Confetti, Picker } from "@/components/arcade/ArcadeBits";
 import { showToast } from "@/components/ui/Toaster";
 import { characterName } from "@/lib/characters";
 import { stockIconUrl } from "@/lib/mainBadge";
+import { cssTile } from "@/lib/cssTile";
+import { drawStage, drawStageArt } from "@/lib/stageDraw";
+import { STAGE_SHAPES } from "@/lib/stageShapes.data";
 import { DI_VICTIMS, STAGES, STAGE_KEYS, dealHit, launchAngle, passedTopAlive, resolveHit, touchStick, type DiHit, type Stage, type StageKey, type Stick, type Victim } from "@/lib/diSurvival";
 import { hitScene, type HitScene } from "@/lib/diVisuals";
-import { loadOutlines, outlinePath, type Outlines } from "@/lib/outlines";
+import { loadOutlines, paintFigure, type Outlines, loopFrame } from "@/lib/outlines";
 import type { MessageKey } from "@/lib/i18n/base";
 import { useT } from "@/lib/i18n/client";
 import { FPS, framesAt } from "@/lib/techChase";
 import { useStoredState } from "@/lib/useStoredState";
+import { watchShown } from "@/lib/frameLoop";
 
 const W = 640;
 const H = 440;
@@ -36,7 +40,10 @@ const fit = (stage: Stage) => {
 const sx = (x: number) => W / 2 + x * S;
 const sy = (y: number) => GROUND_Y - y * S;
 const FREEZE_FRAMES = 60; // time to read the hit and choose (Smashy's own, not the move's hitlag)
-const RESULT_MS = 2200;
+// How long the result stays up (round 1019: 2.2 s was too short to read, from a tester via Matthew). A tap on the
+// picture, Space or Enter goes on sooner, but not in the first SKIP_AFTER_MS, so a thumb still down can't skip it.
+const RESULT_MS = 5000;
+const SKIP_AFTER_MS = 700;
 const LIVES = 3;
 // Each arrow ends in U+FE0E so iPhones draw it as text, not as a blue emoji tile (round 984).
 const ARROWS: Record<string, string> = { "0,0": "·", "1,0": "→︎", "-1,0": "←︎", "0,1": "↑︎", "0,-1": "↓︎", "1,1": "↗︎", "-1,1": "↖︎", "1,-1": "↘︎", "-1,-1": "↙︎" };
@@ -52,13 +59,19 @@ type Solved = ReturnType<typeof resolveHit>;
 /** The stick as the game hears it: a touch stick inside the deadzone is no stick at all. */
 const heard = (g: Pick<Game, "stick" | "analog">) => (g.analog ? touchStick(g.stick) : g.stick);
 type Game = { phase: "idle" | "windup" | "freeze" | "flight" | "result" | "over"; hit: DiHit | null; scene: HitScene | null; at: number; solved: Solved | null; stick: Stick; analog: boolean; used: Stick; lives: number; survived: number; victim: Victim; stage: Stage };
-// The characters' outlines, by who (loaded as they're needed).
+// The characters' outlines, by who (loaded as they're needed): the trainers' set, and Does it kill?'s for the moves
+// added in round 1020 (every kill move of twelve characters), used when the first doesn't have the move.
 const figs: Record<string, Outlines | null> = {};
+const killFigs: Record<string, Outlines | null> = {};
 const need = (who: string) => {
   if (!(who in figs)) {
     figs[who] = null;
+    killFigs[who] = null;
     loadOutlines(who).then((o) => {
       figs[who] = o;
+    });
+    loadOutlines(who, "kill").then((o) => {
+      killFigs[who] = o;
     });
   }
 };
@@ -73,13 +86,13 @@ function path(ctx: CanvasRenderingContext2D, points: [number, number][], upTo = 
 
 /** An outline at a place in the game (feet at x, y), facing `dir`, `state` on `frame`. False if it isn't there. */
 function figure(ctx: CanvasRenderingContext2D, who: string, state: string, frame: number, x: number, y: number, dir: 1 | -1, color: string): boolean {
-  const path = outlinePath(figs[who], who, state, frame, S / 4);
-  if (!path) return false;
+  // The first set that has this move.
+  const found = [figs[who], killFigs[who]].find((o) => o?.states[state]?.length);
+  if (!found) return false;
   ctx.save();
   ctx.translate(sx(x), sy(y));
   ctx.scale(dir, 1);
-  ctx.fillStyle = color;
-  ctx.fill(path, "evenodd");
+  paintFigure(ctx, found, who, state, frame, S / 4, color); // round 1041: painted from the game
   ctx.restore();
   return true;
 }
@@ -109,6 +122,9 @@ function draw(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   }
   ctx.setTransform(zoom, 0, 0, zoom, W / 2 - zoom * cx, H / 2 - zoom * cy);
   const line = (w: number) => w / zoom;
+  // The stage as the game draws it (round 1044), under the blast lines; its outline below when there's no picture.
+  const stageKey = STAGE_KEYS.find((k) => STAGES[k] === STAGE) ?? "fd";
+  const art = drawStageArt(ctx, stageKey, sx, sy);
 
   // The blast lines: past them is a KO.
   ctx.strokeStyle = "rgba(255,90,79,0.7)";
@@ -116,23 +132,17 @@ function draw(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   ctx.setLineDash([8 / zoom, 6 / zoom]);
   ctx.strokeRect(sx(STAGE.left), sy(STAGE.top), (STAGE.right - STAGE.left) * S, (STAGE.top - STAGE.bottom) * S);
   ctx.setLineDash([]);
-  // The stage: a slab.
-  ctx.fillStyle = "rgba(190,200,255,0.25)";
-  ctx.beginPath();
-  ctx.moveTo(sx(-STAGE.edge), sy(0));
-  ctx.lineTo(sx(STAGE.edge), sy(0));
-  ctx.lineTo(sx(STAGE.edge - 22), sy(0) + 40);
-  ctx.lineTo(sx(-STAGE.edge + 22), sy(0) + 40);
-  ctx.fill();
-  ctx.fillStyle = "rgba(190,200,255,0.7)";
-  ctx.fillRect(sx(-STAGE.edge), sy(0), STAGE.edge * 2 * S, line(2));
+  // The stage: its real shape and platforms from the game (round 1034, lib/stageDraw.ts; a slab before). The flights
+  // still only count the blast lines: the platforms aren't landed on.
+  const shape = STAGE_SHAPES[stageKey];
+  if (shape && !art) drawStage(ctx, shape, sx, sy, line);
   if (!hit || g.phase === "idle") return;
 
   // The attacker: their move up to the frame it hits, held through the freeze, then the rest of it.
   const face = hit.facing;
   if (scene) {
     const frame = g.phase === "windup" ? Math.min(scene.hit, f + 1) : g.phase === "freeze" ? scene.hit : scene.hit + f;
-    const drawn = frame <= scene.frames ? figure(ctx, scene.attacker, scene.state, frame, scene.ax, scene.ay, face, "#ff6b5e") : figure(ctx, scene.attacker, "Wait", 1, scene.ax, scene.ay, face, "#ff6b5e");
+    const drawn = frame <= scene.frames ? figure(ctx, scene.attacker, scene.state, frame, scene.ax, scene.ay, scene.facing, "#ff6b5e") : figure(ctx, scene.attacker, "Wait", loopFrame(figs[scene.attacker] ?? killFigs[scene.attacker], "Wait"), scene.ax, scene.ay, scene.facing, "#ff6b5e");
     if (!drawn) {
       ctx.fillStyle = "#ff6b5e";
       ctx.fillRect(sx(scene.ax) - 9, sy(scene.ay) - 34, 18, 34);
@@ -191,7 +201,7 @@ function draw(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   const color = g.phase === "freeze" && Math.floor(f / 3) % 2 ? "#ffffff" : "#ffd447";
   let drawn = false;
   if (scene) {
-    if (g.phase === "windup") drawn = figure(ctx, g.victim, "Wait", 1, hit.x0, 0, you, color);
+    if (g.phase === "windup") drawn = figure(ctx, g.victim, "Wait", loopFrame(figs[g.victim] ?? killFigs[g.victim], "Wait"), hit.x0, 0, you, color);
     else if (g.phase === "freeze") drawn = figure(ctx, g.victim, scene.pose, 1, hit.x0 + (f % 2 ? 0.6 : -0.6), 0, you, color);
     else drawn = figure(ctx, g.victim, scene.pose, 1 + (g.phase === "flight" ? f : 999), px, py, you, color);
   }
@@ -215,6 +225,12 @@ export default function DiSurvival() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [victim, setVictim] = useState<Victim>("fox");
   const [stage, setStage] = useState<StageKey>("fd");
+  // Set to go on from a result early (round 1019); the frame loop reads it.
+  const skip = useRef(false);
+  const goOn = () => {
+    const g = game.current;
+    if (g.phase === "result" && performance.now() - g.at > SKIP_AFTER_MS) skip.current = true;
+  };
   const game = useRef<Game>({ phase: "idle", hit: null, scene: null, at: 0, solved: null, stick: { x: 0, y: 0 }, analog: false, used: { x: 0, y: 0 }, lives: LIVES, survived: 0, victim: "fox", stage: STAGES.fd });
   useEffect(() => need(victim), [victim]);
   const held = useRef(new Set<string>());
@@ -258,6 +274,8 @@ export default function DiSurvival() {
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
     if (!ctx) return;
+    // Scrolled out of sight the game keeps going, but isn't drawn (round 1060).
+    const view = watchShown(ctx.canvas);
     let id = requestAnimationFrame(function frame(now) {
       const g = game.current;
       const f = framesAt(now - g.at);
@@ -284,7 +302,8 @@ export default function DiSurvival() {
           ? { key: "history.arcade.di.r.died", values: { zone: s.mine.ko, arrow: arrow(s.best.stick), you: arrow(g.used) }, good: false }
           : { key: passedTopAlive(s.mine, g.stage) ? "history.arcade.di.r.livedTop" : "history.arcade.di.r.lived", values: { deg: Math.abs(Math.round(s.turned)), you: arrow(g.used) }, good: true };
         setHud((h) => ({ ...h, phase: "result", lives: g.lives, survived: g.survived, note }));
-      } else if (g.phase === "result" && now - g.at > RESULT_MS) {
+      } else if (g.phase === "result" && (now - g.at > RESULT_MS || skip.current)) {
+        skip.current = false;
         if (g.lives > 0) nextHit(now);
         else {
           g.phase = "over";
@@ -293,10 +312,13 @@ export default function DiSurvival() {
           setHud((h) => ({ ...h, phase: "over", newBest }));
         }
       }
-      draw(ctx, g, now);
+      if (view.shown) draw(ctx, g, now);
       id = requestAnimationFrame(frame);
     });
-    return () => cancelAnimationFrame(id);
+    return () => {
+      cancelAnimationFrame(id);
+      view.stop();
+    };
   }, [nextHit, setBest]);
 
   useEffect(() => {
@@ -312,9 +334,15 @@ export default function DiSurvival() {
         e.preventDefault();
         held.current.add(d);
         readStick();
-      } else if (e.key === " " && !e.repeat) {
-        e.preventDefault();
-        if (game.current.phase === "idle" || game.current.phase === "over") start();
+      } else if ((e.key === " " || e.key === "Enter") && !e.repeat) {
+        const p = game.current.phase;
+        if (p === "result") {
+          e.preventDefault();
+          goOn();
+        } else if (e.key === " ") {
+          e.preventDefault();
+          if (p === "idle" || p === "over") start();
+        }
       }
     };
     const up = (e: KeyboardEvent) => {
@@ -358,6 +386,8 @@ export default function DiSurvival() {
     const p = game.current.phase;
     if (p === "idle" || p === "over" || (e.target as HTMLElement).closest("button")) return;
     e.preventDefault();
+    // A tap during a result goes on to the next hit, and the stick still appears for it.
+    goOn();
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -399,7 +429,7 @@ export default function DiSurvival() {
   return (
     <div className="flex flex-col gap-3" style={{ "--tile": GAME_LOOK.di.color } as React.CSSProperties}>
       <div className="flex flex-col gap-3">
-        <Picker label={t("history.arcade.di.victim")} options={DI_VICTIMS.map((v) => ({ key: v, label: characterName("melee", v) ?? v, icon: stockIconUrl({ game: "melee", character: v }) }))} value={victim} onPick={setVictim} locked={!idle} token="P1" />
+        <Picker label={t("history.arcade.di.victim")} options={DI_VICTIMS.map((v) => ({ key: v, label: characterName("melee", v) ?? v, icon: stockIconUrl({ game: "melee", character: v }), tile: cssTile(v) }))} value={victim} onPick={setVictim} locked={!idle} token="P1" />
         <Picker label={t("history.arcade.di.stage")} options={STAGE_KEYS.map((k) => ({ key: k, label: STAGES[k].name }))} value={stage} onPick={pickStage} locked={!idle} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
@@ -411,7 +441,10 @@ export default function DiSurvival() {
       </div>
       <div ref={playArea} className="arcade-play-area flex flex-col gap-3">
       <p className="touch-only text-meta text-muted">{t("history.arcade.di.touch")}</p>
-      <div className="card relative touch-none select-none overflow-hidden" onPointerDown={touchDown} onPointerMove={touchMove} onPointerUp={letGo} onPointerCancel={letGo}>
+      {/* The picture holds the page still only while a hit is on (the stick is dragged there). Before Play and after
+          the last life, a thumb on it scrolls the page like anywhere else: on a phone it fills a third of the screen,
+          and a swipe up on it to reach Play did nothing (round 1021, iPhone simulator). */}
+      <div className={`card relative select-none overflow-hidden ${idle ? "" : "touch-none"}`} onPointerDown={touchDown} onPointerMove={touchMove} onPointerUp={letGo} onPointerCancel={letGo}>
         <canvas ref={canvas} width={W} height={H} className="block h-auto w-full" />
         {stickAt && (
           <div aria-hidden="true" className={`arcade-stick ${holding !== "·" ? "arcade-stick-on" : ""}`} style={{ left: stickAt.x, top: stickAt.y }}>
@@ -425,7 +458,17 @@ export default function DiSurvival() {
               {hud.phase === "freeze" && <span className="ml-2 font-bold text-brand">{t("history.arcade.di.hold")} {holding}</span>}
             </p>
           )}
-          {hud.phase === "result" && hud.note && <p className={`arcade-pop badge border bg-overlay px-3 py-1 text-sm ${hud.note.good ? "border-success text-success" : "border-danger"}`}>{noteText(hud.note)}</p>}
+          {hud.phase === "result" && hud.note && (
+            <div key={`${hud.survived}-${hud.lives}`} className="arcade-pop flex flex-col items-center gap-1">
+              <p className={`badge border bg-overlay px-3 py-1 text-sm ${hud.note.good ? "border-success text-success" : "border-danger"}`}>{noteText(hud.note)}</p>
+              {/* How long it stays up, and how to go on sooner (round 1019). */}
+              <span className="arcade-result-timer" style={{ animationDuration: `${RESULT_MS}ms` }} />
+              <span className="text-meta opacity-80">
+                <span className="touch-only">{t("history.arcade.di.goOnTap")}</span>
+                <span className="keys-only">{t("history.arcade.di.goOnKey")}</span>
+              </span>
+            </div>
+          )}
         </div>
         {idle && (
           <div className="arcade-screen-over absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center">

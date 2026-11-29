@@ -1,7 +1,7 @@
 // Who won this set?: ten saved finals sets from majors, picked afresh at each visit. Sets with a player who
 // hides their stats are left out, and when that can't be checked no sets are shown.
+import ArcadeExit from "@/components/arcade/ArcadeExit";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ArcadeBanner, GAME_LOOK } from "@/components/arcade/ArcadeArt";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -57,7 +57,7 @@ async function Round({ searchParams }: { searchParams: PageProps<"/arcade/sets">
 export default function WhoWonPage(props: PageProps<"/arcade/sets">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <Link href="/arcade" className="text-sm text-muted hover:text-foreground"><T k="history.arcade.back" /></Link>
+      <ArcadeExit />
       <ArcadeBanner look={GAME_LOOK.sets} />
       <Suspense fallback={<CardListSkeleton count={2} />}>
         <Round searchParams={props.searchParams} />

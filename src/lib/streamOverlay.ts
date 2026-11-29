@@ -12,6 +12,9 @@ import { liveScore, type LiveState } from "./liveSet";
 import { pickStreamSet } from "./streamSet";
 import { upNext } from "./commentary";
 import { createClient } from "./supabase/server";
+import { getBracket } from "./brackets";
+import { pickCommentarySet } from "./brackets/commentary";
+import type { BracketSource, SetPlayer } from "./brackets/types";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPES[c]);
@@ -118,4 +121,33 @@ export async function upNextResponse(eventId: string, lang: Lang = "en"): Promis
     .map((s) => `<div class="row"><span class="n">${name(s.p[0].id)} <span class="v">vs</span> ${name(s.p[1].id)}</span><span class="r">${esc(label.has(s.key) ? localRound(label.get(s.key)!, t) : t("event.overlay.set", { id: s.identifier ?? "" }))}</span></div>`)
     .join("");
   return doc(`<div class="box"><div class="h">${esc(t("event.overlay.upNext"))}</div>${rows}</div>`);
+}
+
+/**
+ * The same score overlay for a start.gg or parry.gg bracket (round 1077, docs/luckystats-parity-plan.md #20: Lucky
+ * Stats' Stream Stats API is for overlays): with a set id, that set; without, the deepest set being played (else the
+ * next one with both players), so the browser source follows the bracket. From start.gg's bracket as Smashy keeps it
+ * for a short while, so a stream reloading every 5 seconds doesn't ask start.gg each time.
+ */
+export async function bracketOverlayResponse(source: BracketSource, eventId: string, groupId: string | null, setId: string | null, lang: Lang = "en"): Promise<Response> {
+  const t: Tr = (key, values) => translate(lang, key, values);
+  const bracket = await getBracket(source, eventId, groupId).catch(() => undefined);
+  if (bracket === null) return new Response("Not found", { status: 404 });
+  if (!bracket) return page("Smashy", `<div class="sub">${esc(t("event.overlay.soon"))}</div>`); // start.gg busy: try again in 5 s
+  const e = bracket.event;
+  const set = pickCommentarySet(bracket, setId);
+  if (!set || !set.players[0] || !set.players[1]) return page(e.tournamentName, `<div class="sub">${esc(e.tournamentName)}  ·  ${esc(e.eventName)}  ·  ${esc(t("event.overlay.soon"))}</div>`);
+  const [a, b] = set.players;
+  const tag = (p: SetPlayer) => (p.prefix ? `${p.prefix} | ${p.name}` : p.name);
+  const score = (p: SetPlayer) => (p.score === null || p.score < 0 ? 0 : p.score);
+  const line = [e.tournamentName, localRound(set.roundLabel, t)].filter(Boolean).join("  ·  ");
+  return page(
+    `${a.name} vs ${b.name}`,
+    `<div class="bar">
+<div class="p${set.state === "done" && a.won ? " w" : ""}"><span class="n">${esc(tag(a))}</span><span class="s">${score(a)}</span></div>
+<div class="mid">vs</div>
+<div class="p r${set.state === "done" && b.won ? " w" : ""}"><span class="n">${esc(tag(b))}</span><span class="s">${score(b)}</span></div>
+</div>
+<div class="sub">${esc(line)}</div>`,
+  );
 }

@@ -23,8 +23,8 @@ describe("Does it kill?'s Melee pictures", () => {
       // The stage's top is at 0 and its edges are where the blast-line maths says the stage ends.
       expect(Math.max(...STAGE_SHAPES[k].body.map(([, y]) => y))).toBeLessThan(1);
     }
-    // Battlefield's three platforms, as in the game.
-    expect(STAGE_SHAPES.battlefield.platforms.map((p) => p[0][1])).toEqual([34, 68, 34]);
+    // At the stage's own scale (round 1034: 0.8 on Battlefield): its platforms at 27.2 and 54.4, as players know them.
+    expect(STAGE_SHAPES.battlefield.platforms.map((p) => p[0][1])).toEqual([27.2, 54.4, 27.2]);
   });
 
   it("has a setup for every move on every victim where its kill hit is the hitbox that lands (round 1005)", () => {

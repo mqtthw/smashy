@@ -44,7 +44,68 @@ export function openDisc(path) {
     if (!f) throw new Error(`${name} is not on the disc`);
     return read(f.off, f.len);
   };
-  return { id, version: head[7], files, bytes, dat: (name) => parseDat(bytes(name)) };
+  // The game's program (main.dol, at the offset stored at 0x420; round 1040): `mem(address, length)` reads its
+  // loaded memory by address, for the tables that live in the program rather than in files.
+  const dolAt = head.readUInt32BE(0x420);
+  const dolHead = read(dolAt, 0x100);
+  const sections = Array.from({ length: 18 }, (_, i) => ({ off: dolHead.readUInt32BE(i * 4), addr: dolHead.readUInt32BE(0x48 + i * 4), size: dolHead.readUInt32BE(0x90 + i * 4) })).filter((s) => s.size);
+  const mem = (addr, len) => {
+    const s = sections.find((x) => addr >= x.addr && addr + len <= x.addr + x.size);
+    if (!s) throw new Error(`0x${addr.toString(16)} is not in the program`);
+    return read(dolAt + s.off + (addr - s.addr), len);
+  };
+  return { id, version: head[7], files, bytes, mem, dat: (name) => parseDat(bytes(name)) };
+}
+
+/**
+ * Each action state's animation (round 1040, for the replay player): the number Slippi records for what a character
+ * is doing (its action state) mapped to the row of the character's animation table (Pl??.dat ftData +0x0C) that the
+ * state plays, or -1 for none. States 0-340 are shared (ftData_MotionStateList, 0x803C2800 in NTSC 1.02); 341 on are
+ * the character's own (its table in ftData_CharacterStateTables, 0x803C12E0, by internal character number). Each row
+ * is 0x20 bytes and starts with the animation number (decomp: ft/types.h MotionState.anim_id).
+ */
+export function stateAnims(disc, kind, ownCount = 120) {
+  const common = disc.mem(0x803c2800, 341 * 0x20);
+  const out = Array.from({ length: 341 }, (_, i) => common.readInt32BE(i * 0x20));
+  const tablePtr = disc.mem(0x803c12e0 + kind * 4, 4).readUInt32BE(0);
+  if (tablePtr) {
+    for (let i = 0; i < ownCount; i++) {
+      let row;
+      try {
+        row = disc.mem(tablePtr + i * 0x20, 0x20);
+      } catch {
+        break;
+      }
+      // The table ends where the rows stop pointing into the program (their code pointers at +0x0C...).
+      const anim = row.readInt32BE(0);
+      const code = row.readUInt32BE(0x0c);
+      if (anim < -1 || anim > 400 || (code && (code < 0x80000000 || code > 0x80500000))) break;
+      out.push(anim);
+    }
+  }
+  return out;
+}
+
+/** A character's animation table row by row (round 1040): the action's name, or null where a row has none. */
+export function actionRows(disc, code) {
+  const d = disc.dat(`Pl${code}.dat`);
+  const root = Object.entries(d.roots).find(([n]) => n.startsWith("ftData"))[1];
+  const table = d.u32(root + 0x0c);
+  const rows = [];
+  for (let i = 0; i < 400; i++) {
+    const e = table + i * 0x18;
+    if (e + 0x18 > d.data.length) break;
+    const namePtr = d.u32(e);
+    if (!namePtr || namePtr >= d.data.length) {
+      rows.push(null);
+      continue;
+    }
+    let end = namePtr;
+    while (d.data[end]) end++;
+    const m = d.data.toString("latin1", namePtr, end).match(/_ACTION_(\w+?)_figatree$/);
+    rows.push(m ? m[1] : null);
+  }
+  return rows;
 }
 
 export function parseDat(b) {
@@ -139,6 +200,10 @@ export function actions(disc, code) {
       else if (cmd === 0x0d) events.push({ frame, what: "resize", id: (w >>> 23) & 7, size: w & 0x7fffff });
       // "7C": show one variant of a model part (lb/types.h set_dobj_flags: a 7-bit part, a 19-bit variant), round 973.
       else if (cmd === 0x1f) events.push({ frame, what: "part", part: (w << 6) >> 25, variant: (w << 13) >> 13 });
+      // The sword trail (round 1032; ftaction.c ftAction_80072B3C, lb/types.h unk16; "C4" in the scripts, found in
+      // Marth's: on at his forward smash's frame 5, off at 14): a signed 25-bit value the trail counts from (-1 switches
+      // it off), and a bit for a held item's sword instead of the character's own.
+      else if (cmd === 0x31) events.push({ frame, what: "trail", on: (w << 7) >> 7, item: (w >>> 25) & 1 });
       p += cmd === 0x0a || cmd === 0x0b ? 20 : cmd === 0x11 ? 12 : 4;
     }
     // The animation's own bytes, for figatree.mjs to read movement from (round 973); kept in memory only.

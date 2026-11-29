@@ -13,6 +13,7 @@ import { getWhoToFollow } from "@/lib/discovery";
 import { unixNow } from "@/lib/format";
 import { followsAtLeast } from "@/lib/follows";
 import { FEED_GAMES, getFeed, getFollowingFeed, getForYouFeed, getGuestForYouFeed, type FeedGame, type TimelineEntry } from "@/lib/posts";
+import { getGuestNewestFeed } from "@/lib/guestFeed";
 import { logError } from "@/lib/errorLog";
 import { SLOW_AFTER_MS, orStandIn, within } from "@/lib/slowFallback";
 import { getPlayerHistory, getPlayerRecent } from "@/lib/startgg";
@@ -120,13 +121,27 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
     : null;
   // The member's profile facts (their games, whether setup is finished, home city) are one database read. It
   // mustn't hold the Feed up either (round 778): past 1.5 s the Feed shows without them (the main games' tabs).
-  const [{ entries, hasMore, cursor: nextCursor, shared }, majors, myGames, t, lang] = await Promise.all([
+  const [ranking, majors, myGames, t, lang] = await Promise.all([
     loadFeed(game),
     getMajors().catch(() => ({ live: [], upcoming: [] })),
     within(getMyGames(userId), SLOW_AFTER_MS, []),
     getT(),
     getLang(),
   ]);
+  // Round 1053: a For You with nothing from the last 30 days shows the newest posts instead (it was an empty page
+  // with a "see all posts, newest first" button, which for a visitor led to "No older posts").
+  let feedData: FeedData = ranking;
+  let newest = false;
+  if (ranked && pageNum === 0 && ranking.entries.length === 0) {
+    const latest = await (userId ? getFeed({ game, userId }) : getGuestNewestFeed(game)).catch(() => null);
+    if (latest?.entries.length) {
+      feedData = { ...latest, shared: ranking.shared };
+      newest = true;
+    }
+  }
+  const { entries, hasMore, cursor: nextCursor, shared } = feedData;
+  // Ranked pages ("show more") unless it's the newest posts standing in (then "older posts", by time).
+  const byRank = ranked && !newest;
   const unfinished = await within(needsProfile(userId), shared ? 0 : SLOW_AFTER_MS, false); // same read as getMyGames (cached per request)
   const TABS = feedTabs(myGames, game, t);
   after(refreshMajorsIfStale); // keeps the majors list fresh in the background (at most every few hours)
@@ -153,6 +168,7 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
   // for every game tab, the others hidden, so switching games is instant (round 558).
   const postList = (key: string, d: FeedData) => (
     <>
+      {newest && <p className="px-4 pt-3 text-meta text-muted">{t("feed.newestInstead")}</p>}
       {d.entries.length === 0 ? (ranked ? null :
         <>
           <p className="p-6 text-muted">
@@ -175,7 +191,9 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
         </div>
       )}
 
-      {ranked && !d.hasMore && (
+      {/* Caught up (with nothing at all on the first page, the "just getting started" card above says so: no second
+          message and no button that leads to an empty page, round 1053). */}
+      {byRank && !d.hasMore && (d.entries.length > 0 || pageNum > 0) && (
         <div className="flex flex-col items-center gap-2 p-6 text-center">
           <p className="font-bold">{d.entries.length || pageNum ? t("feed.caughtUp") : t("feed.noRecent")}</p>
           <p className="text-meta text-muted">{t("feed.forYouNote")}</p>
@@ -188,10 +206,10 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
       {d.hasMore && (
         <div className="p-4 text-center">
           <Link
-            href={ranked ? feedHref({ game: key, page: pageNum + 1, at: at ?? new Date(now * 1000).toISOString() }) : feedHref({ game: key, before: d.cursor ?? "" })}
+            href={byRank ? feedHref({ game: key, page: pageNum + 1, at: at ?? new Date(now * 1000).toISOString() }) : feedHref({ game: key, before: d.cursor ?? "" })}
             className="btn btn-md btn-outline"
           >
-            {ranked ? t("feed.showMore") : t("feed.olderPosts")}
+            {byRank ? t("feed.showMore") : t("feed.olderPosts")}
           </Link>
         </div>
       )}
@@ -223,7 +241,11 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
           tabs={(["for_you", "following"] as const).map((v) => ({ key: v, label: v === "for_you" ? t("feed.forYou") : t("feed.following"), href: feedHref({ view: v }) }))}
         />
       )}
-      <FeedGameTabs label={t("feed.filterByGame")} active={active} tabs={TABS.map((tab) => ({ key: tab.key, label: tab.label, href: feedHref({ game: tab.key }) }))} />
+      {/* The game tabs filter posts: a visitor with none to filter doesn't get them (round 1053; they led to the same
+          empty feed without the welcome). */}
+      {(userId || entries.length > 0 || game) && (
+        <FeedGameTabs label={t("feed.filterByGame")} active={active} tabs={TABS.map((tab) => ({ key: tab.key, label: tab.label, href: feedHref({ game: tab.key }) }))} />
+      )}
 
       {params.account === "deleted" && !userId && (
         <p role="status" className="border-b border-line bg-surface px-4 py-3 text-sm">{t("feed.accountDeleted")}</p>
@@ -275,7 +297,8 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
       {guestWelcome && entries.length > 0 && <h2 className="px-4 pt-5 font-bold">{t("ui.guest.community")}</h2>}
       {shared && <p role="status" className="px-4 pt-3 text-meta text-muted">{t("feed.sharedCopy")}</p>}
       {postList(active, { entries, hasMore, cursor: nextCursor })}
-      {!userId && (
+      {/* With no posts at all, the "just getting started" card says this itself (round 1053). */}
+      {!userId && entries.length > 0 && (
         <p className="px-4 pb-6 text-center text-xs text-muted">{t("feed.signedInOnly")}</p>
       )}
     </LangProvider>

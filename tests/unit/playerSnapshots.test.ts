@@ -8,7 +8,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   },
 }));
 
-import { SNAPSHOT_EVERY_MS, SNAPSHOT_FRESH_MS, SNAPSHOT_RESULTS, SNAPSHOT_SETS, resetSnapshotMemory, snapshotDue, snapshotRow, snapshotStale, snapshotWorthSaving } from "@/lib/playerSnapshots";
+import { SNAPSHOT_EVERY_MS, SNAPSHOT_FRESH_MS, SNAPSHOT_RESULTS, SNAPSHOT_SETS, lookupToKeep, resetSnapshotMemory, snapshotDue, snapshotRow, snapshotStale, snapshotWorthSaving } from "@/lib/playerSnapshots";
 import type { PlayerResult } from "@/lib/playerResults";
 import type { PlayerSet } from "@/lib/playerStats";
 
@@ -62,5 +62,15 @@ describe("when a saved copy is refreshed (step S2)", () => {
     expect(snapshotStale(saved, at + 60_000)).toBe(false);
     expect(snapshotStale(saved, at + SNAPSHOT_FRESH_MS)).toBe(false);
     expect(snapshotStale(saved, at + SNAPSHOT_FRESH_MS + 1)).toBe(true);
+  });
+});
+
+describe("a lookup with a failed half", () => {
+  it("is kept only when both the sets and the results came back, so a hiccup never empties a good copy", () => {
+    expect(lookupToKeep([set(1)], [result(1)])).toEqual({ sets: [set(1)], results: [result(1)] });
+    expect(lookupToKeep([], [])).toEqual({ sets: [], results: [] }); // answered, with nothing: still an answer
+    expect(lookupToKeep(null, [result(1)])).toBeNull();
+    expect(lookupToKeep([set(1)], null)).toBeNull();
+    expect(lookupToKeep(null, null)).toBeNull();
   });
 });

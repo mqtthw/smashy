@@ -2,11 +2,11 @@
 
 // The VOD library: adding a video link to a set, and taking one back. Everything is checked here
 // and written with the server's own access (members can't write the table directly).
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/actionErrors";
 import { isSiteAdmin } from "@/lib/scenes";
-import { describeSet } from "@/lib/setVods";
+import { describeSet, vodsTag } from "@/lib/setVods";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getVerifiedUserId } from "@/lib/supabase/server";
 import { readVodLink, VOD_SOURCES, VODS_PER_DAY, VODS_PER_SET, type VodSource } from "@/lib/vods";
@@ -57,6 +57,7 @@ export async function addVod(source: VodSource, setId: string, link: string): Pr
     added_by: userId,
   });
   if (error) return { error: t(error.code === "23505" ? "media.vods.err.already" : "media.vods.err.add") };
+  updateTag(vodsTag(source, setId)); // round 1058: the set page's kept list of VODs
   refresh();
   return {};
 }
@@ -66,11 +67,12 @@ export async function removeVod(id: string): Promise<ActionResult> {
   const userId = await requireUser();
   if (!UUID.test(id)) return { error: (await getT())("media.vods.err.videoGone") };
   const db = createAdminClient();
-  const { data: vod } = await db.from("set_vods").select("added_by").eq("id", id).maybeSingle();
+  const { data: vod } = await db.from("set_vods").select("added_by, source, set_id").eq("id", id).maybeSingle();
   if (!vod) return {};
   if (vod.added_by !== userId && !(await isSiteAdmin(userId))) return { error: (await getT())("media.vods.err.notYours") };
   const { error } = await db.from("set_vods").delete().eq("id", id);
   if (error) return { error: (await getT())("media.vods.err.remove") };
+  updateTag(vodsTag(vod.source as VodSource, vod.set_id));
   refresh();
   return {};
 }

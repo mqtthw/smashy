@@ -35,6 +35,8 @@ import { useStoredState } from "@/lib/useStoredState";
 // Melee's Does it kill? picture (round 1001): the real stage, moves and hit poses, loaded with its data only when a
 // Melee question is shown.
 const KillScene = dynamic(() => import("@/components/arcade/KillScene"), { ssr: false, loading: () => <div className="card w-full" style={{ aspectRatio: "640 / 340" }} /> });
+// The move as the game plays it, after a Melee answer in Guess the move and Which is faster? (round 1027).
+const MoveReplay = dynamic(() => import("@/components/arcade/MoveReplay"), { ssr: false });
 
 export type QuizKind = "frames" | "move" | "kill" | "shield";
 type Question = { kind: "frames"; q: Duel; game: GameKey } | { kind: "move"; q: MoveGuess; game: GameKey } | { kind: "kill"; q: KillView } | { kind: "shield"; q: ShieldDuel };
@@ -290,6 +292,7 @@ export default function FrameQuiz({ kind }: { kind: QuizKind }) {
   let explain = "";
   let extra: React.ReactNode = null;
   let overTop = "";
+  let replay: React.ReactNode = null;
   if (question.kind === "frames") {
     const { q, game } = question;
     prompt = t("history.arcade.fq.frames.sooner");
@@ -298,6 +301,7 @@ export default function FrameQuiz({ kind }: { kind: QuizKind }) {
       { key: "b", label: named(q.b.char, q.b.move, game), sub: t("history.arcade.fq.frame", { n: q.b.data.start }), icon: icon(q.b.char, game) },
     ];
     answer = q.answer;
+    if (game === "melee") replay = <MoveReplay moves={[q.a, q.b].map((m) => ({ who: m.char, move: m.move, data: m.data as MoveData, label: named(m.char, m.move) }))} />;
   } else if (question.kind === "move") {
     const { q, game } = question;
     prompt = t("history.arcade.fq.move.q", { char: who(q.char, game) });
@@ -305,6 +309,7 @@ export default function FrameQuiz({ kind }: { kind: QuizKind }) {
     options = q.options.map((m) => ({ key: m, label: mv(m) }));
     answer = q.answer;
     explain = t("history.arcade.fq.move.why", { move: named(q.char, q.answer, game) });
+    if (game === "melee") replay = <MoveReplay moves={[{ who: q.char, move: q.answer, data: q.data as MoveData, label: named(q.char, q.answer) }]} />;
   } else if (question.kind === "shield") {
     const { q } = question;
     const on = (n: number) => t("history.arcade.fq.shield.on", { n: n > 0 ? `+${n}` : String(n) });
@@ -372,6 +377,7 @@ export default function FrameQuiz({ kind }: { kind: QuizKind }) {
         <Reveal className="arcade-pop flex flex-wrap items-center gap-3" role="status">
           <p className="text-sm font-semibold">{right ? t("history.arcade.hl.right") : t("history.arcade.sets.wrong")} {explain}</p>
           {overTop && <p className="basis-full text-sm text-muted">{overTop}</p>}
+          {replay && <div className="basis-full">{replay}</div>}
           <button type="button" onClick={next} disabled={loading} autoFocus className="btn btn-md btn-inverse">{t(answers.length >= QUIZ_LENGTH ? "history.arcade.sets.results" : "history.arcade.hl.next")}</button>
         </Reveal>
       )}

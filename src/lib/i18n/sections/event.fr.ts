@@ -295,4 +295,10 @@ export const eventFr: Record<keyof typeof eventEn, string> = {
   "event.board.waiting": "En attente",
   "event.board.final": "Terminé",
   "event.officialRunBy": "Événement officiel Smashy · géré par",
+  "event.comm.followsLive": "Suit le set le plus avancé en cours. Se met à jour toutes les 30 secondes.",
+  "event.comm.followLive": "Suivre plutôt les sets en cours",
+  "event.comm.h2hRecent": "Face-à-face dans leurs sets récents",
+  "event.comm.h2hNone": "Ils ne se sont pas affrontés dans leurs sets récents.",
+  "event.comm.signInForRecent": "Connecte-toi pour voir aussi leur face-à-face dans leurs sets récents sur start.gg.",
+  "event.comm.overlay": "Score pour ton stream (à ajouter dans OBS comme source navigateur, 1280 × 160) :",
 };

@@ -130,6 +130,18 @@ async function BracketContent(props: PageProps<"/brackets/[source]/[eventId]">) 
         <GroupPicker source={source} eventId={e.eventId} groups={e.groups} current={bracket.groupId} mine={myGroups} />
         <div className="flex flex-wrap items-center gap-3">
           <ShareButton path={`/brackets/${source}/${encodeURIComponent(e.eventId)}`} title={`${e.tournamentName} · ${e.eventName} bracket`} label={t("browse.bracket.share")} className="btn btn-sm btn-ghost" />
+          {/* Round 1071: for casters, while there are sets to call. */}
+          {!bracket.finished && (
+            <Link href={`/brackets/${source}/${encodeURIComponent(e.eventId)}/commentary${bracket.groupId ? `?group=${encodeURIComponent(bracket.groupId)}` : ""}`} className="link text-meta">{t("browse.bracket.commentary")}</Link>
+          )}
+          {/* Round 1075: any player's path, so far and as the seeds project it. */}
+          {!bracket.finished && (
+            <Link href={`/brackets/${source}/${encodeURIComponent(e.eventId)}/path${bracket.groupId ? `?group=${encodeURIComponent(bracket.groupId)}` : ""}`} className="link text-meta">{t("browse.path.title")}</Link>
+          )}
+          {/* Round 1085: for TOs, the seeds beside ratings from majors (start.gg only, before it's over). */}
+          {!bracket.finished && source === "startgg" && (
+            <Link href={`/brackets/startgg/${encodeURIComponent(e.eventId)}/seeding`} className="link text-meta">{t("browse.seed.link")}</Link>
+          )}
           <a href={e.sourceUrl} target="_blank" rel="noopener noreferrer" className="link text-meta">{t("browse.openOn", { source: site })}<NewTab /></a>
         </div>
       </header>

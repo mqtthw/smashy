@@ -33,7 +33,7 @@ export const feedEs: Record<keyof typeof feedEn, string> = {
   "feed.starter.live": "● En vivo",
   "feed.starter.title": "El feed apenas está empezando",
   "feed.starter.signedIn": "Saluda, pregunta quién va a un local esta semana o publica una encuesta. Las primeras publicaciones las ve todo el mundo.",
-  "feed.starter.guest": "Únete para publicar, compartir resultados y conocer a los jugadores de tu escena.",
+  "feed.starter.guest": "Muchas publicaciones son solo para miembros. Publica, comparte tus resultados y conoce a los jugadores de tu escena.",
   "feed.clips.title": "Mejores clips",
   "feed.clips.watch": "Ver Reels",
   "feed.clips.clip": "Clip",
@@ -371,4 +371,6 @@ export const feedEs: Record<keyof typeof feedEn, string> = {
   "feed.compose.toReelsPickGame": "Elige un juego primero (Reels se ordena por juego).",
   "feed.compose.toReelsNot": "Publicado, pero el clip no se envió a Reels:",
   "feed.compose.toReelsFailed": "Algo salió mal. Puedes compartirlo desde la página de Reels.",
+  "feed.newestInstead": "Nada nuevo en los últimos 30 días, así que aquí están las publicaciones más recientes.",
+  "feed.starter.guestTitle": "Únete para ver las publicaciones de la comunidad",
 };

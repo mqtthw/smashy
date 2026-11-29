@@ -90,6 +90,8 @@ export type SetDetail = BracketSet & {
   sourceUrl: string;
   stream: { source: string; name: string } | null; // where the set was streamed, if it was
   startedAt: number | null; // unix seconds, when the TO started it
+  /** The VOD the tournament put on the set on start.gg, if any (round 1072, Lucky Stats' "Sync start.gg VODs"). */
+  vodUrl?: string | null;
 };
 
 /** Sorts rounds the way people read a bracket: winners first (R1 → Grand Final), then losers. */

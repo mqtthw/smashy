@@ -1,7 +1,8 @@
 "use client";
 
 import IntentLink from "@/components/ui/IntentLink";
-import { GAMECUBE_PATH } from "@/lib/gamecubeIcon";
+import { DOCK_FIXED, DOCK_KEY, NAV_TABS, readDock } from "@/lib/navTabs";
+import { useStoredState } from "@/lib/useStoredState";
 import { isTabActive } from "@/lib/navActive";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -14,30 +15,7 @@ import { useT } from "@/lib/i18n/client";
 import NotificationBadge from "./social/NotificationBadge";
 import MessageBadge from "./messages/MessageBadge";
 
-// The five tabs from SPEC.md. Reels and Play are placeholders until later phases.
-const tabs = [
-  { href: "/", label: "nav.feed" as const, icon: "M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" },
-  // Search, from every page (round 956, Matthew: "I had to leave smashy to pull up this bracket"): in the side bar on
-  // bigger screens; phones already have it in the bar at the top of every page.
-  { href: "/search", label: "feed.search" as const, icon: "M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z", desktopOnly: true },
-  // Discussions: in the side bar on bigger screens; on phones it's a tab at the top of the feed.
-  { href: "/discuss", label: "nav.discuss" as const, icon: "M3 4h13v9H8l-5 4zm15 4h3v12l-4-3h-8v-2h9z", desktopOnly: true },
-  { href: "/events", label: "nav.events" as const, icon: "M7 3v2H4v16h16V5h-3V3h-2v2H9V3zm-1 7h12v9H6z" },
-  { href: "/reels", label: "nav.reels" as const, icon: "M4 4h16v16H4zm6 4v8l6-4z" },
-  // GameCube-style controller (lib/gamecubeIcon.ts).
-  {
-    href: "/play",
-    label: "nav.play" as const,
-    icon: GAMECUBE_PATH,
-  },
-  // Messages: in the side bar on bigger screens; on phones it's the ✉️ button at the top of the feed
-  // (the bottom bar keeps SPEC's five tabs).
-  { href: "/new", label: "nav.new" as const, icon: "M11 21v-7.1C7.6 13.6 5 11 5 7.5V6h1.5c2.3 0 4.3 1.2 5.4 3 .8-2.9 3.4-5 6.6-5H20v1.5c0 3.8-3 6.9-6.8 7V21z", desktopOnly: true },
-  // Smash history (Matthew: "the history tab"); on phones it's in Feed's More menu (round 531).
-  { href: "/history", label: "history.navLink" as const, icon: "M12 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-2.05-4.95L14 10h7V3l-2.64 2.64A8.97 8.97 0 0 0 12 3m-1 5v5l4.25 2.52.77-1.28-3.52-2.09V8z", desktopOnly: true },
-  { href: "/messages", label: "nav.messages" as const, icon: "M3 5h18v14H3zm2 2v.5l7 4.5 7-4.5V7l-7 4.5z", desktopOnly: true },
-  { href: "/profile", label: "nav.profile" as const, icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8m-8 9a8 8 0 0 1 16 0z" },
-];
+// The tabs are in lib/navTabs.ts; on phones only the ones picked for the bottom bar show (round 1039).
 
 function TabList({ pathname }: { pathname: string | null }) {
   const t = useT();
@@ -45,12 +23,14 @@ function TabList({ pathname }: { pathname: string | null }) {
   // remembers which page it was tapped on, so once the address changes the real one takes over.
   const [tapped, setTapped] = useState<{ href: string; on: string | null } | null>(null);
   const shown = tapped && tapped.on === pathname ? tapped.href : pathname;
+  const [stored] = useStoredState(DOCK_KEY, "");
+  const dock = readDock(stored || null);
   return (
     <ul className="flex justify-around md:flex-col md:gap-1 md:px-3">
-      {tabs.map((tab) => {
+      {NAV_TABS.map((tab) => {
         const active = isTabActive(shown, tab.href);
         return (
-          <li key={tab.href} className={"desktopOnly" in tab ? "hidden md:block" : undefined}>
+          <li key={tab.href} className={tab.href === DOCK_FIXED || dock.includes(tab.href) ? undefined : "hidden md:block"}>
             <IntentLink
               href={tab.href}
               onClick={() => setTapped({ href: tab.href, on: pathname })}

@@ -14,7 +14,7 @@ function reply(id: string, opts: Partial<Post> = {}): Post {
     createdAt: ago(1), editedAt: null, parentId: "thread", removedReason: null,
     author: { id: "u", tag: "u", handle: "u", homeCity: null, avatarUrl: null, main: null },
     likeCount: 0, replyCount: 0, repostCount: 0, likedByMe: false, savedByMe: false, pinned: false, repostedByMe: false,
-    reactions: [], quote: null, quoteSet: null, quoteReel: null, hostedEvent: null, images: [], video: null, media: [], poll: null, card: null, ...opts,
+    reactions: [], quote: null, quoteSet: null, quoteReel: null, replayClip: null, hostedEvent: null, images: [], video: null, media: [], poll: null, card: null, ...opts,
   };
 }
 

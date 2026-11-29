@@ -176,7 +176,7 @@ async function SetContent(props: PageProps<"/sets/[source]/[id]">) {
       {/* Videos members added (any set: streamed or not). */}
       {source !== "smashy" && (
         <Suspense fallback={null}>
-          <SetVods source={source} setId={set.id} userId={userId} className="mx-4 mt-3" />
+          <SetVods source={source} setId={set.id} userId={userId} className="mx-4 mt-3" fromSource={set.vodUrl ?? null} />
         </Suspense>
       )}
 

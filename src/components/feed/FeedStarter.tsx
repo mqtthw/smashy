@@ -69,7 +69,8 @@ export default async function FeedStarter({
       <section className="mx-4 flex items-center gap-3 rounded-2xl bg-brand/10 p-4">
         <Icon name="megaphone" className="text-2xl text-brand" />
         <div className="min-w-0 flex-1">
-          <p className="font-bold"><T k="feed.starter.title" /></p>
+          {/* A visitor's own title (round 1053): members' posts are there, a visitor just can't see them. */}
+          <p className="font-bold"><T k={signedIn ? "feed.starter.title" : "feed.starter.guestTitle"} /></p>
           <p className="text-sm text-muted">
             <T k={signedIn ? "feed.starter.signedIn" : "feed.starter.guest"} />
           </p>

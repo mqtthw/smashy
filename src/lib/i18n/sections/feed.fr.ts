@@ -33,7 +33,7 @@ export const feedFr: Record<keyof typeof feedEn, string> = {
   "feed.starter.live": "● En direct",
   "feed.starter.title": "Le fil ne fait que commencer",
   "feed.starter.signedIn": "Dis bonjour, demande qui va à un local cette semaine ou lance un sondage. Les premières publications sont vues par tout le monde.",
-  "feed.starter.guest": "Rejoins Smashy pour publier, partager tes résultats et rencontrer les joueurs de ta scène.",
+  "feed.starter.guest": "Beaucoup de publications sont réservées aux membres. Publie, partage tes résultats et rencontre les joueurs de ta scène.",
   "feed.clips.title": "Meilleurs clips",
   "feed.clips.watch": "Voir les Reels",
   "feed.clips.clip": "Clip",
@@ -371,4 +371,6 @@ export const feedFr: Record<keyof typeof feedEn, string> = {
   "feed.compose.toReelsPickGame": "Choisis d'abord un jeu (Reels est trié par jeu).",
   "feed.compose.toReelsNot": "Publié, mais le clip n'a pas été envoyé à Reels :",
   "feed.compose.toReelsFailed": "Un problème est survenu. Tu peux le partager depuis la page Reels.",
+  "feed.newestInstead": "Rien de neuf ces 30 derniers jours : voici les publications les plus récentes.",
+  "feed.starter.guestTitle": "Rejoins Smashy pour voir les publications de la communauté",
 };

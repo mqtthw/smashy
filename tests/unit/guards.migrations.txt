@@ -179,3 +179,4 @@
 20270125620000_player_follows.sql
 20270125640000_followed_player_checks.sql
 20270125660000_smash6_topic.sql
+20270125680000_replay_clips.sql

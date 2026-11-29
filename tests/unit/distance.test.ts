@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isNear, kmBetween } from "@/lib/distance";
+import { NEAR_CHOICES_KM, NEAR_KM, distanceLabel, isNear, kmBetween } from "@/lib/distance";
 
 const austin = { lat: 30.2672, lng: -97.7431 };
 const sanAntonio = { lat: 29.4241, lng: -98.4936 };
@@ -16,5 +16,12 @@ describe("distance", () => {
   });
   it("never counts a place without coordinates", () => {
     expect(isNear(austin, null, null)).toBe(false);
+  });
+
+  it("offers a few radii, the default among them, and says distances in miles in English (round 1062)", () => {
+    expect(NEAR_CHOICES_KM).toContain(NEAR_KM);
+    expect(distanceLabel(80, "en")).toBe("50 mi");
+    expect(distanceLabel(80, "fr")).toBe("80 km");
+    expect(distanceLabel(0.2, "en")).toBe("1 mi");
   });
 });

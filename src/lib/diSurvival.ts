@@ -33,6 +33,7 @@
 // move's hitlag; there is no smash DI, no crouch cancel, no staleness, and nothing after the launch (no jump,
 // no drift, no recovery): this only answers "would this hit have killed?".
 import { MELEE_STATS } from "./characterStats.melee";
+import { DI_MORE_MOVES } from "./diMoreMoves.data";
 
 /** A stage's blast lines and where its main platform ends (IKneeData's calculator). Side platforms aren't flown into. */
 export type Stage = { name: string; top: number; bottom: number; left: number; right: number; edge: number };
@@ -67,6 +68,8 @@ export const DI_MOVES: DiMove[] = [
   { key: "sheik-fair", by: "Sheik", name: "forward air", damage: 13, angle: 25, base: 0, growth: 100 },
   { key: "ganon-fair", by: "Ganondorf", name: "forward air", damage: 17, angle: 361, base: 60, growth: 80 },
   { key: "samus-charge", by: "Samus", name: "Charge Shot (full)", damage: 25, angle: 361, base: 50, growth: 72 },
+  // Round 1020 (Matthew: "Add more scenarios to DI survival"): 20 more, read from the game (diMoreMoves.data.ts).
+  ...DI_MORE_MOVES,
 ];
 
 export const DI_VICTIMS = ["fox", "falco", "marth", "sheik", "captain-falcon", "peach", "jigglypuff"] as const;

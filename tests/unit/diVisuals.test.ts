@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { DI_MOVES, DI_VICTIMS } from "@/lib/diSurvival";
-import { HIT_POSE_RULES, HURTBOXES, MOVE_LOOKS } from "@/lib/diVisuals.data";
+import { HIT_POSE_RULES, HURTBOXES, MOVE_LOOKS as BASE_LOOKS } from "@/lib/diVisuals.data";
+import { DI_MORE_LOOKS } from "@/lib/diMoreMoves.data";
+
+// The trainer's own moves and the ones added from Does it kill?'s data in round 1020.
+const MOVE_LOOKS = { ...BASE_LOOKS, ...DI_MORE_LOOKS };
+// A back air is done facing away from the victim (round 1020).
+const turn = (key: string) => (key.endsWith("-bair") ? -1 : 1);
 import { hitPose, hitScene, hurtboxHit, hurtboxesAt, toSegment } from "@/lib/diVisuals";
 
 const never = () => 0.99;
@@ -32,7 +38,7 @@ describe("the DI trainer's hit visuals (round 977)", () => {
       for (const v of DI_VICTIMS) {
         for (const facing of [1, -1] as const) {
           const s = hitScene(m.key, v, 20, facing, 44, 90, never)!;
-          expect(s.facing).toBe(facing);
+          expect(s.facing).toBe(facing * turn(m.key));
           // Never under the floor (an attacker whose hitbox is behind or on them can end up level with the victim).
           expect(s.ay).toBeGreaterThanOrEqual(0);
           const look = MOVE_LOOKS[m.key];
@@ -43,7 +49,7 @@ describe("the DI trainer's hit visuals (round 977)", () => {
             const box = look.boxes.find((b) => b[0] === s.hit)!;
             expect(box, `${m.key} on ${v}`).toBeTruthy();
             const boxes = hurtboxesAt(v, 20, (-facing) as 1 | -1);
-            const [hx, hy] = [s.ax + facing * box[1], s.ay + box[2]];
+            const [hx, hy] = [s.ax + s.facing * box[1], s.ay + box[2]];
             const hit = hurtboxHit(boxes, hx, hy, box[3]);
             expect(toSegment(hx, hy, hit!) - hit![4] - box[3], `${m.key} on ${v}`).toBeLessThanOrEqual(0);
             expect(s.windup).toBe(s.hit - 1);

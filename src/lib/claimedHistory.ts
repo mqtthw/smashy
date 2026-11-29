@@ -3,6 +3,7 @@
 // time), and their latest results are added whenever their page is read after that. Saved and shown
 // only while they show their stats; unlinking start.gg deletes it (a database trigger). Server-only.
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { gameOfEvent } from "./games";
 import { getLinkedPlayer } from "./playerStats";
 import type { PlayerResult } from "./playerResults";
@@ -18,6 +19,19 @@ export type Claim = { userId: string; handle: string | null; startggUserId: stri
 /** Who claimed a start.gg player on Smashy (linked it), if anyone. */
 export async function getClaim(playerId: string): Promise<Claim | null> {
   if (!/^\d{1,12}$/.test(playerId)) return null;
+  return keptClaim(playerId);
+}
+
+/**
+ * Kept and shared by every server (round 1058: asked on every player page, about 10,000 times a day, while only a
+ * handful of players are claimed). Linking start.gg, unlinking it and turning stats on or off clear it at once
+ * (CLAIMS_TAG in profile/actions.ts and the start.gg link callback).
+ */
+export const CLAIMS_TAG = "startgg-claims";
+async function keptClaim(playerId: string): Promise<Claim | null> {
+  "use cache: remote";
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
+  cacheTag(CLAIMS_TAG);
   const db = createAdminClient();
   const { data: link } = await db.from("startgg_links").select("user_id, startgg_user_id").eq("startgg_player_id", big(playerId)).maybeSingle();
   if (!link) return null;

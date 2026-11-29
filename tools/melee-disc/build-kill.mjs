@@ -2,7 +2,7 @@
 // for melee"), from the game itself (NTSC 1.02), the way the DI trainer's visuals are made (build-di.mjs,
 // build-outlines.mjs):
 // - the outlines (public/outlines/melee/kill/<who>.json, kept out of the public copy like the other outlines):
-//   each attacker's kill moves (every frame), every character standing ("Wait", one frame), and each victim's hit
+//   each attacker's kill moves (every frame), every character standing ("Wait", its whole idle loop since round 1036), and each victim's hit
 //   poses (lib/diVisuals.ts picks which one, as the game does) and tumble;
 // - src/lib/killVisuals.data.ts (numbers only): for each move Does it kill? asks about (frameGames.ts killMoves),
 //   the game's state, its length, and where its kill hitbox is on each frame it is out, as diVisuals.data.ts has it
@@ -26,7 +26,9 @@ import fs from "node:fs";
 import { actions, openDisc } from "./disc.mjs";
 import { allTracks, valueAt } from "./figatree.mjs";
 import { apply, place, readModel, worldMatrices } from "./model.mjs";
-import { DEFAULT_PARTS, STORE, clothChains, deltas, frameOutline, hiddenMeshes, partTables } from "./outlineLib.mjs";
+import { SpriteSheet } from "./paint.mjs";
+import { readMaterials } from "./texture.mjs";
+import { DEFAULT_PARTS, STORE, clothChains, deltas, frameShapes, hiddenMeshes, partTables, swordTrail, trailFrames } from "./outlineLib.mjs";
 import { killMoves } from "../../src/lib/frameGames.ts";
 import { DI_VICTIMS } from "../../src/lib/diSurvival.ts";
 
@@ -41,7 +43,8 @@ const STATES = { jab: "Attack11", dashAttack: "AttackDash", ftilt: "AttackS3S", 
 const HIT_POSES = ["DamageFlyHi", "DamageFlyN", "DamageFlyLw", "DamageFlyTop", "DamageFlyRoll", "DamageFall", "Fall"];
 // Some characters name standing "Wait1", some "Wait".
 const ALIAS = { Wait: ["Wait1", "Wait"] };
-const STILL = ["Wait", "DamageFall", "Fall"]; // "Fall" (round 1005): in the air, before an aerial or a hit from below
+// Round 1036 (Matthew: "add idle animations"): standing ("Wait") and falling ("Fall") keep their whole loop now.
+const STILL = ["DamageFall"];
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const scaleOf = (code) => {
@@ -155,12 +158,18 @@ let bytes = 0;
 for (const [who, names] of Object.entries(need)) {
   const code = CODES[who];
   const model = readModel(disc.bytes(`Pl${code}Nr.dat`));
+  // Round 1041: the coloured figures, painted from the same pose as each outline (paint.mjs).
+  const sheet = new SpriteSheet(model, readMaterials(model.dat, model.dobjs));
   const acts = actions(disc, code);
   const pl = disc.dat(`Pl${code}.dat`);
   const parts = partTables(pl);
   const chains = clothChains(pl);
   const standing = worldMatrices(model.joints);
   const states = {};
+  const lines = {}; // the inner lines on each frame (round 1032, outlineLib.mjs frameShapes)
+  // Marth's sword trail (round 1032): its settings, and the sword on each frame it records ([x, y, depth, dx, dy, ddepth], or 0).
+  const trail = swordTrail(pl, who);
+  const swords = {};
   for (const name of names) {
     const a = (ALIAS[name] ?? [name]).map((n) => acts.get(n)).find((x) => x?.anim);
     if (!a) throw new Error(`${who}: ${name} has no animation`);
@@ -168,13 +177,19 @@ for (const [who, names] of Object.entries(need)) {
     const n = STILL.includes(name) ? 1 : Math.max(1, Math.round(tracks.frames));
     const picks = a.events.filter((e) => e.what === "part");
     const hang = new Map(chains.filter(([b, c]) => Array.from({ length: c }, (_, i) => tracks.joints[b + i]).every((t) => !t || !Object.keys(t).length)).map(([b]) => [b, standing[b]]));
+    const trailOn = trail ? trailFrames(a.events, n) : null;
     states[name] = Array.from({ length: n }, (_, i) => {
       const picked = { ...DEFAULT_PARTS[who] };
       for (const e of picks) if (e.frame <= i + 1) picked[e.part] = e.variant;
-      return frameOutline(model, tracks, Math.min(i + 1, tracks.frames), hiddenMeshes(parts, picked), parts.scale, hang).map(deltas);
+      const shape = frameShapes(model, tracks, Math.min(i + 1, tracks.frames), hiddenMeshes(parts, picked), parts.scale, hang, trail ? trail.joint : -1);
+      sheet.add(name, i, tracks, Math.min(i + 1, tracks.frames), hiddenMeshes(parts, picked), parts.scale, hang);
+      if (trailOn?.has(i + 1)) (swords[name] ??= Array(n).fill(0))[i] = shape.sword;
+      (lines[name] ??= [])[i] = shape.lines.map(deltas);
+      return shape.loops.map(deltas);
     });
   }
-  const body = JSON.stringify({ v: 1, unit: STORE, states });
+  const painted = await sheet.write(outDir, who);
+  const body = JSON.stringify({ v: 1, unit: STORE, states, lines, ...(trail ? { trail, swords } : {}), sprites: painted.sprites });
   fs.writeFileSync(`${outDir}/${who}.json`, body);
   bytes += body.length;
   console.log(who, Object.keys(states).length, "states,", Object.values(states).reduce((s, f) => s + f.length, 0), "frames,", Math.round(body.length / 1024), "KB");
@@ -186,6 +201,7 @@ console.log("outlines", Math.round(bytes / 1024), "KB");
 // Which collision joints are drawn: the ones that stand still (see the header).
 const STAGE_FILES = { fd: ["GrNLa.dat", [0]], battlefield: ["GrNBa.dat", [0]], yoshis: ["GrSt.dat", [1]], fountain: ["GrIz.dat", [3]], dreamland: ["GrOp.dat", [0, 1, 2, 3]], stadium: ["GrPs.dat", [6, 4]] };
 const PLATFORM = 0x100;
+const LEDGE = 0x200; // a floor line whose end can be grabbed (round 1034: drawn as the stage's ledges)
 const shapes = {};
 for (const [key, [file, joints]] of Object.entries(STAGE_FILES)) {
   const d = disc.dat(file);
@@ -194,7 +210,11 @@ for (const [key, [file, joints]] of Object.entries(STAGE_FILES)) {
   const vp = d.u32(c);
   const lp = d.u32(c + 8);
   const jp = d.u32(c + 0x24);
-  const vert = (i) => [r2(d.f32(vp + i * 8)), r2(d.f32(vp + i * 8 + 4))];
+  // Times the stage's own scale (round 1034): the first number of its grGroundParam (gr/types.h GroundParam; 0.8 on
+  // Battlefield, 0.7 on Yoshi's Story, 0.75 on Fountain of Dreams, 1 on the others), which the game applies to the
+  // stage; before round 1034 those three were drawn too big for their blast lines.
+  const stageScale = d.f32(d.roots.grGroundParam);
+  const vert = (i) => [r2(d.f32(vp + i * 8) * stageScale), r2(d.f32(vp + i * 8 + 4) * stageScale)];
   const lines = [];
   for (const j of joints) {
     const o = jp + j * 0x28;
@@ -203,7 +223,7 @@ for (const [key, [file, joints]] of Object.entries(STAGE_FILES)) {
       const count = D.readInt16BE(o + g * 4 + 2);
       for (let i = start; i < start + count; i++) {
         const l = lp + i * 16;
-        lines.push({ a: vert(D.readUInt16BE(l)), b: vert(D.readUInt16BE(l + 2)), platform: (D.readUInt16BE(l + 14) & PLATFORM) !== 0 });
+        lines.push({ a: vert(D.readUInt16BE(l)), b: vert(D.readUInt16BE(l + 2)), platform: (D.readUInt16BE(l + 14) & PLATFORM) !== 0, ledge: (D.readUInt16BE(l + 14) & LEDGE) !== 0 });
       }
     }
   }
@@ -255,7 +275,11 @@ for (const [key, [file, joints]] of Object.entries(STAGE_FILES)) {
   // The biggest loop is the stage's body; little leftovers (a transformation's pit edges) are dropped.
   loops.sort((x, y) => y.length - x.length);
   const body = loops[0];
-  shapes[key] = { body: same(body[0], body.at(-1)) ? body.slice(0, -1) : body, platforms: plats };
+  // The ledges: on each side, the outermost end of the grabbable floor lines (Pokémon Stadium's inner ones belong to
+  // its other forms' pieces).
+  const ends = lines.filter((x) => x.ledge && !x.platform).map((l) => (Math.abs(l.a[0]) > Math.abs(l.b[0]) ? l.a : l.b));
+  const ledges = [-1, 1].map((side) => ends.filter((p) => Math.sign(p[0]) === side).sort((p, q) => Math.abs(q[0]) - Math.abs(p[0]))[0]).filter(Boolean);
+  shapes[key] = { body: same(body[0], body.at(-1)) ? body.slice(0, -1) : body, platforms: plats, ledges };
   console.log(key, "body", loops[0].length - 1, "points, platforms", plats.length, loops.length > 1 ? `(dropped ${loops.length - 1} small loops)` : "");
 }
 
@@ -326,9 +350,19 @@ export const KILL_LOOKS: Record<string, KillLook> = {
 ${Object.entries(looks).map(([k, m]) => `  ${JSON.stringify(k)}: ${line(m)},`).join("\n")}
 };
 
-export type StageShape = { body: [number, number][]; platforms: [number, number][][] };
+// The stages' shapes are in stageShapes.data.ts (round 1034); here too, for the files that read them from here.
+export { STAGE_SHAPES, type StageShape } from "./stageShapes.data";
+`,
+);
+fs.writeFileSync(
+  "src/lib/stageShapes.data.ts",
+  `// MADE BY tools/melee-disc/build-kill.mjs: don't edit by hand. Each stage's shape from its collision in the game
+// (NTSC 1.02), in game units (x across, y up), as it stands at the start (moving parts left out: see the builder):
+// \`body\`, the main stage as a closed outline; \`platforms\`, the ones you can drop through, as lines; \`ledges\`, the
+// points of the body you can grab (round 1034).
+export type StageShape = { body: [number, number][]; platforms: [number, number][][]; ledges: [number, number][] };
 export const STAGE_SHAPES: Record<string, StageShape> = {
-${Object.entries(shapes).map(([k, s]) => `  ${k}: ${JSON.stringify(s)},`).join("\n")}
+${Object.entries(shapes).map(([k, sh]) => `  ${k}: ${JSON.stringify(sh)},`).join("\n")}
 };
 `,
 );

@@ -10,7 +10,9 @@
 // arcadeHub.css.
 import Link from "next/link";
 import { NextPuzzle, Pips } from "@/components/arcade/ArcadeBits";
-import { SETS_PER_ROUND, liveStreak, readStats } from "@/lib/arcade";
+import { useDailyStats } from "@/components/arcade/useDaily";
+import { DAILY_GAMES, SETS_PER_ROUND, liveStreak, type DailyStats } from "@/lib/arcade";
+import { GAMES } from "@/lib/games";
 import type { MessageKey } from "@/lib/i18n/base";
 import { useT } from "@/lib/i18n/client";
 import { useStoredState } from "@/lib/useStoredState";
@@ -32,6 +34,23 @@ const QUIZZES: (Game & { best: string })[] = [
   { href: "/arcade/shield", ...QUIZ_LOOK.shield, best: "arcade.fq.shield.best" },
 ];
 const TECH: Game = { href: "/arcade/tech-chase", ...GAME_LOOK.tech };
+// The replay player (round 1082, Matthew couldn't find it from the app: it had no link in any menu). A screen with a
+// play button and a timeline, in the cards' plain shapes.
+const REPLAY: Game = {
+  href: "/replays/watch",
+  title: "play.watch.title",
+  line: "play.watch.subtitle",
+  color: "#ff7ab6",
+  art: (
+    <svg viewBox="0 0 200 110" aria-hidden="true">
+      <rect x={40} y={12} width={120} height={70} rx={6} fill="none" stroke="#ff7ab6" strokeWidth={5} />
+      <path d="M90 32v30l26-15z" fill="#fff" />
+      <rect x={40} y={92} width={120} height={5} rx={2} fill="#ff7ab6" opacity={0.45} />
+      <rect x={40} y={92} width={52} height={5} rx={2} fill="#ff7ab6" />
+      <circle cx={92} cy={94.5} r={6} fill="#fff" />
+    </svg>
+  ),
+};
 
 /** A quiz's card: its best score out of ten is read here, one stored value per card. */
 function QuizCard({ quiz, i, wide }: { quiz: (typeof QUIZZES)[number]; i: number; wide?: boolean }) {
@@ -89,21 +108,37 @@ function Section({ n, id, title, className, children }: { n: number; id: string;
 
 export default function ArcadeHub({ day }: { day: number }) {
   const t = useT();
-  const [majorStored] = useStoredState("arcade.major.stats", "");
-  const [playerStored] = useStoredState("arcade.player.stats", "");
+  // Each daily puzzle has one for each daily game (round 1028): Melee and Ultimate.
+  const [playerA] = useDailyStats("player", DAILY_GAMES[0], day);
+  const [playerB] = useDailyStats("player", DAILY_GAMES[1], day);
+  const [majorA] = useDailyStats("major", DAILY_GAMES[0], day);
+  const [majorB] = useDailyStats("major", DAILY_GAMES[1], day);
   const [hlBest] = useStoredState("arcade.hl.best", "0");
   const [setsBest] = useStoredState("arcade.sets.best", "0");
   const [techBest] = useStoredState("arcade.tech.best", "0");
   const [diBest] = useStoredState("arcade.di.best", "0");
   // Guess the player first, on the left (Matthew); the hero's button also goes to the first unsolved one in this order.
-  const daily = [{ game: PLAYER, stats: readStats(playerStored) }, { game: MAJOR, stats: readStats(majorStored) }];
-  type Stats = (typeof daily)[number]["stats"];
-  const done = daily.filter((d) => d.stats.last === day);
-  const streak = Math.max(...daily.map((d) => liveStreak(d.stats, day)));
-  const next = daily.find((d) => d.stats.last !== day)?.game ?? HL;
-  const dailyStamp = (stats: Stats): Stamp => (stats.last !== day ? "waiting" : stats.won ? "won" : "missed");
-  const dailyChip = (stats: Stats) =>
-    stats.last === day ? (stats.won ? <span className="text-success">✓ {t("history.arcade.tile.solved")}</span> : <span className="text-muted">✗ {t("history.arcade.tile.missed")}</span>) : <span style={{ color: "var(--tile)" }}>● {t("history.arcade.tile.waiting")}</span>;
+  const withGames = (game: Game, a: DailyStats, b: DailyStats) => ({ game, games: [{ key: DAILY_GAMES[0], stats: a }, { key: DAILY_GAMES[1], stats: b }] });
+  const daily = [withGames(PLAYER, playerA, playerB), withGames(MAJOR, majorA, majorB)];
+  const all = daily.flatMap((d) => d.games.map((g) => ({ href: `${d.game.href}?game=${g.key}`, stats: g.stats })));
+  const done = all.filter((d) => d.stats.last === day);
+  const streak = Math.max(...all.map((d) => liveStreak(d.stats, day)));
+  const nextHref = all.find((d) => d.stats.last !== day)?.href ?? HL.href;
+  // A card goes to its first game not played today; its stamp is a ✓ once every game is solved, a ✗ once all are played.
+  const cardOf = (d: (typeof daily)[number]) => {
+    const open = d.games.find((g) => g.stats.last !== day);
+    const stamp: Stamp = open ? "waiting" : d.games.every((g) => g.stats.won) ? "won" : "missed";
+    return { game: { ...d.game, href: `${d.game.href}?game=${(open ?? d.games[0]).key}` }, stamp };
+  };
+  const dailyChip = (d: (typeof daily)[number]) => (
+    <span className="flex flex-wrap gap-x-2">
+      {d.games.map(({ key, stats }) => (
+        <span key={key} className={stats.last !== day ? "" : stats.won ? "text-success" : "text-muted"} style={stats.last !== day ? { color: "var(--tile)" } : undefined}>
+          {GAMES[key].short} {stats.last !== day ? "●" : stats.won ? "✓" : "✗"}
+        </span>
+      ))}
+    </span>
+  );
   const bestChip = (n: number, text: string) => (n > 0 ? <>★ {text}</> : <span className="text-muted">{t("history.arcade.tile.fresh")}</span>);
 
   return (
@@ -119,17 +154,17 @@ export default function ArcadeHub({ day }: { day: number }) {
         <div className="ah-hero-main">
           <p className="ah-eyebrow">{t("history.arcade.card.tag")}</p>
           <p className="ah-logo">{t("history.arcade.title")}</p>
-          <Link href={next.href} className="ah-start">
+          <Link href={nextHref} className="ah-start">
             <span aria-hidden="true" className="ah-blink">▶</span>
-            {t(done.length < daily.length ? "history.arcade.hero.cta" : "history.arcade.hero.keep")}
+            {t(done.length < all.length ? "history.arcade.hero.cta" : "history.arcade.hero.keep")}
           </Link>
         </div>
         <dl className="ah-board">
           <div>
             <dt>{t("history.arcade.hero.today")}</dt>
             <dd>
-              <span>{done.length}/{daily.length}</span>
-              <Pips results={done.map((d) => d.stats.won)} total={daily.length} />
+              <span>{done.length}/{all.length}</span>
+              <Pips results={done.map((d) => d.stats.won)} total={all.length} />
             </dd>
           </div>
           <div>
@@ -146,9 +181,10 @@ export default function ArcadeHub({ day }: { day: number }) {
       </header>
 
       <Section n={1} id="arcade-daily" title="history.arcade.sec.daily" className="grid gap-3 sm:grid-cols-2">
-        {daily.map((d, i) => (
-          <GameCard key={d.game.href} game={d.game} big i={i} badge={`${t("history.arcade.daily")} #${day}`} stamp={dailyStamp(d.stats)} chip={dailyChip(d.stats)} />
-        ))}
+        {daily.map((d, i) => {
+          const card = cardOf(d);
+          return <GameCard key={d.game.href} game={card.game} big i={i} badge={`${t("history.arcade.daily")} #${day}`} stamp={card.stamp} chip={dailyChip(d)} />;
+        })}
       </Section>
 
       <Section n={2} id="arcade-anytime" title="history.arcade.sec.anytime" className="grid grid-cols-2 gap-2.5 sm:gap-3">
@@ -165,6 +201,7 @@ export default function ArcadeHub({ day }: { day: number }) {
       <Section n={4} id="arcade-trainers" title="history.arcade.sec.trainers" className="grid grid-cols-2 gap-2.5 sm:gap-3">
         <GameCard game={DI} i={8} chip={bestChip(Number(diBest), t("history.arcade.hl.best", { n: Number(diBest) }))} />
         <GameCard game={TECH} i={9} chip={bestChip(Number(techBest), t("history.arcade.hl.best", { n: Number(techBest) }))} />
+        <GameCard game={REPLAY} i={10} wide chip={null} />
       </Section>
     </div>
   );

@@ -131,14 +131,28 @@ async function yearSets(slugs: string[], game: GameKey): Promise<GridSet[]> {
   "use cache: remote";
   cacheLife({ stale: 300, revalidate: 900, expire: 3600 });
   cacheTag(MAJORS_TAG);
-  const { data, error } = await createAdminClient({ forPage: true })
-    .from("major_sets")
-    .select("set_id, major_slug, round, sort_order, p1_id, p1_name, p1_score, p2_id, p2_name, p2_score, winner")
-    .in("major_slug", slugs)
-    .eq("game", game)
-    .limit(20000);
-  if (error) throw error; // not kept: the next visit asks again
-  return (data ?? []) as GridSet[];
+  // A thousand at a time, each page after the last set id (round 1068): the database answers at most 1,000 rows a
+  // request, so the single "up to 20,000" read had quietly dropped every set past the first thousand (Melee 2018 has
+  // about 2,000, Ultimate 2019 about 2,000).
+  const db = createAdminClient({ forPage: true });
+  const out: GridSet[] = [];
+  let after = "";
+  for (let page = 0; page < 40; page++) {
+    const { data, error } = await db
+      .from("major_sets")
+      .select("set_id, major_slug, round, sort_order, p1_id, p1_name, p1_score, p2_id, p2_name, p2_score, winner")
+      .in("major_slug", slugs)
+      .eq("game", game)
+      .gt("set_id", after)
+      .order("set_id")
+      .limit(1000);
+    if (error) throw error; // not kept: the next visit asks again
+    const got = (data ?? []) as GridSet[];
+    out.push(...got);
+    if (got.length < 1000) break;
+    after = got[got.length - 1].set_id;
+  }
+  return out;
 }
 
 /** Sets are saved from start.gg from 2014 on, when majors' brackets are there. */

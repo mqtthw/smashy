@@ -6,6 +6,7 @@
 // attacker stands as far back as they can with the hitbox still touching a hurtbox, as a spaced hit lands; an
 // aerial is done at the height of the middle of the victim's body, with all of the attacker above the floor).
 import { HIT_POSE_RULES, HURTBOXES, MOVE_LOOKS, type DiMoveLook, type Hurtbox } from "./diVisuals.data";
+import { DI_MORE_LOOKS } from "./diMoreMoves.data";
 
 /** A hit as shown: who attacks with which of the game's states, where they stand, and the frames it takes. */
 export type HitScene = {
@@ -75,12 +76,17 @@ export const SHOT_FLIGHT = 16;
  * attacker is on the left facing right); `launchDeg` is the launch angle before DI and `percent` the victim's percent.
  */
 export function hitScene(moveKey: string, victim: string, x0: number, facing: 1 | -1, launchDeg: number, percent: number, rand: () => number): HitScene | null {
-  const m = MOVE_LOOKS[moveKey];
-  return m ? sceneFromLook(m, victim, x0, facing, launchDeg, percent, rand) : null;
+  const m = MOVE_LOOKS[moveKey] ?? DI_MORE_LOOKS[moveKey];
+  // A back air hits behind the attacker: they stand facing away from the way the victim flies (round 1020).
+  return m ? sceneFromLook(m, victim, x0, facing, launchDeg, percent, rand, moveKey.endsWith("-bair") ? -1 : 1) : null;
 }
 
-/** The same for any move's look (Does it kill?'s moves, round 1001: killVisuals.data.ts). */
-export function sceneFromLook(m: DiMoveLook, victim: string, x0: number, facing: 1 | -1, launchDeg: number, percent: number, rand: () => number): HitScene | null {
+/**
+ * The same for any move's look (Does it kill?'s moves, round 1001: killVisuals.data.ts). `turn` -1: the attacker
+ * faces away from the way the victim is sent (a back air); the scene's `facing` is then the attacker's.
+ */
+export function sceneFromLook(m: DiMoveLook, victim: string, x0: number, facing: 1 | -1, launchDeg: number, percent: number, rand: () => number, turn: 1 | -1 = 1): HitScene | null {
+  const af = (facing * turn) as 1 | -1;
   const boxes = hurtboxesAt(victim, x0, (-facing) as 1 | -1);
   if (!boxes.length) return null;
   // The middle of the victim's body: the average of their hurtboxes' middles.
@@ -112,14 +118,14 @@ export function sceneFromLook(m: DiMoveLook, victim: string, x0: number, facing:
     return toSegment(x, y, b) <= b[4] + r ? b : null;
   };
   for (const [frame, bx, by, br, low] of m.boxes) {
-    let ax = tx - facing * bx;
+    let ax = tx - af * bx;
     const ay = m.aerial ? Math.max(-low, ty - by, 0) : 0;
     const last = frame === m.boxes[m.boxes.length - 1][0];
-    if (!touches(ax + facing * bx, ay + by, br) && !last) continue;
-    // Back off a quarter unit at a time while the hitbox still touches.
-    for (let k = 0; k < 160 && touches(ax - facing * 0.25 + facing * bx, ay + by, br); k++) ax -= facing * 0.25;
-    const hit = hurtboxHit(boxes, ax + facing * bx, ay + by, br)!;
-    return { attacker: m.who, state: m.state, frames: m.frames, hit: frame, ax, ay, facing, windup: frame - 1, pose: hitPose(hit[5], launchDeg, percent, rand), height: hit[5], shot: null };
+    if (!touches(ax + af * bx, ay + by, br) && !last) continue;
+    // Back off (away from the victim) a quarter unit at a time while the hitbox still touches.
+    for (let k = 0; k < 160 && touches(ax - facing * 0.25 + af * bx, ay + by, br); k++) ax -= facing * 0.25;
+    const hit = hurtboxHit(boxes, ax + af * bx, ay + by, br)!;
+    return { attacker: m.who, state: m.state, frames: m.frames, hit: frame, ax, ay, facing: af, windup: frame - 1, pose: hitPose(hit[5], launchDeg, percent, rand), height: hit[5], shot: null };
   }
   return null;
 }

@@ -1,8 +1,7 @@
 // Which is safer on shield? (round 968), an Ultimate knowledge quiz. Played entirely in the browser; the page reads nothing.
+import ArcadeExit from "@/components/arcade/ArcadeExit";
 import type { Metadata } from "next";
-import Link from "next/link";
 import FrameQuiz from "@/components/arcade/FrameQuiz";
-import { T } from "@/lib/i18n/client";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -12,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function Page() {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <Link href="/arcade" className="text-sm text-muted hover:text-foreground"><T k="history.arcade.back" /></Link>
+      <ArcadeExit />
       <FrameQuiz kind="shield" />
     </section>
   );

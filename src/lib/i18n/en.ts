@@ -83,6 +83,7 @@ export const en = {
   // Videos on a set
   "vods.title": "Videos",
   "vods.ofThisSet": "Videos of this set",
+  "vods.fromStartgg": "Added to the set on start.gg by the tournament.",
   "vods.all": "All VODs →",
   "vods.add": "+ Add a video of this set",
   "vods.linkLabel": "Link to the video",

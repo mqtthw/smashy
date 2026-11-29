@@ -2,9 +2,10 @@
 // search can find them by tag, and who asked not to be listed (`hidden`).
 // Server-only: the table can't be reached through the public API.
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { playerRows, type SeenPlayer } from "./playerSearch";
 import { createAdminClient } from "./supabase/admin";
-import { big, bigs } from "@/lib/supabase/loose";
+import { big } from "@/lib/supabase/loose";
 
 const TABLE = "startgg_players";
 const QUICK = () => AbortSignal.timeout(4_000); // a slow database must not hold up the page that saw the players
@@ -75,9 +76,23 @@ export async function searchSavedPlayers(q: string, limit = 30): Promise<SeenPla
 export async function hiddenPlayers(playerIds: string[]): Promise<Set<string>> {
   const ids = [...new Set(playerIds.filter((id) => /^\d{1,12}$/.test(id)))];
   if (!ids.length) return new Set();
-  const { data, error } = await createAdminClient().from(TABLE).select("player_id").eq("hidden", true).in("player_id", bigs(ids));
+  const hidden = new Set(await hiddenIds());
+  return new Set(ids.filter((id) => hidden.has(id)));
+}
+
+/**
+ * Every hidden player's id, kept and shared by every server (round 1058: it was asked on every player page and
+ * list, about 16,500 times a day, for a list that is nearly always empty). Hiding or listing someone again clears it
+ * at once (HIDDEN_PLAYERS_TAG in the admin actions). A failed read throws, and isn't kept.
+ */
+export const HIDDEN_PLAYERS_TAG = "hidden-startgg-players";
+async function hiddenIds(): Promise<string[]> {
+  "use cache: remote";
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
+  cacheTag(HIDDEN_PLAYERS_TAG);
+  const { data, error } = await createAdminClient().from(TABLE).select("player_id").eq("hidden", true).limit(20000);
   if (error) throw error;
-  return new Set((data as { player_id: number | string }[]).map((r) => String(r.player_id)));
+  return (data as { player_id: number | string }[]).map((r) => String(r.player_id));
 }
 
 /** Every hidden player, newest first (Admin > People). */

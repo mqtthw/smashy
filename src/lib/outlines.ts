@@ -3,15 +3,100 @@
 // animations by tools/melee-disc/build-outlines.mjs and served from /outlines/melee/ (kept out of the public
 // open-source copy: there, loading gives null and the plain shapes are drawn instead). Each frame is loops of points
 // in quarter units, the first point whole and the rest as steps; x across (facing right), y down from the floor.
-export type Outlines = { unit: number; states: Record<string, number[][][]>; marks?: { shine?: [number, number, number] } };
+// `lines` (round 1032): each frame's inner lines, open runs stored the same way (see outlineLines).
+// `sprites` (round 1041): each frame as a picture painted from the game's own model, textures and lighting (paint.mjs),
+// packed into sheets next to the file; `base` is the folder the file came from (set when it's loaded).
+import { pictureReady, recolour } from "./costume";
+import { drawPart, imageStore, type Decoded } from "./decodedImage";
+export type Outlines = { unit: number; states: Record<string, number[][][]>; lines?: Record<string, number[][][]>; marks?: { shine?: [number, number, number] }; trail?: SwordTrail; swords?: Record<string, (number[] | 0)[]>; sprites?: Sprites; base?: string; lut?: Uint8Array; lutKey?: string };
+/** Painted frames (round 1041): per state, per frame [sheet, x, y, w, h, left, top] in pixels at `cells` a game unit
+ *  (left and top: the picture's corner from the feet), or 0 when nothing shows. */
+export type Sprites = { cells: number; sheets: string[]; frames: Record<string, (number[] | 0)[]> };
+/**
+ * Marth's sword trail as the game draws it (round 1032; ftafterimage.c, his attributes in PlMs.dat): the ribbon runs
+ * along the blade from `from` to `to` (game units from the sword joint) on the newest frame, and on the oldest from
+ * oldFrom and oldTo of the way along; blade side `inner`, tip side `outer`, solid to see-through (`alpha`, 0-255).
+ * `swords`: per state and frame, where the sword is and which way its blade runs ([x, y, depth, dx, dy, ddepth]), on the frames the
+ * game records it (0: not recording).
+ */
+export type SwordTrail = { from: number; to: number; oldFrom: number; oldTo: number; alpha: [number, number]; inner: [number, number, number]; outer: [number, number, number] };
 
 const files = new Map<string, Promise<Outlines | null>>();
 /** A character's outlines (fetched once a page), or null when they aren't there. `set` "kill": Does it kill?'s own
  *  files (round 1001: each character's kill moves, standing, and hit poses; tools/melee-disc/build-kill.mjs). */
 export function loadOutlines(who: string, set: "trainers" | "kill" = "trainers"): Promise<Outlines | null> {
   const url = set === "kill" ? `/outlines/melee/kill/${who}.json` : `/outlines/melee/${who}.json`;
-  if (!files.has(url)) files.set(url, fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  if (!files.has(url)) files.set(url, fetchOutlines(url));
   return files.get(url)!;
+}
+
+/** Fetches an outlines file, noting the folder it came from (for its sprite sheets). Null when it isn't there. */
+export function fetchOutlines(url: string): Promise<Outlines | null> {
+  return fetch(url)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((o: Outlines | null) => {
+      if (!o) return null;
+      const base = url.slice(0, url.lastIndexOf("/") + 1);
+      // Start the pictures downloading now, so they're there by the time the game draws them.
+      for (const s of o.sprites?.sheets ?? []) sheets.load(base + s);
+      return { ...o, base };
+    })
+    .catch(() => null);
+}
+
+// Unpacked before they're drawn (round 1060, lib/decodedImage.ts): drawn straight from an <img>, a sheet's first frame
+// stood the game still while the browser unpacked all of it.
+const sheets = imageStore({ onReady: pictureReady, cut: true }); // round 1063: a paused replay draws it once it's in
+/** A sprite sheet once it's unpacked and ready to draw (it starts loading the first time it's asked for), else null. */
+function sheetImage(url: string): Decoded | null {
+  return sheets.get(url);
+}
+
+/** Starts sheets `which` (by number) of a file's painted frames downloading (round 1042: the replay player asks for
+ *  exactly the ones a replay uses). */
+export function preloadSprites(o: Outlines | null | undefined, which: Iterable<number>) {
+  if (!o?.sprites || !o.base) return;
+  for (const n of which) if (o.sprites.sheets[n]) sheets.load(o.base + o.sprites.sheets[n]);
+}
+
+/**
+ * Draws a character on a frame, facing right with its feet at (0, 0) of the canvas's current transform (`scale`
+ * pixels a stored point, as outlinePath). Round 1041 (Matthew: "they don't have to just be outlines"): as painted from
+ * the game's own model, textures and lighting when the file has pictures and they've loaded, with a thin rim in
+ * `color` (whose figure it is, or the trainers' timing hint); otherwise the outline filled with `color` and its
+ * inner lines, as before (`fill`, round 1042: a different fill colour for the outline). A colour with an alpha below 1
+ * fades the whole figure. False when there's nothing to draw.
+ */
+export function paintFigure(ctx: CanvasRenderingContext2D, o: Outlines | null | undefined, who: string, state: string, frame: number, scale: number, color: string, fill = color): boolean {
+  const path = outlinePath(o, who, state, frame, scale);
+  const list = o?.sprites?.frames[state];
+  const at = list?.length ? list[Math.max(0, Math.min(list.length, Math.round(frame)) - 1)] : 0;
+  const sheet = at && o?.sprites && o.base ? o.base + o.sprites.sheets[at[0]] : null;
+  const plain = sheet ? sheetImage(sheet) : null;
+  // In another costume (round 1047, lib/costume.ts): the sheet recoloured once.
+  const img = plain && o?.lut && o.lutKey ? recolour(plain, o.lut, `${o.lutKey}|${sheet}`) : plain;
+  if (!path && !img) return false;
+  const fade = /rgba\([^)]*,\s*([0-9.]+)\)/.exec(color);
+  ctx.save();
+  if (fade) ctx.globalAlpha *= Number(fade[1]);
+  if (img && at && o?.sprites) {
+    const [, x, y, w, h, left, top] = at;
+    const k = (o.unit / o.sprites.cells) * scale;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    drawPart(ctx, img, x, y, w, h, left * k, top * k, w * k, h * k); // round 1069: from the strip that holds it
+    // A colour that says something (whose figure, a timing hint) as a rim; the plain near-white fill as a soft dark
+    // edge instead, so the figure stands off the background without a white halo.
+    const plain = /^(#fff|#ffffff|#e8ecff|rgba\(232,\s*236,\s*255)/i.test(color);
+    if (path) strokeIn(ctx, path, plain ? 1 : 1.4, plain ? "rgba(12, 10, 40, 0.7)" : fade ? color.replace(/,\s*[0-9.]+\)$/, ", 1)") : color);
+    drawTrail(ctx, o, state, frame, scale);
+  } else if (path) {
+    ctx.fillStyle = fill;
+    ctx.fill(path, "evenodd");
+    drawDetail(ctx, o, who, state, frame, scale);
+  }
+  ctx.restore();
+  return true;
 }
 
 const paths = new Map<string, Path2D>();
@@ -38,4 +123,179 @@ export function outlinePath(o: Outlines | null | undefined, who: string, state: 
     paths.set(key, path);
   }
   return path;
+}
+
+const linePaths = new Map<string, Path2D>();
+/**
+ * One frame's inner lines as a path (round 1032): where one part of the body is in front of another (an arm across
+ * the chest, the near leg over the far one), traced from the game's own model by tools/melee-disc/outlineLib.mjs.
+ * Open runs, stored like the outline's loops. Null when the file has none (files made before round 1032).
+ */
+export function outlineLines(o: Outlines | null | undefined, who: string, state: string, frame: number, scale: number): Path2D | null {
+  const frames = o?.lines?.[state];
+  if (!frames?.length) return null;
+  const i = Math.max(0, Math.min(frames.length, Math.round(frame)) - 1);
+  const key = `${who}|${state}|${i}|${scale}`;
+  let path = linePaths.get(key);
+  if (!path) {
+    path = new Path2D();
+    for (const d of frames[i] ?? []) {
+      let x = 0;
+      let y = 0;
+      for (let k = 0; k < d.length; k += 2) {
+        x = k ? x + d[k] : d[k];
+        y = k ? y + d[k + 1] : d[k + 1];
+        if (k) path.lineTo(x * scale, y * scale);
+        else path.moveTo(x * scale, y * scale);
+      }
+    }
+    linePaths.set(key, path);
+  }
+  return path;
+}
+
+/**
+ * The sword trail on a frame, drawn as the game draws it (round 1032; curved since round 1033, ftafterimage.c
+ * ftCo_800C2600): a ribbon through the sword's last three recorded frames (once two are recorded), newest first. Each
+ * recorded frame's place along the trail is how far its blade tip has travelled from the newest's, over the whole
+ * way (1 at the newest, 0 at the oldest); from it the ribbon narrows from from-to to oldFrom-oldTo of the blade and
+ * fades from solid to see-through. Between two recorded frames the game turns the blade from one direction to the
+ * next in steps of 5 degrees (about the axis square to both), moving the joint evenly, so a fast swing curves. Blade
+ * side `inner`, tip side `outer`. (The game measures the tips' travel in stage coordinates with a quirk that depends
+ * on where the fighter stands; here it is the plain distance.)
+ */
+const STEP = 0.0872664600610733; // AFTERIMAGE_ANGLE_STEP: 5 degrees
+type V3 = [number, number, number];
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const len = (a: V3) => Math.hypot(a[0], a[1], a[2]);
+/** `v` turned by `angle` about the unit axis `k` (Rodrigues). */
+function turn(v: V3, k: V3, angle: number): V3 {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const kv = cross(k, v);
+  const kd = dot(k, v) * (1 - c);
+  return [v[0] * c + kv[0] * s + k[0] * kd, v[1] * c + kv[1] * s + k[1] * kd, v[2] * c + kv[2] * s + k[2] * kd];
+}
+
+export function drawTrail(ctx: CanvasRenderingContext2D, o: Outlines | null | undefined, state: string, frame: number, scale: number) {
+  const t = o?.trail;
+  const all = o?.swords?.[state];
+  if (!t || !all) return;
+  const i = Math.max(0, Math.min(all.length, Math.round(frame)) - 1);
+  // The recorded frames, newest first: [x, y, depth, dx, dy, ddepth] (files from round 1032 have [x, y, dx, dy]).
+  const list: { at: V3; dir: V3 }[] = [];
+  for (let k = 0; k < 3 && i - k >= 0; k++) {
+    const e = all[i - k];
+    if (!e) break;
+    list.push(e.length >= 6 ? { at: [e[0], e[1], e[2]], dir: [e[3], e[4], e[5]] } : { at: [e[0], e[1], 0], dir: [e[2], e[3], 0] });
+  }
+  if (list.length < 2) return;
+  const span = t.to - t.from;
+  const oldIn = t.oldFrom * span + t.from;
+  const oldOut = t.oldTo * span + t.from;
+  // How far along the trail each recorded frame is, by its blade tip's travel.
+  const tip = (e: (typeof list)[number]): V3 => [e.at[0] + e.dir[0] * t.to, e.at[1] + e.dir[1] * t.to, e.at[2] + e.dir[2] * t.to];
+  const run = [0];
+  for (let k = 1; k < list.length; k++) {
+    const [a, b] = [tip(list[k - 1]), tip(list[k])];
+    run.push(run[k - 1] + len([b[0] - a[0], b[1] - a[1], b[2] - a[2]]));
+  }
+  const total = run.at(-1)! < 1e-5 ? 1 : run.at(-1)!;
+  const along = run.map((d) => 1 - d / total);
+  const widths = (f: number) => ({ inS: f * (t.from - oldIn) + oldIn, outS: f * (t.to - oldOut) + oldOut, alpha: (f * (t.alpha[0] - t.alpha[1]) + t.alpha[1]) / 255 });
+  // The ribbon's cross-sections, newest first: blade side, tip side, how solid.
+  const strip: { a: [number, number]; b: [number, number]; alpha: number }[] = [];
+  const add = (at: V3, dir: V3, w: ReturnType<typeof widths>) =>
+    strip.push({ a: [(at[0] + dir[0] * w.inS) * scale, (at[1] + dir[1] * w.inS) * scale], b: [(at[0] + dir[0] * w.outS) * scale, (at[1] + dir[1] * w.outS) * scale], alpha: w.alpha });
+  for (let k = 0; k < list.length; k++) {
+    const cur = list[k];
+    const w = widths(along[k]);
+    add(cur.at, cur.dir, w);
+    const next = list[k + 1];
+    if (!next) break;
+    const axis = cross(cur.dir, next.dir);
+    const al = len(axis);
+    if (al < 1e-9) continue;
+    const k3: V3 = [axis[0] / al, axis[1] / al, axis[2] / al];
+    const angle = Math.acos(Math.max(-1, Math.min(1, dot(cur.dir, next.dir) / (len(cur.dir) * len(next.dir)))));
+    const steps = Math.floor(angle / STEP);
+    const w2 = widths(along[k + 1]);
+    for (let j = 1; j <= steps; j++) {
+      const f = j / (steps + 1);
+      const at: V3 = [cur.at[0] + (next.at[0] - cur.at[0]) * f, cur.at[1] + (next.at[1] - cur.at[1]) * f, cur.at[2] + (next.at[2] - cur.at[2]) * f];
+      add(at, turn(cur.dir, k3, angle * f), { inS: w.inS + (w2.inS - w.inS) * f, outS: w.outS + (w2.outS - w.outS) * f, alpha: w.alpha + (w2.alpha - w.alpha) * f });
+    }
+  }
+  ctx.save();
+  for (let k = 0; k + 1 < strip.length; k++) {
+    const [p, q] = [strip[k], strip[k + 1]];
+    const g = ctx.createLinearGradient((p.a[0] + q.a[0]) / 2, (p.a[1] + q.a[1]) / 2, (p.b[0] + q.b[0]) / 2, (p.b[1] + q.b[1]) / 2);
+    g.addColorStop(0, `rgb(${t.inner.join(",")})`);
+    g.addColorStop(1, `rgb(${t.outer.join(",")})`);
+    ctx.globalAlpha = (p.alpha + q.alpha) / 2;
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(p.a[0], p.a[1]);
+    ctx.lineTo(p.b[0], p.b[1]);
+    ctx.lineTo(q.b[0], q.b[1]);
+    ctx.lineTo(q.a[0], q.a[1]);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * A figure's detail over its filled outline (round 1032): a dark edge round the figure and its inner lines (round
+ * 1033: the edge too, and both a little bolder, so small figures and figures overlapping each other read apart), then
+ * the sword trail if it has one.
+ */
+export function drawDetail(ctx: CanvasRenderingContext2D, o: Outlines | null | undefined, who: string, state: string, frame: number, scale: number) {
+  const edge = outlinePath(o, who, state, frame, scale);
+  if (edge) strokeIn(ctx, edge, 1.25);
+  const lines = outlineLines(o, who, state, frame, scale);
+  if (lines) strokeIn(ctx, lines, 1.6);
+  drawTrail(ctx, o, state, frame, scale);
+}
+
+/** Strokes a path `px` CSS pixels wide however the canvas is scaled and zoomed: the canvas's own pixels per CSS pixel, over how much the transform scales. */
+function strokeIn(ctx: CanvasRenderingContext2D, path: Path2D, px: number, color = "rgba(12, 10, 40, 0.78)") {
+  const m = ctx.getTransform();
+  const perCss = pixelsPerCss(ctx.canvas);
+  ctx.save();
+  ctx.lineWidth = (px * perCss) / (Math.hypot(m.a, m.b) || 1);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.strokeStyle = color;
+  ctx.stroke(path);
+  ctx.restore();
+}
+
+const perCssSeen = new WeakMap<HTMLCanvasElement, { width: number; at: number; ratio: number }>();
+/**
+ * A canvas's own pixels per CSS pixel, read from the page at most twice a second (round 1060): reading the canvas's size
+ * on the page makes the browser lay the page out first if anything changed, and the games asked several times a frame.
+ */
+function pixelsPerCss(c: HTMLCanvasElement): number {
+  const now = performance.now();
+  const seen = perCssSeen.get(c);
+  if (seen && seen.width === c.width && now - seen.at < 500) return seen.ratio;
+  const ratio = c.clientWidth ? c.width / c.clientWidth : 1;
+  perCssSeen.set(c, { width: c.width, at: now, ratio });
+  return ratio;
+}
+
+let still: boolean | null = null;
+/**
+ * The frame to show of a looping state (round 1036, Matthew: "add idle animations"): standing ("Wait"), crouching,
+ * holding a grab, falling, whose whole loops the game plays while a character does nothing else. `tick` is a count of
+ * game frames (60 a second; the clock by default). Frame 1 for someone who asked their device for less motion.
+ */
+export function loopFrame(o: Outlines | null | undefined, state: string, tick?: number): number {
+  if (still === null && typeof window !== "undefined") still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const n = o?.states[state]?.length ?? 1;
+  if (still || n <= 1) return 1;
+  const t = tick ?? Math.floor((performance.now() * 60) / 1000);
+  return (((t % n) + n) % n) + 1;
 }

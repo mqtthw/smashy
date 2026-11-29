@@ -8,8 +8,11 @@
 // public copy), the plain picture given as `fallback` shows. With reduced motion: the last frame, both lines drawn.
 import { useEffect, useRef, useState } from "react";
 import { DI_MOVES, STAGES, launchAngle, resolveHit } from "@/lib/diSurvival";
+import { drawStage } from "@/lib/stageDraw";
+import { STAGE_SHAPES } from "@/lib/stageShapes.data";
 import { hitScene, type HitScene } from "@/lib/diVisuals";
-import { loadOutlines, outlinePath, type Outlines } from "@/lib/outlines";
+import { loadOutlines, outlinePath, drawDetail, type Outlines, loopFrame } from "@/lib/outlines";
+import { playFrames } from "@/lib/frameLoop";
 
 const W = 200;
 const H = 110;
@@ -67,6 +70,7 @@ export default function DiArt({ fallback }: { fallback: React.ReactNode }) {
       ctx.scale(dir * s, s);
       ctx.fillStyle = color;
       ctx.fill(p, "evenodd");
+      drawDetail(ctx, o, who, state, frame, 0.25); // round 1032: the inner lines
       ctx.restore();
     };
     const drawAt = (t: number) => {
@@ -81,9 +85,9 @@ export default function DiArt({ fallback }: { fallback: React.ReactNode }) {
       const py = (y: number) => H / 2 - (y - cam.y) * cam.s;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      // The stage, and the side blast line (a dashed ink line) once it's in sight.
-      ctx.fillStyle = INK;
-      ctx.fillRect(px(-STAGE.edge), py(0), STAGE.edge * 2 * cam.s, Math.max(3, 5 * cam.s));
+      // Final Destination's real shape, in ink (round 1034: lib/stageDraw.ts), and the side blast line (a dashed ink
+      // line) once it's in sight.
+      drawStage(ctx, STAGE_SHAPES.fd, px, py, (w) => w, { fill: "rgba(18,16,46,0.35)", edge: INK, top: INK, ledge: INK });
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2;
       ctx.setLineDash([5, 4]);
@@ -112,11 +116,11 @@ export default function DiArt({ fallback }: { fallback: React.ReactNode }) {
       ctx.setLineDash([]);
       // Marth: standing, then his swing up to the frame it hits, held through the freeze, then the rest of it.
       const mFrame = swing < 0 ? 0 : frozen < 0 ? Math.min(scene.hit, swing + 1) : flying <= 0 ? scene.hit : scene.hit + flying;
-      if (mFrame === 0 || mFrame > scene.frames) fig(figs.marth, "marth", "Wait", 1, px(scene.ax), py(scene.ay), 1, cam.s, INK);
+      if (mFrame === 0 || mFrame > scene.frames) fig(figs.marth, "marth", "Wait", loopFrame(figs.marth, "Wait", t), px(scene.ax), py(scene.ay), 1, cam.s, INK);
       else fig(figs.marth, "marth", scene.state, mFrame, px(scene.ax), py(scene.ay), 1, cam.s, INK);
       // Fox: standing, then in his hit pose, shaking through the freeze, then along the launch.
       const shake = frozen >= 0 && flying <= 0 ? (frozen % 2 ? 0.6 : -0.6) : 0;
-      if (frozen < 0) fig(figs.fox, "fox", "Wait", 1, px(X0), py(0), -1, cam.s, "#fff");
+      if (frozen < 0) fig(figs.fox, "fox", "Wait", loopFrame(figs.fox, "Wait", t), px(X0), py(0), -1, cam.s, "#fff");
       else fig(figs.fox, "fox", scene.pose, 1 + Math.max(0, flying), px(at[0] + shake), py(at[1]), -1, cam.s, "#fff");
       // The stick, from the freeze on: an octagon with its knob tilting to the DI.
       if (frozen >= 0) {
@@ -145,12 +149,8 @@ export default function DiArt({ fallback }: { fallback: React.ReactNode }) {
       drawAt(length - 1);
       return;
     }
-    const start = performance.now();
-    let id = requestAnimationFrame(function frame(now) {
-      drawAt(Math.floor(((now - start) * 60) / 1000));
-      id = requestAnimationFrame(frame);
-    });
-    return () => cancelAnimationFrame(id);
+    // Each game frame once, only while on screen (round 1060, lib/frameLoop.ts).
+    return playFrames(ctx.canvas, drawAt);
   }, [figs]);
   if (!figs) return <>{fallback}</>;
   return <canvas ref={canvas} width={W * 2} height={H * 2} aria-hidden="true" />;

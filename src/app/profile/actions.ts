@@ -1,6 +1,7 @@
 "use server";
 
-import { refresh, revalidatePath } from "next/cache";
+import { refresh, revalidatePath, updateTag } from "next/cache";
+import { CLAIMS_TAG } from "@/lib/claimedHistory";
 import { redirect } from "next/navigation";
 import { createMemberInvite, isInviteOnly } from "@/lib/invites";
 import { getPlayerHistory, type HistoryEntry } from "@/lib/startgg";
@@ -46,6 +47,7 @@ export async function unlinkStartgg() {
   if (!userId) redirect("/signin");
   const supabase = await createClient();
   await supabase.from("startgg_links").delete().eq("user_id", userId);
+  updateTag(CLAIMS_TAG); // round 1058: their player page stops showing the claim at once
   redirect("/profile");
 }
 
@@ -79,6 +81,7 @@ export async function setShowStats(on: boolean) {
   const supabase = await createClient();
   const { error } = await supabase.from("profiles").update({ show_stats: on }).eq("id", userId);
   if (error) throw error;
+  updateTag(CLAIMS_TAG); // round 1058: the player page's kept claim carries this choice
   refresh();
 }
 

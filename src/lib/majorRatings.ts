@@ -1,0 +1,242 @@
+// Smashy Ratings from majors (round 1082, docs/luckystats-parity-plan.md R1, without the database change): a Glicko-2
+// rating (lib/glicko2.ts) for every player in the sets Smash history saved at majors, worked out in memory and kept for
+// a day. Sets are grouped into weeks; each week every player is updated once from all their sets that week, against
+// their opponents' ratings at the start of it. Sets with no finish time take their major's start date (same week).
+// Majors only (not locals), so most players' ratings are less sure than a full ratings site's: the page shows only
+// players whose rating is settled enough (rating deviation under SETTLED_RD: about 100 Melee and 160 Ultimate players
+// in November 2026) and who played in the last year.
+// Also gives the biggest upsets (the winner's chance at the time) and who climbed most in the last 90 days.
+import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import type { GameKey } from "./games";
+import { idle, NEW_PLAYER, update, winChance, type Glicko } from "./glicko2";
+import { sideId, tagOnly } from "./majorSets";
+import { MAJORS_TAG } from "./majors";
+import { getNameLinks } from "./playerLinks";
+import { allRows } from "./supabase/allRows";
+import { createGuestClient } from "./supabase/guest";
+
+const DAY = 86400_000;
+const WEEK = 7 * DAY;
+/** Weeks start on Mondays, counted from 3 January 2000. */
+const EPOCH = Date.UTC(2000, 0, 3);
+export const weekOf = (ms: number) => Math.floor((ms - EPOCH) / WEEK);
+export const weekStart = (w: number) => EPOCH + w * WEEK;
+
+/** Shown in the list only when the rating is this sure (Glicko's rating deviation) and they played this recently. */
+export const SETTLED_RD = 150;
+export const ACTIVE_DAYS = 365;
+export const CLIMB_DAYS = 90;
+/** An upset: the winner had at most this chance going in. */
+export const UPSET_CHANCE = 0.3;
+
+export type RatingSet = { a: string; b: string; aName: string; bName: string; winner: 1 | 2; at: number; major: string; majorName: string; round: string | null };
+export type PlayerRating = {
+  playerId: string;
+  name: string;
+  rating: number;
+  rd: number;
+  vol: number;
+  sets: number;
+  wins: number;
+  /** Highest rating while settled (null: never settled). */
+  peak: number | null;
+  /** When they last played (ms). */
+  last: number;
+  /** Their rating after each week they played: [week start ms, rating]. */
+  history: [number, number][];
+};
+export type Upset = { at: number; winnerId: string; winnerName: string; loserId: string; loserName: string; chance: number; winnerRating: number; loserRating: number; major: string; majorName: string; round: string | null };
+
+/** Every player's rating after all the sets (pure: the cached reader below feeds it). Upsets are all sets whose winner had at most UPSET_CHANCE. */
+export function rateSets(sets: RatingSet[]): { players: Map<string, PlayerRating>; upsets: Upset[] } {
+  const byWeek = new Map<number, RatingSet[]>();
+  for (const s of sets) if (s.a !== s.b) (byWeek.get(weekOf(s.at)) ?? byWeek.set(weekOf(s.at), []).get(weekOf(s.at))!).push(s);
+  const players = new Map<string, PlayerRating & { week: number }>();
+  const upsets: Upset[] = [];
+  for (const week of [...byWeek.keys()].sort((x, y) => x - y)) {
+    const list = byWeek.get(week)!;
+    const before = new Map<string, Glicko>();
+    const prior = (id: string): Glicko => {
+      let g = before.get(id);
+      if (!g) {
+        const p = players.get(id);
+        g = p ? idle(p, week - p.week - 1) : NEW_PLAYER;
+        before.set(id, g);
+      }
+      return g;
+    };
+    const results = new Map<string, { opp: Glicko; score: number }[]>();
+    const names = new Map<string, string>();
+    for (const s of list) {
+      const a = prior(s.a);
+      const b = prior(s.b);
+      (results.get(s.a) ?? results.set(s.a, []).get(s.a)!).push({ opp: b, score: s.winner === 1 ? 1 : 0 });
+      (results.get(s.b) ?? results.set(s.b, []).get(s.b)!).push({ opp: a, score: s.winner === 2 ? 1 : 0 });
+      names.set(s.a, s.aName);
+      names.set(s.b, s.bName);
+      // Only between two players whose ratings meant something going in.
+      const [w, l, wId, lId, wName, lName] = s.winner === 1 ? [a, b, s.a, s.b, s.aName, s.bName] : [b, a, s.b, s.a, s.bName, s.aName];
+      const chance = winChance(w, l);
+      if (chance <= UPSET_CHANCE && w.rd < 150 && l.rd < 150) upsets.push({ at: s.at, winnerId: wId, winnerName: wName, loserId: lId, loserName: lName, chance, winnerRating: Math.round(w.rating), loserRating: Math.round(l.rating), major: s.major, majorName: s.majorName, round: s.round });
+    }
+    for (const [id, res] of results) {
+      const next = update(prior(id), res);
+      const old = players.get(id);
+      const settled = next.rd < SETTLED_RD;
+      const rating = Math.round(next.rating);
+      players.set(id, {
+        playerId: id,
+        name: names.get(id) ?? old?.name ?? "",
+        ...next,
+        sets: (old?.sets ?? 0) + res.length,
+        wins: (old?.wins ?? 0) + res.filter((r) => r.score === 1).length,
+        peak: settled ? Math.max(old?.peak ?? -Infinity, rating) : (old?.peak ?? null),
+        last: Math.max(old?.last ?? 0, ...list.filter((s) => s.a === id || s.b === id).map((s) => s.at)),
+        history: [...(old?.history ?? []), [weekStart(week), rating]],
+        week,
+      });
+    }
+  }
+  const out = new Map<string, PlayerRating>();
+  for (const [id, { week, ...p }] of players) {
+    void week; // only needed while rating
+    out.set(id, p);
+  }
+  return { players: out, upsets };
+}
+
+/** A rating as of now: unsure grows with each week away. */
+export function ratingNow(p: PlayerRating, now: number): PlayerRating {
+  const weeks = weekOf(now) - weekOf(p.last);
+  return weeks > 0 ? { ...p, ...idle(p, weeks) } : p;
+}
+
+/** Their rating as of a time (the last week they played before it), or null. */
+export function ratingAt(p: PlayerRating, at: number): number | null {
+  let r: number | null = null;
+  for (const [t, v] of p.history) {
+    if (t > at) break;
+    r = v;
+  }
+  return r;
+}
+
+export type RatedRow = { rank: number; playerId: string; name: string; rating: number; rd: number; sets: number; wins: number; peak: number | null; last: number; climb: number | null };
+
+/** The ranked list now: settled, recently active players by rating; `climb`: change over CLIMB_DAYS (null: new). */
+export function ratingList(players: Iterable<PlayerRating>, now: number): RatedRow[] {
+  const since = now - ACTIVE_DAYS * DAY;
+  const climbFrom = now - CLIMB_DAYS * DAY;
+  const rows = [...players]
+    .filter((p) => p.last >= since)
+    .map((p) => ratingNow(p, now))
+    .filter((p) => p.rd < SETTLED_RD)
+    .sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
+  return rows.map((p, i) => {
+    const then = ratingAt(p, climbFrom);
+    return { rank: i + 1, playerId: p.playerId, name: p.name, rating: Math.round(p.rating), rd: Math.round(p.rd), sets: p.sets, wins: p.wins, peak: p.peak, last: p.last, climb: then === null ? null : Math.round(p.rating) - then };
+  });
+}
+
+/** A rough band for a rating within its game's list: the top 1%, 5%, 15%, 40% (each at least one player), then the rest. */
+export const TIERS = ["s", "a", "b", "c", "d"] as const;
+export type Tier = (typeof TIERS)[number];
+export function tierOf(rank: number, total: number): Tier {
+  // Each band holds at least one player, so a short list still has an S.
+  const upTo = (share: number) => Math.max(1, Math.round(total * share));
+  return rank <= upTo(0.01) ? "s" : rank <= upTo(0.05) ? "a" : rank <= upTo(0.15) ? "b" : rank <= upTo(0.4) ? "c" : "d";
+}
+
+type SetRead = { set_id: string; p1_id: string | null; p2_id: string | null; p1_name: string; p2_name: string; winner: number; completed_at: string | null; round: string | null; major_slug: string };
+
+/** Every rated player at a game's majors, and the upsets. Kept for a day and shared; a history change clears it. */
+export async function majorRatings(game: GameKey): Promise<{ players: PlayerRating[]; upsets: Upset[] }> {
+  "use cache: remote";
+  cacheLife({ stale: 3600, revalidate: 86400, expire: 7 * 86400 });
+  cacheTag(MAJORS_TAG);
+  const db = createGuestClient();
+  const [links, majors, rows] = await Promise.all([getNameLinks(), allRows<{ slug: string; name: string; start_at: string }>((from, to) => db.from("majors").select("slug, name, start_at").eq("hidden", false).order("slug").range(from, to)), (async () => {
+    const rows: SetRead[] = [];
+    // A thousand at a time (the database's most per request), each page after the last set id seen.
+    let after = "";
+    for (let page = 0; page < 60; page++) {
+      const { data, error } = await db
+        .from("major_sets")
+        .select("set_id, p1_id, p2_id, p1_name, p2_name, winner, completed_at, round, major_slug")
+        .eq("game", game)
+        .gt("set_id", after)
+        .order("set_id")
+        .limit(1000);
+      if (error) throw error;
+      const got = data ?? [];
+      rows.push(...got);
+      if (got.length < 1000) break;
+      after = got[got.length - 1].set_id;
+    }
+    return rows;
+  })()]);
+  // (major_sets links to majors through major_events, so the majors are read on their own; hidden ones are left out.)
+  const bySlug = new Map(majors.map((m) => [m.slug, m]));
+  const sets: RatingSet[] = [];
+  for (const r of rows) {
+    const major = bySlug.get(r.major_slug);
+    if (!major) continue;
+    const a = sideId(r.p1_id, r.p1_name, links, game);
+    const b = sideId(r.p2_id, r.p2_name, links, game);
+    const at = Date.parse(r.completed_at ?? major.start_at);
+    if (!a || !b || !(at > 0) || (r.winner !== 1 && r.winner !== 2)) continue;
+    sets.push({ a, b, aName: tagOnly(r.p1_name), bName: tagOnly(r.p2_name), winner: r.winner, at, major: r.major_slug, majorName: major.name, round: r.round });
+  }
+  const { players, upsets } = rateSets(sets);
+  // Kept small: the biggest upsets of the last two years.
+  const recent = Date.now() - 2 * 365 * DAY;
+  return { players: [...players.values()], upsets: upsets.filter((u) => u.at >= recent).sort((x, y) => x.chance - y.chance).slice(0, 200) };
+}
+
+/** A rating's path by month (the last rating each month they played), the last `months` months: [month start ms, rating]. */
+export function monthlyHistory(history: [number, number][], now: number, months = 36): [number, number][] {
+  const d = new Date(now);
+  const from = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - months + 1, 1);
+  const byMonth = new Map<number, number>();
+  for (const [t, r] of history) {
+    if (t < from) continue;
+    const m = new Date(t);
+    byMonth.set(Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), 1), r);
+  }
+  return [...byMonth];
+}
+
+/** The list (with each listed player's path by month, for their player page), the climbers and last year's upsets. */
+export type RatingBoard = { list: (RatedRow & { months: [number, number][] })[]; climbers: RatedRow[]; upsets: Upset[]; players: number };
+export const BOARD_LIST = 200;
+
+/** What the Rankings page shows, small enough to read on every visit: the list, the climbers and last year's upsets. */
+export async function ratingBoard(game: GameKey): Promise<RatingBoard> {
+  "use cache: remote";
+  cacheLife({ stale: 3600, revalidate: 86400, expire: 7 * 86400 });
+  cacheTag(MAJORS_TAG);
+  const { players, upsets } = await majorRatings(game);
+  const now = Date.now();
+  const list = ratingList(players, now);
+  const yearAgo = now - 365 * DAY;
+  const byId = new Map(players.map((p) => [p.playerId, p]));
+  return {
+    list: list.slice(0, BOARD_LIST).map((r) => ({ ...r, months: monthlyHistory(byId.get(r.playerId)?.history ?? [], now) })),
+    climbers: list.filter((r) => r.climb !== null && r.climb > 0).sort((a, b) => b.climb! - a.climb! || a.rank - b.rank).slice(0, 30),
+    upsets: upsets.filter((u) => u.at >= yearAgo).slice(0, 40),
+    players: list.length,
+  };
+}
+
+/** Ratings now for these players, leaving out ones less sure than `maxRd` (the seeding helper's input). */
+export function ratingsNowFor(players: PlayerRating[], ids: Set<string>, maxRd: number): Map<string, { rating: number; rd: number }> {
+  const now = Date.now();
+  const out = new Map<string, { rating: number; rd: number }>();
+  for (const p of players) {
+    if (!ids.has(p.playerId)) continue;
+    const r = ratingNow(p, now);
+    if (r.rd < maxRd) out.set(p.playerId, { rating: Math.round(r.rating), rd: Math.round(r.rd) });
+  }
+  return out;
+}

@@ -7,10 +7,12 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Confetti, NextPuzzle, Pips, useLift } from "@/components/arcade/ArcadeBits";
 import { showToast } from "@/components/ui/Toaster";
-import { MAJOR_TRIES, addResult, majorHint, matchOptions, readStats, savedGuesses, shareSquares, type Compare, type MajorOption } from "@/lib/arcade";
+import { MAJOR_TRIES, addResult, majorHint, matchOptions, savedGuesses, shareSquares, type Compare, type MajorOption } from "@/lib/arcade";
 import type { MessageKey } from "@/lib/i18n/base";
 import { useT } from "@/lib/i18n/client";
-import { useStoredState } from "@/lib/useStoredState";
+import type { GameKey } from "@/lib/games";
+import OtherDaily from "@/components/arcade/OtherDaily";
+import { useDailyGuesses, useDailyStats } from "@/components/arcade/useDaily";
 
 const PLACES = [1, 2, 3, 4, 5, 5, 7, 7];
 const YEAR: Record<Compare, MessageKey> = { higher: "history.arcade.major.later", lower: "history.arcade.major.earlier", same: "history.arcade.major.sameYear" };
@@ -19,27 +21,26 @@ const ARROW: Record<Compare, string> = { higher: "↑", lower: "↓", same: "✓
 const chip = (same: boolean) => `arcade-flip badge border font-normal ${same ? "border-success text-success" : "border-line"}`;
 const at = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
-export default function GuessMajor({ day, gameLabel, top8, answer, answerHref, options }: { day: number; gameLabel: string; top8: string[]; answer: MajorOption; answerHref: string; options: MajorOption[] }) {
+export default function GuessMajor({ day, game, gameLabel, top8, answer, answerHref, options }: { day: number; game: GameKey; gameLabel: string; top8: string[]; answer: MajorOption; answerHref: string; options: MajorOption[] }) {
   const t = useT();
-  const [stored, setStored] = useStoredState("arcade.major", "");
-  const [statsStored, setStats] = useStoredState("arcade.major.stats", "");
+  const [stored, setStored] = useDailyGuesses("major", game);
+  const [stats, setStats] = useDailyStats("major", game, day);
   const [typed, setTyped] = useState("");
   const bySlug = useMemo(() => new Map(options.map((o) => [o.slug, o])), [options]);
   const guesses = useMemo(() => savedGuesses(stored, day).filter((s) => bySlug.has(s)).slice(0, MAJOR_TRIES), [stored, day, bySlug]);
   const rows = guesses.map((s) => bySlug.get(s)!);
   const won = guesses.includes(answer.slug);
   const done = won || guesses.length >= MAJOR_TRIES;
-  const stats = readStats(statsStored);
   const matches = matchOptions(options, typed, guesses);
   const lift = useLift();
   const guess = (slug: string) => {
     const next = [...guesses, slug];
     setStored(JSON.stringify({ day, guesses: next }));
-    if (slug === answer.slug || next.length >= MAJOR_TRIES) setStats(JSON.stringify(addResult(stats, day, slug === answer.slug)));
+    if (slug === answer.slug || next.length >= MAJOR_TRIES) setStats(addResult(stats, day, slug === answer.slug));
     setTyped("");
   };
   const share = async () => {
-    const text = `${t("history.arcade.major.title")} #${day}\n${shareSquares(guesses.map((s) => s === answer.slug), MAJOR_TRIES)}\nhttps://smashy.gg/arcade/major`;
+    const text = `${t("history.arcade.major.title")} · ${gameLabel} #${day}\n${shareSquares(guesses.map((s) => s === answer.slug), MAJOR_TRIES)}\nhttps://smashy.gg/arcade/major?game=${game}`;
     try {
       await navigator.clipboard.writeText(text);
       showToast(t("ui.copied"));
@@ -99,6 +100,7 @@ export default function GuessMajor({ day, gameLabel, top8, answer, answerHref, o
             <button type="button" onClick={share} className="btn btn-md btn-inverse">{t("history.arcade.share")}</button>
             <Link href="/arcade" className="text-sm font-semibold text-brand">{t("history.arcade.more")}</Link>
           </div>
+          <OtherDaily puzzle="major" game={game} day={day} />
           <NextPuzzle />
         </div>
       ) : (
@@ -106,6 +108,9 @@ export default function GuessMajor({ day, gameLabel, top8, answer, answerHref, o
           <label className="flex flex-col gap-1">
             <span className="text-meta text-muted">{t("history.arcade.major.triesLeft", { n: MAJOR_TRIES - guesses.length })}</span>
             <input
+              // A search box: Safari offers "AutoFill Contact" over the keyboard on a text box that asks for a name
+              // (round 1026), and never on a search box. Keyboard and Go key stay the same.
+              type="search"
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               onFocus={lift.onFocus}

@@ -85,6 +85,7 @@ export const es: Record<MessageKey, string> = {
   // Videos on a set
   "vods.title": "Videos",
   "vods.ofThisSet": "Videos de este set",
+  "vods.fromStartgg": "Añadido al set en start.gg por el torneo.",
   "vods.all": "Todos los VODs →",
   "vods.add": "+ Agrega un video de este set",
   "vods.linkLabel": "Enlace al video",

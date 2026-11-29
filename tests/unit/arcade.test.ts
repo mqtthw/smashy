@@ -25,9 +25,9 @@ describe("the Arcade", () => {
     expect(pickDaily([], 1)).toBeNull();
   });
 
-  it("only makes a puzzle of a Melee or Ultimate major with a full top 8 and a known size", () => {
-    expect(majorPuzzlePool([...list, { ...list[0], game: "smash4" }]).every((m) => m.game === "melee" || m.game === "ultimate")).toBe(true);
-    expect(majorPuzzlePool(list).map((m) => `${m.slug}|${m.game}`)).toEqual(["tournament/genesis-3|melee", "tournament/genesis-3|ultimate", "tournament/the-big-house-6|melee"]);
+  it("makes each game's puzzle from its own majors with a full top 8 and a known size", () => {
+    expect(majorPuzzlePool(list, "melee").map((m) => `${m.slug}|${m.game}`)).toEqual(["tournament/genesis-3|melee", "tournament/the-big-house-6|melee"]);
+    expect(majorPuzzlePool(list, "ultimate").map((m) => `${m.slug}|${m.game}`)).toEqual(["tournament/genesis-3|ultimate"]);
   });
 
   it("offers the game's majors by name, with the year where two share a name", () => {
@@ -114,7 +114,7 @@ describe("the Arcade", () => {
   });
 });
 
-import { pickSome, playerGameOfDay, playerHint, playerPuzzlePool, setsShare, PLAYER_GAME_TURNS, type PlayerOption } from "@/lib/arcade";
+import { carryStats, dailyGame, dailyKeys, pickSome, playerHint, playerPuzzlePool, setsShare, DAILY_GAMES, type DailyStats, type PlayerOption } from "@/lib/arcade";
 
 const player = (over: Partial<PlayerOption>): PlayerOption => ({ slug: "1", name: "A", wins: 0, top8s: 3, firstYear: 2015, lastYear: 2019, main: "fox", mainName: "Fox", ...over });
 
@@ -124,10 +124,29 @@ describe("the Arcade's player games", () => {
     expect(pool.map((p) => p.slug)).toEqual(["1", "3"]);
   });
 
-  it("gives Melee and Ultimate turns", () => {
-    expect(playerGameOfDay(1)).toBe("melee");
-    expect(playerGameOfDay(PLAYER_GAME_TURNS.length + 2)).toBe("ultimate");
-    expect(PLAYER_GAME_TURNS).toEqual(["melee", "ultimate"]);
+  it("has a daily puzzle for each of Melee and Ultimate, Melee when the page doesn't say", () => {
+    expect(DAILY_GAMES).toEqual(["melee", "ultimate"]);
+    expect(dailyGame("ultimate")).toBe("ultimate");
+    expect(dailyGame("melee")).toBe("melee");
+    expect(dailyGame(undefined)).toBe("melee");
+    expect(dailyGame("smash4")).toBe("melee");
+    expect(dailyGame(["ultimate"])).toBe("melee");
+    expect(dailyKeys("major", "ultimate")).toEqual({ guesses: "arcade.major.ultimate", stats: "arcade.major.ultimate.stats" });
+  });
+
+  it("carries the old one-puzzle record over to each game, without today", () => {
+    const empty: DailyStats = { last: 0, won: false, streak: 0, best: 0, played: 0, wins: 0 };
+    const yesterday = addResult(addResult(empty, 4, true), 5, true);
+    expect(carryStats(yesterday, 6)).toEqual(yesterday);
+    // Solved today too: today is taken off, yesterday's run stays alive, and today can be played and counted.
+    const today = addResult(yesterday, 6, true);
+    const carried = carryStats(today, 6);
+    expect(carried).toEqual({ ...yesterday, best: 3 });
+    expect(addResult(carried, 6, true).streak).toBe(3);
+    // Missed today: the run was already over, and today can still be played.
+    const missed = carryStats(addResult(yesterday, 6, false), 6);
+    expect(missed.last).toBe(5);
+    expect(addResult(missed, 6, true)).toMatchObject({ last: 6, streak: 1, played: 3, wins: 3 });
   });
 
   it("compares a guess with the answer, and says nothing about mains it doesn't know", () => {

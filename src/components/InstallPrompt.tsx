@@ -89,7 +89,9 @@ export default function InstallPrompt() {
       <a href={store === "apple" ? APP_STORE_URL : PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" onClick={close} className="btn btn-sm btn-primary shrink-0">
         {store === "apple" ? t("ui.getApp.appStore") : t("ui.getApp.googlePlay")}
       </a>
-      <button type="button" onClick={close} aria-label={t("ui.install.notNow")} className="shrink-0 rounded-full p-1 text-muted hover:bg-surface">✕</button>
+      {/* A thumb-sized target (40 px, round 1022; it was about 24 px), pulled in with negative margins so the
+          banner doesn't grow. */}
+      <button type="button" onClick={close} aria-label={t("ui.install.notNow")} className="-my-2 -mr-1.5 grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted hover:bg-surface">✕</button>
     </div>
   );
 }

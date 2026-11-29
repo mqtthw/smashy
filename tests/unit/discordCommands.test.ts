@@ -7,7 +7,7 @@ const all = (list: Cmd[]): Cmd[] => list.flatMap((c) => [c, ...all(c.options ?? 
 
 describe("Discord commands", () => {
   it("has every command the bot answers", () => {
-    expect((COMMANDS as Cmd[]).map((c) => c.name).sort()).toEqual(["bracket", "next", "player", "results", "season", "smashy", "upcoming"]);
+    expect((COMMANDS as Cmd[]).map((c) => c.name).sort()).toEqual(["bracket", "h2h", "next", "player", "results", "season", "smashy", "upcoming"]);
   });
   it("describes everything in English, Spanish, Japanese and French, under 100 characters", () => {
     for (const c of all(COMMANDS as Cmd[])) {

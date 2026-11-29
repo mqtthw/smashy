@@ -1,5 +1,7 @@
 // Step 2 of "Link start.gg": start.gg sends the user back here with a one-time code.
 // We confirm who they are on start.gg, save the link, and discard start.gg's token.
+import { revalidateTag } from "next/cache";
+import { CLAIMS_TAG } from "@/lib/claimedHistory";
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { copyStartggAvatar } from "@/lib/avatars";
@@ -45,6 +47,8 @@ export async function GET(request: NextRequest) {
     },
     { onConflict: "user_id" },
   );
+  // Round 1058: player pages keep who claimed a player; a new link shows at once.
+  if (!error) revalidateTag(CLAIMS_TAG, { expire: 0 });
   if (error) {
     // 23505 = unique violation: this start.gg player is already linked to another Smashy account.
     return fail(error.code === "23505" ? "taken" : "save");

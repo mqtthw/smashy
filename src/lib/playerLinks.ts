@@ -2,11 +2,13 @@
 // players without a start.gg id; an admin links a name ("Mango") to a start.gg player (Mang0, 1000), so
 // careers and tallies count them as one person. Admin-confirmed only: nothing links by itself.
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
 import { isGameKey } from "./games";
 import type { MajorEvent, Top8Row } from "./majorEvents";
 import { createAdminClient } from "./supabase/admin";
 import { createGuestClient } from "./supabase/guest";
+import { allRows } from "@/lib/supabase/allRows";
 import { bigs } from "@/lib/supabase/loose";
 
 /** A name as links compare it: lowercased, letters and digits only ("C9 | Mang0" → "c9mang0", "Dr. PeePee" → "drpeepee"). */
@@ -19,12 +21,22 @@ export function nameKey(name: string): string {
  * in one game only (Smash 64's "Zero" isn't Smash 4's "ZeRo"). Read them with linkedId or linksForGame.
  */
 export async function getNameLinks(): Promise<Map<string, string>> {
+  return new Map(await nameLinkRows());
+}
+
+/** Kept and shared by every server (round 1058: read on every history and player page, about 150 times an hour,
+ *  for a list of 75 links); an admin's change clears it at once (NAME_LINKS_TAG in the admin actions). */
+export const NAME_LINKS_TAG = "player-name-links";
+async function nameLinkRows(): Promise<[string, string][]> {
+  "use cache: remote";
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
+  cacheTag(NAME_LINKS_TAG);
   // The guest connection: links are public, and kept answers ("use cache") call this, where the
   // sign-in-aware one isn't allowed. Round 706's name pages called it that way, so every load failed
   // quietly and no link was applied (round 717).
   const { data, error } = await createGuestClient().from("player_name_links").select("name_key, player_id, game").limit(5000);
   if (error) throw error;
-  return new Map((data ?? []).map((r) => [linkKey(r.name_key as string, (r.game as string) || null), r.player_id as string]));
+  return (data ?? []).map((r) => [linkKey(r.name_key as string, (r.game as string) || null), r.player_id as string]);
 }
 
 /** How a link is keyed in getNameLinks' map ("zero", or "smash64:zero"). Name keys have no ":". */
@@ -78,11 +90,11 @@ export type UnlinkedName = { key: string; name: string; placings: number; games:
 export async function getUnlinkedNames(): Promise<UnlinkedName[]> {
   await connection();
   const db = createAdminClient();
-  const [{ data: events, error }, links] = await Promise.all([
-    db.from("major_events").select("game, teams, top8").eq("teams", false).limit(20000),
+  // Every singles bracket, a thousand at a time (round 1068: there are more than the database answers in one read).
+  const [events, links] = await Promise.all([
+    allRows((from, to) => db.from("major_events").select("game, teams, top8").eq("teams", false).order("major_slug").order("event_id").range(from, to)),
     db.from("player_name_links").select("name_key, game"),
   ]);
-  if (error) throw error;
   const linked = new Set((links.data ?? []).map((r) => linkKey(r.name_key as string, (r.game as string) || null)));
   const unlinked = new Map<string, { name: string; placings: number; games: Set<string> }>();
   const seen = new Map<string, Map<string, NameSuggestion & { games: Set<string> }>>(); // key -> player id -> suggestion

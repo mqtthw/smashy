@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mergePlayerHits, playerRows, type PlayerHit } from "@/lib/playerSearch";
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {} }));
 
 // A stand-in for the database client: remembers what each query did and answers with `respond`.
 type Query = { table: string; ops: [string, ...unknown[]][] };
@@ -144,9 +145,10 @@ describe("hiding a player", () => {
   });
   it("hiddenPlayers answers only for real ids, and fails rather than say nobody is hidden", async () => {
     const { hiddenPlayers } = await import("@/lib/playerIndex");
-    respond = () => ({ data: [{ player_id: 7 }], error: null });
+    respond = () => ({ data: [{ player_id: 7 }, { player_id: 9 }], error: null });
+    // Round 1058: every hidden id is read once (and kept), then matched here.
     expect([...(await hiddenPlayers(["7", "8", "x"]))]).toEqual(["7"]);
-    expect(op(queries[0], "in")![2]).toEqual(["7", "8"]);
+    expect(op(queries[0], "eq")![2]).toBe(true);
     respond = () => ({ data: null, error: new Error("database is down") });
     await expect(hiddenPlayers(["7"])).rejects.toThrow(/database is down/);
   });

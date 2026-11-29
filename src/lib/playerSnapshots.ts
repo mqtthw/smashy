@@ -31,6 +31,14 @@ export const snapshotWorthSaving = (viewerSignedIn: boolean, hasMajorTop8: boole
 /** Whether a saved copy is due a refresh. */
 export const snapshotStale = (savedAt: string, now: number) => now - Date.parse(savedAt) > SNAPSHOT_FRESH_MS;
 
+/**
+ * The answer to keep in a copy, or null when either half of the lookup failed (null). A failed half used
+ * to be saved as an empty list, so a start.gg hiccup during a refresh wiped a copy's good sets or results.
+ */
+export function lookupToKeep(sets: PlayerSet[] | null, results: PlayerResult[] | null): { sets: PlayerSet[]; results: PlayerResult[] } | null {
+  return sets && results ? { sets, results } : null;
+}
+
 /** The row to save: valid id, lists cut to size. Null when there's nothing worth a row. */
 export function snapshotRow(playerId: string, sets: PlayerSet[], results: PlayerResult[], savedAt: string, allowEmpty = false) {
   if (!/^\d{1,12}$/.test(playerId)) return null;

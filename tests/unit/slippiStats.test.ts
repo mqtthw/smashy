@@ -75,3 +75,23 @@ describe("a player's totals", () => {
     expect(t.lCancelRate).toBeNull();
   });
 });
+
+describe("compared with your opponents (round 1079)", () => {
+  it("is 100 when even, higher when better, from the summed counts", () => {
+    const even = totalsFor([game(p("ME#1", "Fox", true), p("OP#1", "Marth", false))], "ME#1")!;
+    expect(even.vsOpponents).toEqual({ punish: 100, damage: 100, neutral: 100, overall: 100 });
+    // Me: 3 openings per kill, 20 damage per opening, 30 neutral wins; them: 6, 10, 10.
+    const better = totalsFor(
+      [game(p("ME#1", "Fox", true, { openingsPerKill: { count: 12, total: 4 }, damagePerOpening: { count: 240, total: 12 }, neutralWins: { count: 30, total: 40 } }), p("OP#1", "Marth", false, { openingsPerKill: { count: 12, total: 2 }, damagePerOpening: { count: 120, total: 12 }, neutralWins: { count: 10, total: 40 } }))],
+      "ME#1",
+    )!;
+    expect(better.vsOpponents).toEqual({ punish: 200, damage: 200, neutral: 300, overall: Math.round(Math.cbrt(200 * 200 * 300)) });
+  });
+
+  it("leaves out what can't be compared", () => {
+    const noKills = totalsFor([game(p("ME#1", "Fox", true, { openingsPerKill: { count: 5, total: 0 } }), p("OP#1", "Marth", false))], "ME#1")!;
+    expect(noKills.vsOpponents?.punish).toBeNull();
+    expect(noKills.vsOpponents?.overall).toBeNull();
+    expect(noKills.vsOpponents?.damage).toBe(100);
+  });
+});

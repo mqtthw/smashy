@@ -35,9 +35,32 @@ export const MAJOR_TRIES = 5;
 /** The games the two daily puzzles use (round 1016, Matthew: "limit it to melee and ultimate for now"). */
 export const DAILY_GAMES: GameKey[] = ["melee", "ultimate"];
 
-/** Majors that can be the day's answer: a daily game's, with a full top 8 and a known size. */
-export const majorPuzzlePool = (majors: ArcadeMajor[]) =>
-  majors.filter((m) => DAILY_GAMES.includes(m.game) && m.top8.length >= 8 && m.entrants !== null).sort((a, b) => a.slug.localeCompare(b.slug) || a.game.localeCompare(b.game));
+/**
+ * Each daily game has its own puzzles every day (round 1028, Matthew: "for the daily puzzles, there should be different
+ * ones for each game"): the page's `?game=` picks one, Melee when it's missing or not a daily game.
+ */
+export const dailyGame = (param: unknown): GameKey => (typeof param === "string" && (DAILY_GAMES as string[]).includes(param) ? (param as GameKey) : DAILY_GAMES[0]);
+
+/** Where this browser keeps a daily puzzle's guesses and record, one pair per puzzle and game. */
+export const dailyKeys = (puzzle: "major" | "player", game: GameKey) => ({ guesses: `arcade.${puzzle}.${game}`, stats: `arcade.${puzzle}.${game}.stats` });
+
+/**
+ * A game's record when it has none yet, from the record kept before round 1028 (one puzzle a day across both games),
+ * so a streak carries over. If that one was finished today, today is taken back off it, so each game's puzzle can
+ * still be played today.
+ */
+export function carryStats(legacy: DailyStats, day: number): DailyStats {
+  if (legacy.last < day) return legacy;
+  if (legacy.won) {
+    const streak = Math.max(0, legacy.streak - 1);
+    return { last: day - 1, won: streak > 0, streak, best: legacy.best, played: Math.max(0, legacy.played - 1), wins: Math.max(0, legacy.wins - 1) };
+  }
+  return { last: day - 1, won: false, streak: 0, best: legacy.best, played: Math.max(0, legacy.played - 1), wins: legacy.wins };
+}
+
+/** Majors that can be a game's answer: with a full top 8 and a known size, in a fixed order. */
+export const majorPuzzlePool = (majors: ArcadeMajor[], game: GameKey) =>
+  majors.filter((m) => m.game === game && m.top8.length >= 8 && m.entrants !== null).sort((a, b) => a.slug.localeCompare(b.slug));
 
 export type Compare = "same" | "higher" | "lower";
 const compare = (guess: number, answer: number): Compare => (guess === answer ? "same" : answer > guess ? "higher" : "lower");
@@ -164,9 +187,6 @@ export type PlayerOption = { slug: string; name: string; wins: number; top8s: nu
 /** Players who can be the day's answer: a major win, or at least six top 8s. In a fixed order. */
 export const playerPuzzlePool = (players: PlayerOption[]) => players.filter((p) => p.wins >= 1 || p.top8s >= 6).sort((a, b) => a.slug.localeCompare(b.slug));
 
-/** The daily games take turns by day (until round 1016 all six did, Melee and Ultimate most often). */
-export const PLAYER_GAME_TURNS: GameKey[] = DAILY_GAMES;
-export const playerGameOfDay = (day: number): GameKey => PLAYER_GAME_TURNS[(day - 1) % PLAYER_GAME_TURNS.length];
 
 /** What a guess tells the player. `main`: null when either player's most-played character isn't known. */
 export function playerHint(guess: PlayerOption, answer: PlayerOption) {

@@ -17,6 +17,11 @@ import { GAMES } from "./games";
 import { findStandingRow, movementMark, standingRowId, standingsText } from "./seasonsMath";
 import { commandOf, canManageServer, readCode, reply, userIdOf, type Interaction } from "./discordInteractions";
 import { OFFICIAL_HANDLE } from "./officialHost";
+import { getPlayerMajors } from "./majorEvents";
+import { getMajorHeadToHead } from "./majorSets";
+import { searchSavedPlayers } from "./playerIndex";
+import { playerOnSmashy } from "./playerStats";
+import type { SeenPlayer } from "./playerSearch";
 
 const link = (path: string) => `<${new URL(path, siteUrl()).toString()}>`;
 type Tr = (key: MessageKey, values?: Values) => string;
@@ -121,7 +126,8 @@ export async function playerText(raw: string, t: Tr, lang: Lang): Promise<string
   const exact = found.filter((p) => p.tag.toLowerCase() === lower || p.handle.toLowerCase() === lower);
   const pick = exact[0] ?? (found.length === 1 ? found[0] : null);
   if (!pick) {
-    if (!found.length) return t("alert.bot.playerNone", { tag: plain(q), url: link(`/search?q=${encodeURIComponent(q)}&tab=people`) });
+    // Round 1074 (Lucky Stats' bot looks up any player): not a Smashy member by that tag, so a tournament player.
+    if (!found.length) return (await competitorText(q, t)) ?? t("alert.bot.playerNone", { tag: plain(q), url: link(`/search?q=${encodeURIComponent(q)}&tab=people`) });
     return [t("alert.bot.playerMany", { tag: plain(q) }), ...found.slice(0, 5).map((p) => `• **${plain(p.tag)}** (@${p.handle}): ${link(`/u/${p.handle}`)}`)].join("\n");
   }
   const mains = parseMains(pick.mains).map((m) => `${characterName(m.game, m.character) ?? m.character} (${GAMES[m.game].short})`);
@@ -133,6 +139,54 @@ export async function playerText(raw: string, t: Tr, lang: Lang): Promise<string
     lines.push(`🏆 ${t("alert.bot.playerRank", { rank: r.rank, players: r.players, season: plain(r.name), points: translate(lang, "season.pts", { n: r.points }) })}`);
   }
   lines.push(link(`/u/${pick.handle}`));
+  return lines.join("\n");
+}
+
+/**
+ * A tournament player by tag (round 1074): Smashy's saved list of start.gg players, the exact tag only (so the bot
+ * never guesses between two people), and only someone who allows being shown. Null when there's no one.
+ */
+async function competitorByTag(raw: string): Promise<SeenPlayer | null> {
+  const q = raw.trim().slice(0, 40);
+  if (q.length < 2) return null;
+  const exact = (await searchSavedPlayers(q, 10).catch(() => [])).filter((p) => p.tag.toLowerCase() === q.toLowerCase());
+  if (exact.length !== 1) return null;
+  const ok = await playerOnSmashy(exact[0].playerId).catch(() => ({ allowed: false }));
+  return ok.allowed ? exact[0] : null;
+}
+
+/** /player for a tournament player: their placings at majors (Smash history), best first, and their page. */
+export async function competitorText(raw: string, t: Tr): Promise<string | null> {
+  const who = await competitorByTag(raw);
+  if (!who) return null;
+  const majors = await getPlayerMajors(who.playerId).catch(() => null);
+  const lines = [`**${plain(who.prefix ? `${who.prefix} | ${who.tag}` : who.tag)}**`];
+  if (majors?.length) {
+    const main = majors.filter((m) => !m.side);
+    const wins = main.filter((m) => m.place === 1).length;
+    const top8 = main.filter((m) => m.place <= 8).length;
+    lines.push(t("alert.bot.compMajors", { majors: main.length, top8, wins }));
+    for (const m of main.slice(0, 3)) lines.push(`• ${t("alert.bot.compPlacing", { place: m.place, major: plain(m.majorName), game: GAMES[m.game].short, year: m.startAt.slice(0, 4) })}`);
+  } else lines.push(t("alert.bot.compNoMajors"));
+  lines.push(link(`/players/${who.playerId}`));
+  return lines.join("\n");
+}
+
+/** /h2h: two tournament players' sets against each other at majors (Smash history), newest first. */
+export async function headToHeadText(rawA: string, rawB: string, t: Tr): Promise<string> {
+  const [a, b] = await Promise.all([competitorByTag(rawA), competitorByTag(rawB)]);
+  if (!a || !b) return t("alert.bot.h2hNotFound", { tag: plain((!a ? rawA : rawB).trim().slice(0, 40)) });
+  const meetings = await getMajorHeadToHead(a.playerId, b.playerId).catch(() => null);
+  if (!meetings) return t("alert.bot.error");
+  const url = link(`/players/compare?a=${a.playerId}&b=${b.playerId}`);
+  if (!meetings.length) return t("alert.bot.h2hNever", { a: plain(a.tag), b: plain(b.tag), url });
+  const aWins = meetings.filter((m) => m.aWon).length;
+  const lines = [t("alert.bot.h2hRecord", { a: plain(a.tag), b: plain(b.tag), aWins, bWins: meetings.length - aWins })];
+  for (const m of meetings.slice(0, 4)) {
+    const score = m.aScore !== null && m.bScore !== null ? ` ${m.aScore}–${m.bScore}` : "";
+    lines.push(`• ${plain(m.aWon ? a.tag : b.tag)}${score} · ${plain(m.majorName)}${m.round ? ` · ${plain(m.round)}` : ""}`);
+  }
+  lines.push(url);
   return lines.join("\n");
 }
 
@@ -149,6 +203,7 @@ export async function answer(i: Interaction): Promise<object> {
       return reply(t("alert.bot.disconnected"));
     }
     if (path[0] === "player") return reply(await playerText(options.tag ?? "", t, lang));
+    if (path[0] === "h2h") return reply(await headToHeadText(options.player1 ?? "", options.player2 ?? "", t));
     const host = await linkedHost(i.guild_id);
     if (!host) return reply(t("alert.bot.notLinked", { url: link("/host/discord") }), true);
     const events = await eventsOf(host);

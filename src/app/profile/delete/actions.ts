@@ -1,5 +1,7 @@
 "use server";
 
+import { CLAIMS_TAG } from "@/lib/claimedHistory";
+import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { cleanupEmptyConversations } from "@/lib/messages";
 import { deleteAvatarFiles } from "@/lib/avatars";
@@ -56,6 +58,7 @@ export async function deleteMyAccount(_prev: DeleteState, formData: FormData): P
   }
 
   const { error } = await db.auth.admin.deleteUser(userId);
+  if (!error) updateTag(CLAIMS_TAG); // round 1058: a deleted account's claim goes from player pages at once
   if (error) {
     console.error("deleteMyAccount failed", error.message);
     return { error: t("people.delete.err.failed") };

@@ -41,6 +41,11 @@ function inSideScroller(el: Element | null): boolean {
   return false;
 }
 
+/** True on an Arcade game's page, or inside anything marked data-no-swipe: swipes there belong to the game. */
+function inGame(el: Element | null): boolean {
+  return location.pathname.startsWith("/arcade/") || !!el?.closest?.("[data-no-swipe]");
+}
+
 export default function MoreMenu({ className, profile, admin }: { className: string; profile?: ReactNode; admin?: ReactNode }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -48,12 +53,13 @@ export default function MoreMenu({ className, profile, admin }: { className: str
   const onClient = useSyncExternalStore(noop, () => true, () => false);
 
   // Swipe left anywhere on the Feed (phones) opens it. Not from the screen's right edge, which iOS
-  // keeps for "forward".
+  // keeps for "forward", and never in the Arcade's games (round 1018: on Android, dragging the DI stick or tapping
+  // around the tech chase kept pulling the menu open).
   useEffect(() => {
     let start: { x: number; y: number } | null = null;
     const down = (e: TouchEvent) => {
       const p = e.touches[0];
-      start = e.touches.length === 1 && p.clientX < window.innerWidth - 24 && window.matchMedia("(max-width: 767px)").matches && !inSideScroller(e.target as Element) ? { x: p.clientX, y: p.clientY } : null;
+      start = e.touches.length === 1 && p.clientX < window.innerWidth - 24 && window.matchMedia("(max-width: 767px)").matches && !inSideScroller(e.target as Element) && !inGame(e.target as Element) ? { x: p.clientX, y: p.clientY } : null;
     };
     const up = (e: TouchEvent) => {
       if (!start) return;

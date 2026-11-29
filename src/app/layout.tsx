@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import SideColumn from "@/components/SideColumn";
 import PhoneBrandBar, { PHONE_HEADER_BTN } from "@/components/PhoneBrandBar";
 import MoreMenu from "@/components/feed/MoreMenu";
+import ScrollMemory from "@/components/ScrollMemory";
 import { STOCK_ICON_KEYS } from "@/lib/stockIconKeys";
 
 /** Every fourth Melee and Ultimate stock icon, for the phone bar's Characters button (as on the home page). */
@@ -126,6 +127,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <NativeAppBridge />
         <ScrollIndicator />
+        {/* The Feed, Arcade, Events and Play keep their place when you come back (round 1018). It reads the path. */}
+        <Suspense fallback={null}>
+          <ScrollMemory />
+        </Suspense>
         <ServiceWorker />
         <KeyboardShortcuts />
         {/* Visit counts (Vercel Web Analytics, round 520): no cookies, no ads; see /privacy. The scraper's

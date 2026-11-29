@@ -1,4 +1,5 @@
 import { badgeMain } from "./mainBadge";
+import type { ClipPlayer } from "./replayClip";
 import { CLIPS_POST_TITLE } from "./clipsOfWeekPost";
 import type { Main } from "./characters";
 // Loading posts for the feed and post pages (server-side, as the current user so privacy rules apply).
@@ -77,6 +78,7 @@ export type Post = {
   quote: QuotedPost | null; // null = not a quote post
   quoteSet: SetQuote | null; // a bracket set this post is about
   quoteReel: ReelQuote | null; // a Reels clip this post is about
+  replayClip: ReplayClipCard | null; // a clip from a Slippi replay (round 1043), played in the replay player
   hostedEvent: HostedEventCard | null; // an event hosted on Smashy (sign-ups, live, or results)
   images: PostImage[]; // photos, in order
   video: PostVideo | null; // the first video (finished ones only), for Reels and link previews
@@ -109,6 +111,9 @@ export type HostedEventCard = {
   podium: { place: number; tag: string | null }[];
 };
 
+/** A replay clip on a post (round 1043): what its card shows; the clip itself loads when it's played. */
+export type ReplayClipCard = { id: string; title: string; stage: string; frames: number; players: ClipPlayer[] };
+
 /** A poll on a post. Totals only (who voted for what is private). */
 export type Poll = { options: string[]; closesAt: string; counts: number[]; total: number; myChoice: number | null };
 
@@ -134,7 +139,8 @@ const POST_FIELDS = `
   reposts:reposts ( count ),
   replies:posts!parent_id ( count ),
   images:post_images ( path, width, height, alt, position ),
-  videos:post_videos ( path, poster_path, width, height, duration_ms, position )
+  videos:post_videos ( path, poster_path, width, height, duration_ms, position ),
+  replay_clip:replay_clips!posts_replay_clip_id_fkey ( id, title, stage, frames, players )
 `;
 
 type Row = {
@@ -172,6 +178,7 @@ type Row = {
   images?: { path: string; width: number; height: number; alt: string; position: number }[];
   videos?: { path: string; poster_path: string; width: number; height: number; duration_ms: number; position?: number }[];
   quote_reel_id: string | null;
+  replay_clip?: { id: string; title: string; stage: string; frames: number; players: unknown } | null;
   hosted_event?: {
     id: string; name: string; game: FeedGame; online: boolean; location: string | null; region: string | null; starts_at: string;
     status: HostedEventCard["status"]; entrant_cap: number; removed_at: string | null; entrants: { count: number }[]; guests?: { count: number }[];
@@ -412,6 +419,7 @@ async function toPosts(rows: Row[], userId: string | null, extrasStarted?: Promi
               podium: podiums.get(r.hosted_event.id) ?? [],
             }
           : null,
+      replayClip: r.replay_clip ? { id: r.replay_clip.id, title: r.replay_clip.title, stage: r.replay_clip.stage, frames: r.replay_clip.frames, players: Array.isArray(r.replay_clip.players) ? (r.replay_clip.players as ClipPlayer[]) : [] } : null,
       quoteReel: !r.quote_reel_id
         ? null
         : r.quote_reel

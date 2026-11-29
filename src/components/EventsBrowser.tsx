@@ -6,7 +6,7 @@ import GameBadge from "@/components/GameBadge";
 import EventTimes, { zoneLabel } from "@/components/events/EventTimes";
 import type { EventRow } from "@/lib/eventRows";
 import { dayDate, dayKey, monthGrid, monthOf, shiftMonth, weekStartFor } from "@/lib/eventCalendar";
-import { isNear, type Point } from "@/lib/distance";
+import { NEAR_CHOICES_KM, NEAR_KM, distanceLabel, isNear, kmBetween, type Point } from "@/lib/distance";
 import { dateBadgeParts, formatEventDate } from "@/lib/format";
 import { GAMES, GAME_KEYS, type GameKey } from "@/lib/games";
 import { useStoredState } from "@/lib/useStoredState";
@@ -47,6 +47,9 @@ export default function EventsBrowser({
     return Number.isFinite(lat) && Number.isFinite(lng) && hereRaw ? { lat, lng } : null;
   })();
   const [locating, setLocating] = useState<"idle" | "busy" | "failed">("idle");
+  // How far "Near me" reaches (round 1062, like Lucky Stats' Local Finder): remembered on this device.
+  const [radiusRaw, setRadius] = useStoredState("smashy.events.radius", String(NEAR_KM));
+  const radius = (NEAR_CHOICES_KM as readonly number[]).includes(Number(radiusRaw)) ? Number(radiusRaw) : NEAR_KM;
   const canNear = rows.some((r) => typeof r.lat === "number");
   const pickCity = (value: string) => {
     if (value !== NEAR) { setLocating("idle"); return setCity(value); }
@@ -68,18 +71,19 @@ export default function EventsBrowser({
   // shown) counts as "All", for both the menu and the list.
   const shownCity = cities.includes(city) || (city === NEAR && here && canNear) ? city : ALL;
   const shownGame = gameKeys.includes(game) ? game : ALL;
+  const nearPoint: Point | null = shownCity === NEAR && here ? here : null;
   const matching = rows.filter(
-    (r) => (shownGame === ALL || r.games.some((g) => g.game === shownGame)) && (shownCity === ALL || (shownCity === NEAR && here ? isNear(here, r.lat, r.lng) : r.city === shownCity)),
+    (r) => (shownGame === ALL || r.games.some((g) => g.game === shownGame)) && (shownCity === ALL || (nearPoint ? isNear(nearPoint, r.lat, r.lng, radius) : r.city === shownCity)),
   );
+  // How far each one is, when "Near me" is on.
+  const away = (r: EventRow) => (nearPoint && typeof r.lat === "number" && typeof r.lng === "number" ? kmBetween(nearPoint, { lat: r.lat, lng: r.lng }) : null);
   // The calendar (round 729; open by default and smaller since round 855, Matthew): open or closed is remembered; the picked day isn't (it's for one look-up,
   // like "I'm in Texas that weekend, what's on?"). Days are each venue's own date.
   const [calendar, setCalendar] = useStoredState("smashy.events.calendar", "on");
   const [picked, setPicked] = useState<string | null>(null);
-  const days = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const r of matching) counts.set(dayKey(r.startAt, r.timezone), (counts.get(dayKey(r.startAt, r.timezone)) ?? 0) + 1);
-    return counts;
-  }, [matching]);
+  // (React's compiler keeps this between renders; a hand-written useMemo here clashed with it, round 1062.)
+  const days = new Map<string, number>();
+  for (const r of matching) days.set(dayKey(r.startAt, r.timezone), (days.get(dayKey(r.startAt, r.timezone)) ?? 0) + 1);
   const day = calendar === "on" && picked && days.has(picked) ? picked : null;
   const visible = day ? matching.filter((r) => dayKey(r.startAt, r.timezone) === day) : matching;
   // Times are each venue's own. Say which zone when they all share one ("CST"), so visitors from
@@ -121,6 +125,16 @@ export default function EventsBrowser({
             ))}
           </select>
         </label>
+          {nearPoint && (
+            <label className="flex shrink-0 items-center gap-1 text-sm text-muted">
+              <span className="sr-only">{t("browse.list.within")}</span>
+              <select value={radius} onChange={(e) => setRadius(e.target.value)} className="field px-2 py-1" aria-label={t("browse.list.within")}>
+                {NEAR_CHOICES_KM.map((km) => (
+                  <option key={km} value={km}>{t("browse.list.withinValue", { distance: distanceLabel(km, lang) })}</option>
+                ))}
+              </select>
+            </label>
+          )}
           {locating === "busy" && <span role="status" className="animate-pulse text-meta text-muted">{t("browse.list.locating")}</span>}
           {/* An ordinary button with an arrow (round 903): as a pressed chip it was a light button among dark ones. */}
           <button type="button" onClick={() => setCalendar(calendar === "on" ? "off" : "on")} aria-expanded={calendar === "on"} className="btn btn-sm btn-outline ml-auto shrink-0">
@@ -171,6 +185,7 @@ export default function EventsBrowser({
                     </div>
                     <p className="truncate text-sm text-muted">
                       {[r.city, r.venueName].filter(Boolean).join(" · ") || t("browse.locationTba")}
+                      {away(r) !== null && <span className="font-semibold text-foreground"> · {distanceLabel(away(r)!, lang)}</span>}
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {r.games.map(({ game: g, entrants }) => (

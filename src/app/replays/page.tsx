@@ -1,6 +1,7 @@
 // Slippi replay stats: drop in your replays and see your own numbers. Read in the browser; a signed-in
 // member can save the summary to their profile (never the replays themselves).
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import ReplayStats from "@/components/slippi/ReplayStats";
 import { pageMeta } from "@/lib/siteMeta";
@@ -24,9 +25,18 @@ async function WithAccount() {
 export default function ReplaysPage() {
   return (
     <article className="flex flex-col gap-4 p-4">
-      <header>
+      <header className="flex flex-col">
         <h1 className="text-2xl font-bold"><T k="play.replays.title" /></h1>
         <p className="text-sm text-muted"><T k="play.replays.subtitle" /></p>
+        {/* Round 1040: the replay player; round 1043: the clips cut in it. */}
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Link href="/replays/watch" className="btn btn-md btn-outline rounded-full">
+            <span aria-hidden="true">▶</span> <T k="play.watch.open" />
+          </Link>
+          <Link href="/replays/clips" className="btn btn-md btn-outline rounded-full">
+            <span aria-hidden="true">✂</span> <T k="play.watch.myClips" />
+          </Link>
+        </div>
       </header>
       <Suspense fallback={<ReplayStats />}>
         <WithAccount />
