@@ -76,6 +76,28 @@ export default function SideColumn() {
           </ul>
         </section>
       )}
+      {/* Round 1087: the biggest upsets at majors lately, from the ratings from majors (Rankings → Rating). */}
+      {data.upsets?.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <div className="flex items-baseline justify-between px-1">
+            <h2 className="font-bold">{t("history.rank.recentUpsets")}</h2>
+            <Link href="/rankings?view=rating" className="text-meta font-semibold text-brand">{t("history.rank.allRatings")}</Link>
+          </div>
+          <ul className="card flex flex-col divide-y divide-line overflow-hidden">
+            {data.upsets.map((u) => (
+              <li key={`${u.winnerId}|${u.at}`}>
+                <Link href={`/players/${u.winnerId}`} className="flex items-center gap-3 px-3 py-2.5 hover:bg-surface">
+                  <GameBadge game={u.game} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{t("history.rank.upsetLine", { winner: u.winnerName, loser: u.loserName })}</span>
+                    <span className="block truncate text-meta text-muted">{t("history.rank.chance", { pct: Math.max(1, Math.round(u.chance * 100)) })} · {u.majorName}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </aside>
   );
 }

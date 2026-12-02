@@ -46,6 +46,7 @@ const ENDPOINTS: { title: string; items: Endpoint[] }[] = [
       { path: "/api/v1/majors/upcoming", what: "Majors happening now and coming up." },
       { path: "/api/v1/majors/{slug}", what: "One major's brackets with the top 8 (and characters where known) and standings to 64th where saved." },
       { path: "/api/v1/head-to-head", params: "year (2017 to now), game (default melee), player (a start.gg player id)", what: "The year's top players at majors and their sets against each other. Sets are filled in over time, so majorsWithSets says how many of the year's majors are counted so far." },
+      { path: "/api/v1/ratings", params: "game (melee, ultimate, pplus or smash64; default melee), player (a start.gg player id)", what: "Ratings from majors (Glicko-2, as on Rankings → Rating): the top 100 with tier, deviation, record and 90-day change, plus the biggest upsets of the last year. With player, just that player's row (null if not listed)." },
     ],
   },
   {

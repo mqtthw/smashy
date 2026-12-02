@@ -9,6 +9,8 @@ import { REPLAY_CHARACTERS, figureFrame, figureMiddle, shieldAlpha, shieldPress,
 import { inCostume } from "./costume";
 import { drawMeleeClock, drawMeleeHud, type HudPlayer } from "./meleeHud";
 import { quakeOffset } from "./screenQuake";
+import { drawMoveEffect } from "./replayEffects";
+import { drawDiscItem } from "./replayItems";
 import { BUTTONS, cameraBox, clockText, type Track, type Watch, type WatchItem } from "./replayWatch";
 import { STAGES } from "./diSurvival";
 import { drawStage, drawStageArt } from "./stageDraw";
@@ -40,8 +42,10 @@ export type DrawOptions = {
   inputs: boolean;
   /** Damage, stocks and names along the bottom (the clip player and videos; the full player shows them below). */
   hud: boolean;
+  /** Each move's hitboxes as the game makes them (round 1093). */
+  hitboxes?: boolean;
 };
-export const DEFAULT_DRAW: DrawOptions = { camera: "follow", zoom: 1, trails: false, actions: false, inputs: false, hud: false };
+export const DEFAULT_DRAW: DrawOptions = { camera: "follow", zoom: 1, trails: false, actions: false, inputs: false, hud: false, hitboxes: false };
 
 /** The camera, eased between frames while playing (kept by the caller between draws). */
 export type Cam = { cx: number; cy: number; w: number; at: number } | null;
@@ -141,10 +145,12 @@ export function drawReplay(
   }
 
   // Projectiles and items, each drawn in its own look (round 1049); others as small gold dots.
-  for (const it of w.items[frame] ?? []) drawItem(ctx, it, sx(it.x), sy(it.y), s, frame);
+  // From its own model on the disc where there's a picture for its kind (round 1102: lasers, needles), else by hand.
+  for (const it of w.items[frame] ?? []) if (!drawDiscItem(ctx, w.items, frame, it, sx(it.x), sy(it.y), s)) drawItem(ctx, it, sx(it.x), sy(it.y), s, frame);
 
   // Port tags (and what each is doing), drawn after everyone so they sit on top and stack when they'd overlap.
   const tags: { x: number; top: number; ink: string; port: number; text: string | null }[] = [];
+  const boxes: Boxes[] = []; // hitboxes, drawn over everyone (round 1093)
   // Characters: followers (Nana) behind, then the rest.
   for (const tr of [...shown].sort((a, b) => Number(b.follower) - Number(a.follower))) {
     const col = colourOf(tr);
@@ -156,6 +162,10 @@ export function drawReplay(
     // A held shield tilts with the stick (round 1053): the body's pose and where the bubble sits.
     const tilt = GUARD.has(state) ? shieldTilt(tr.jx, tr.jy, tr.facing, tr.state, frame) : null;
     const pick = figureFrame(f, state, tr.counter[frame], tilt);
+    if (opts.hitboxes && pick && f?.hits?.[pick.anim]) {
+      const on = f.hits[pick.anim].find(([fr]) => fr === pick.frame)?.[1];
+      if (on?.length) boxes.push({ x: tr.x[frame], y: tr.y[frame], facing: tr.facing[frame], on, grab: pick.anim.startsWith("Catch") });
+    }
     // Hitlag (round 1049): a character hit (or hit on their shield) shakes on the spot while the hit freezes the game.
     const shaking = tr.hitlag[frame] > 0 && (isDamage(state) || GUARD.has(state));
     const x = sx(tr.x[frame]) + (shaking ? (frame % 2 ? 1 : -1) * 1.1 * s : 0);
@@ -171,6 +181,16 @@ export function drawReplay(
       const flash = tr.hurt[frame] === 1 && Math.floor(frame / 4) % 2 === 0;
       paintFigure(ctx, f, `r:${who}`, pick.anim, pick.frame, 1, flash ? "#ffffff" : PORT_INK[col], PORT_FILL[col]);
       ctx.restore();
+      // The move's effect from the disc (round 1094: Fox's up-B fire and reflector), at its joint.
+      const moving = frame > 0 && tr.present[frame - 1];
+      drawMoveEffect(ctx, who, state, tr.counter[frame], {
+        x,
+        y,
+        facing: tr.facing[frame],
+        vx: moving ? tr.x[frame] - tr.x[frame - 1] : 0,
+        vy: moving ? tr.y[frame] - tr.y[frame - 1] : 0,
+        s,
+      });
     } else if (!f) {
       // No figures (the open-source copy, or offline): a marker where they stand.
       ctx.fillStyle = PORT_FILL[col];
@@ -212,6 +232,7 @@ export function drawReplay(
       tags.push({ x, top: y - 20 * s - 4, ink: PORT_INK[col], port: tr.port, text: label ? `${label} · ${Math.max(1, Math.floor(tr.counter[frame]) + 1)}${lc}` : null });
     }
   }
+  drawHitboxes(ctx, boxes, sx, sy, s);
   for (const tr of shown) drawHitSpark(ctx, tr, frame, sx, sy, s);
   for (const tr of w.tracks) if (!tr.follower) drawKo(ctx, tr, frame, blast, sx, sy, s);
 
@@ -537,6 +558,40 @@ function hudMotion(tr: Track, frame: number): Pick<HudPlayer, "shake" | "ko" | "
   // Fixed for one hit or one KO, so a frame looks the same however it's reached.
   const at = ko ? frame - ko.age : shake ? frame - shake.age : 0;
   return { shake, ko, seed: tr.port * 7919 + at };
+}
+
+/** The Arcade's hit colours (MoveReplay.tsx), one a hit, so a hitbox reads the same in both; a grab's are purple. */
+const HIT_COLORS = ["#ff5a4f", "#ffd447", "#5ad1ff", "#7dff9a", "#c58bff", "#ffa040"];
+type Boxes = { x: number; y: number; facing: number; on: number[][]; grab: boolean };
+/**
+ * Hitboxes (round 1093, Matthew: "we should at least have hitbox visuals"), from the moves' own scripts on the disc
+ * (build-replay.mjs actionHits): as the game tests them, a ball on the frame one is made and after that a capsule from
+ * where it was last frame (ftcoll.c), so a fast swing covers what it passed through.
+ */
+function drawHitboxes(ctx: CanvasRenderingContext2D, all: Boxes[], sx: (x: number) => number, sy: (y: number) => number, s: number) {
+  for (const b of all) {
+    for (const [x, y, r, hit, px, py] of b.on) {
+      const color = b.grab ? "#c58bff" : HIT_COLORS[hit % HIT_COLORS.length];
+      const R = Math.max(2, r * s);
+      const cx = sx(b.x + x * b.facing);
+      const cy = sy(b.y + y);
+      ctx.beginPath();
+      if (px === undefined || py === undefined) ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      else {
+        const bx = sx(b.x + px * b.facing);
+        const by = sy(b.y + py);
+        const a = Math.atan2(cy - by, cx - bx);
+        ctx.arc(cx, cy, R, a - Math.PI / 2, a + Math.PI / 2);
+        ctx.arc(bx, by, R, a + Math.PI / 2, a + (Math.PI * 3) / 2);
+        ctx.closePath();
+      }
+      ctx.fillStyle = `${color}66`;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+  }
 }
 
 /** Being hit: the shared damage action states (DamageHi1 to DamageFlyRoll, 75-91). */

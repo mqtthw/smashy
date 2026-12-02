@@ -67,17 +67,44 @@ export function usePlayback(
   setPlaying: (p: boolean) => void,
   loop: [number, number] | null,
   wrap = false,
+  /**
+   * Drawn straight from the loop (round 1086, Matthew on his iPhone: "it's choppy"): the frame lives in `frame` and the
+   * picture is painted with `paint` every game frame, while the page's own state (the cards, the timeline, the clock
+   * text) moves only every 4th frame, about 15 times a second, so a phone isn't redrawing the whole page 60 times a second.
+   */
+  live?: { frame: { current: number }; paint: (f: number) => void },
 ) {
   useEffect(() => {
     if (!playing || frames < 2) return;
     let raf = 0;
     let last = performance.now();
     let carry = 0;
+    let ticks = 0;
     const step = (now: number) => {
       carry += Math.min(0.25, (now - last) / 1000) * 60 * speed; // a backgrounded tab doesn't jump ahead
       last = now;
       const whole = Math.floor(carry);
-      if (whole > 0) {
+      if (whole > 0 && live) {
+        carry -= whole;
+        const f = live.frame.current;
+        let next = f + whole;
+        let stop = false;
+        if (loop && f <= loop[1] && next > loop[1]) next = loop[0];
+        else if (next >= frames - 1) {
+          if (wrap) next = loop ? loop[0] : 0;
+          else {
+            next = frames - 1;
+            stop = true;
+          }
+        }
+        live.frame.current = next;
+        live.paint(next);
+        if (stop || ++ticks % 4 === 0) setFrame(() => next);
+        if (stop) {
+          setPlaying(false);
+          return;
+        }
+      } else if (whole > 0) {
         carry -= whole;
         setFrame((f) => {
           const next = f + whole;
@@ -93,6 +120,10 @@ export function usePlayback(
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [playing, frames, speed, setFrame, setPlaying, loop, wrap]);
+    return () => {
+      cancelAnimationFrame(raf);
+      // Stopped (paused, a new speed): the page catches up with where the picture is.
+      if (live) setFrame(() => live.frame.current);
+    };
+  }, [playing, frames, speed, setFrame, setPlaying, loop, wrap, live]);
 }

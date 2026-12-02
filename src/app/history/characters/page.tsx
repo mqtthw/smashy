@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import CharacterIcon from "@/components/CharacterIcon";
+import CharactersVsRatings from "@/components/history/CharactersVsRatings";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { MIN_DECIDED, majorCharacterSets, usageByCharacter } from "@/lib/characterUsage";
 import { GAMES, isGameKey, type GameKey } from "@/lib/games";
@@ -76,6 +77,12 @@ async function Characters({ searchParams }: { searchParams: PageProps<"/history/
             })}
           </ol>
           <p className="text-meta text-muted">{t("history.chars.how", { min: MIN_DECIDED })}</p>
+          {/* Round 1090: how each character's players did against their ratings from majors (games with ratings). */}
+          {(game === "melee" || game === "ultimate") && (
+            <Suspense fallback={null}>
+              <CharactersVsRatings game={game} />
+            </Suspense>
+          )}
           <Link href={`/history/records?game=${game}`} className="link self-start text-sm">{t("history.chars.toRecords")}</Link>
         </>
       )}

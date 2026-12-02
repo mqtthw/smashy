@@ -321,4 +321,7 @@ export const browseFr: Record<keyof typeof browseEn, string> = {
   "browse.seed.noGame": "Les cotes existent pour Melee, Ultimate, Project+ et Smash 64.",
   "browse.seed.how": "Les cotes viennent des sets de major de l'historique (Classements → Cote) : les joueurs qui ne font que des locaux n'en ont pas. Les cotes moins sûres que ± 150 ne sont pas utilisées, ni celles des joueurs qui cachent leurs stats.",
   "browse.path.odds": "{pct} % de chances selon la cote",
+  "browse.seed.strength": "Niveau du plateau",
+  "browse.seed.strengthTop": "Moyenne du top {n} : {rating}",
+  "browse.seed.strengthAll": "tous les joueurs cotés : {rating}",
 };

@@ -521,6 +521,7 @@ export const playEn = {
   "play.watch.inputs": "Controllers",
   "play.watch.actions": "Actions",
   "play.watch.trails": "Trails",
+  "play.watch.hitboxes": "Hitboxes",
   "play.watch.fullScreen": "Full screen",
   "play.watch.camera": "Camera",
   "play.watch.camFollow": "Everyone",

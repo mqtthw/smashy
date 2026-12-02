@@ -15,7 +15,17 @@ import sharp from "sharp";
 import { STAGES, sceneTriangles } from "./build-stages.mjs";
 import { openDisc } from "./disc.mjs";
 import { aobjTracks, valueAt } from "./figatree.mjs";
-import { decodeTexture } from "./texture.mjs";
+import { decodeTexture, intensityPixels } from "./texture.mjs";
+
+// A texture's own colour stage (tobj.h HSD_TObjTevDesc, tobj.c MakeColorGenTExp; round 1099) for the drawer: its
+// inputs as the shader numbers them (0 zero, 1 one, 2 half, 3 texture colour, 4 texture alpha, 5 konst colour, 6-9
+// konst r/g/b/a, 10 tev0 colour, 11 tev0 alpha, 12 tev1 colour, 13 tev1 alpha), and its constant colours.
+const TEV_C = { 15: 0, 12: 1, 13: 2, 8: 3, 9: 4, 0x80: 5, 0x81: 6, 0x82: 7, 0x83: 8, 0x84: 9, 0x85: 10, 0x86: 11, 0x87: 12, 0x88: 13 };
+const TEV_A = { 7: 0, 4: 4, 0x40: 6, 0x41: 7, 0x42: 8, 0x43: 9, 0x44: 11, 0x45: 13 };
+function tevOf(tev) {
+  if (!tev || !(tev.active >>> 30)) return undefined;
+  return { on: tev.active >>> 30, c: tev.color.map((x) => TEV_C[x] ?? 0), a: tev.alpha.map((x) => TEV_A[x] ?? 0), k: tev.konst, t0: tev.tev0, t1: tev.tev1 };
+}
 
 const OUT = "public/outlines/melee/stages/live";
 // Yoshi's Story isn't here: nothing on it moves by material animation (its clouds move by joint animation, not played
@@ -98,7 +108,7 @@ for (const key of LIVE) {
       ...(tri.peFlags !== null && tri.peFlags !== undefined ? { zTest: !!(tri.peFlags & 0x10), zWrite: !!(tri.peFlags & 0x20) } : {}),
       textures: m.textures
         .filter((t) => !(!(t.lightmap & 0x10) && t.lightmap & 0x1e0))
-        .map((t) => ({ id: t.id, img: imageOf(t.w, t.h, t.rgba), coord: t.coord, set: t.set, op: t.op, alphaOp: t.alphaOp, blend: t.blend, scale: t.scale, translate: t.translate, repeat: t.repeat, wrap: t.wrap })),
+        .map((t) => ({ id: t.id, img: imageOf(t.w, t.h, t.rgba), _src: t, ...(tevOf(t.tev) ? { tev: tevOf(t.tev) } : {}), coord: t.coord, set: t.set, op: t.op, alphaOp: t.alphaOp, blend: t.blend, scale: t.scale, translate: t.translate, repeat: t.repeat, wrap: t.wrap })),
     };
     if (m.anim) out.animPtr = m.anim;
     materials.push(out);
@@ -133,6 +143,20 @@ for (const key of LIVE) {
       const o = {};
       if (a.tracks[2]) o.u = Array.from({ length: n }, (_, f) => +valueAt(a.tracks[2], f).toFixed(4));
       if (a.tracks[3]) o.v = Array.from({ length: n }, (_, f) => +valueAt(a.tracks[3], f).toFixed(4));
+      // Round 1099: the texture's scale (4/5) and blend (9) as they move (tobj.h HSD_A_T_SCAU/SCAV/BLEND).
+      if (a.tracks[4]) o.su = Array.from({ length: n }, (_, f) => +valueAt(a.tracks[4], f).toFixed(4));
+      if (a.tracks[5]) o.sv = Array.from({ length: n }, (_, f) => +valueAt(a.tracks[5], f).toFixed(4));
+      if (a.tracks[9]) o.blend = Array.from({ length: n }, (_, f) => +valueAt(a.tracks[9], f).toFixed(4));
+      // Its colour stage's konst, tev0 and tev1 as they move (12-23, 0-1 in the tracks, kept 0-255): FD's background
+      // colour cycle.
+      const tevTracks = [...Array(12).keys()].filter((k) => a.tracks[12 + k]);
+      if (tevTracks.length && tex.tev) {
+        for (const [g, name] of [[0, "k"], [1, "t0"], [2, "t1"]]) {
+          const mine = tevTracks.filter((k) => Math.floor(k / 4) === g);
+          if (!mine.length) continue;
+          o[name] = Array.from({ length: n }, (_, f) => tex.tev[name].map((v, c) => (mine.includes(g * 4 + c) ? Math.round(255 * Math.max(0, Math.min(1, valueAt(a.tracks[12 + g * 4 + c], f)))) : v)));
+        }
+      }
       if (a.tracks[1]) {
         const nt = d.data.readUInt16BE(a.ta + 22);
         o.img = Array.from({ length: n }, (_, f) => {
@@ -144,7 +168,7 @@ for (const key of LIVE) {
           const w = d.data.readUInt16BE(desc + 4);
           const h = d.data.readUInt16BE(desc + 6);
           try {
-            return imageOf(w, h, decodeTexture(d.data, d.u32(desc), w, h, d.u32(desc + 8), tlut ? { off: d.u32(tlut), format: d.u32(tlut + 4) } : null));
+            return imageOf(w, h, (intensityPixels(d.u32(desc + 8), decodeTexture(d.data, d.u32(desc), w, h, d.u32(desc + 8), tlut ? { off: d.u32(tlut), format: d.u32(tlut + 4) } : null))));
           } catch {
             return tex.img;
           }
@@ -157,6 +181,7 @@ for (const key of LIVE) {
     if (anim.diffuse || anim.alpha || anim.tex) mat.anim = anim;
   }
 
+  for (const mat of materials) for (const tex of mat.textures) delete tex._src;
   // Vertices (shared where identical) and the draw order: solid meshes by material, then the see-through ones back to
   // front (as the picture draws them), runs of one material drawn together.
   const verts = [];
@@ -221,6 +246,12 @@ for (const key of LIVE) {
     v: 1,
     box: s.box,
     eye: s.eye,
+    // The game camera's settings (gr/types.h GroundParam, read by gr/ground.c Ground_801C0800; round 1101): its fixed
+    // pan in degrees (+0x14), and how much it pitches and turns with where the fighters are (+0x18, +0x1C).
+    cam: (() => {
+      const r = d.roots.grGroundParam;
+      return { pan: d.data.readInt32BE(r + 0x14), pitchK: +d.f32(r + 0x18).toFixed(4), yawK: +d.f32(r + 0x1c).toFixed(4) };
+    })(),
     loop,
     images: images.map((im, i) => ({ url: `/outlines/melee/stages/live/${key}-${i}.webp`, w: im.w, h: im.h })),
     // The texture slot (id) only matched animations to textures here.

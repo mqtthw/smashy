@@ -5,6 +5,7 @@
 // be checked).
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { GAMES, isGameKey, type GameKey } from "@/lib/games";
@@ -34,6 +35,7 @@ function Moved({ value, title, t }: { value: number | null; title: string; t: T 
 
 async function PointsView({ game, t, lang }: { game: GameKey; t: T; lang: string }) {
   const results = await majorResults(game).catch(() => null);
+  await connection(); // the movers are counted from today: Next refuses the clock while preparing the page ahead (round 1103)
   const all = results ? rankingWithMovers(results, new Date().toISOString()) : null;
   const hidden = all ? await playersHidingStats(all.slice(0, LIST * 2).map((r) => r.playerId)).catch(() => null) : null;
   const rows = all && hidden ? all.filter((r) => !hidden.has(r.playerId)).slice(0, LIST) : null;

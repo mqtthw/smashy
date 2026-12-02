@@ -146,7 +146,10 @@ export const STICKS: Stick[] = [NO_STICK, { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 
 /** How far from death a flight ended: the smallest gap to the blast line it came closest to (0 when KO'd). */
 export function margin(flight: Flight, stage: Stage = STAGE): number {
   if (flight.ko) return 0;
-  return Math.min(...flight.points.map(([x, y]) => Math.min(stage.right - x, x - stage.left, y - stage.bottom, stage.top - y > 0 ? stage.top - y : 0.01)));
+  // A plain loop (round 1087): the same smallest gap, without building a list of up to 600 gaps first.
+  let m = Infinity;
+  for (const [x, y] of flight.points) m = Math.min(m, stage.right - x, x - stage.left, y - stage.bottom, stage.top - y > 0 ? stage.top - y : 0.01);
+  return m;
 }
 
 /**
@@ -187,11 +190,28 @@ export function newDiRound(rand: () => number, stage: Stage = STAGE): DiRound {
  * best keyboard DI still survives (`max`). Null when DI can't save anyone from it there (or it never kills).
  */
 export function diBand(round: DiRound, victim: Victim, stage: Stage = STAGE): { kill: number; max: number } | null {
+  // The same answer as asking resolveHit at each percent (round 1087, kept by a test), with each flight flown once and
+  // only the ones needed: below the first percent that kills only the no-DI flight matters. It was ~12 flights a
+  // percent, ~5 ms on the PC at the start of every DI hit (more on a phone, inside one frame).
+  const angle = launchAngle(round.move, round.facing);
+  const weight = MELEE_STATS[victim].weight ?? 100;
   let kill = -1;
   for (let pct = 0; pct <= 300; pct++) {
-    const r = resolveHit(round.move, pct, victim, round.x0, round.facing, NO_STICK, stage);
-    if (kill < 0 && r.none.ko) kill = pct;
-    if (kill >= 0 && r.best.flight.ko) return pct - 1 >= kill ? { kill, max: pct - 1 } : null;
+    const kb = knockback(round.move, pct, weight);
+    const none = fly(kb, diAngle(angle, NO_STICK), victim, round.x0, stage);
+    if (kill < 0 && none.ko) kill = pct;
+    if (kill < 0) continue;
+    let best = none;
+    let bestMargin = margin(none, stage);
+    for (const st of STICKS) {
+      const flight = st === NO_STICK ? none : fly(kb, diAngle(angle, st), victim, round.x0, stage);
+      const m = margin(flight, stage);
+      if (m > bestMargin) {
+        best = flight;
+        bestMargin = m;
+      }
+    }
+    if (best.ko) return pct - 1 >= kill ? { kill, max: pct - 1 } : null;
   }
   return null;
 }

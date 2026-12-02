@@ -558,4 +558,11 @@ export const historyJa: Record<keyof typeof historyEn, string> = {
   "history.rank.player.place": "{game}で{n}人中{rank}位",
   "history.rank.player.peak": "最高{peak}",
   "history.rank.player.chart": "{game}レーティングの月別推移",
+  "history.rank.recentUpsets": "最近の番狂わせ",
+  "history.rank.allRatings": "レーティング",
+  "history.chars.vsTitle": "レーティングとの比較",
+  "history.chars.vsIntro": "両プレイヤーに確かなレーティングがあったメジャーのセットで、各キャラ使いが勝ったセット数と、レーティングから予測された勝利数を比べています。該当セットが{min}以上のキャラのみです。",
+  "history.chars.vsLine": "{sets}セット中{wins}勝・予測{expected}勝",
+  "history.chars.vsPer100": "予測より多く(+)・少なく(−)勝ったセット数（100セットあたり）",
+  "history.chars.vsHow": "右の数字は100セットあたりで予測より多く(+)・少なく(−)勝った数です。キャラを選んだプレイヤーが自分のレーティングに比べてどうだったかを示すもので、キャラの強さではありません。数百セットでは大きくぶれるため、目安としてご覧ください。同キャラ戦とキャラ記録のないセットは数えません。",
 };

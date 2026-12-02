@@ -321,4 +321,7 @@ export const browseJa: Record<keyof typeof browseEn, string> = {
   "browse.seed.noGame": "レーティングはスマブラDX、SP、Project+、64に対応しています。",
   "browse.seed.how": "レーティングはSmash historyのメジャーのセットから計算しています（ランキング→レーティング）。ローカルのみのプレイヤーにはありません。±150より不確かな値と、成績を非公開にしているプレイヤーの値は使いません。",
   "browse.path.odds": "レーティング上の勝率{pct}%",
+  "browse.seed.strength": "大会のレベル",
+  "browse.seed.strengthTop": "上位{n}人の平均{rating}",
+  "browse.seed.strengthAll": "レーティングのある全員{rating}",
 };

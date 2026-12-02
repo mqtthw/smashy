@@ -141,7 +141,7 @@ export function toForget(entries: [string, { used: number; pixels: number }][], 
  * A set of pictures by address, each unpacked the first time it's asked for. `get` gives it once it's ready (else null,
  * and the caller draws its stand-in this frame).
  */
-export function imageStore({ cap = 64e6, keepMs = 10_000, onReady, cut = false }: { cap?: number; keepMs?: number; onReady?: () => void; cut?: boolean } = {}) {
+export function imageStore({ cap = 96e6, keepMs = 10_000, onReady, cut = false }: { cap?: number; keepMs?: number; onReady?: () => void; cut?: boolean } = {}) {
   const held = new Map<string, Entry>();
   let checked = 0;
   const forget = (now: number) => {
@@ -165,7 +165,7 @@ export function imageStore({ cap = 64e6, keepMs = 10_000, onReady, cut = false }
         entry.img = img;
         if (img) {
           entry.pixels = pixelsOf(img);
-          forget(performance.now());
+          setTimeout(() => forget(performance.now()), 0);
         }
         onReady?.();
       });
@@ -179,10 +179,10 @@ export function imageStore({ cap = 64e6, keepMs = 10_000, onReady, cut = false }
       }
       const now = performance.now();
       entry.used = now;
-      // Now and then, not every frame.
+      // Now and then, and after the frame being drawn (round 1087): freeing sheets measured ~4 ms inside a DI frame.
       if (now - checked > 2000) {
         checked = now;
-        forget(now);
+        setTimeout(() => forget(performance.now()), 0);
       }
       return entry.img;
     },

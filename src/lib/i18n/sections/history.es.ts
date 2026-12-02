@@ -558,4 +558,11 @@ export const historyEs: Record<keyof typeof historyEn, string> = {
   "history.rank.player.place": "N.º {rank} de {n} jugadores de {game} con rating",
   "history.rank.player.peak": "máximo {peak}",
   "history.rank.player.chart": "Rating de {game} por mes",
+  "history.rank.recentUpsets": "Sorpresas recientes",
+  "history.rank.allRatings": "Ratings",
+  "history.chars.vsTitle": "Frente a los ratings",
+  "history.chars.vsIntro": "Sets de majors en los que ambos jugadores llegaban con un rating seguro: cuántos sets ganaron los jugadores de cada personaje frente a las victorias que predecían sus ratings. Personajes con al menos {min} sets así.",
+  "history.chars.vsLine": "Ganó {wins} de {sets} · los ratings predecían {expected}",
+  "history.chars.vsPer100": "Sets ganados por encima (+) o por debajo (−) de lo previsto, por cada 100 sets",
+  "history.chars.vsHow": "El número de la derecha son las victorias por encima (+) o por debajo (−) de lo previsto cada 100 sets. Dice cómo les fue a quienes eligieron el personaje frente a sus propios ratings, no lo bueno que es el personaje, y con unos cientos de sets varía mucho: tómalo como una pista. No cuentan los espejos ni los sets sin personajes registrados.",
 };

@@ -319,4 +319,7 @@ export const browseEn = {
   "browse.seed.noGame": "Ratings are kept for Melee, Ultimate, Project+ and Smash 64.",
   "browse.seed.how": "Ratings come from the sets at majors in Smash history (Rankings → Rating), so players who only play locals have none. Ratings less sure than ± 150 aren't used, nor are those of players who hide their stats.",
   "browse.path.odds": "{pct}% to win by rating",
+  "browse.seed.strength": "Field strength",
+  "browse.seed.strengthTop": "Top {n} average {rating}",
+  "browse.seed.strengthAll": "all rated players {rating}",
 } as const;

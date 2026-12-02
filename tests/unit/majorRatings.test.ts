@@ -67,4 +67,23 @@ describe("ratings from majors", () => {
     const h: [number, number][] = [[Date.UTC(2023, 0, 2), 1400], [Date.UTC(2026, 9, 5), 1500], [Date.UTC(2026, 9, 26), 1550], [Date.UTC(2026, 10, 9), 1600]];
     expect(monthlyHistory(h, now, 3)).toEqual([[Date.UTC(2026, 9, 1), 1550], [Date.UTC(2026, 10, 1), 1600]]);
   });
+
+  it("counts characters against the ratings only when both ratings were sure", () => {
+    const sets = [];
+    for (let w = 0; w < 30; w++)
+      for (let k = 0; k < 4; k++) {
+        sets.push({ ...set("top", "low", 1, 400 - w * 7), ca: "fox", cb: "samus" });
+        sets.push({ ...set("low", "mid", 2, 400 - w * 7), ca: "samus", cb: "falco" });
+        sets.push({ ...set("top", "mid", k ? 1 : 2, 400 - w * 7), ca: "peach", cb: "falco" });
+      }
+    sets.push({ ...set("x", "y", 1, 5), ca: "fox", cb: "marth" }); // two first sets: not counted
+    const { characters } = rateSets(sets);
+    const fox = characters.find((c) => c.key === "fox")!;
+    expect(characters.find((c) => c.key === "marth")).toBeUndefined();
+    expect(fox.sets).toBeGreaterThan(0);
+    expect(fox.wins).toBe(fox.sets);
+    expect(fox.expected).toBeLessThan(fox.sets);
+    const samus = characters.find((c) => c.key === "samus")!;
+    expect(samus.wins).toBe(0);
+  });
 });

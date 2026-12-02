@@ -10,6 +10,7 @@
 // for reflections or shine are left out), then lit (an ambient part plus a light from the camera's side, up and in
 // front, as the game's stages light fighters from the front). The grid is then halved (each cell the average of four)
 // so edges are smooth.
+import { ROOT } from "./outlineLib.mjs";
 import { valueAt } from "./figatree.mjs";
 import { apply, mul, place, worldMatrices } from "./model.mjs";
 import { sample } from "./texture.mjs";
@@ -53,6 +54,7 @@ export function poseWorld(model, tracks, f, hang) {
     const v = (type, def) => (t[type] ? valueAt(t[type], f) : def);
     const pos = [v(5, jt.pos[0]), v(6, jt.pos[1]), v(7, jt.pos[2])];
     if (j === 1) pos[2] = jt.pos[2];
+    if (j === 1 && ROOT.still) pos.fill(0); // the replay player's pose: the root's translation is in the position
     return { rot: [v(1, jt.rot[0]), v(2, jt.rot[1]), v(3, jt.rot[2])], pos, scale: [v(8, jt.scale[0]), v(9, jt.scale[1]), v(10, jt.scale[2])] };
   });
 }

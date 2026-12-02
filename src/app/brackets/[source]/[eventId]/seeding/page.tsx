@@ -5,6 +5,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { getStartggSeedList } from "@/lib/brackets/startgg";
@@ -13,7 +14,7 @@ import type { GameKey } from "@/lib/games";
 import { getLang, getT } from "@/lib/i18n/server";
 import { SETTLED_RD, majorRatings, ratingsNowFor } from "@/lib/majorRatings";
 import { playersHidingStats } from "@/lib/playerStats";
-import { seedByRating } from "@/lib/seedByRating";
+import { STRENGTH_TOP, eventStrength, seedByRating } from "@/lib/seedByRating";
 
 const RATED_GAMES: GameKey[] = ["melee", "ultimate", "pplus", "smash64"];
 
@@ -48,6 +49,7 @@ async function Seeding(props: PageProps<"/brackets/[source]/[eventId]/seeding">)
   if (list.teams) return note("browse.seed.teams");
   if (!list.game || !RATED_GAMES.includes(list.game)) return note("browse.seed.noGame");
 
+  await connection(); // ratingsNowFor reads the clock: Next refuses it while preparing the page ahead (round 1103)
   const ids = list.entrants.flatMap((e) => (e.playerId ? [e.playerId] : []));
   const [all, hidden] = await Promise.all([majorRatings(list.game).catch(() => null), ids.length ? playersHidingStats(ids).catch(() => null) : Promise.resolve(new Set<string>())]);
   if (!all || !hidden) return note("history.rank.failed");
@@ -55,6 +57,7 @@ async function Seeding(props: PageProps<"/brackets/[source]/[eventId]/seeding">)
   const rows = seedByRating(list.entrants, ratingsNowFor(all.players, wanted, SETTLED_RD));
   const rated = rows.filter((r) => r.rating).length;
   const moved = rows.filter((r) => r.moved).length;
+  const strength = eventStrength(rows);
   return (
     <>
       {header}
@@ -66,6 +69,14 @@ async function Seeding(props: PageProps<"/brackets/[source]/[eventId]/seeding">)
             {t("browse.seed.summary", { rated, n: list.entrants.length })} · {t("browse.seed.moving", { n: moved })}
             {list.total > list.entrants.length ? ` · ${t("browse.seed.cut", { n: list.entrants.length })}` : ""}
           </p>
+          {/* Round 1091: how strong the field is, from its rated entrants. */}
+          {strength && (
+            <p className="card flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3 text-sm">
+              <span className="font-bold">{t("browse.seed.strength")}</span>
+              <span>{t("browse.seed.strengthTop", { n: STRENGTH_TOP, rating: strength.top.toLocaleString(lang) })}</span>
+              <span className="text-muted">{t("browse.seed.strengthAll", { rating: strength.all.toLocaleString(lang) })}</span>
+            </p>
+          )}
           <ol className="card divide-y divide-line">
             <li aria-hidden className="flex items-center gap-3 px-3 py-1.5 text-meta font-bold uppercase text-muted">
               <span className="w-8 shrink-0 text-right">{t("browse.seed.suggested")}</span>

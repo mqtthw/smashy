@@ -20,3 +20,12 @@ describe("seeding by rating", () => {
     expect(rows.every((r) => r.moved === null)).toBe(true);
   });
 });
+
+describe("event strength", () => {
+  it("averages the best eight and all rated entrants, or says nothing with too few", async () => {
+    const { eventStrength } = await import("@/lib/seedByRating");
+    const rows = [2000, 1900, 1800, 1700, 1600, 1500, 1400, 1300, 1000].map((r) => ({ rating: { rating: r, rd: 80 } }));
+    expect(eventStrength([...rows, { rating: null }])).toEqual({ top: 1650, all: 1578, rated: 9 });
+    expect(eventStrength(rows.slice(0, 5))).toBeNull();
+  });
+});

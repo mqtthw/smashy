@@ -18,6 +18,8 @@ import { saveReplayClip } from "@/app/replays/clip-actions";
 import { useT } from "@/lib/i18n/client";
 import { onCostumes } from "@/lib/costume";
 import { onLiveStage } from "@/lib/liveStage";
+import { onReplayEffects } from "@/lib/replayEffects";
+import { onReplayItems } from "@/lib/replayItems";
 import { onStageArt } from "@/lib/stageDraw";
 import { colourOf, encodeClip, MAX_CLIP_FRAMES, sliceWatch } from "@/lib/replayClip";
 import { DEFAULT_DRAW, PORT_INK, actionLabel, drawReplay, type Cam, type CameraMode, type DrawOptions } from "@/lib/replayDraw";
@@ -89,9 +91,14 @@ export default function ReplayPlayer() {
     const m = clipRange(markA, markB);
     return "range" in m ? m.range : null;
   }, [markA, markB]);
-  usePlayback(watch?.frames ?? 0, playing && ready, speed, setFrame, setPlaying, looping ? range : null);
 
-  const draw = useCallback(() => {
+  // The frame the picture shows, which playback moves every game frame while the page's state follows ~15 times a
+  // second (round 1086); a seek or step (the state changing) moves it too.
+  const shown = useRef(frame);
+  useEffect(() => {
+    shown.current = frame;
+  }, [frame]);
+  const drawAt = useCallback((f: number) => {
     const c = canvas.current;
     const ctx = c?.getContext("2d");
     if (!c || !ctx || !watch) return;
@@ -103,9 +110,12 @@ export default function ReplayPlayer() {
       c.height = Math.round(H * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cam.current = drawReplay(ctx, W, H, watch, frame, figures, cam.current, opts);
-  }, [watch, frame, figures, opts]);
-  useEffect(() => draw(), [draw]);
+    cam.current = drawReplay(ctx, W, H, watch, f, figures, cam.current, opts);
+  }, [watch, figures, opts]);
+  const draw = useCallback(() => drawAt(shown.current), [drawAt]);
+  useEffect(() => drawAt(frame), [drawAt, frame]);
+  const live = useMemo(() => ({ frame: shown, paint: drawAt }), [drawAt]);
+  usePlayback(watch?.frames ?? 0, playing && ready, speed, setFrame, setPlaying, looping ? range : null, false, live);
   // A replay just opened (round 1073): if its controls are below what's on screen (a phone, above the bottom bar),
   // bring them up, without scrolling the top of the picture away. Once per replay, so it never fights the reader.
   useEffect(() => {
@@ -124,12 +134,16 @@ export default function ReplayPlayer() {
     window.addEventListener("resize", draw);
     const stopArt = onStageArt(draw); // the stage's picture arriving
     const stopLive = onLiveStage(draw); // a live stage's files arriving (round 1060)
+    const stopEffects = onReplayEffects(draw); // a character's move effects arriving (round 1094)
+    const stopItems = onReplayItems(draw); // the projectiles' pictures arriving (round 1102)
     const stopCostumes = onCostumes(draw); // and the costume colours
     document.addEventListener("fullscreenchange", draw);
     return () => {
       window.removeEventListener("resize", draw);
       stopArt();
       stopLive();
+      stopEffects();
+      stopItems();
       stopCostumes();
       document.removeEventListener("fullscreenchange", draw);
     };

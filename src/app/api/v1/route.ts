@@ -22,6 +22,7 @@ export function GET() {
         upcomingMajors: at("/api/v1/majors/upcoming"),
         major: at("/api/v1/majors/{slug}"),
         headToHead: at("/api/v1/head-to-head?year=2025&game=melee"),
+        ratings: at("/api/v1/ratings?game=melee"),
         rulesets: at("/api/v1/rulesets?game=melee"),
         ruleset: at("/api/v1/rulesets/{id}"),
         reels: at("/api/v1/reels?game=melee&sort=top&days=7"),

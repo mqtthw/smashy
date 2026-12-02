@@ -7,12 +7,13 @@
 // On for everyone since round 1080 (Matthew, 2026-11-28: "Turn them on"). The switch: ?live-stage=0 on any page turns it
 // off in this browser, ?live-stage=1 back on (kept in localStorage).
 
-type Tex = { img: number; coord: number; set: number; op: number; alphaOp: number; blend: number; scale: [number, number]; translate: [number, number]; repeat: [number, number]; wrap: [number, number] };
-type Anim = { frames: number; diffuse?: [number, number, number][]; alpha?: number[]; tex?: ({ u?: number[]; v?: number[]; img?: number[] } | null)[] };
+type Tev = { on: number; c: number[]; a: number[]; k: number[]; t0: number[]; t1: number[] };
+type Tex = { tev?: Tev; img: number; coord: number; set: number; op: number; alphaOp: number; blend: number; scale: [number, number]; translate: [number, number]; repeat: [number, number]; wrap: [number, number] };
+type Anim = { frames: number; diffuse?: [number, number, number][]; alpha?: number[]; tex?: ({ u?: number[]; v?: number[]; su?: number[]; sv?: number[]; blend?: number[]; img?: number[]; k?: number[][]; t0?: number[][]; t1?: number[][] } | null)[] };
 type Mat = { diffuse: [number, number, number]; alpha: number; xlu: boolean; add: boolean; srcOne: boolean; textures: Tex[]; anim?: Anim; zTest?: boolean; zWrite?: boolean };
 type Joint = { p: number; r: number[]; t: number[]; s: number[]; k?: Record<string, number[][]>; b?: number };
 type Meta = {
-  v: number; box: [number, number, number, number]; eye: number; loop: number; images: { url: string; w: number; h: number }[]; materials: Mat[];
+  v: number; box: [number, number, number, number]; eye: number; cam?: { pan: number; pitchK: number; yawK: number }; loop: number; images: { url: string; w: number; h: number }[]; materials: Mat[];
   draws: [number, number, number, number][];
   /** Moving parts' joints and keyframes (round 1065), and the bones they move ([part, joint]; bone 0 doesn't move). */
   parts?: Record<string, { loop: number; joints: Joint[] }>;
@@ -139,17 +140,23 @@ async function load(key: string) {
 const VS = `#version 300 es
 in vec3 pos; in vec4 uv; in vec3 nrm; in vec4 col; in float bone;
 uniform mat4 bones[48];
-uniform vec2 centre; uniform float eye; uniform vec4 map; uniform vec2 size;
+uniform vec2 centre; uniform float eye; uniform vec4 map; uniform vec2 size; uniform vec2 lean;
 out vec4 vUv; out vec3 vN; out vec4 vCol;
 void main() {
   // Depth: nearer (larger z) is smaller, squeezed into -1..1 however far back it is (FD's background is thousands of
   // units away).
   int b = int(bone + 0.5);
   vec3 w = b > 0 ? (bones[b] * vec4(pos, 1.0)).xyz : pos;
-  float s = eye / max(1.0, eye - w.z);
-  vec2 p = centre + (w.xy - centre) * s;
-  vec2 px = vec2(map.x * p.x + map.y, map.z * p.y + map.w);
-  gl_Position = vec4(px.x / size.x * 2.0 - 1.0, 1.0 - px.y / size.y * 2.0, -w.z / (abs(w.z) + 1000.0), 1.0);
+  // The game camera's turn and downward look (round 1101): what's further back shifts by its depth times their
+  // tangents, the fighters' plane (z = 0) staying where it is.
+  w.xy -= w.z * lean;
+  // As clip coordinates over q, the distance in front of the eye (round 1101): the screen place is p = centre +
+  // (w.xy - centre) * eye / q, and the GPU divides by q itself, so what's behind the eye (q < 0: Fountain's misty floor
+  // reaching past a close camera) is cut off instead of blown up.
+  float q = eye - w.z;
+  vec2 pq = centre * q + (w.xy - centre) * eye;
+  vec2 pxq = vec2(map.x * pq.x + map.y * q, map.z * pq.y + map.w * q);
+  gl_Position = vec4(pxq.x / size.x * 2.0 - q, q - pxq.y / size.y * 2.0, -w.z / (abs(w.z) + 1000.0) * q, q);
   vUv = uv; vN = b > 0 ? mat3(bones[b]) * nrm : nrm; vCol = col;
 }`;
 
@@ -161,7 +168,36 @@ uniform vec3 diffuse; uniform float alpha; uniform int ntex; uniform bool solid;
 uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3;
 uniform ivec4 coord; uniform ivec4 set; uniform ivec4 op; uniform ivec4 aop; uniform vec4 blend;
 uniform vec4 scaleA; uniform vec4 scaleB; uniform vec4 moveA; uniform vec4 moveB;
+// Each texture's own colour stage (round 1099; tobj.c MakeColorGenTExp): on (1 colour, 2 alpha), its four colour and
+// alpha inputs (numbered as build-live-stages.mjs TEV_C / TEV_A), and its konst, tev0 and tev1 colours (0-1).
+uniform ivec4 tevOn; uniform ivec4 tevC[4]; uniform ivec4 tevA[4]; uniform vec4 tevK[4]; uniform vec4 tevR0[4]; uniform vec4 tevR1[4];
 out vec4 outCol;
+vec3 tcIn(int code, vec4 s, vec4 k, vec4 r0, vec4 r1) {
+  if (code == 1) return vec3(1.0);
+  if (code == 2) return vec3(0.5);
+  if (code == 3) return s.rgb;
+  if (code == 4) return vec3(s.a);
+  if (code == 5) return k.rgb;
+  if (code == 6) return vec3(k.r);
+  if (code == 7) return vec3(k.g);
+  if (code == 8) return vec3(k.b);
+  if (code == 9) return vec3(k.a);
+  if (code == 10) return r0.rgb;
+  if (code == 11) return vec3(r0.a);
+  if (code == 12) return r1.rgb;
+  if (code == 13) return vec3(r1.a);
+  return vec3(0.0);
+}
+float taIn(int code, vec4 s, vec4 k, vec4 r0, vec4 r1) {
+  if (code == 4) return s.a;
+  if (code == 6) return k.r;
+  if (code == 7) return k.g;
+  if (code == 8) return k.b;
+  if (code == 9) return k.a;
+  if (code == 11) return r0.a;
+  if (code == 13) return r1.a;
+  return 0.0;
+}
 vec4 pick(int i, vec2 st) {
   if (i == 0) return texture(t0, st);
   if (i == 1) return texture(t1, st);
@@ -178,6 +214,14 @@ void main() {
     vec2 sc = i < 2 ? (i == 0 ? scaleA.xy : scaleA.zw) : (i == 2 ? scaleB.xy : scaleB.zw);
     vec2 mv = i < 2 ? (i == 0 ? moveA.xy : moveA.zw) : (i == 2 ? moveB.xy : moveB.zw);
     vec4 s = pick(i, st * sc + mv);
+    int on = tevOn[i];
+    if (on > 0) {
+      vec4 k = tevK[i]; vec4 r0 = tevR0[i]; vec4 r1 = tevR1[i]; ivec4 ci = tevC[i]; ivec4 ai = tevA[i];
+      vec4 t = s;
+      if (on == 1 || on == 3) t.rgb = clamp(tcIn(ci.w, s, k, r0, r1) + mix(tcIn(ci.x, s, k, r0, r1), tcIn(ci.y, s, k, r0, r1), tcIn(ci.z, s, k, r0, r1)), 0.0, 1.0);
+      if (on >= 2) t.a = clamp(taIn(ai.w, s, k, r0, r1) + mix(taIn(ai.x, s, k, r0, r1), taIn(ai.y, s, k, r0, r1), taIn(ai.z, s, k, r0, r1)), 0.0, 1.0);
+      s = t;
+    }
     int o = op[i];
     if (o == 5) c = s.rgb;
     else if (o == 4) c = c * s.rgb;
@@ -255,7 +299,7 @@ function setup(key: string, data: Loaded): GLState | null {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(data.verts, 8 + nv * VSIZE, ni), gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    const names = ["addMode", "bones", "centre", "eye", "map", "size", "diffuse", "alpha", "ntex", "solid", "t0", "t1", "t2", "t3", "coord", "set", "op", "aop", "blend", "scaleA", "scaleB", "moveA", "moveB"];
+    const names = ["addMode", "bones", "centre", "eye", "lean", "map", "size", "diffuse", "alpha", "ntex", "solid", "t0", "t1", "t2", "t3", "coord", "set", "op", "aop", "blend", "scaleA", "scaleB", "moveA", "moveB", "tevOn", "tevC", "tevA", "tevK", "tevR0", "tevR1"];
     const u = Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(prog, n)]));
     state?.tex.forEach((t) => gl.deleteTexture(t));
     state = { gl, prog, vao, count: ni, key, tex: new Map(), u };
@@ -322,8 +366,32 @@ export function drawLiveStage(ctx: CanvasRenderingContext2D, key: string | null 
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.useProgram(st.prog);
   gl.bindVertexArray(st.vao);
-  gl.uniform2f(u.centre, (x0 + x1) / 2, (y0 + y1) / 2);
-  gl.uniform1f(u.eye, meta.eye);
+  // The game's camera where the view is (round 1101; cm/camera.c, constants cm_803BCCA0 and cm_803BCB64): looking at
+  // the view's middle from as far as a 30-degree field of view needs for the height shown (at least the picture's
+  // distance), pitched down by the stage's
+  // pan plus (30 - the view's height) × its pitch factor (kept within -7..5 degrees), and turned by -(its x) × its
+  // turn factor (within ±17.5 degrees; the screen's 1.217 aspect on top). Older stage files without `cam` keep the
+  // picture's fixed camera.
+  const cssW = ctx.canvas.width / Math.abs(m.a || 1);
+  const cssH = ctx.canvas.height / Math.abs(m.d || 1);
+  const midX = (cssW / 2 - bx) / ax;
+  const midY = (cssH / 2 - by) / ay;
+  const cam = meta.cam;
+  const rad = Math.PI / 180;
+  if (cam) {
+    const pitch = cam.pan + Math.max(-7, Math.min(5, -(midY - 30) * cam.pitchK));
+    const yaw = Math.max(-17.5, Math.min(17.5, -midX * cam.yawK));
+    gl.uniform2f(u.centre, midX, midY);
+    // Never closer than the picture's own distance: the player frames far tighter than Melee's camera ever does (its
+    // box is the fighters' with room around them), and from the game's distance for a close-up FD's top became a wide
+    // band in front of the fighters.
+    gl.uniform1f(u.eye, Math.max(meta.eye, Math.abs(cssH / ay) / 2 / Math.tan(15 * rad)));
+    gl.uniform2f(u.lean, 1.2173333 * Math.tan(yaw * rad), Math.tan(-pitch * rad));
+  } else {
+    gl.uniform2f(u.centre, (x0 + x1) / 2, (y0 + y1) / 2);
+    gl.uniform1f(u.eye, meta.eye);
+    gl.uniform2f(u.lean, 0, 0);
+  }
   gl.uniform4f(u.map, ax * m.a * k, (bx * m.a + m.e) * k, ay * m.d * k, (by * m.d + m.f) * k);
   gl.uniform2f(u.size, W, H);
   gl.uniformMatrix4fv(u.bones, false, boneMatrices(meta, frame));
@@ -345,12 +413,32 @@ export function drawLiveStage(ctx: CanvasRenderingContext2D, key: string | null 
     gl.uniform4iv(u.set, pad(tx.map((t) => (t.set ? 1 : 0)), 0));
     gl.uniform4iv(u.op, pad(tx.map((t) => t.op), 0));
     gl.uniform4iv(u.aop, pad(tx.map((t) => t.alphaOp), 0));
-    gl.uniform4fv(u.blend, pad(tx.map((t) => t.blend || 0), 0));
-    const sc = tx.map((t) => [t.repeat[0] * (t.scale[0] || 1), t.repeat[1] * (t.scale[1] || 1)]);
-    const mv = tx.map((t, i) => [a?.tex?.[i]?.u?.[af] ?? (t.translate[0] || 0), a?.tex?.[i]?.v?.[af] ?? (t.translate[1] || 0)]);
+    gl.uniform4fv(u.blend, pad(tx.map((t, i) => a?.tex?.[i]?.blend?.[af] ?? (t.blend || 0)), 0));
+    // The game's texture matrix (sysdolphin tobj.c MakeTextureMtx): (uv - translate) × repeat / scale, a mirrored T
+    // shifted one tile (round 1097; until then (uv × repeat × scale + translate), which smeared Dream Land's tree top and
+    // hid Pokémon Stadium's field).
+    // The scale may move too (round 1099: tobj.h HSD_A_T_SCAU/SCAV).
+    const scaleOf = (i: number, k: 0 | 1) => (k === 0 ? a?.tex?.[i]?.su?.[af] : a?.tex?.[i]?.sv?.[af]) ?? tx[i].scale[k] ?? 1;
+    const perI = (i: number, k: 0 | 1) => (Math.abs(scaleOf(i, k)) < 1e-6 ? 0 : (tx[i].repeat[k] || 1) / scaleOf(i, k));
+    const per = (t: Tex, k: 0 | 1) => perI(tx.indexOf(t), k);
+    const sc = tx.map((_, i) => [perI(i, 0), perI(i, 1)]);
+    const mv = tx.map((t, i) => {
+      const u = a?.tex?.[i]?.u?.[af] ?? (t.translate[0] || 0);
+      const v = a?.tex?.[i]?.v?.[af] ?? (t.translate[1] || 0);
+      return [-u * per(t, 0), -v * per(t, 1) - (t.wrap[1] === 2 ? 1 : 0)];
+    });
     const two = (v: number[][], k: number) => [...(v[k] ?? [1, 1]), ...(v[k + 1] ?? [1, 1])];
     gl.uniform4fv(u.scaleA, two(sc, 0));
     gl.uniform4fv(u.scaleB, two(sc, 2));
+    // The colour stages (round 1099), with FD's moving konst colours.
+    const tevs = [0, 1, 2, 3].map((i) => tx[i]?.tev);
+    const reg = (i: number, name: "k" | "t0" | "t1") => (a?.tex?.[i]?.[name]?.[af] ?? tevs[i]?.[name] ?? [0, 0, 0, 0]).map((v) => v / 255);
+    gl.uniform4iv(u.tevOn, tevs.map((t) => t?.on ?? 0));
+    gl.uniform4iv(u.tevC, tevs.flatMap((t) => t?.c ?? [0, 0, 0, 0]));
+    gl.uniform4iv(u.tevA, tevs.flatMap((t) => t?.a ?? [0, 0, 0, 0]));
+    gl.uniform4fv(u.tevK, [0, 1, 2, 3].flatMap((i) => reg(i, "k")));
+    gl.uniform4fv(u.tevR0, [0, 1, 2, 3].flatMap((i) => reg(i, "t0")));
+    gl.uniform4fv(u.tevR1, [0, 1, 2, 3].flatMap((i) => reg(i, "t1")));
     gl.uniform4fv(u.moveA, [...(mv[0] ?? [0, 0]), ...(mv[1] ?? [0, 0])]);
     gl.uniform4fv(u.moveB, [...(mv[2] ?? [0, 0]), ...(mv[3] ?? [0, 0])]);
     tx.forEach((t, i) => {

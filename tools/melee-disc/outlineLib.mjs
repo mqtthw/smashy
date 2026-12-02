@@ -79,6 +79,14 @@ export function frameOutline(model, tracks, f, hide, scale, hang) {
  * Z points right and its X away from the camera (which looks along -Z from in front of the stage); the nearest part
  * of a cell is the one with the smallest X. Both in stored quarter units, x across and y down from the floor.
  */
+/**
+ * How the root joint (TransN, joint 1) moves the drawn pose. The trainers keep its rise and fall (they move the figure
+ * across themselves). The replay player sets `ROOT.still` (round 1086): the game takes the root's whole translation out of
+ * the model every frame and into the fighter's position (decomp ftanim.c: HSD_JObjSetTranslate(TransN, 0), kept as
+ * transNPos), which a replay already records, so on the ledge, for one, drawing it too hung the body 15 units too low.
+ */
+export const ROOT = { still: false };
+
 export function frameShapes(model, tracks, f, hide, scale, hang, swordJoint = -1, tolerance = 1.1, lineTolerance = LINE_TOL, lineGap = LINE_GAP) {
   const world = worldMatrices(model.joints, (j) => {
     const t = tracks.joints[j];
@@ -88,6 +96,7 @@ export function frameShapes(model, tracks, f, hide, scale, hang, swordJoint = -1
     const v = (type, def) => (t[type] ? valueAt(t[type], f) : def);
     const pos = [v(5, jt.pos[0]), v(6, jt.pos[1]), v(7, jt.pos[2])];
     if (j === 1) pos[2] = jt.pos[2]; // no travel across: the trainer moves the figure itself
+    if (j === 1 && ROOT.still) pos.fill(0);
     return { rot: [v(1, jt.rot[0]), v(2, jt.rot[1]), v(3, jt.rot[2])], pos, scale: [v(8, jt.scale[0]), v(9, jt.scale[1]), v(10, jt.scale[2])] };
   });
   const pts = model.tris.filter((t) => !hide.has(t.dobj)).map((t) => t.map((vx) => place(vx, model.joints, world).map((c) => c * scale)));

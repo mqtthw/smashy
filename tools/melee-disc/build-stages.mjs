@@ -15,11 +15,13 @@ import { openDisc } from "./disc.mjs";
 import { animJointTracks, aobjTracks, valueAt } from "./figatree.mjs";
 import { place, readModelAt, worldMatrices } from "./model.mjs";
 import { placeNormal } from "./paint.mjs";
-import { decodeTexture, readMaterials, sample } from "./texture.mjs";
+import { applyTev, decodeTexture, intensityAlpha, intensityPixels, readMaterials, sample, textureCoord } from "./texture.mjs";
 
 const OUT = "public/outlines/melee/stages";
 /** Pixels a game unit on the fighters' plane: sharp at the size the replay player shows a stage on a laptop. */
 const PPU = 4;
+/** tan of the game camera's fixed downward look (grGroundParam +0x14: -10 degrees on all six stages; round 1101). */
+export const PITCH_TAN = Math.tan((10 * Math.PI) / 180);
 /**
  * Each stage: its file, which ground objects to draw (by number; the others are effects, placeholders filled in by
  * other files, or pieces the game shows only now and then), and the area to draw (game units, a little past the blast
@@ -31,7 +33,7 @@ const STAGES = {
   yoshis: { file: "GrSt.dat", parts: [1, 3], box: [-180, 180, -95, 175], eye: 600 },
   // Fountain's side platforms move (round 1051): they're left out of the picture and drawn on their own at the heights
   // the replay records (part 2's joints 2 and 3, at x -47 and 47, their top at 0 here).
-  fountain: { file: "GrIz.dat", parts: [1, 2, 3], box: [-205, 205, -150, 210], eye: 600, movers: { fodLeft: [2, 2, [-68, -26, -4, 2]], fodRight: [2, 3, [26, 68, -4, 2]] } },
+  fountain: { file: "GrIz.dat", parts: [1, 2, 3], box: [-205, 205, -150, 210], eye: 600, movers: { fodLeft: [2, 2, [-68, -26, -4, 2]], fodRight: [2, 3, [26, 68, -4, 2]] }, fill: "black" },
   dreamland: { file: "GrOp.dat", parts: [3, 4, 5, 7], box: [-260, 260, -130, 255], eye: 600 },
   stadium: { file: "GrPs.dat", parts: [1, 2, 5], box: [-235, 235, -115, 185], eye: 600 },
 };
@@ -52,7 +54,8 @@ function stageSurface(mat, uv, n) {
     if (t.coord === 0) st = uv[t.set];
     else if (t.coord === 1 && n) st = [0.5 + n[0] * 0.5, 0.5 - n[1] * 0.5]; // a reflection, as a sphere map
     if (!st) continue;
-    const s = sample(t, st[0] * t.repeat[0] * (t.scale[0] || 1) + (t.translate[0] || 0), (st[1] ?? 0) * t.repeat[1] * (t.scale[1] || 1) + (t.translate[1] || 0));
+    // The texture's own colour stage (tobj.c MakeColorGenTExp), as effects have had since round 1095: round 1099.
+    const s = applyTev(t.tev, sample(t, ...textureCoord(t, st[0], st[1] ?? 0)));
     // Colour (tobj.h TEX_COLORMAP_*): 1 alpha mask, 2 RGB mask, 3 blend, 4 modulate, 5 replace, 7 add, 8 subtract;
     // 0 and 6 leave it.
     const mix = (k) => [c[0] + (s[0] - c[0]) * k[0], c[1] + (s[1] - c[1]) * k[1], c[2] + (s[2] - c[2]) * k[2]];
@@ -114,7 +117,7 @@ function applyMatAnims(d, model, mats, root, frame) {
           const w = d.data.readUInt16BE(desc + 4);
           const h = d.data.readUInt16BE(desc + 6);
           try {
-            tex.rgba = decodeTexture(d.data, d.u32(desc), w, h, d.u32(desc + 8), tlut ? { off: d.u32(tlut), format: d.u32(tlut + 4) } : null);
+            tex.rgba = intensityPixels(d.u32(desc + 8), decodeTexture(d.data, d.u32(desc), w, h, d.u32(desc + 8), tlut ? { off: d.u32(tlut), format: d.u32(tlut + 4) } : null));
             tex.w = w;
             tex.h = h;
           } catch {
@@ -124,6 +127,20 @@ function applyMatAnims(d, model, mats, root, frame) {
       }
       if (tt[2]) tex.translate = [valueAt(tt[2], frame), tex.translate[1]];
       if (tt[3]) tex.translate = [tex.translate[0], valueAt(tt[3], frame)];
+      // Round 1098 (tobj.h HSD_A_T_*, tobj.c TObjUpdateFunc): 4/5 the scale, 9 the blend (Jigglypuff's Sing notes fade
+      // in by it), 12-23 the texture colour stage's konst, tev0 and tev1 (0-1, kept 0-255 as the stage reads them).
+      if (tt[4]) tex.scale = [valueAt(tt[4], frame), tex.scale[1]];
+      if (tt[5]) tex.scale = [tex.scale[0], valueAt(tt[5], frame)];
+      if (tt[9]) tex.blend = valueAt(tt[9], frame);
+      if (tex.tev && [...Array(12).keys()].some((k) => tt[12 + k])) {
+        const tev = { ...tex.tev, konst: [...tex.tev.konst], tev0: [...tex.tev.tev0], tev1: [...tex.tev.tev1] };
+        for (let k = 0; k < 12; k++) {
+          if (!tt[12 + k]) continue;
+          const v = Math.round(255 * Math.max(0, Math.min(1, valueAt(tt[12 + k], frame))));
+          [tev.konst, tev.tev0, tev.tev1][Math.floor(k / 4)][k % 4] = v;
+        }
+        tex.tev = tev;
+      }
     }
   });
 }
@@ -154,7 +171,7 @@ function sceneTriangles(d, parts, movers = {}, only = null) {
     // Hidden joints (and everything under them) aren't drawn (jobj.h JOBJ_HIDDEN).
     const hidden = new Set();
     for (const j of model.joints) if (j.flags & 0x10 || (j.parent >= 0 && hidden.has(j.parent))) hidden.add(j.index);
-    const mats = readMaterials(d, model.dobjs);
+    const mats = intensityAlpha(readMaterials(d, model.dobjs));
     // The parts' material animations at their first frame (round 1048): colours, see-through, and which picture a
     // texture shows (Battlefield's sky gets its colour this way). gobj +8: a list of HSD_MatAnimJoint trees shaped like
     // the joints (aobj.h: child, next, the first MatAnim), each joint's MatAnims (next, AObjDesc, TexAnim, -) in the
@@ -182,7 +199,7 @@ function sceneTriangles(d, parts, movers = {}, only = null) {
 }
 
 /** The scene drawn into the stage's box: opaque surfaces nearest-first, then see-through ones blended back to front. */
-function render(tris, box, eye, fillEdges = true) {
+export function render(tris, box, eye, fillEdges = true) {
   const [x0, x1, y0, y1] = box;
   const k = PPU * 2; // drawn at twice the size, then halved
   const W = Math.round((x1 - x0) * k);
@@ -190,7 +207,11 @@ function render(tris, box, eye, fillEdges = true) {
   // Looking down -Z from z = eye, aimed at the box's middle: a point at depth z shrinks toward it by eye / (eye - z).
   const cx = (x0 + x1) / 2;
   const cy = (y0 + y1) / 2;
-  const project = ([x, y, z]) => {
+  // The game's camera looks down (cm/camera.c: every legal stage's grGroundParam pan, -10 degrees, round 1101): from
+  // above, what's further back shows higher, by its depth times tan(10°); the fighters' plane (z = 0) stays put.
+  const lift = Number(process.env.STAGE_PITCH ?? PITCH_TAN);
+  const project = ([x, y0_, z]) => {
+    const y = y0_ - z * lift;
     const s = eye / Math.max(1, eye - z);
     return [(cx + (x - cx) * s - x0) * k, (y1 - (cy + (y - cy) * s)) * k, z];
   };
@@ -283,6 +304,17 @@ function render(tris, box, eye, fillEdges = true) {
     }
   }
   if (!fillEdges) return { w, h, rgba, sky: ["#000000", "#000000"] };
+  // Round 1101: where nothing is drawn the game shows its background colour, the stage fog's (gr/ground.c
+  // Ground_801C1E94), black on every legal stage. Fountain of Dreams' sky is meant to be that black (its stars are
+  // particles): smearing its edges made tall coloured bars.
+  if (fillEdges === "black") {
+    for (let o = 0; o < rgba.length; o += 4) {
+      const a = rgba[o + 3] / 255;
+      for (let c = 0; c < 3; c++) rgba[o + c] = Math.round(rgba[o + c] * a);
+      rgba[o + 3] = 255;
+    }
+    return { w, h, rgba, sky: ["#000000", "#000000"] };
+  }
   // Where the background stops short of the picture's edge (Dream Land's sky), its edge colour carries on to the edge:
   // each column's first and last solid pixel upward and downward, then each row's sideways.
   const filled = (o) => rgba[o + 3] > 200;
@@ -334,7 +366,7 @@ async function main() {
     if (only && !only.includes(key)) continue;
     const d = disc.dat(s.file);
     const tris = sceneTriangles(d, s.parts, s.movers);
-    const { w, h, rgba, sky } = render(tris, s.box, s.eye);
+    const { w, h, rgba, sky } = render(tris, s.box, s.eye, s.fill ?? true);
     // The moving pieces, each a small picture of its own in the same camera.
     const movers = {};
     for (const [name, [part, joint, box]] of Object.entries(s.movers ?? {})) {
@@ -350,13 +382,13 @@ async function main() {
     writeFileSync(
       "src/lib/stageArt.data.ts",
       `// MADE BY tools/melee-disc/build-stages.mjs: don't edit by hand. Each legal stage as the game draws it (round 1044):
-  // a picture in public/outlines/melee/stages/ (not in the public copy) covering the game units left..right, bottom..top,
-  // lined up with the fighters' plane; sky: the colours along its top and bottom, for past its edges.
-  export type StageArt = { url: string; left: number; right: number; bottom: number; top: number; w: number; h: number; sky: [string, string]; movers?: Record<string, StageMover> };
-  /** A moving piece drawn on its own (round 1051: Fountain's side platforms), its picture covering left..right, bottom..top at rest. */
-  export type StageMover = { url: string; left: number; right: number; bottom: number; top: number };
-  export const STAGE_ART: Record<string, StageArt> = ${JSON.stringify(meta, null, 2)};
-  `,
+// a picture in public/outlines/melee/stages/ (not in the public copy) covering the game units left..right, bottom..top,
+// lined up with the fighters' plane; sky: the colours along its top and bottom, for past its edges.
+export type StageArt = { url: string; left: number; right: number; bottom: number; top: number; w: number; h: number; sky: [string, string]; movers?: Record<string, StageMover> };
+/** A moving piece drawn on its own (round 1051: Fountain's side platforms), its picture covering left..right, bottom..top at rest. */
+export type StageMover = { url: string; left: number; right: number; bottom: number; top: number };
+export const STAGE_ART: Record<string, StageArt> = ${JSON.stringify(meta, null, 2)};
+`,
     );
   }
 }

@@ -10,7 +10,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import type { GameKey } from "./games";
 import { idle, NEW_PLAYER, update, winChance, type Glicko } from "./glicko2";
-import { sideId, tagOnly } from "./majorSets";
+import { sideId, startggCharacterKey, tagOnly } from "./majorSets";
 import { MAJORS_TAG } from "./majors";
 import { getNameLinks } from "./playerLinks";
 import { allRows } from "./supabase/allRows";
@@ -30,7 +30,13 @@ export const CLIMB_DAYS = 90;
 /** An upset: the winner had at most this chance going in. */
 export const UPSET_CHANCE = 0.3;
 
-export type RatingSet = { a: string; b: string; aName: string; bName: string; winner: 1 | 2; at: number; major: string; majorName: string; round: string | null };
+export type RatingSet = { a: string; b: string; aName: string; bName: string; winner: 1 | 2; at: number; major: string; majorName: string; round: string | null; ca?: string | null; cb?: string | null };
+/**
+ * A character against the ratings (round 1090, docs/luckystats-parity-plan.md #9 "Insights"): over sets where both
+ * players' ratings were sure going in (deviation under 150) and the characters differ, the sets its player won and the
+ * wins the two ratings predicted. Above: its players won more than their ratings said they would.
+ */
+export type CharacterVsRating = { key: string; sets: number; wins: number; expected: number };
 export type PlayerRating = {
   playerId: string;
   name: string;
@@ -49,11 +55,18 @@ export type PlayerRating = {
 export type Upset = { at: number; winnerId: string; winnerName: string; loserId: string; loserName: string; chance: number; winnerRating: number; loserRating: number; major: string; majorName: string; round: string | null };
 
 /** Every player's rating after all the sets (pure: the cached reader below feeds it). Upsets are all sets whose winner had at most UPSET_CHANCE. */
-export function rateSets(sets: RatingSet[]): { players: Map<string, PlayerRating>; upsets: Upset[] } {
+export function rateSets(sets: RatingSet[]): { players: Map<string, PlayerRating>; upsets: Upset[]; characters: CharacterVsRating[] } {
   const byWeek = new Map<number, RatingSet[]>();
   for (const s of sets) if (s.a !== s.b) (byWeek.get(weekOf(s.at)) ?? byWeek.set(weekOf(s.at), []).get(weekOf(s.at))!).push(s);
   const players = new Map<string, PlayerRating & { week: number }>();
   const upsets: Upset[] = [];
+  const chars = new Map<string, CharacterVsRating>();
+  const tally = (key: string, won: boolean, chance: number) => {
+    const c = chars.get(key) ?? chars.set(key, { key, sets: 0, wins: 0, expected: 0 }).get(key)!;
+    c.sets++;
+    c.expected += chance;
+    if (won) c.wins++;
+  };
   for (const week of [...byWeek.keys()].sort((x, y) => x - y)) {
     const list = byWeek.get(week)!;
     const before = new Map<string, Glicko>();
@@ -78,6 +91,11 @@ export function rateSets(sets: RatingSet[]): { players: Map<string, PlayerRating
       // Only between two players whose ratings meant something going in.
       const [w, l, wId, lId, wName, lName] = s.winner === 1 ? [a, b, s.a, s.b, s.aName, s.bName] : [b, a, s.b, s.a, s.bName, s.aName];
       const chance = winChance(w, l);
+      if (s.ca && s.cb && s.ca !== s.cb && a.rd < 150 && b.rd < 150) {
+        const aChance = winChance(a, b);
+        tally(s.ca, s.winner === 1, aChance);
+        tally(s.cb, s.winner === 2, 1 - aChance);
+      }
       if (chance <= UPSET_CHANCE && w.rd < 150 && l.rd < 150) upsets.push({ at: s.at, winnerId: wId, winnerName: wName, loserId: lId, loserName: lName, chance, winnerRating: Math.round(w.rating), loserRating: Math.round(l.rating), major: s.major, majorName: s.majorName, round: s.round });
     }
     for (const [id, res] of results) {
@@ -103,7 +121,7 @@ export function rateSets(sets: RatingSet[]): { players: Map<string, PlayerRating
     void week; // only needed while rating
     out.set(id, p);
   }
-  return { players: out, upsets };
+  return { players: out, upsets, characters: [...chars.values()].map((c) => ({ ...c, expected: Math.round(c.expected * 10) / 10 })) };
 }
 
 /** A rating as of now: unsure grows with each week away. */
@@ -148,10 +166,10 @@ export function tierOf(rank: number, total: number): Tier {
   return rank <= upTo(0.01) ? "s" : rank <= upTo(0.05) ? "a" : rank <= upTo(0.15) ? "b" : rank <= upTo(0.4) ? "c" : "d";
 }
 
-type SetRead = { set_id: string; p1_id: string | null; p2_id: string | null; p1_name: string; p2_name: string; winner: number; completed_at: string | null; round: string | null; major_slug: string };
+type SetRead = { set_id: string; p1_id: string | null; p2_id: string | null; p1_name: string; p2_name: string; p1_chars: string[] | null; p2_chars: string[] | null; winner: number; completed_at: string | null; round: string | null; major_slug: string };
 
 /** Every rated player at a game's majors, and the upsets. Kept for a day and shared; a history change clears it. */
-export async function majorRatings(game: GameKey): Promise<{ players: PlayerRating[]; upsets: Upset[] }> {
+export async function majorRatings(game: GameKey): Promise<{ players: PlayerRating[]; upsets: Upset[]; characters: CharacterVsRating[] }> {
   "use cache: remote";
   cacheLife({ stale: 3600, revalidate: 86400, expire: 7 * 86400 });
   cacheTag(MAJORS_TAG);
@@ -163,7 +181,7 @@ export async function majorRatings(game: GameKey): Promise<{ players: PlayerRati
     for (let page = 0; page < 60; page++) {
       const { data, error } = await db
         .from("major_sets")
-        .select("set_id, p1_id, p2_id, p1_name, p2_name, winner, completed_at, round, major_slug")
+        .select("set_id, p1_id, p2_id, p1_name, p2_name, p1_chars, p2_chars, winner, completed_at, round, major_slug")
         .eq("game", game)
         .gt("set_id", after)
         .order("set_id")
@@ -178,6 +196,8 @@ export async function majorRatings(game: GameKey): Promise<{ players: PlayerRati
   })()]);
   // (major_sets links to majors through major_events, so the majors are read on their own; hidden ones are left out.)
   const bySlug = new Map(majors.map((m) => [m.slug, m]));
+  // The character each player played most in the set (start.gg's game-by-game picks), as Smashy's key.
+  const main = (list: string[] | null) => (list?.[0] ? startggCharacterKey(list[0]) : null);
   const sets: RatingSet[] = [];
   for (const r of rows) {
     const major = bySlug.get(r.major_slug);
@@ -186,12 +206,12 @@ export async function majorRatings(game: GameKey): Promise<{ players: PlayerRati
     const b = sideId(r.p2_id, r.p2_name, links, game);
     const at = Date.parse(r.completed_at ?? major.start_at);
     if (!a || !b || !(at > 0) || (r.winner !== 1 && r.winner !== 2)) continue;
-    sets.push({ a, b, aName: tagOnly(r.p1_name), bName: tagOnly(r.p2_name), winner: r.winner, at, major: r.major_slug, majorName: major.name, round: r.round });
+    sets.push({ a, b, aName: tagOnly(r.p1_name), bName: tagOnly(r.p2_name), winner: r.winner, at, major: r.major_slug, majorName: major.name, round: r.round, ca: main(r.p1_chars), cb: main(r.p2_chars) });
   }
-  const { players, upsets } = rateSets(sets);
+  const { players, upsets, characters } = rateSets(sets);
   // Kept small: the biggest upsets of the last two years.
   const recent = Date.now() - 2 * 365 * DAY;
-  return { players: [...players.values()], upsets: upsets.filter((u) => u.at >= recent).sort((x, y) => x.chance - y.chance).slice(0, 200) };
+  return { players: [...players.values()], upsets: upsets.filter((u) => u.at >= recent).sort((x, y) => x.chance - y.chance).slice(0, 200), characters };
 }
 
 /** A rating's path by month (the last rating each month they played), the last `months` months: [month start ms, rating]. */
@@ -208,7 +228,7 @@ export function monthlyHistory(history: [number, number][], now: number, months 
 }
 
 /** The list (with each listed player's path by month, for their player page), the climbers and last year's upsets. */
-export type RatingBoard = { list: (RatedRow & { months: [number, number][] })[]; climbers: RatedRow[]; upsets: Upset[]; players: number };
+export type RatingBoard = { list: (RatedRow & { months: [number, number][] })[]; climbers: RatedRow[]; upsets: Upset[]; players: number; characters: CharacterVsRating[] };
 export const BOARD_LIST = 200;
 
 /** What the Rankings page shows, small enough to read on every visit: the list, the climbers and last year's upsets. */
@@ -216,7 +236,7 @@ export async function ratingBoard(game: GameKey): Promise<RatingBoard> {
   "use cache: remote";
   cacheLife({ stale: 3600, revalidate: 86400, expire: 7 * 86400 });
   cacheTag(MAJORS_TAG);
-  const { players, upsets } = await majorRatings(game);
+  const { players, upsets, characters } = await majorRatings(game);
   const now = Date.now();
   const list = ratingList(players, now);
   const yearAgo = now - 365 * DAY;
@@ -226,6 +246,7 @@ export async function ratingBoard(game: GameKey): Promise<RatingBoard> {
     climbers: list.filter((r) => r.climb !== null && r.climb > 0).sort((a, b) => b.climb! - a.climb! || a.rank - b.rank).slice(0, 30),
     upsets: upsets.filter((u) => u.at >= yearAgo).slice(0, 40),
     players: list.length,
+    characters,
   };
 }
 
@@ -239,4 +260,17 @@ export function ratingsNowFor(players: PlayerRating[], ids: Set<string>, maxRd: 
     if (r.rd < maxRd) out.set(p.playerId, { rating: Math.round(r.rating), rd: Math.round(r.rd) });
   }
   return out;
+}
+
+export type GameUpset = Upset & { game: GameKey };
+
+/** The biggest upsets at Melee and Ultimate majors in the last `days` days, biggest first (the home page's side column). */
+export async function recentUpsets(days = 60, n = 6): Promise<GameUpset[]> {
+  const games: GameKey[] = ["melee", "ultimate"];
+  const boards = await Promise.all(games.map((g) => ratingBoard(g).catch(() => null)));
+  const since = Date.now() - days * DAY;
+  return games
+    .flatMap((game, i) => (boards[i]?.upsets ?? []).filter((u) => u.at >= since).map((u) => ({ ...u, game })))
+    .sort((a, b) => a.chance - b.chance)
+    .slice(0, n);
 }

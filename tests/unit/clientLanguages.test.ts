@@ -70,5 +70,6 @@ describe("languages in the browser", () => {
       }
     }
     expect(bad).toEqual([]);
-  });
+    // It reads every source file: past the 5-second default when the whole suite runs at once (round 1092).
+  }, 30_000);
 });

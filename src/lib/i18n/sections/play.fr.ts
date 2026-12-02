@@ -522,6 +522,7 @@ export const playFr: Record<keyof typeof playEn, string> = {
   "play.watch.inputs": "Manettes",
   "play.watch.actions": "Actions",
   "play.watch.trails": "Traînées",
+  "play.watch.hitboxes": "Hitbox",
   "play.watch.fullScreen": "Plein écran",
   "play.watch.camera": "Caméra",
   "play.watch.camFollow": "Tout le monde",

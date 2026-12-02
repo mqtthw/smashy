@@ -24,3 +24,16 @@ export function seedByRating(entrants: SeedInput[], ratings: Map<string, SeedRat
   });
   return out;
 }
+
+/**
+ * How strong an event is from its rated entrants (round 1091, docs/luckystats-parity-plan.md #4, like Lucky Stats'
+ * average event rating): the average rating of its best TOP rated players, and of all its rated players. Null with
+ * fewer than TOP rated entrants (too few to say).
+ */
+export const STRENGTH_TOP = 8;
+export function eventStrength(rows: Pick<SeedRow, "rating">[]): { top: number; all: number; rated: number } | null {
+  const r = rows.flatMap((x) => (x.rating ? [x.rating.rating] : [])).sort((a, b) => b - a);
+  if (r.length < STRENGTH_TOP) return null;
+  const avg = (l: number[]) => Math.round(l.reduce((s, x) => s + x, 0) / l.length);
+  return { top: avg(r.slice(0, STRENGTH_TOP)), all: avg(r), rated: r.length };
+}

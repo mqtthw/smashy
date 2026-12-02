@@ -14,8 +14,8 @@ export const STAGE_ART: Record<string, StageArt> = {
     "w": 2000,
     "h": 1360,
     "sky": [
-      "#080f1c",
-      "#040c1a"
+      "#0a0a15",
+      "#020a17"
     ]
   },
   "battlefield": {
@@ -27,8 +27,8 @@ export const STAGE_ART: Record<string, StageArt> = {
     "w": 1840,
     "h": 1280,
     "sky": [
-      "#8aa7d8",
-      "#9cb3df"
+      "#c4cbd3",
+      "#d9e9e8"
     ]
   },
   "yoshis": {
@@ -40,8 +40,8 @@ export const STAGE_ART: Record<string, StageArt> = {
     "w": 1440,
     "h": 1080,
     "sky": [
-      "#add6f6",
-      "#9ba3b7"
+      "#b1d6ee",
+      "#95a3ba"
     ]
   },
   "fountain": {
@@ -53,8 +53,8 @@ export const STAGE_ART: Record<string, StageArt> = {
     "w": 1640,
     "h": 1440,
     "sky": [
-      "#4b588b",
-      "#7c7c7c"
+      "#000000",
+      "#000000"
     ],
     "movers": {
       "fodLeft": {
@@ -83,7 +83,7 @@ export const STAGE_ART: Record<string, StageArt> = {
     "h": 1540,
     "sky": [
       "#82cbf1",
-      "#87adc4"
+      "#94bbd1"
     ]
   },
   "stadium": {
@@ -95,8 +95,8 @@ export const STAGE_ART: Record<string, StageArt> = {
     "w": 1880,
     "h": 1200,
     "sky": [
-      "#000000",
-      "#1e1f26"
+      "#010305",
+      "#212128"
     ]
   }
 };

@@ -3,10 +3,12 @@
 // preview of a clip being cut. It loops, with play and pause, a frame back or forward, slow motion, a slider, and the
 // replay player's review layers (controllers, what each character is doing, trails, the camera); full screen; and a
 // video of it to download for sharing outside Smashy. The damage and stocks are drawn on the picture.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useT } from "@/lib/i18n/client";
 import { onCostumes } from "@/lib/costume";
 import { onLiveStage } from "@/lib/liveStage";
+import { onReplayEffects } from "@/lib/replayEffects";
+import { onReplayItems } from "@/lib/replayItems";
 import { onStageArt } from "@/lib/stageDraw";
 import { DEFAULT_DRAW, drawReplay, type Cam, type DrawOptions } from "@/lib/replayDraw";
 import { downloadFile, recordVideo, videoFormat, videoName } from "@/lib/replayVideo";
@@ -19,7 +21,7 @@ export const speedLabel = (v: number) => (v === 1 ? "1×" : v === 0.5 ? "½×" :
 /** The review layers as switches, shared with the full replay player. */
 export function ViewSwitches({ opts, setOpts }: { opts: DrawOptions; setOpts: React.Dispatch<React.SetStateAction<DrawOptions>> }) {
   const t = useT();
-  const sw = (key: "inputs" | "actions" | "trails", label: string) => (
+  const sw = (key: "inputs" | "actions" | "trails" | "hitboxes", label: string) => (
     <button type="button" aria-pressed={opts[key]} onClick={() => setOpts((o) => ({ ...o, [key]: !o[key] }))} className={`chip py-1 ${opts[key] ? "" : "opacity-70"}`}>
       {opts[key] ? "✓ " : ""}
       {label}
@@ -30,6 +32,7 @@ export function ViewSwitches({ opts, setOpts }: { opts: DrawOptions; setOpts: Re
       {sw("inputs", t("play.watch.inputs"))}
       {sw("actions", t("play.watch.actions"))}
       {sw("trails", t("play.watch.trails"))}
+      {sw("hitboxes", t("play.watch.hitboxes"))}
     </div>
   );
 }
@@ -48,9 +51,13 @@ export default function ClipPlayer({ watch, title, autoPlay = true }: { watch: W
   const cam = useRef<Cam>(null);
   const stop = useRef<AbortController | null>(null);
 
-  usePlayback(watch.frames, playing && ready, speed, setFrame, setPlaying, null, true);
-
-  const draw = useCallback(() => {
+  // The frame the picture shows, moved every game frame by playback while the state follows ~15 times a second (round
+  // 1086, as the replay player does).
+  const shown = useRef(frame);
+  useEffect(() => {
+    shown.current = frame;
+  }, [frame]);
+  const drawAt = useCallback((f: number) => {
     const c = canvas.current;
     const ctx = c?.getContext("2d");
     if (!c || !ctx) return;
@@ -62,18 +69,25 @@ export default function ClipPlayer({ watch, title, autoPlay = true }: { watch: W
       c.height = Math.round(H * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cam.current = drawReplay(ctx, W, H, watch, frame, figures, cam.current, opts);
-  }, [watch, frame, figures, opts]);
-  useEffect(() => draw(), [draw]);
+    cam.current = drawReplay(ctx, W, H, watch, f, figures, cam.current, opts);
+  }, [watch, figures, opts]);
+  const draw = useCallback(() => drawAt(shown.current), [drawAt]);
+  useEffect(() => drawAt(frame), [drawAt, frame]);
+  const live = useMemo(() => ({ frame: shown, paint: drawAt }), [drawAt]);
+  usePlayback(watch.frames, playing && ready, speed, setFrame, setPlaying, null, true, live);
   useEffect(() => {
     window.addEventListener("resize", draw);
     const stopArt = onStageArt(draw); // the stage's picture arriving
     const stopLive = onLiveStage(draw); // a live stage's files arriving (round 1060)
+    const stopEffects = onReplayEffects(draw); // a character's move effects arriving (round 1094)
+    const stopItems = onReplayItems(draw); // the projectiles' pictures arriving (round 1102)
     const stopCostumes = onCostumes(draw); // and the costume colours
     return () => {
       window.removeEventListener("resize", draw);
       stopArt();
       stopLive();
+      stopEffects();
+      stopItems();
       stopCostumes();
     };
   }, [draw]);

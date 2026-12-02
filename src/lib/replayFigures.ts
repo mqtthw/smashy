@@ -16,7 +16,9 @@ export const REPLAY_CHARACTERS = [
 ] as const;
 
 /** A character's figures: `states` and `lines` by animation name, and per action state the animation's name (or null). */
-export type ReplayFigures = Outlines & { names: (string | null)[] };
+/** One frame's hitboxes: [x, y, radius, hit, and where it was last frame when swept], game units from the position. */
+export type HitFrame = [number, number[][]];
+export type ReplayFigures = Outlines & { names: (string | null)[]; /** Each action's hitboxes by animation (round 1093). */ hits?: Record<string, HitFrame[]> };
 
 /**
  * Reads a figures file (see build-replay.mjs for the layout): a u32 header length, a JSON header, then per animation
@@ -27,7 +29,7 @@ export function decodeFigures(buf: ArrayBuffer): ReplayFigures {
   const view = new DataView(buf);
   const headLen = view.getUint32(0, true);
   // `sprites` (round 1042): the painted frames, in sheets in the character's folder (see lib/outlines.ts paintFigure).
-  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, headLen))) as { unit: number; names: string[]; frames: number[]; map: number[]; sprites?: Sprites };
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, headLen))) as { unit: number; names: string[]; frames: number[]; map: number[]; sprites?: Sprites; hits?: Record<string, HitFrame[]> };
   let p = 4 + headLen;
   const run = () => {
     const n = view.getUint16(p, true);
@@ -61,7 +63,7 @@ export function decodeFigures(buf: ArrayBuffer): ReplayFigures {
       lines[name].push(list());
     }
   });
-  return { unit: head.unit, states, lines, names: head.map.map((i) => (i >= 0 ? head.names[i] : null)), ...(head.sprites ? { sprites: head.sprites } : {}) };
+  return { unit: head.unit, states, lines, names: head.map.map((i) => (i >= 0 ? head.names[i] : null)), ...(head.sprites ? { sprites: head.sprites } : {}), ...(head.hits ? { hits: head.hits } : {}) };
 }
 
 const files = new Map<string, Promise<ReplayFigures | null>>();

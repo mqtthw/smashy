@@ -321,4 +321,7 @@ export const browseEs: Record<keyof typeof browseEn, string> = {
   "browse.seed.noGame": "Hay ratings para Melee, Ultimate, Project+ y Smash 64.",
   "browse.seed.how": "Los ratings salen de los sets de majors del historial (Rankings → Rating), así que quien solo juega locales no tiene. No se usan ratings menos seguros que ± 150 ni los de jugadores que ocultan sus estadísticas.",
   "browse.path.odds": "{pct} % de ganar según rating",
+  "browse.seed.strength": "Nivel del evento",
+  "browse.seed.strengthTop": "Media del top {n}: {rating}",
+  "browse.seed.strengthAll": "todos los jugadores con rating: {rating}",
 };

@@ -522,6 +522,7 @@ export const playJa: Record<keyof typeof playEn, string> = {
   "play.watch.inputs": "コントローラー",
   "play.watch.actions": "行動",
   "play.watch.trails": "軌跡",
+  "play.watch.hitboxes": "ヒットボックス",
   "play.watch.fullScreen": "全画面",
   "play.watch.camera": "カメラ",
   "play.watch.camFollow": "全員",

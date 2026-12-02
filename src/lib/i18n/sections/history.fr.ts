@@ -558,4 +558,11 @@ export const historyFr: Record<keyof typeof historyEn, string> = {
   "history.rank.player.place": "{rank}e sur {n} joueurs {game} cotés",
   "history.rank.player.peak": "record {peak}",
   "history.rank.player.chart": "Cote {game} par mois",
+  "history.rank.recentUpsets": "Surprises récentes",
+  "history.rank.allRatings": "Cotes",
+  "history.chars.vsTitle": "Face aux cotes",
+  "history.chars.vsIntro": "Sets de major où les deux joueurs arrivaient avec une cote sûre : combien de sets les joueurs de chaque personnage ont gagnés, face aux victoires que prédisaient leurs cotes. Personnages avec au moins {min} sets de ce type.",
+  "history.chars.vsLine": "{wins} gagnés sur {sets} · les cotes prédisaient {expected}",
+  "history.chars.vsPer100": "Sets gagnés au-dessus (+) ou en dessous (−) de la prédiction, pour 100 sets",
+  "history.chars.vsHow": "Le nombre à droite est le nombre de victoires au-dessus (+) ou en dessous (−) de la prédiction pour 100 sets. Il dit comment les joueurs qui ont choisi un personnage ont fait face à leurs propres cotes, pas si le personnage est fort, et avec quelques centaines de sets il varie beaucoup : c'est un indice. Les miroirs et les sets sans personnages enregistrés ne comptent pas.",
 };

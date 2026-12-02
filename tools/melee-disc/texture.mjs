@@ -142,11 +142,38 @@ export function readMaterials(d, dobjs) {
         translate: [d.f32(t + 0x28), d.f32(t + 0x2c)],
         repeat: [d.data[t + 0x3c] || 1, d.data[t + 0x3d] || 1],
         wrap: [d.u32(t + 0x34), d.u32(t + 0x38)],
+        // Its own colour stage (round 1094, tobj.h HSD_TObjTevDesc at +0x58), which effect models use to tint a texture.
+        ...(d.u32(t + 0x58) ? { tev: readTev(d, d.u32(t + 0x58)) } : {}),
         ...tex,
       });
     }
     return look;
   });
+}
+
+/**
+ * Where a mesh's texture coordinate (u, v) lands on a texture, as the game's texture matrix puts it (sysdolphin tobj.c
+ * MakeTextureMtx: (uv - translate) × repeat / scale, a mirrored T shifted by one tile; rotation left out, as these
+ * textures have none). Round 1096; before it, the tools read (uv × repeat × scale + translate), which turned
+ * mirrored glows into two bowls and stretched or shrank the textures whose scale isn't 1.
+ */
+export function textureCoord(t, u, v) {
+  const per = (i) => (Math.abs(t.scale?.[i] ?? 1) < 1e-6 ? 0 : (t.repeat?.[i] ?? 1) / (t.scale?.[i] ?? 1));
+  const tr = t.translate ?? [0, 0];
+  return [(u - (tr[0] || 0)) * per(0), (v - (tr[1] || 0)) * per(1) - (t.wrap?.[1] === 2 ? 1 : 0)];
+}
+
+/** GX intensity textures (I4, I8: formats 0 and 1) carry their intensity as alpha too: a glow's dark corners see-through. */
+export function intensityPixels(format, rgba) {
+  if (!(format === 0 || format === 1) || !rgba) return rgba;
+  const out = new Uint8Array(rgba);
+  for (let i = 0; i < out.length; i += 4) out[i + 3] = out[i];
+  return out;
+}
+/** The same for every texture of some materials (round 1096 for effects; round 1099 stages too). */
+export function intensityAlpha(mats) {
+  for (const m of mats) for (const t of m.textures) t.rgba = intensityPixels(t.format, t.rgba);
+  return mats;
 }
 
 /** A texture's colour at (u, v), sampled between its four nearest texels, with its wrap modes. */
@@ -171,4 +198,67 @@ export function sample(tex, u, v) {
     for (let k = 0; k < 4; k++) out[k] += tex.rgba[i + k] * wt;
   }
   return out;
+}
+
+/**
+ * A texture's own colour stage (tobj.h HSD_TObjTevDesc): op, bias, scale and clamp for colour and alpha, the four
+ * inputs each (GX's codes, or HSD's 0x80+/0x40+ for its constant colours), the constant colours konst, tev0, tev1
+ * (0-255), and which parts are on (active: bit 30 colour, bit 31 alpha).
+ */
+function readTev(d, p) {
+  const b = (o) => d.data[p + o];
+  const col = (o) => [b(o), b(o + 1), b(o + 2), b(o + 3)];
+  return { colorOp: b(0), alphaOp: b(1), colorBias: b(2), alphaBias: b(3), colorScale: b(4), alphaScale: b(5), colorClamp: b(6), alphaClamp: b(7), color: [b(8), b(9), b(10), b(11)], alpha: [b(12), b(13), b(14), b(15)], konst: col(16), tev0: col(20), tev1: col(24), active: d.u32(p + 28) };
+}
+
+/**
+ * A texture's sample after its colour stage (GX TEV: d + mix(a, b, c), plus bias, times scale, clamped), on 0-255
+ * values; unchanged when the stage isn't on.
+ */
+export function applyTev(tev, s) {
+  if (!tev) return s;
+  const n = (v) => v / 255;
+  const tex = [n(s[0]), n(s[1]), n(s[2]), n(s[3])];
+  const k = tev.konst.map(n);
+  const r0 = tev.tev0.map(n);
+  const r1 = tev.tev1.map(n);
+  // Colour inputs (GX_CC_*: 8 texture colour, 9 texture alpha, 12 one, 13 half, 15 zero; HSD's own 0x80-0x88).
+  const cin = (code) => {
+    switch (code) {
+      case 8: return tex.slice(0, 3);
+      case 9: return [tex[3], tex[3], tex[3]];
+      case 12: return [1, 1, 1];
+      case 13: return [0.5, 0.5, 0.5];
+      case 0x80: return k.slice(0, 3);
+      case 0x81: return [k[0], k[0], k[0]];
+      case 0x82: return [k[1], k[1], k[1]];
+      case 0x83: return [k[2], k[2], k[2]];
+      case 0x84: return [k[3], k[3], k[3]];
+      case 0x85: return r0.slice(0, 3);
+      case 0x86: return [r0[3], r0[3], r0[3]];
+      case 0x87: return r1.slice(0, 3);
+      case 0x88: return [r1[3], r1[3], r1[3]];
+      default: return [0, 0, 0];
+    }
+  };
+  // Alpha inputs (GX_CA_*: 4 texture alpha, 7 zero; HSD's 0x40-0x45).
+  const ain = (code) => ({ 4: tex[3], 0x40: k[0], 0x41: k[1], 0x42: k[2], 0x43: k[3], 0x44: r0[3], 0x45: r1[3] })[code] ?? 0;
+  const BIAS = [0, 0.5, -0.5];
+  const SCALE = [1, 2, 4, 0.5];
+  const one = (a, b, c, d, op, bias, scale, clamp) => {
+    const m = a * (1 - c) + b * c;
+    let v = (op === 1 ? d - m : d + m) + (BIAS[bias] ?? 0);
+    v *= SCALE[scale] ?? 1;
+    return clamp ? Math.max(0, Math.min(1, v)) : v;
+  };
+  const out = [...tex];
+  if (tev.active & (1 << 30)) {
+    const [a, bb, c, dd] = tev.color.map(cin);
+    for (let i = 0; i < 3; i++) out[i] = one(a[i], bb[i], c[i], dd[i], tev.colorOp, tev.colorBias, tev.colorScale, tev.colorClamp);
+  }
+  if (tev.active & (1 << 31)) {
+    const [a, bb, c, dd] = tev.alpha.map(ain);
+    out[3] = one(a, bb, c, dd, tev.alphaOp, tev.alphaBias, tev.alphaScale, tev.alphaClamp);
+  }
+  return out.map((v) => Math.max(0, Math.min(255, v * 255)));
 }

@@ -557,4 +557,11 @@ export const historyEn = {
   "history.rank.player.place": "#{rank} of {n} rated {game} players",
   "history.rank.player.peak": "peak {peak}",
   "history.rank.player.chart": "{game} rating by month",
+  "history.rank.recentUpsets": "Recent upsets",
+  "history.rank.allRatings": "Ratings",
+  "history.chars.vsTitle": "Against the ratings",
+  "history.chars.vsIntro": "Sets at majors where both players had a sure rating going in: how many sets each character's players won, against the wins their ratings predicted. Characters with at least {min} such sets.",
+  "history.chars.vsLine": "Won {wins} of {sets} · ratings predicted {expected}",
+  "history.chars.vsPer100": "Sets won above (+) or below (−) the prediction, per 100 sets",
+  "history.chars.vsHow": "The number on the right is the wins above (+) or below (−) the prediction per 100 sets. It says how the players who chose a character did against their own ratings, not how good the character is, and with a few hundred sets it swings a lot: read it as a hint. Mirror matches and sets without recorded characters aren't counted.",
 };

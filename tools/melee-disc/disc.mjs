@@ -189,9 +189,11 @@ export function actions(disc, code) {
         const w3 = d.u32(p + 12);
         // Also the bone it is on (8 bits from bit 11) and its size (word 1's top 16 bits, in 1/256 units), round 975.
         // Its number (3 bits after the command, lb/types.h spawn_hitbox_0.id), round 1005: lower numbers win a tie.
+        // `thrownOnly` (round 1102, lb/types.h spawn_hitbox_3.ignore_thrown_fighters): the game skips it unless the
+        // fighter is being thrown (ftaction.c ftAction_8007121C): the launched states' body hitbox.
         // Its offset from the bone, in the bone's own x, y, z (round 1005, ftaction.c ftAction_8007121C: x is word 1's low
         // half, at +6, and z is at +10; until round 1005 this read them the other way round).
-        events.push({ frame, what: "hitbox", id: (w >>> 23) & 7, bone: (w >>> 11) & 0xff, size: d.u32(p + 4) >>> 16, offset: [d.data.readInt16BE(p + 6) / 256, d.data.readInt16BE(p + 8) / 256, d.data.readInt16BE(p + 10) / 256], damage: w & 0x3ff, angle: w3 >>> 23, growth: (w3 >>> 14) & 0x1ff, set: (w3 >>> 5) & 0x1ff, base: d.u32(p + 16) >>> 23 });
+        events.push({ frame, what: "hitbox", id: (w >>> 23) & 7, bone: (w >>> 11) & 0xff, size: d.u32(p + 4) >>> 16, offset: [d.data.readInt16BE(p + 6) / 256, d.data.readInt16BE(p + 8) / 256, d.data.readInt16BE(p + 10) / 256], damage: w & 0x3ff, angle: w3 >>> 23, growth: (w3 >>> 14) & 0x1ff, set: (w3 >>> 5) & 0x1ff, base: d.u32(p + 16) >>> 23, thrownOnly: (w3 >>> 3) & 1 });
       } else if (cmd === 0x17) events.push({ frame, what: "free" });
       else if (cmd === 0x10) events.push({ frame, what: "clear" });
       // Round 1005 (lb/types.h): "3C" switches off one hitbox by its number; "30" / "34" change one's damage / size.
@@ -204,6 +206,9 @@ export function actions(disc, code) {
       // Marth's: on at his forward smash's frame 5, off at 14): a signed 25-bit value the trail counts from (-1 switches
       // it off), and a bit for a held item's sword instead of the character's own.
       else if (cmd === 0x31) events.push({ frame, what: "trail", on: (w << 7) >> 7, item: (w >>> 25) & 1 });
+      // "54": the script's flag for the fighter's own code (ftaction.c ftAction_80071908 sets throw_flags_b1), which
+      // Captain Falcon's and Ganondorf's punch read to spawn its effect (round 1096).
+      else if (cmd === 0x15) events.push({ frame, what: "flag" });
       p += cmd === 0x0a || cmd === 0x0b ? 20 : cmd === 0x11 ? 12 : 4;
     }
     // The animation's own bytes, for figatree.mjs to read movement from (round 973); kept in memory only.
