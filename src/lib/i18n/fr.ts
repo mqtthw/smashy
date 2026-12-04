@@ -141,6 +141,11 @@ const main: Record<Exclude<MessageKey, SectionKey>, string> = {
   "signin.google": "Continuer avec Google",
   "signin.apple": "Continuer avec Apple",
   "signin.appleFailed": "La connexion avec Apple n'a pas marché. Réessaie, ou utilise ton e-mail.",
+  "signin.tab.finish": "Termine la connexion dans le nouvel onglet. Cette page se met à jour toute seule ensuite.",
+  "signin.tab.working": "Connexion…",
+  "signin.tab.done": "Tu es connecté",
+  "signin.tab.close": "Tu peux fermer cet onglet : Smashy est prêt dans l'onglet d'où tu es parti.",
+  "signin.tab.stay": "Continuer dans cet onglet",
   "signin.discordBeta": "Conseillé pendant la bêta : les liens de connexion par e-mail peuvent mettre du temps à arriver.",
   "signin.discordReady": "Le moyen le plus rapide. Les liens par e-mail marchent aussi ; regarde dans tes spams si l'un n'arrive pas.",
   "signin.quickWays": "Les moyens les plus rapides : un geste, sans attendre d'e-mail. Les liens par e-mail marchent aussi ; regarde dans tes spams si l'un n'arrive pas.",
@@ -199,6 +204,11 @@ const main: Record<Exclude<MessageKey, SectionKey>, string> = {
   "signin.sendLink": "Envoyer le lien",
   "signin.badDate": "Choisis une vraie date.",
   "signin.badEmail": "Entre une adresse e-mail valide.",
+  "signin.dialog.or": "ou",
+  "signin.dialog.emailLabel": "Ton e-mail",
+  "signin.dialog.emailButton": "M’envoyer un code",
+  "signin.dialog.codeSent": "On a envoyé un code à {email}. Tape-le ici.",
+  "signin.dialog.codeLabel": "Code reçu par e-mail",
 };
 
 export const fr: Record<MessageKey, string> = {

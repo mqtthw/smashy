@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const root = join(__dirname, "..", "..");
-// Set by Node, Next or Vercel themselves, not by whoever sets Smashy up.
-const PROVIDED = new Set(["NODE_ENV", "NEXT_RUNTIME", "PORT", "VERCEL_PROJECT_PRODUCTION_URL"]);
+// Set by Node, Next or Vercel themselves, not by whoever sets Smashy up. ARCADE_CARD_PICTURES (round 1106) is worked
+// out by next.config.ts from whether the trainers' preview pictures are in this copy.
+const PROVIDED = new Set(["NODE_ENV", "NEXT_RUNTIME", "PORT", "VERCEL_PROJECT_PRODUCTION_URL", "ARCADE_CARD_PICTURES"]);
 
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

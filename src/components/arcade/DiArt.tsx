@@ -3,18 +3,19 @@
 // Marth's forward smash tipper meets Fox at 84% on Final Destination (the trainer's own numbers: lib/diSurvival.ts,
 // lib/diVisuals.ts). The camera is close for the swing and the freeze while a little stick tilts up and in; then it
 // pulls back: the dashed white line is the launch with no DI, out past the blast line, and the ink line is the launch
-// with that DI, which lives. The real outlines (lib/outlines.ts), in the cards' two colours (white and ink), on a
-// canvas the size of the other pictures (200 x 110). Until the outlines load, or where they aren't served (the
+// with that DI, which lives. Since round 1106 as the trainer draws it: the fighters painted from the game
+// (lib/outlines.ts paintFigure) on Final Destination's own picture (lib/stageDraw.ts), on a canvas the size of the
+// other pictures (200 x 110). Until the outlines load, or where they aren't served (the
 // public copy), the plain picture given as `fallback` shows. With reduced motion: the last frame, both lines drawn.
 import { useEffect, useRef, useState } from "react";
 import { DI_MOVES, STAGES, launchAngle, resolveHit } from "@/lib/diSurvival";
-import { drawStage } from "@/lib/stageDraw";
+import { drawStage, drawStageArt } from "@/lib/stageDraw";
 import { STAGE_SHAPES } from "@/lib/stageShapes.data";
 import { hitScene, type HitScene } from "@/lib/diVisuals";
-import { loadOutlines, outlinePath, drawDetail, type Outlines, loopFrame } from "@/lib/outlines";
+import { loadOutlines, type Outlines, loopFrame } from "@/lib/outlines";
+import { RIM, holdStill, paintAt, useCardWidth, type CardShot } from "./cardPaint";
 import { playFrames } from "@/lib/frameLoop";
 
-const W = 200;
 const H = 110;
 const INK = "#12102e";
 const STAGE = STAGES.fd;
@@ -36,9 +37,10 @@ function solve(): Shot | null {
   return { scene, none: r.none.points, best: r.best.flight.points, stick: r.best.stick };
 }
 
-export default function DiArt({ fallback }: { fallback: React.ReactNode }) {
+export default function DiArt({ fallback, ratio = 2, still }: { fallback: React.ReactNode } & CardShot) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [figs, setFigs] = useState<{ fox: Outlines; marth: Outlines } | null>(null);
+  const W = useCardWidth(canvas, H, !!figs); // as wide as its card (round 1106: the stage's sky fills it)
   useEffect(() => {
     let live = true;
     Promise.all([loadOutlines("fox"), loadOutlines("marth")]).then(([f, m]) => {
@@ -61,18 +63,7 @@ export default function DiArt({ fallback }: { fallback: React.ReactNode }) {
     const ys = [...none, ...best].map(([, y]) => y).concat(-6);
     const [x1, x2, y1, y2] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     const far = { x: (x1 + x2) / 2, y: (y1 + y2) / 2, s: Math.min((W - 16) / (x2 - x1), (H - 14) / (y2 - y1)) };
-    const ratio = 2;
-    const fig = (o: Outlines, who: string, state: string, frame: number, x: number, y: number, dir: 1 | -1, s: number, color: string) => {
-      const p = outlinePath(o, who, state, frame, 0.25); // drawn a game unit to a pixel, then scaled
-      if (!p) return;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(dir * s, s);
-      ctx.fillStyle = color;
-      ctx.fill(p, "evenodd");
-      drawDetail(ctx, o, who, state, frame, 0.25); // round 1032: the inner lines
-      ctx.restore();
-    };
+    const fig = (o: Outlines, who: string, state: string, frame: number, x: number, y: number, dir: 1 | -1, s: number, color: string) => paintAt(ctx, o, who, state, frame, x, y, dir, s, color);
     const drawAt = (t: number) => {
       const k = t % length;
       const swing = k - IDLE; // frames into the move
@@ -85,10 +76,12 @@ export default function DiArt({ fallback }: { fallback: React.ReactNode }) {
       const py = (y: number) => H / 2 - (y - cam.y) * cam.s;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      // Final Destination's real shape, in ink (round 1034: lib/stageDraw.ts), and the side blast line (a dashed ink
-      // line) once it's in sight.
-      drawStage(ctx, STAGE_SHAPES.fd, px, py, (w) => w, { fill: "rgba(18,16,46,0.35)", edge: INK, top: INK, ledge: INK });
-      ctx.strokeStyle = INK;
+      // Final Destination as the game draws it (round 1106), its real shape in ink until that picture is here
+      // (round 1034: lib/stageDraw.ts), and the side blast line (dashed) once it's in sight.
+      const art = drawStageArt(ctx, "fd", px, py, undefined, undefined, undefined, undefined, still !== undefined); // a link preview: always detailed
+      if (!art) drawStage(ctx, STAGE_SHAPES.fd, px, py, (w) => w, { fill: "rgba(18,16,46,0.35)", edge: INK, top: INK, ledge: INK });
+      const mine = art ? RIM.you : INK;
+      ctx.strokeStyle = art ? "rgba(255,90,79,0.85)" : INK;
       ctx.lineWidth = 2;
       ctx.setLineDash([5, 4]);
       ctx.beginPath();
@@ -105,7 +98,7 @@ export default function DiArt({ fallback }: { fallback: React.ReactNode }) {
         none.forEach(([x, y], i) => (i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y))));
         ctx.stroke();
         const upTo = Math.min(flight, flying);
-        ctx.strokeStyle = INK;
+        ctx.strokeStyle = mine;
         ctx.lineWidth = 3;
         ctx.setLineDash([]);
         ctx.beginPath();
@@ -116,12 +109,12 @@ export default function DiArt({ fallback }: { fallback: React.ReactNode }) {
       ctx.setLineDash([]);
       // Marth: standing, then his swing up to the frame it hits, held through the freeze, then the rest of it.
       const mFrame = swing < 0 ? 0 : frozen < 0 ? Math.min(scene.hit, swing + 1) : flying <= 0 ? scene.hit : scene.hit + flying;
-      if (mFrame === 0 || mFrame > scene.frames) fig(figs.marth, "marth", "Wait", loopFrame(figs.marth, "Wait", t), px(scene.ax), py(scene.ay), 1, cam.s, INK);
-      else fig(figs.marth, "marth", scene.state, mFrame, px(scene.ax), py(scene.ay), 1, cam.s, INK);
+      if (mFrame === 0 || mFrame > scene.frames) fig(figs.marth, "marth", "Wait", loopFrame(figs.marth, "Wait", t), px(scene.ax), py(scene.ay), 1, cam.s, RIM.attacker);
+      else fig(figs.marth, "marth", scene.state, mFrame, px(scene.ax), py(scene.ay), 1, cam.s, RIM.attacker);
       // Fox: standing, then in his hit pose, shaking through the freeze, then along the launch.
       const shake = frozen >= 0 && flying <= 0 ? (frozen % 2 ? 0.6 : -0.6) : 0;
-      if (frozen < 0) fig(figs.fox, "fox", "Wait", loopFrame(figs.fox, "Wait", t), px(X0), py(0), -1, cam.s, "#fff");
-      else fig(figs.fox, "fox", scene.pose, 1 + Math.max(0, flying), px(at[0] + shake), py(at[1]), -1, cam.s, "#fff");
+      if (frozen < 0) fig(figs.fox, "fox", "Wait", loopFrame(figs.fox, "Wait", t), px(X0), py(0), -1, cam.s, RIM.you);
+      else fig(figs.fox, "fox", scene.pose, 1 + Math.max(0, flying), px(at[0] + shake), py(at[1]), -1, cam.s, RIM.you);
       // The stick, from the freeze on: an octagon with its knob tilting to the DI.
       if (frozen >= 0) {
         const tilt = Math.min(1, frozen / 12);
@@ -139,19 +132,17 @@ export default function DiArt({ fallback }: { fallback: React.ReactNode }) {
         }
         ctx.closePath();
         ctx.stroke();
-        ctx.fillStyle = INK;
+        ctx.fillStyle = mine;
         ctx.beginPath();
         ctx.arc(cx + (stick.x / len) * 6 * tilt, cy - (stick.y / len) * 6 * tilt, 5, 0, Math.PI * 2);
         ctx.fill();
       }
     };
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      drawAt(length - 1);
-      return;
-    }
+    if (still !== undefined) return holdStill(drawAt, still);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return holdStill(drawAt, length - 1);
     // Each game frame once, only while on screen (round 1060, lib/frameLoop.ts).
     return playFrames(ctx.canvas, drawAt);
-  }, [figs]);
+  }, [figs, ratio, still, W]);
   if (!figs) return <>{fallback}</>;
-  return <canvas ref={canvas} width={W * 2} height={H * 2} aria-hidden="true" />;
+  return <canvas ref={canvas} width={W * ratio} height={H * ratio} aria-hidden="true" />;
 }

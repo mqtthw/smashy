@@ -12,6 +12,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isReviewCode, isReviewEmail } from "@/lib/reviewSignIn";
 import { refreshTokenFor, signinKeyFromEnv } from "@/lib/appleSignIn";
 import { RETURN_COOKIE, RETURN_MAX_AGE, safeReturnPath } from "@/lib/returnTo";
+import { SIGNIN_TAB_COOKIE, oauthRequest } from "@/lib/signinTab";
 
 export type FormState = { error?: string; sentTo?: string };
 export type CodeState = { error?: string };
@@ -23,22 +24,25 @@ async function siteOrigin() {
   return h.get("origin") ?? `http://${h.get("host")}`;
 }
 
-/** Discord. Sends the user to Discord, then back to /auth/callback. */
 /** Remember where to go after sign-in (the hidden "next" field), or forget an old one. */
 async function rememberReturn(formData: FormData | undefined) {
   const next = safeReturnPath(formData?.get("next"));
   const jar = await cookies();
   if (next) jar.set(RETURN_COOKIE, next, { ...cookieOptions, maxAge: RETURN_MAX_AGE });
   else jar.delete(RETURN_COOKIE);
+  // Signing in here, in this tab: forget a new-tab sign-in that was started and left (lib/signinTab.ts).
+  jar.delete(SIGNIN_TAB_COOKIE);
 }
 
+/**
+ * Discord. Sends the user to Discord, then back to /auth/callback. On a computer the buttons open a new
+ * tab instead (/auth/start, lib/signinTab.ts); this is the same-tab way for phones, the apps, and
+ * browsers that block the new tab.
+ */
 export async function signInWithDiscord(formData?: FormData) {
   await rememberReturn(formData);
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: "discord",
-    options: { redirectTo: `${await siteOrigin()}/auth/callback?next=/welcome` },
-  });
+  const { data, error } = await supabase.auth.signInWithOAuth(oauthRequest("discord", await siteOrigin()));
   if (error || !data.url) redirect(signinErrorPath(authErrorCode(error?.message)));
   redirect(data.url);
 }
@@ -51,10 +55,7 @@ export async function signInWithDiscord(formData?: FormData) {
 export async function signInWithGoogle(formData?: FormData) {
   await rememberReturn(formData);
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: { redirectTo: `${await siteOrigin()}/auth/callback?next=/welcome`, queryParams: { prompt: "select_account" } },
-  });
+  const { data, error } = await supabase.auth.signInWithOAuth(oauthRequest("google", await siteOrigin()));
   if (error || !data.url) redirect(signinErrorPath(authErrorCode(error?.message)));
   redirect(data.url);
 }

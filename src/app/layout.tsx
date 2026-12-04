@@ -1,6 +1,7 @@
 import KeyboardShortcuts from "@/components/KeyboardShortcuts";
+import JoinDialogMount from "@/components/accounts/JoinDialogMount";
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono, Source_Sans_3 } from "next/font/google";
+import { Barlow, Barlow_Condensed, Geist_Mono } from "next/font/google";
 import AppNav from "@/components/AppNav";
 import SideAccounts from "@/components/accounts/SideAccounts";
 import { PageCounter } from "@/components/ui/BackLink";
@@ -27,10 +28,21 @@ import { siteUrl } from "@/lib/siteMeta";
 import { T } from "@/lib/i18n/client";
 import "./globals.css";
 
-// Text and headings (round 487): a humanist sans in the spirit of Frutiger, for the glossy Y2K look.
-const bodyFont = Source_Sans_3({
+// Text (round 1133, Matthew chose it from six on 2026-12-02: "I like Barlow Condensed + Barlow"): Barlow, a sporty
+// grotesque, with Barlow Condensed for titles and the menu skin's slanted headings, the tournament-broadcast look.
+// Neither is a variable font, so the weights the site uses are listed (and italics, which the menu skin slants).
+const bodyFont = Barlow({
   variable: "--font-body-face",
   subsets: ["latin", "latin-ext"],
+  weight: ["400", "500", "600", "700", "800", "900"],
+  style: ["normal", "italic"],
+});
+const displayFont = Barlow_Condensed({
+  variable: "--font-display-face",
+  subsets: ["latin", "latin-ext"],
+  weight: ["600", "700", "800", "900"],
+  style: ["normal", "italic"],
+  preload: false, // only titles use it; the text face loads first
 });
 
 const geistMono = Geist_Mono({
@@ -74,7 +86,7 @@ try{var m=document.cookie.match(/(?:^|; )lang=(en|es|ja|fr)(?:;|$)/),l=m?m[1]:"e
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-skin="melee" className={`${bodyFont.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="en" data-skin="melee" className={`${bodyFont.variable} ${displayFont.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         {/* Profile pictures, post photos and videos come from Supabase's address: connect to it while the
@@ -133,6 +145,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <ServiceWorker />
         <KeyboardShortcuts />
+        {/* "Join Smashy" links open a small window instead of the sign-in page (round 1107). */}
+        <Suspense fallback={null}>
+          <JoinDialogMount />
+        </Suspense>
         {/* Visit counts (Vercel Web Analytics, round 520): no cookies, no ads; see /privacy. The scraper's
             visits aren't counted (round 823). */}
         <AnalyticsFiltered />

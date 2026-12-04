@@ -1,29 +1,38 @@
 // The Arcade's pictures (moved here from ArcadeHub.tsx in round 971 so a quiz's own start screen can show its card's
-// picture too): 200 x 110, a few plain shapes each, no artwork from the games. QUIZ_LOOK: each knowledge quiz's
+// picture too): 200 x 110, a few plain shapes each. Since round 1170 the games that show the game while you play have a
+// scene painted from it instead (GamePhoto, tools/melee-disc/build-arcade-cards.mjs; Guess the major its top 8's
+// lineup) or drawn live from it (TechChaseArt, DiArt, KillArt), the plain shapes showing where those files aren't served
+// (the public copy). The others keep the plain shapes (Matthew, round 1171: Guess the move's and Which is faster?'s
+// are truer to those games). QUIZ_LOOK: each knowledge quiz's
 // title, one-line pitch, colour and picture, shared by its hub card and its start screen. GAME_LOOK (round 972): the
 // same for the other play-anytime games, whose pages open with ArcadeBanner.
 import type { MessageKey } from "@/lib/i18n/base";
 import { T } from "@/lib/i18n/client";
 import DiArt from "./DiArt";
+import GamePhoto from "./GamePhoto";
 import KillArt from "./KillArt";
 import TechChaseArt from "./TechChaseArt";
 
 const ink = "#12102e";
 
-// The pictures: 200 x 110, plain shapes only.
 export const ART = {
   major: (
-    <svg viewBox="0 0 200 110" aria-hidden="true">
-      {/* Each bar is slanted in its own place (a skew on the whole group slid the lower bars into the numbers). */}
-      {[0, 1, 2, 3].map((i) => {
-        const y = 17 + i * 21;
-        const w = 88 - i * 14;
-        return <path key={i} d={`M40 ${y}h${w}l-3 14h-${w}z`} fill={ink} opacity={0.85 - i * 0.14} />;
-      })}
-      {[1, 2, 3, 4].map((n, i) => <text key={n} x={30} y={29 + i * 21} fontSize="13" fontWeight="900" fontStyle="italic" textAnchor="end" fill={ink}>{n}</text>)}
-      <rect x={138} y={32} width={48} height={42} fill="#fff" transform="rotate(8 162 53)" />
-      <text x={162} y={64} fontSize="30" fontWeight="900" fontStyle="italic" textAnchor="middle" fill={ink} transform="rotate(8 162 53)">?</text>
-    </svg>
+    <GamePhoto
+      name="major"
+      fallback={
+        <svg viewBox="0 0 200 110" aria-hidden="true">
+          {/* Each bar is slanted in its own place (a skew on the whole group slid the lower bars into the numbers). */}
+          {[0, 1, 2, 3].map((i) => {
+            const y = 17 + i * 21;
+            const w = 88 - i * 14;
+            return <path key={i} d={`M40 ${y}h${w}l-3 14h-${w}z`} fill={ink} opacity={0.85 - i * 0.14} />;
+          })}
+          {[1, 2, 3, 4].map((n, i) => <text key={n} x={30} y={29 + i * 21} fontSize="13" fontWeight="900" fontStyle="italic" textAnchor="end" fill={ink}>{n}</text>)}
+          <rect x={138} y={32} width={48} height={42} fill="#fff" transform="rotate(8 162 53)" />
+          <text x={162} y={64} fontSize="30" fontWeight="900" fontStyle="italic" textAnchor="middle" fill={ink} transform="rotate(8 162 53)">?</text>
+        </svg>
+      }
+    />
   ),
   player: (
     <svg viewBox="0 0 200 110" aria-hidden="true">
@@ -91,6 +100,90 @@ export const ART = {
       <text x={170} y={30} fontSize="28" fontWeight="900" fontStyle="italic" fill={ink}>?</text>
     </svg>
   ),
+  // Call the punish (round 1147): a hit landing, the picture paused, and a question mark for what comes next.
+  punish: (
+    <GamePhoto
+      name="punish"
+      fallback={
+        <svg viewBox="0 0 200 110" aria-hidden="true">
+          <rect x={20} y={86} width={160} height={6} fill={ink} />
+          <circle cx={62} cy={58} r={11} fill={ink} />
+          <path d="M62 69v15M70 62l20-6" fill="none" stroke={ink} strokeWidth={6} strokeLinecap="round" />
+          <path d="M96 48l6 8 9-3-5 8 7 6-10-1-3 9-3-9" fill="#fff" />
+          <circle cx={122} cy={60} r={10} fill="#fff" opacity={0.85} />
+          <rect x={140} y={14} width={8} height={24} fill={ink} />
+          <rect x={154} y={14} width={8} height={24} fill={ink} />
+          <text x={168} y={74} fontSize="34" fontWeight="900" fontStyle="italic" fill={ink}>?</text>
+        </svg>
+      }
+    />
+  ),
+  // Who won the exchange? (round 1148): two players facing off, a pause, and the hit not landed yet.
+  exchange: (
+    <GamePhoto
+      name="exchange"
+      fallback={
+        <svg viewBox="0 0 200 110" aria-hidden="true">
+          <rect x={20} y={86} width={160} height={6} fill={ink} />
+          <circle cx={58} cy={56} r={11} fill={ink} />
+          <path d="M58 67v17M66 60l14 4" fill="none" stroke={ink} strokeWidth={6} strokeLinecap="round" />
+          <circle cx={142} cy={56} r={11} fill="#fff" />
+          <path d="M142 67v17M134 60l-14 4" fill="none" stroke="#fff" strokeWidth={6} strokeLinecap="round" />
+          <path d="M92 52l8 10 8-10" fill="none" stroke={ink} strokeWidth={4} strokeDasharray="3 3" />
+          <rect x={90} y={12} width={8} height={24} fill={ink} />
+          <rect x={104} y={12} width={8} height={24} fill={ink} />
+        </svg>
+      }
+    />
+  ),
+  // Stage quiz: a stage with three platforms, and a magnifying glass over a corner of it.
+  stage: (
+    <GamePhoto
+      name="stage"
+      fallback={
+        <svg viewBox="0 0 200 110" aria-hidden="true">
+          <path d="M30 70h120l-14 14H44z" fill={ink} />
+          <rect x={44} y={50} width={30} height={5} rx={2} fill={ink} />
+          <rect x={106} y={50} width={30} height={5} rx={2} fill={ink} />
+          <rect x={75} y={32} width={30} height={5} rx={2} fill={ink} />
+          <circle cx={150} cy={52} r={20} fill="#fff" fillOpacity={0.35} stroke={ink} strokeWidth={6} />
+          <path d="M164 66l16 16" stroke={ink} strokeWidth={8} strokeLinecap="round" />
+        </svg>
+      }
+    />
+  ),
+  // React!: a figure mid-swing, and a stopwatch.
+  react: (
+    <GamePhoto
+      name="react"
+      fallback={
+        <svg viewBox="0 0 200 110" aria-hidden="true">
+          <rect x={20} y={88} width={160} height={6} fill={ink} />
+          <circle cx={70} cy={40} r={12} fill={ink} />
+          <path d="M70 52v22M70 74l-12 14M70 74l12 14M70 58l26-14" fill="none" stroke={ink} strokeWidth={7} strokeLinecap="round" />
+          <circle cx={140} cy={50} r={26} fill="#fff" stroke={ink} strokeWidth={6} />
+          <rect x={134} y={14} width={12} height={8} rx={2} fill={ink} />
+          <path d="M140 50l10-14" stroke={ink} strokeWidth={5} strokeLinecap="round" />
+        </svg>
+      }
+    />
+  ),
+  // Who's playing? (Name the player): a player whose name tag is a question mark.
+  name: (
+    <GamePhoto
+      name="name"
+      fallback={
+        <svg viewBox="0 0 200 110" aria-hidden="true">
+          <rect x={20} y={88} width={160} height={6} fill={ink} />
+          <circle cx={100} cy={52} r={13} fill={ink} />
+          <path d="M100 65v21M88 72l24 0" fill="none" stroke={ink} strokeWidth={7} strokeLinecap="round" />
+          <rect x={70} y={8} width={60} height={26} rx={5} fill="#fff" />
+          <path d="M96 34l4 7 4-7" fill="#fff" />
+          <text x={100} y={29} textAnchor="middle" fontSize="22" fontWeight="900" fontStyle="italic" fill={ink}>???</text>
+        </svg>
+      }
+    />
+  ),
   // Which is safer on shield? (round 968): a shield bubble taking a hit, and a frame count under it.
   shield: (
     <svg viewBox="0 0 200 110" aria-hidden="true">
@@ -124,11 +217,16 @@ export const QUIZ_LOOK: Record<"frames" | "move" | "kill" | "shield", QuizLook> 
   shield: { title: "history.arcade.fq.shield.title", line: "history.arcade.fq.shield.line", color: "#4fe3c1", art: ART.shield },
 };
 
-export const GAME_LOOK: Record<"hl" | "sets" | "tech" | "di", QuizLook> = {
+export const GAME_LOOK: Record<"hl" | "sets" | "tech" | "di" | "punish" | "exchange" | "name" | "react" | "stage", QuizLook> = {
   hl: { title: "history.arcade.hl.title", line: "history.arcade.hl.line", color: "#5ad1ff", art: ART.hl },
   sets: { title: "history.arcade.sets.title", line: "history.arcade.sets.line", color: "#7dff9a", art: ART.sets },
   tech: { title: "history.arcade.tech.title", line: "history.arcade.tech.line", color: "#ffa040", art: ART.tech },
   di: { title: "history.arcade.di.title", line: "history.arcade.di.line", color: "#c58bff", art: ART.di },
+  punish: { title: "history.arcade.punish.title", line: "history.arcade.punish.line", color: "#ff8a5c", art: ART.punish },
+  exchange: { title: "history.arcade.exchange.title", line: "history.arcade.exchange.line", color: "#5ad1ff", art: ART.exchange },
+  name: { title: "history.arcade.name.title", line: "history.arcade.name.line", color: "#ffd447", art: ART.name },
+  react: { title: "history.arcade.react.title", line: "history.arcade.react.line", color: "#7dff9a", art: ART.react },
+  stage: { title: "history.arcade.stage.title", line: "history.arcade.stage.line", color: "#5ad1ff", art: ART.stage },
 };
 
 /** A game page's title (round 972): its card's picture and colour in a band, the title and one line over it. */

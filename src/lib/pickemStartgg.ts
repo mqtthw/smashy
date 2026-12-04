@@ -4,8 +4,10 @@
 import "server-only";
 import { cacheLife } from "next/cache";
 import { gameOfEvent, type GameKey } from "./games";
+import { finalPhases, type RawPhase } from "./majorSets";
 import { PICKABLE_SEEDS, type Seed } from "./pickem";
-import { startggQuery } from "./startgg";
+import { setStatus, toBracketSets, type BracketSet, type RawBracketSet, type SetStatus } from "./pickemSets";
+import { isTooComplex, startggQuery } from "./startgg";
 
 export type PickemEvent = {
   id: string;
@@ -124,4 +126,60 @@ export async function getMajorSinglesEvents(slug: string): Promise<PickemChoice[
       return game && singles && (e.numEntrants ?? 0) >= 16 ? [{ id: String(e.id), name: e.name, startAt: e.startAt, state: e.state, game, entrants: e.numEntrants ?? 0 }] : [];
     })
     .sort((a, b) => (a.startAt ?? 0) - (b.startAt ?? 0));
+}
+
+// ---------- Set by set (docs/pickem-sets-plan.md) ----------
+
+const BRACKET_SET_FIELDS = `id state startedAt winnerId fullRoundText round phaseGroup { phase { id } }
+  slots { entrant { id name initialSeedNum participants { player { id } } } standing { stats { score { value } } } }`;
+
+/** The final bracket's sets (top 64 to the end) of an event, in bracket order; empty before start.gg has them. */
+export async function getPickemSets(eventId: string): Promise<BracketSet[]> {
+  "use cache: remote";
+  if (!/^\d{1,12}$/.test(eventId)) {
+    cacheLife("hours");
+    return [];
+  }
+  const { event } = await startggQuery<{ event: { state: string | null; phases: RawPhase[] | null } | null }>(
+    `query PickemPhases($id: ID!) { event(id: $id) { state phases { id name phaseOrder numSeeds } } }`,
+    { id: eventId },
+  );
+  if (!event?.phases?.length) {
+    cacheLife({ stale: 120, revalidate: 600, expire: 3600 });
+    return [];
+  }
+  const phases = finalPhases(event.phases);
+  const raw: RawBracketSet[] = [];
+  let size = 32;
+  for (let page = 1, total = 1; page <= Math.min(total, 12); ) {
+    try {
+      const data = await startggQuery<{ event: { sets: { pageInfo: { totalPages: number | null }; nodes: RawBracketSet[] | null } | null } | null }>(
+        `query PickemSets($id: ID!, $page: Int!, $per: Int!, $phases: [ID]) { event(id: $id) {
+          sets(page: $page, perPage: $per, sortType: STANDARD, filters: { phaseIds: $phases }) { pageInfo { totalPages } nodes { ${BRACKET_SET_FIELDS} } } } }`,
+        { id: eventId, page, per: size, phases: phases.map((p) => String(p.id)) },
+      );
+      raw.push(...(data.event?.sets?.nodes ?? []));
+      total = data.event?.sets?.pageInfo.totalPages ?? 1;
+      page++;
+    } catch (e) {
+      if (!isTooComplex(e) || size <= 8) throw e;
+      page = (page - 1) * 2 + 1;
+      size /= 2;
+    }
+  }
+  // While it's running, everyone shares one read a minute; once it's over, for days.
+  if (event.state === "COMPLETED") cacheLife("days");
+  else cacheLife({ stale: 30, revalidate: 60, expire: 600 });
+  return toBracketSets(raw, new Map(phases.map((p) => [String(p.id), p])));
+}
+
+/** One set as start.gg has it right now (not cached): checked when a pick is saved, so a set that just started can't be picked. */
+export async function getSetNow(setId: string): Promise<{ eventId: string | null; status: SetStatus } | null> {
+  if (!/^\d{1,12}$/.test(setId)) return null;
+  const { set } = await startggQuery<{ set: (Pick<RawBracketSet, "state" | "startedAt" | "winnerId" | "slots"> & { event: { id: string | number } | null }) | null }>(
+    `query PickemSetNow($id: ID!) { set(id: $id) { state startedAt winnerId event { id } slots { entrant { id } standing { stats { score { value } } } } } }`,
+    { id: setId },
+  );
+  if (!set) return null;
+  return { eventId: set.event ? String(set.event.id) : null, status: setStatus(set) };
 }

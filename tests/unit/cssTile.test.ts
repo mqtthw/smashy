@@ -13,12 +13,13 @@ describe("select-screen tiles", () => {
     for (const k of CSS_TILE_KEYS) expect(melee.has(k), k).toBe(true);
   });
 
-  it("gives every character in the trainers' pickers a tile, Sheik hers on the empty back", () => {
+  it("gives every character in the trainers' pickers a tile, Sheik her own painted one (round 1132)", () => {
     for (const k of [...DI_VICTIMS, ...CHASERS, ...TECH_VICTIMS]) expect(cssTile(k), k).not.toBeNull();
     expect(cssTile("fox")?.overlay).toBeNull();
-    expect(cssTile("sheik")?.overlay?.backgroundPosition).toBe("100% 0%"); // stock icon column 25, first costume
-    expect(cssTile("sheik")?.tile.backgroundPosition).toBe("100% 0%"); // the 26th cell: the empty back
-    expect(cssTile("fox")?.tile.backgroundPosition).toBe(`${(13 / 25) * 100}% 0%`);
+    expect(cssTile("sheik")?.overlay).toBeNull();
+    expect(cssTile("sheik")?.tile.backgroundPosition).toBe("100% 0%"); // the 27th cell, after the empty back
+    expect(cssTile("sheik")?.tile.backgroundSize).toBe("2700% 100%");
+    expect(cssTile("fox")?.tile.backgroundPosition).toBe(`${(13 / 26) * 100}% 0%`);
     expect(cssTile("not-a-character")).toBeNull();
   });
 });

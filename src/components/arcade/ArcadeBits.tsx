@@ -120,6 +120,26 @@ export function Picker<K extends string>({ label, options, value, onPick, locked
 }
 
 /**
+ * The tries left as stocks (round 1132, Matthew: "replace the small dots with small stock icons of the character the user
+ * is playing as"): the character's stock icon once per try, the lost ones faded and grey, as the game's HUD greys a lost
+ * stock. `label` says how many are left, for screen readers.
+ */
+export function Stocks({ icon, left, total, label }: { icon: string | null; left: number; total: number; label: string }) {
+  return (
+    <span role="img" aria-label={label} className="inline-flex items-center gap-1">
+      {Array.from({ length: total }, (_, i) =>
+        icon ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={i} src={icon} alt="" width={20} height={20} className={`h-5 w-5 object-contain transition-[opacity,filter] duration-300 ${i < left ? "" : "opacity-30 grayscale"}`} />
+        ) : (
+          <span key={i} aria-hidden="true" className={i < left ? "text-brand" : "text-muted opacity-40"}>●</span>
+        ),
+      )}
+    </span>
+  );
+}
+
+/**
  * A block that scrolls itself into view when it appears (round 980: on a phone the result and "Next" under an
  * answer were below the screen). Only as far as needed, clear of the bottom bar.
  */

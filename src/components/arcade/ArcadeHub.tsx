@@ -9,6 +9,8 @@
 // halftone pictures; the daily puzzles carry a "Daily #N" plate and a stamp for today. The look is in
 // arcadeHub.css.
 import Link from "next/link";
+import { useState } from "react";
+import DetailSwitch from "@/components/arcade/DetailSwitch";
 import { NextPuzzle, Pips } from "@/components/arcade/ArcadeBits";
 import { useDailyStats } from "@/components/arcade/useDaily";
 import { DAILY_GAMES, SETS_PER_ROUND, liveStreak, type DailyStats } from "@/lib/arcade";
@@ -19,12 +21,19 @@ import { useStoredState } from "@/lib/useStoredState";
 import { ART, GAME_LOOK, QUIZ_LOOK } from "./ArcadeArt";
 import "./arcadeHub.css";
 
+// Each game's one-line pitch (`line`) is no longer shown under its card's picture (Matthew, round 1171: "remove the
+// text under the graphics"); the quizzes' start screens and the link previews still use it.
 type Game = { href: string; title: MessageKey; line: MessageKey; color: string; art: React.ReactNode };
 const MAJOR: Game = { href: "/arcade/major", title: "history.arcade.major.title", line: "history.arcade.major.line", color: "#ffd447", art: ART.major };
 const PLAYER: Game = { href: "/arcade/player", title: "history.arcade.player.title", line: "history.arcade.player.line", color: "#ff6b5e", art: ART.player };
 const HL: Game = { href: "/arcade/higher-lower", ...GAME_LOOK.hl };
 const SETS: Game = { href: "/arcade/sets", ...GAME_LOOK.sets };
 const DI: Game = { href: "/arcade/di", ...GAME_LOOK.di };
+const PUNISH: Game = { href: "/arcade/punish", ...GAME_LOOK.punish };
+const EXCHANGE: Game = { href: "/arcade/exchange", ...GAME_LOOK.exchange };
+const NAME: Game = { href: "/arcade/name", ...GAME_LOOK.name };
+const REACT: Game = { href: "/arcade/react", ...GAME_LOOK.react };
+const STAGE: Game = { href: "/arcade/stage", ...GAME_LOOK.stage };
 // Left to right (Matthew's order): Does it kill?, Guess the move, Which is faster?; then Which is safer on shield?
 // (round 968) as a wide card across the next row (round 995), so the first three stay as he set them.
 const QUIZZES: (Game & { best: string })[] = [
@@ -34,14 +43,32 @@ const QUIZZES: (Game & { best: string })[] = [
   { href: "/arcade/shield", ...QUIZ_LOOK.shield, best: "arcade.fq.shield.best" },
 ];
 const TECH: Game = { href: "/arcade/tech-chase", ...GAME_LOOK.tech };
-// The replay player (round 1082, Matthew couldn't find it from the app: it had no link in any menu). A screen with a
+// The replay player (round 1082, Matthew couldn't find it from the app: it had no link in any menu). Since round 1135
+// Falco spiking Fox painted from the game's models (public/outlines/melee/cards/replay.webp, made by
+// tools/melee-disc/build-replay-card.mjs), a play button over it; where that file isn't served (the open-source copy), a screen with a
 // play button and a timeline, in the cards' plain shapes.
+function ReplayArt({ fallback }: { fallback: React.ReactNode }) {
+  const [missing, setMissing] = useState(false);
+  if (missing) return <>{fallback}</>;
+  return (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture; the image optimizer would add a server call */}
+      <img src="/outlines/melee/cards/replay.webp" alt="" loading="lazy" onError={() => setMissing(true)} className="ah-photo" />
+      <svg viewBox="0 0 200 110" aria-hidden="true" className="ah-over">
+        <circle cx={100} cy={55} r={22} fill="rgba(10,8,32,0.6)" stroke="#fff" strokeWidth={3} />
+        <path d="M93 43v24l20-12z" fill="#fff" />
+      </svg>
+    </>
+  );
+}
 const REPLAY: Game = {
   href: "/replays/watch",
   title: "play.watch.title",
   line: "play.watch.subtitle",
   color: "#ff7ab6",
   art: (
+    <ReplayArt
+      fallback={
     <svg viewBox="0 0 200 110" aria-hidden="true">
       <rect x={40} y={12} width={120} height={70} rx={6} fill="none" stroke="#ff7ab6" strokeWidth={5} />
       <path d="M90 32v30l26-15z" fill="#fff" />
@@ -49,6 +76,8 @@ const REPLAY: Game = {
       <rect x={40} y={92} width={52} height={5} rx={2} fill="#ff7ab6" />
       <circle cx={92} cy={94.5} r={6} fill="#fff" />
     </svg>
+      }
+    />
   ),
 };
 
@@ -78,7 +107,6 @@ function GameCard({ game, chip, i, big = false, wide = false, badge, stamp }: { 
           </span>
           <span className="ah-body">
             <span className="ah-title">{t(game.title)}</span>
-            <span className="ah-line">{t(game.line)}</span>
             <span className="ah-foot">
               <span>{chip}</span>
               <span className="ah-play">
@@ -117,6 +145,11 @@ export default function ArcadeHub({ day }: { day: number }) {
   const [setsBest] = useStoredState("arcade.sets.best", "0");
   const [techBest] = useStoredState("arcade.tech.best", "0");
   const [diBest] = useStoredState("arcade.di.best", "0");
+  const [punishBest] = useStoredState("arcade.punish.best", "0");
+  const [exchangeBest] = useStoredState("arcade.exchange.best", "0");
+  const [nameBest] = useStoredState("arcade.name.best", "0");
+  const [reactBest] = useStoredState("arcade.react.best", "0");
+  const [stageBest] = useStoredState("arcade.stage.best", "0");
   // Guess the player first, on the left (Matthew); the hero's button also goes to the first unsolved one in this order.
   const withGames = (game: Game, a: DailyStats, b: DailyStats) => ({ game, games: [{ key: DAILY_GAMES[0], stats: a }, { key: DAILY_GAMES[1], stats: b }] });
   const daily = [withGames(PLAYER, playerA, playerB), withGames(MAJOR, majorA, majorB)];
@@ -179,6 +212,8 @@ export default function ArcadeHub({ day }: { day: number }) {
           </div>
         </dl>
       </header>
+      {/* Round 1165: the look of every game's pictures, set here too. */}
+      <DetailSwitch />
 
       <Section n={1} id="arcade-daily" title="history.arcade.sec.daily" className="grid gap-3 sm:grid-cols-2">
         {daily.map((d, i) => {
@@ -201,7 +236,12 @@ export default function ArcadeHub({ day }: { day: number }) {
       <Section n={4} id="arcade-trainers" title="history.arcade.sec.trainers" className="grid grid-cols-2 gap-2.5 sm:gap-3">
         <GameCard game={DI} i={8} chip={bestChip(Number(diBest), t("history.arcade.hl.best", { n: Number(diBest) }))} />
         <GameCard game={TECH} i={9} chip={bestChip(Number(techBest), t("history.arcade.hl.best", { n: Number(techBest) }))} />
-        <GameCard game={REPLAY} i={10} wide chip={null} />
+        <GameCard game={PUNISH} i={10} chip={bestChip(Number(punishBest), t("history.arcade.sets.best", { n: Number(punishBest), total: 10 }))} />
+        <GameCard game={EXCHANGE} i={11} chip={bestChip(Number(exchangeBest), t("history.arcade.sets.best", { n: Number(exchangeBest), total: 10 }))} />
+        <GameCard game={NAME} i={12} chip={bestChip(Number(nameBest), t("history.arcade.sets.best", { n: Number(nameBest), total: 10 }))} />
+        <GameCard game={REACT} i={13} chip={bestChip(Number(reactBest), t("history.arcade.sets.best", { n: Number(reactBest), total: 10 }))} />
+        <GameCard game={STAGE} i={14} wide chip={bestChip(Number(stageBest), t("history.arcade.sets.best", { n: Number(stageBest), total: 10 }))} />
+        <GameCard game={REPLAY} i={15} wide chip={null} />
       </Section>
     </div>
   );

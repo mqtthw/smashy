@@ -1,12 +1,15 @@
 // Watch a Slippi replay (round 1040): one replay played back in the browser, every character drawn from the game in
-// every move. Nothing is uploaded. The stats for many replays are on /replays.
+// every move. Nothing is uploaded. Under it, Lunar Melee's archive to pick a game from (round 1127). The stats for many replays are on /replays.
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import LunarBrowser from "@/components/slippi/LunarBrowser";
 import ReplayPlayer from "@/components/slippi/ReplayPlayer";
-import { pageMeta } from "@/lib/siteMeta";
+import { cardMeta } from "@/lib/siteMeta";
 import { T } from "@/lib/i18n/client";
 
-export const metadata: Metadata = pageMeta("Watch a replay", "Drop in a Slippi replay and watch it in your browser: every Melee character in every move, on the real stage, frame by frame.");
+// A frame of a real replay is the picture a link to it shows (round 1106).
+export const metadata: Metadata = cardMeta("Watch a replay", "Drop in a Slippi replay and watch it in your browser: every Melee character in every move, on the real stage, frame by frame.", "replay");
 
 export default function WatchReplayPage() {
   return (
@@ -17,6 +20,10 @@ export default function WatchReplayPage() {
         <Link href="/replays" className="text-sm font-semibold underline"><T k="play.watch.toStats" /></Link>
       </header>
       <ReplayPlayer />
+      {/* Round 1127: Lunar Melee's tournaments and players, to pick a game to watch without leaving the page. */}
+      <Suspense fallback={null}>
+        <LunarBrowser />
+      </Suspense>
     </article>
   );
 }

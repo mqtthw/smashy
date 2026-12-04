@@ -84,7 +84,7 @@ describe("a start.gg bracket with more pools than one reply holds", () => {
     // Start times are slow and can fail for a whole event's pools at once: only the shown pool's is asked for.
     expect(sent(fetchMock, 0).query).not.toMatch(/nodes \{[^}]*startAt/);
     expect(sent(fetchMock, 1).variables).toEqual({ id: 10, page: 2 }); // only the phase that has a second page
-    expect(sent(fetchMock, 2).variables).toEqual({ id: "103", page: 1 });
+    expect(sent(fetchMock, 2).variables).toEqual({ id: "103", page: 1, per: 50 });
     expect(sent(fetchMock, 2).query).toMatch(/phaseGroup\(id: \$id\) \{ startAt/);
   });
 
@@ -98,6 +98,23 @@ describe("a start.gg bracket with more pools than one reply holds", () => {
     const bracket = await getStartggBracket("328730", "201");
     expect(bracket?.groupId).toBe("201");
     expect(bracket?.poolStartAt).toBeNull(); // a later phase without its own time has none
+  });
+
+  it("asks for smaller pages of sets when 50 are too many for one reply (crews, round 1172)", async () => {
+    vi.stubEnv("STARTGG_API_TOKEN", "test-token");
+    const small = { ...event, phases: event.phases.map((ph) => ({ ...ph, phaseGroups: { ...ph.phaseGroups, pageInfo: { totalPages: 1 } } })) };
+    const tooBig = reply({ data: null, errors: [{ message: "Your query complexity is too high. A maximum of 1000 objects may be returned by each request. (actual: 1052)" }] });
+    const twoPages = reply({ data: { phaseGroup: { startAt: null, sets: { pageInfo: { totalPages: 2 }, nodes: [] } } } });
+    const fetchMock = vi.fn().mockResolvedValueOnce(reply({ data: { event: small } })).mockResolvedValueOnce(tooBig).mockResolvedValueOnce(twoPages).mockResolvedValueOnce(noSets);
+    vi.stubGlobal("fetch", fetchMock);
+    const { getStartggBracket } = await import("@/lib/brackets/startgg");
+
+    const bracket = await getStartggBracket("328730", "201");
+    expect(bracket?.groupId).toBe("201");
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(sent(fetchMock, 1).variables).toEqual({ id: "201", page: 1, per: 50 });
+    expect(sent(fetchMock, 2).variables).toEqual({ id: "201", page: 1, per: 25 });
+    expect(sent(fetchMock, 3).variables).toEqual({ id: "201", page: 2, per: 25 });
   });
 
   it("opens the final bracket of a finished event when no pool is named, with no extra request for single-page phases", async () => {

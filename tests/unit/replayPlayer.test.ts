@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import zlib from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { REPLAY_CHARACTERS, decodeFigures, figureFrame } from "@/lib/replayFigures";
+import { REPLAY_CHARACTERS, decodeFigures, figureFrame, figurePick, throwerOf, type ReplayFigures } from "@/lib/replayFigures";
 import { WATCH_STAGES, cameraBox } from "@/lib/replayWatch";
 import { STAGES } from "@/lib/diSurvival";
 
@@ -104,7 +104,53 @@ describe("replay figures", () => {
     const pics = figs.sprites!;
     expect(pics.frames.Wait1).toHaveLength(figs.states.Wait1.length);
     expect(pics.frames.Wait1.every((at) => at !== 0)).toBe(true);
-    for (const sheet of pics.sheets) expect(fs.existsSync(`public/outlines/melee/replay/${sheet}`)).toBe(true);
+    for (const sheet of pics.sheets) expect(fs.existsSync(`public/outlines/melee/replay/${sheet.split("?")[0]}`)).toBe(true);
+  });
+});
+
+// Round 1140 (Matthew: "every frame of every animation"): thrown poses from the thrower, held poses, half frames.
+describe("replay figure picks", () => {
+  const pic = [0, 0, 0, 1, 1, 0, 0];
+  const f: ReplayFigures = {
+    unit: 4,
+    states: { Wait1: [[], [], []], Landing: [[], [], [], []], "TFoxThrowF@Fx": [[], []], GuardEgg: [[]] },
+    names: [null, "Wait1", "Landing", "GuardEgg"],
+    sprites: { cells: 4, sheets: ["a.webp"], frames: { Wait1: [pic, pic, pic], Landing: [pic, pic, pic, pic], "Landing~": [pic, pic, pic], "TFoxThrowF@Fx": [pic, pic] } },
+    thrown: { 1: { 239: "TFoxThrowF@Fx" }, 10: { 239: "TFoxThrowF@Fx" } },
+  };
+  const track = (state: number[], counter: number[], x: number[], kind = 14) => ({
+    kind: state.map(() => kind), state, counter, present: state.map(() => 1), x, y: state.map(() => 0), jx: state.map(() => 0), jy: state.map(() => 0), facing: state.map(() => 1),
+  });
+
+  it("draws the pose half way between frames where the game does, from its in-between picture", () => {
+    expect(figureFrame(f, 2, 1)).toEqual({ anim: "Landing", frame: 2 });
+    expect(figureFrame(f, 2, 0.5)).toEqual({ anim: "Landing", frame: 1, half: 0 }); // the pose at 1.5
+    expect(figureFrame(f, 2, 1.3)).toEqual({ anim: "Landing", frame: 2, half: 1 }); // 2.3: nearest is 2.5
+    expect(figureFrame(f, 2, 1.2)).toEqual({ anim: "Landing", frame: 2 }); // 2.2: nearest is 2
+    expect(figureFrame(f, 2, 1.8)).toEqual({ anim: "Landing", frame: 3 }); // 2.8: nearest is 3
+    // No in-between pictures: the nearest whole frame.
+    expect(figureFrame(f, 1, 1.8)).toEqual({ anim: "Wait1", frame: 3 });
+  });
+
+  it("plays the thrower's animation on a thrown character, and nothing of its own", () => {
+    expect(figureFrame(f, 239, 0, null, 1)).toEqual({ anim: "TFoxThrowF@Fx", frame: 1 });
+    expect(figureFrame(f, 239, 0, null, 11)).toEqual({ anim: "TFoxThrowF@Fx", frame: 1 }); // Nana throws as Popo
+    expect(figureFrame(f, 239, 0, null, 14)).toBeNull();
+    expect(figureFrame(f, 239, 0)).toBeNull();
+  });
+
+  it("finds the thrower as the nearest other character", () => {
+    const me = track([239], [0], [0]);
+    const near = track([215], [0], [5], 1);
+    const far = track([14], [0], [60], 22);
+    expect(throwerOf([me, far, near], me, 0)).toBe(1);
+    expect(figurePick(f, [me, far, near], me, 0)).toEqual({ anim: "TFoxThrowF@Fx", frame: 1 });
+  });
+
+  it("keeps the last pose drawn where a state starts no animation (the game leaves it showing)", () => {
+    const me = track([2, 2, 400, 400], [0, 1, 0, 1], [0, 0, 0, 0]);
+    expect(figurePick(f, [me], me, 3)).toEqual({ anim: "Landing", frame: 2 });
+    expect(figurePick(f, [me], track([400], [0], [0]), 0)).toBeNull();
   });
 });
 

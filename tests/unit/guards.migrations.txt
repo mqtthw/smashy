@@ -180,3 +180,5 @@
 20270125640000_followed_player_checks.sql
 20270125660000_smash6_topic.sql
 20270125680000_replay_clips.sql
+20270125700000_lunar_reels.sql
+20270125720000_pickem_set_picks.sql

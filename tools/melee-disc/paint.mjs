@@ -84,13 +84,19 @@ export function surface(mat, uv) {
  * picture's top-left corner is, in pixels, from the character's feet (x right as it faces, y down). Null when nothing
  * shows.
  */
-export function paintFrame(model, mats, tracks, f, hide, scale, hang, cells = 8) {
+export function paintFrame(model, mats, tracks, f, hide, scale, hang, cells = 8, turn = 0, tilt = 0, behind = null) {
   const world = poseWorld(model, tracks, f, hang);
+  // Turned `turn` radians about the up axis first (round 1132: -90 degrees faces the camera, for Sheik's select tile).
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  const turned = turn ? (q) => (q ? [q[0] * cos + q[2] * sin, q[1], q[2] * cos - q[0] * sin] : q) : (q) => q;
+  // Then `tilt` radians about the picture's across axis (round 1135, the replay card): positive looks up from below.
+  const [ct, st] = [Math.cos(tilt), Math.sin(tilt)];
+  const spin = tilt ? (q) => { const r = turned(q); return r ? [r[0] * ct - r[1] * st, r[1] * ct + r[0] * st, r[2]] : r; } : turned;
   const k = cells * 2; // painted at twice the size, then halved
   const tris = [];
   for (const t of model.tris) {
     if (hide.has(t.dobj)) continue;
-    const p = t.map((vx) => place(vx, model.joints, world).map((c) => c * scale));
+    const p = t.map((vx) => spin(place(vx, model.joints, world)).map((c) => c * scale));
     tris.push({ t, p });
   }
   if (!tris.length) return null;
@@ -122,6 +128,9 @@ export function paintFrame(model, mats, tracks, f, hide, scale, hang, cells = 8)
     const x1 = Math.min(W - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
     const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1])));
     const y1 = Math.min(H - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
+    // Meshes in `behind` (round 1164, Mr. Game & Watch's outline pieces) show only where nothing else does: the game
+    // draws them in a pass of their own before the body, and he is as good as flat, so depth alone can't order them.
+    const back = behind?.has(tris[ti].t.dobj) ? 1e4 : 0;
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
         const px = x + 0.5;
@@ -130,7 +139,7 @@ export function paintFrame(model, mats, tracks, f, hide, scale, hang, cells = 8)
         const w1 = ((c[0] - px) * (a[1] - py) - (c[1] - py) * (a[0] - px)) / area;
         const w2 = 1 - w0 - w1;
         if (w0 < -0.01 || w1 < -0.01 || w2 < -0.01) continue;
-        const z = w0 * a[2] + w1 * b[2] + w2 * c[2];
+        const z = w0 * a[2] + w1 * b[2] + w2 * c[2] + back;
         const i = y * W + x;
         if (z < depth[i]) {
           depth[i] = z;
@@ -142,7 +151,7 @@ export function paintFrame(model, mats, tracks, f, hide, scale, hang, cells = 8)
     }
   });
   // Each triangle's corner normals (posed), worked out once.
-  const normals = tris.map(({ t }) => t.map((vx) => placeNormal(vx, model.joints, world)));
+  const normals = tris.map(({ t }) => t.map((vx) => spin(placeNormal(vx, model.joints, world))));
   const big = new Float32Array(W * H * 4);
   for (let i = 0; i < W * H; i++) {
     const ti = owner[i];
@@ -215,7 +224,7 @@ export class SpriteSheet {
     this.frames = {};
   }
   add(state, i, tracks, f, hide, scale, hang) {
-    const im = paintFrame(this.model, this.mats, tracks, f, hide, scale, hang, this.cells);
+    const im = paintFrame(this.model, this.mats, tracks, f, hide, scale, hang, this.cells, 0, 0, this.opts.behind ?? null);
     (this.frames[state] ??= [])[i] = im;
   }
   async write(dir, who) {
@@ -257,7 +266,9 @@ export class SpriteSheet {
         .toBuffer();
       (await import("node:fs")).writeFileSync(`${dir}/${name}`, img);
       bytes += img.length;
-      sheets.push(name);
+      // The address carries a fingerprint of the picture (round 1143): browsers keep it for good, and a repainted sheet
+      // gets a new address, so nobody draws frames from an old one (tests/unit/sheetHashes.test.ts checks them).
+      sheets.push(`${name}?h=${(await import("node:crypto")).createHash("sha256").update(img).digest("hex").slice(0, 10)}`);
     }
     return { sprites: { cells: this.cells, sheets, frames: out }, bytes };
   }

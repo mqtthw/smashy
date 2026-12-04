@@ -1,6 +1,6 @@
 // Round 804: player pages don't use up the Speed Insights allowance.
 import { describe, expect, it } from "vitest";
-import { SCRAPER_USER_AGENT, countThisBrowser, keepSpeedEvent } from "@/lib/speedEvents";
+import { SCRAPER_USER_AGENT, countThisBrowser, keepAnalyticsEvent, keepSpeedEvent } from "@/lib/speedEvents";
 
 describe("which page-speed measurements are sent", () => {
   it("not player pages, where the bots go", () => {
@@ -27,3 +27,16 @@ describe("the scraper's visits aren't counted (round 823)", () => {
   });
 });
 
+
+describe("round 1117: automated browsers and the scraped pages aren't counted in Web Analytics", () => {
+  it("leaves out a browser driven by a program", () => {
+    const chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
+    expect(countThisBrowser(chrome, true)).toBe(false);
+    expect(countThisBrowser(chrome, false)).toBe(true);
+    expect(countThisBrowser(chrome)).toBe(true);
+  });
+  it("leaves out set pages and players' own pages, and counts everything else", () => {
+    for (const url of ["https://smashy.gg/sets/startgg/123", "/sets/parrygg/abc", "https://smashy.gg/players/16104", "/players/5997/"]) expect(keepAnalyticsEvent(url)).toBe(false);
+    for (const url of ["https://smashy.gg/", "https://smashy.gg/players/compare?a=1", "/events/genesis-x4", "/brackets/startgg/1", "/u/someone", "http://[bad"]) expect(keepAnalyticsEvent(url)).toBe(true);
+  });
+});

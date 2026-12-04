@@ -59,6 +59,31 @@ export function pageMeta(title: string, description: string, extra: Metadata = {
   };
 }
 
+/**
+ * The Arcade trainers' own preview pictures (round 1106, Matthew: "make the cards the embedded image when you link
+ * their urls somewhere like discord"): each trainer's card, drawn large with its title and saved as a file by
+ * tools/arcade-cards (public/outlines/melee/cards/, made from the game's art, so not in the open-source copy: there
+ * next.config.ts leaves ARCADE_CARD_PICTURES empty and the site's own picture is used). Sites like Discord keep a
+ * link's picture for a long time: raise CARD_PICTURES_VERSION when the files are made again.
+ */
+// Round 1170: the Arcade games that show the game (their cards painted from it, tools/melee-disc/build-arcade-cards.mjs).
+export type CardPicture = "di" | "kill" | "tech-chase" | "replay" | "major" | "punish" | "exchange" | "name" | "react" | "stage";
+export const CARD_PICTURES_VERSION = 3; // 2: round 1135, the replay player's new picture; 3: round 1171
+export function cardPicture(name: CardPicture, alt: string): { url: string; width: number; height: number; alt: string } {
+  return process.env.ARCADE_CARD_PICTURES ? { url: `/outlines/melee/cards/${name}.jpg?v=${CARD_PICTURES_VERSION}`, width: 1200, height: 630, alt } : SITE_IMAGE;
+}
+
+/** pageMeta for an Arcade game's page: its card is the link's picture. */
+export function cardMeta(title: string, description: string, name: CardPicture): Metadata {
+  const picture = cardPicture(name, title);
+  return {
+    title,
+    description,
+    openGraph: { title, description, siteName: "Smashy", type: "website", images: [picture] },
+    twitter: { card: "summary_large_image", title, description, images: [picture.url] },
+  };
+}
+
 /** pageMeta for a route with its own opengraph-image file: that file is the picture. */
 export function ownPictureMeta(title: string, description: string, extra: Metadata = {}): Metadata {
   return {

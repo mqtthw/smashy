@@ -1,14 +1,19 @@
 // Links and players for Reels clips. Safe to use in the browser (no keys here).
 
-export type ReelPlatform = "twitch" | "youtube";
+/** "lunar" (round 1152): a Lunar Melee combo, played by Smashy's own replay player (no outside player). */
+export type ReelPlatform = "twitch" | "youtube" | "lunar";
+
+const LUNAR = "https://www.lunarmelee.com";
 
 /** The channel's page on Twitch or YouTube. */
 export function channelUrl(c: { platform: ReelPlatform; login: string }) {
+  if (c.platform === "lunar") return LUNAR;
   return c.platform === "youtube" ? `https://www.youtube.com/channel/${encodeURIComponent(c.login)}` : `https://www.twitch.tv/${encodeURIComponent(c.login)}`;
 }
 
 /** The clip on Twitch, or the Short on YouTube. */
 export function clipUrl(r: { platform: ReelPlatform; clipId: string }) {
+  if (r.platform === "lunar") return LUNAR;
   return r.platform === "youtube" ? `https://www.youtube.com/shorts/${encodeURIComponent(r.clipId)}` : `https://clips.twitch.tv/${encodeURIComponent(r.clipId)}`;
 }
 
@@ -48,7 +53,7 @@ export function parseClipLink(input: string): { platform: ReelPlatform; clipId: 
   return clipId ? { platform: "youtube", clipId } : null;
 }
 
-export const platformName =(p: ReelPlatform) => (p === "youtube" ? "YouTube" : "Twitch");
+export const platformName = (p: ReelPlatform) => (p === "youtube" ? "YouTube" : p === "lunar" ? "Lunar Melee" : "Twitch");
 
 /**
  * The player's address. Twitch needs this site's hostname ("parent"). YouTube's player comes from

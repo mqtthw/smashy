@@ -322,4 +322,15 @@ export const browseEn = {
   "browse.seed.strength": "Field strength",
   "browse.seed.strengthTop": "Top {n} average {rating}",
   "browse.seed.strengthAll": "all rated players {rating}",
+  // Lucky Stats card on finished Melee brackets (round 1116)
+  "browse.lucky.tier": "Tier",
+  "browse.lucky.field": "Field average",
+  "browse.lucky.upsets": "Upsets",
+  "browse.lucky.ofSets": "of {sets} sets",
+  "browse.lucky.top": "Top 8 with Lucky Stats ratings",
+  "browse.lucky.player": "Player",
+  "browse.lucky.change": "Change",
+  "browse.lucky.perf": "Perf.",
+  "browse.lucky.perfNote": "Perf. is the rating their results here were worth.",
+  "browse.lucky.gains": "Biggest rating gains further down",
 } as const;

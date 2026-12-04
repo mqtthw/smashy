@@ -161,9 +161,15 @@ export function countsAsGuestPage(path: string, signedIn: boolean, header: (name
   return wholePageLoad(header);
 }
 
-/** Whether a named crawler's request counts toward its pace: a whole page load of a start.gg-backed page or a player page. */
+/**
+ * Whether a named crawler's request counts toward its pace: a whole page load of a start.gg-backed page.
+ * Not player pages any more (round 1159): a crawler's player page is built only from what Smashy has saved
+ * (app/players/[id]/page.tsx), so it costs start.gg nothing and needs no pace. The "429" the pace gave was what
+ * Google met on about 4,600 player pages in the week to 30 November: Search Console counted them as server
+ * errors, marked the site as having problems, stopped crawling, and Smashy fell out of its results.
+ */
 export function countsAsCrawlerPage(path: string, header: (name: string) => string | null): boolean {
-  return (readsOutside(path) || isPlayerPage(path)) && wholePageLoad(header);
+  return readsOutside(path) && wholePageLoad(header);
 }
 
 function wholePageLoad(header: (name: string) => string | null): boolean {

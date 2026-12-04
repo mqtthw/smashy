@@ -189,11 +189,12 @@ export function actions(disc, code) {
         const w3 = d.u32(p + 12);
         // Also the bone it is on (8 bits from bit 11) and its size (word 1's top 16 bits, in 1/256 units), round 975.
         // Its number (3 bits after the command, lb/types.h spawn_hitbox_0.id), round 1005: lower numbers win a tie.
+        // `element` (round 1122, lb/types.h spawn_hitbox_4.element: 0 normal, 1 fire, 2 electric, 3 slash, ...).
         // `thrownOnly` (round 1102, lb/types.h spawn_hitbox_3.ignore_thrown_fighters): the game skips it unless the
         // fighter is being thrown (ftaction.c ftAction_8007121C): the launched states' body hitbox.
         // Its offset from the bone, in the bone's own x, y, z (round 1005, ftaction.c ftAction_8007121C: x is word 1's low
         // half, at +6, and z is at +10; until round 1005 this read them the other way round).
-        events.push({ frame, what: "hitbox", id: (w >>> 23) & 7, bone: (w >>> 11) & 0xff, size: d.u32(p + 4) >>> 16, offset: [d.data.readInt16BE(p + 6) / 256, d.data.readInt16BE(p + 8) / 256, d.data.readInt16BE(p + 10) / 256], damage: w & 0x3ff, angle: w3 >>> 23, growth: (w3 >>> 14) & 0x1ff, set: (w3 >>> 5) & 0x1ff, base: d.u32(p + 16) >>> 23, thrownOnly: (w3 >>> 3) & 1 });
+        events.push({ frame, what: "hitbox", id: (w >>> 23) & 7, bone: (w >>> 11) & 0xff, size: d.u32(p + 4) >>> 16, offset: [d.data.readInt16BE(p + 6) / 256, d.data.readInt16BE(p + 8) / 256, d.data.readInt16BE(p + 10) / 256], damage: w & 0x3ff, angle: w3 >>> 23, growth: (w3 >>> 14) & 0x1ff, set: (w3 >>> 5) & 0x1ff, base: d.u32(p + 16) >>> 23, element: (d.u32(p + 16) >>> 18) & 0x1f, thrownOnly: (w3 >>> 3) & 1 });
       } else if (cmd === 0x17) events.push({ frame, what: "free" });
       else if (cmd === 0x10) events.push({ frame, what: "clear" });
       // Round 1005 (lb/types.h): "3C" switches off one hitbox by its number; "30" / "34" change one's damage / size.
@@ -236,4 +237,36 @@ export function windows(action) {
   }
   if (on !== null) intangible = [on, action.frames];
   return { intangible, hits };
+}
+
+/**
+ * Each character's bones against the game's common list (round 1140; PlCo.dat ftLoadCommonData +0x10 and +0x14,
+ * ftparts.c ftPartsRemap and ftParts_8007506C): per internal character number (33: the common list itself, which
+ * the "T..." thrown animations are made for), `modelJoint(part)`: the model joint that common part moves, or -1. A
+ * character's own part list also counts a few parts its model file doesn't have (Kirby's 13, Link's and Young
+ * Link's one: the +0x14 list), which the game leaves empty while it walks the model, so they're stepped over here.
+ */
+export function boneTables(disc) {
+  const d = disc.dat("PlCo.dat");
+  const list = d.u32(d.roots.ftLoadCommonData + 0x10);
+  const optional = d.u32(d.roots.ftLoadCommonData + 0x14);
+  const out = [];
+  for (let k = 0; k <= 33; k++) {
+    const t = d.u32(list + k * 4);
+    if (!t || t >= d.data.length) {
+      out.push(null);
+      continue;
+    }
+    const p2j = d.u32(t + 4);
+    const o = d.u32(optional + k * 4);
+    const skip = o ? Array.from({ length: d.u32(o + 4) }, (_, i) => d.data[d.u32(o) + i * 4]) : [];
+    out.push({
+      modelJoint: (part) => {
+        const j = d.data[p2j + part];
+        if (j === 0xff || skip.includes(j)) return -1;
+        return j - skip.filter((x) => x < j).length;
+      },
+    });
+  }
+  return out;
 }

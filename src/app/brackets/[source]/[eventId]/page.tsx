@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import LuckyEventCard from "@/components/brackets/LuckyEventCard";
+import { luckyStatsOn } from "@/lib/luckyStats";
+import { luckyEventQuery } from "@/lib/luckyStatsEvent";
 import { connection } from "next/server";
-import { Fragment, Suspense, type ReactNode } from "react";
+import { cache, Fragment, Suspense, type ReactNode } from "react";
 import BracketView from "@/components/brackets/BracketView";
 import GroupPicker from "@/components/brackets/GroupPicker";
 import Podium from "@/components/brackets/Podium";
@@ -18,7 +21,7 @@ import GameBadge from "@/components/GameBadge";
 import { LiveDot } from "@/components/majors/MajorParts";
 import { getBracket, getEventPodium, isSource } from "@/lib/brackets";
 import { getStartggTop8 } from "@/lib/brackets/startgg";
-import { bracketPath, SOURCE_NAMES } from "@/lib/brackets/types";
+import { bracketPath, SOURCE_NAMES, type BracketSource } from "@/lib/brackets/types";
 import { topCutGroupId } from "@/lib/brackets/phases";
 import { BracketSkeleton } from "@/components/ui/Skeleton";
 import { LangProvider, T } from "@/lib/i18n/client";
@@ -45,16 +48,22 @@ function top8Picture(source: string, bracket: { event: { eventId: string }; grou
   return standings ? base : `${base}?group=${encodeURIComponent(bracket.groupId)}`;
 }
 
+/** One start.gg/parry.gg read per page view, shared by the title and the page (React cache: when the kept
+ *  copy is missing or start.gg is busy, the two used to ask twice and log the failure twice). */
+const bracketOnce = cache((source: BracketSource, eventId: string, group: string | null) =>
+  getBracket(source, eventId, group).catch((e) => {
+    // Next.js stopping a background page build isn't a real failure; don't log it as one.
+    if ((e as { digest?: string })?.digest !== "HANGING_PROMISE_REJECTION") console.error("Bracket load failed", e);
+    return undefined;
+  }),
+);
+
 async function load(props: PageProps<"/brackets/[source]/[eventId]">) {
   const [{ source, eventId }, sp] = await Promise.all([props.params, props.searchParams]);
   const query = typeof sp.q === "string" ? sp.q.slice(0, 40) : "";
   if (!isSource(source)) notFound();
   const group = typeof sp.group === "string" ? sp.group : null;
-  const bracket = await getBracket(source, decodeURIComponent(eventId), group).catch((e) => {
-    // Next.js stopping a background page build isn't a real failure; don't log it as one.
-    if ((e as { digest?: string })?.digest !== "HANGING_PROMISE_REJECTION") console.error("Bracket load failed", e);
-    return undefined;
-  });
+  const bracket = await bracketOnce(source, decodeURIComponent(eventId), group);
   return { source, bracket, query };
 }
 
@@ -171,6 +180,10 @@ async function BracketContent(props: PageProps<"/brackets/[source]/[eventId]">) 
           <Icon name="image" /> {t("event.graphic.label")}{" "}
           <a href={`${top8Picture(source, bracket, !!top8)}${lang === "en" ? "" : `${top8 ? "?" : "&"}lang=${lang}`}`} target="_blank" rel="noopener" className="link">{t("event.graphic.link")}<NewTab /></a>
         </p>
+      )}
+      {/* A finished Melee event as Lucky Stats rates it, once its key is set (round 1116). Loads when scrolled to. */}
+      {bracket.finished && e.game === "melee" && luckyStatsOn() && luckyEventQuery(source, e.eventId) && (
+        <LuckyEventCard source={source} eventId={e.eventId} />
       )}
       {bracket.rounds.length ? (
         <BracketView

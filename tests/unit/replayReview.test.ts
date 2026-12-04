@@ -11,7 +11,7 @@ function track(port: number, n: number, over: Partial<Track> = {}): Track {
     facing: new Int8Array(n).fill(1), state: new Uint16Array(n).fill(14), counter: Float32Array.from({ length: n }, (_, i) => (i % 40) - 1),
     percent: Float32Array.from({ length: n }, (_, i) => i / 10), stocks: new Uint8Array(n).fill(4), shield: new Float32Array(n).fill(60),
     present: new Uint8Array(n).fill(1), jx: new Int8Array(n).fill(-100), jy: new Int8Array(n).fill(50), cx: new Int8Array(n), cy: new Int8Array(n),
-    trig: new Uint8Array(n).fill(30), btn: new Uint16Array(n).fill(0x100), hitlag: new Uint8Array(n), hurt: new Uint8Array(n), lc: new Uint8Array(n),
+    trig: new Uint8Array(n).fill(30), btn: new Uint16Array(n).fill(0x100), hitlag: new Uint8Array(n), hurt: new Uint8Array(n), lc: new Uint8Array(n), launch: new Float32Array(n),
   };
   return { ...t, ...over };
 }

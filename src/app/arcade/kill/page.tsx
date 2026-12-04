@@ -3,9 +3,11 @@ import ArcadeExit from "@/components/arcade/ArcadeExit";
 import type { Metadata } from "next";
 import FrameQuiz from "@/components/arcade/FrameQuiz";
 import { getT } from "@/lib/i18n/server";
+import { cardMeta } from "@/lib/siteMeta";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getT())("history.arcade.fq.kill.title"), description: "A free Super Smash Bros. Melee quiz: a move, a percent and a stage. Does it kill? Then watch the launch flown with the game's knockback maths." };
+  // Its card is the picture a link to it shows (round 1106).
+  return cardMeta((await getT())("history.arcade.fq.kill.title"), "A free Super Smash Bros. Melee quiz: a move, a percent and a stage. Does it kill? Then watch the launch flown with the game's knockback maths.", "kill");
 }
 
 export default function Page() {

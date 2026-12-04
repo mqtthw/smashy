@@ -530,4 +530,17 @@ export const peopleJa: Record<keyof typeof peopleEn, string> = {
   "people.live.record": "この大会 {wins}勝 {losses}敗",
   "people.live.lostTo": "敗れた相手：",
   "people.live.bracket": "ブラケットを見る",
+  // Lucky Stats card on player pages (round 1113)
+  "people.lucky.title": "Lucky Stats",
+  "people.lucky.open": "Lucky Statsで見る",
+  "people.lucky.rating": "レーティング",
+  "people.lucky.worldRank": "世界{rank}位",
+  "people.lucky.points": "Lucky Rankポイント",
+  "people.lucky.region": "地域内順位",
+  "people.lucky.advanced": "{games}試合の詳細スタッツ（100が平均）",
+  "people.lucky.credit": "MeleeのレーティングとスタッツはLuckyStats.ggによるもので、start.ggとparry.ggの結果から算出した推定値です。公式ランキングではありません。",
+  // Lucky Stats head-to-head on set and commentator pages (round 1118)
+  "people.lucky.h2hTitle": "Lucky Statsでの対戦成績",
+  "people.lucky.h2hRatings": "レーティング：{a} {aRating} · {b} {bRating}",
+  "people.lucky.h2hNote": "オフラインのセット（ローカル大会を含む）。start.ggとparry.ggの結果からLuckyStats.ggが集計。",
 };

@@ -14,7 +14,8 @@ import type { Hurtbox } from "@/lib/diVisuals.data";
 import { KILL_HITS, KILL_SETUPS } from "@/lib/killSetups.data";
 import { hitlag } from "@/lib/diSurvival";
 import { KILL_LOOKS, STAGE_SHAPES } from "@/lib/killVisuals.data";
-import { drawStage, drawStageArt } from "@/lib/stageDraw";
+import { drawStage, drawStageArt, movingPlatforms } from "@/lib/stageDraw";
+import DetailSwitch from "@/components/arcade/DetailSwitch";
 import { loadOutlines, outlinePath, paintFigure, type Outlines, loopFrame } from "@/lib/outlines";
 import type { KillView } from "@/lib/ultimateKill";
 import { MELEE_MOVES, type MoveChar, type MoveKey } from "@/lib/meleeMoves.data";
@@ -113,7 +114,7 @@ export default function KillScene({ q, answered, dialLabel }: { q: KillView; ans
       ctx.strokeRect(sx(s.left), sy(s.top), (s.right - s.left) * cam.s, (s.top - s.bottom) * cam.s);
       ctx.setLineDash([]);
       // The stage (round 1034: lib/stageDraw.ts): its body with a crisp edge, its standing surface, platforms, ledges.
-      if (!art) drawStage(ctx, shape, sx, sy, (px) => px);
+      if (!art) drawStage(ctx, shape, sx, sy, (px) => px, undefined, movingPlatforms(q.stageKey));
       // The stage's name.
       ctx.fillStyle = "rgba(190,200,255,0.8)";
       ctx.font = "700 15px system-ui, sans-serif";
@@ -234,5 +235,10 @@ export default function KillScene({ q, answered, dialLabel }: { q: KillView; ans
     return playFrames(el, draw);
   }, [figs, q, answered, dialLabel]);
 
-  return <canvas ref={canvas} role="img" aria-label={q.stage.name} className="arcade-pop card block w-full" style={{ aspectRatio: `${W} / ${H}` }} />;
+  return (
+    <>
+      <canvas ref={canvas} role="img" aria-label={q.stage.name} className="arcade-pop card block w-full" style={{ aspectRatio: `${W} / ${H}` }} />
+      <DetailSwitch />
+    </>
+  );
 }

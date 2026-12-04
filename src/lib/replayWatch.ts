@@ -4,6 +4,7 @@
 // Climbers' Nana (a "follower") alike; items and projectiles as points. Nothing is uploaded.
 // Round 1043 (review and clips): each player's controller on each frame (stick, C-stick, trigger, buttons), the
 // game's punishes and lost stocks for the timeline, and the clock as a number, so a clip can carry it.
+import { stadiumCycles, type StadiumCycle } from "./stadiumForms";
 import { isFlying, quakeSize } from "./screenQuake";
 
 /** Slippi's stage numbers for the stages the player draws, to the site's stage keys (lib/stageShapes.data.ts). */
@@ -43,6 +44,9 @@ export type Track = {
   hitlag: Uint8Array;
   hurt: Uint8Array;
   lc: Uint8Array;
+  /** Round 1111: the speed a hit gives (Slippi's selfInducedSpeeds attackX/Y, game units a frame), 0 when there's none.
+   *  A hit's knockback is this over 0.03, which picks the game's strong hit spark (ftCommonData +0x3F0, 180). */
+  launch: Float32Array;
 };
 /** The GameCube buttons as Slippi records them pressed (physicalButtons). */
 export const BUTTONS = { dl: 0x1, dr: 0x2, dd: 0x4, du: 0x8, z: 0x10, r: 0x20, l: 0x40, a: 0x100, b: 0x200, x: 0x400, y: 0x800, start: 0x1000 } as const;
@@ -51,8 +55,11 @@ export const BUTTONS = { dl: 0x1, dr: 0x2, dd: 0x4, du: 0x8, z: 0x10, r: 0x20, l
  * game's own "conversion": from the opening hit until the one hit gets out) or a lost stock.
  */
 export type ReplayEvent =
-  | { kind: "punish"; start: number; end: number; attacker: number; victim: number; damage: number; moves: number; killed: boolean; opening: string }
+  | { kind: "punish"; start: number; end: number; attacker: number; victim: number; damage: number; moves: number; killed: boolean; opening: string; hits?: PunishHit[] }
   | { kind: "stock"; at: number; port: number };
+/** One hit of a punish (round 1147, Call the punish): the frame it landed (counting from the replay's first frame) and
+ *  Slippi's move number (its MoveId: 2 jab, 13 neutral air, 53 forward throw...). */
+export type PunishHit = { at: number; move: number };
 /** An item or projectile on a frame: its kind (the game's item number), place, speed (round 1049: which way it's going), and
  *  charge (Samus's shot, 0 to 1). */
 export type WatchItem = { type: number; x: number; y: number; vx: number; vy: number; charge: number };
@@ -71,6 +78,8 @@ export type Watch = {
   events: ReplayEvent[];
   /** Fountain of Dreams' side platforms' heights each frame (round 1051, Slippi's stage events), or null. */
   fod?: { left: Float32Array; right: Float32Array } | null;
+  /** Pokémon Stadium's transformations (round 1121, lib/stadiumForms.ts), in this replay's frame numbers. */
+  stadium?: StadiumCycle[] | null;
   /** The screen's shakes (round 1058): [frame, size 1 small, 2 medium, 3 large], from launching hits (lib/screenQuake.ts). */
   quakes?: [number, number][];
 };
@@ -87,7 +96,7 @@ export function clockText(clockStart: number | null, frame: number): string | nu
 }
 /** The parts of a frame update the player reads (slippi-js PostFrameUpdateType). */
 type Pre = { joystickX?: number; joystickY?: number; cStickX?: number; cStickY?: number; physicalButtons?: number; physicalLTrigger?: number; physicalRTrigger?: number };
-type Post = { isAirborne?: boolean | null; miscActionState?: number | null; hitlagRemaining?: number; hurtboxCollisionState?: number; lCancelStatus?: number; internalCharacterId?: number; positionX?: number; positionY?: number; facingDirection?: number; actionStateId?: number; actionStateCounter?: number; percent?: number; stocksRemaining?: number; shieldSize?: number };
+type Post = { selfInducedSpeeds?: { attackX?: number; attackY?: number } | null; isAirborne?: boolean | null; miscActionState?: number | null; hitlagRemaining?: number; hurtboxCollisionState?: number; lCancelStatus?: number; internalCharacterId?: number; positionX?: number; positionY?: number; facingDirection?: number; actionStateId?: number; actionStateCounter?: number; percent?: number; stocksRemaining?: number; shieldSize?: number };
 export type WatchResult = { watch: Watch } | { error: "notSlippi" | "unreadable" | "empty" };
 
 export async function readForWatching(bytes: ArrayBuffer): Promise<WatchResult> {
@@ -141,6 +150,7 @@ export async function readForWatching(bytes: ArrayBuffer): Promise<WatchResult> 
       hitlag: new Uint8Array(count),
       hurt: new Uint8Array(count),
       lc: new Uint8Array(count),
+      launch: new Float32Array(count),
     };
   };
   const hundredths = (v: number | undefined) => Math.max(-100, Math.min(100, Math.round((v ?? 0) * 100)));
@@ -177,6 +187,7 @@ export async function readForWatching(bytes: ArrayBuffer): Promise<WatchResult> 
       t.shield[i] = post.shieldSize ?? 0;
       t.hitlag[i] = Math.max(0, Math.min(255, Math.ceil(post.hitlagRemaining ?? 0)));
       t.hurt[i] = post.hurtboxCollisionState ?? 0;
+      t.launch[i] = Math.hypot(post.selfInducedSpeeds?.attackX ?? 0, post.selfInducedSpeeds?.attackY ?? 0);
       // A launch that shakes the screen: the first frame of a flying hit, in the air, by its hitstun (Slippi keeps it in
       // miscActionState then).
       if (i > 0 && isFlying(t.state[i]) && !isFlying(t.state[i - 1]) && post.isAirborne) {
@@ -225,6 +236,7 @@ export async function readForWatching(bytes: ArrayBuffer): Promise<WatchResult> 
         moves: c.moves.length,
         killed: c.didKill,
         opening: c.openingType,
+        hits: c.moves.map((m) => ({ at: m.frame - first, move: m.moveId })),
       });
     }
   } catch {
@@ -254,6 +266,17 @@ export async function readForWatching(bytes: ArrayBuffer): Promise<WatchResult> 
     }
     fod = { left, right };
   }
+  // Pokémon Stadium's transformations, from the same stage events (round 1121).
+  let stadium: Watch["stadium"] = null;
+  if (stageId === 3) {
+    const evs: { frame: number; event: number; transformation: number }[] = [];
+    for (const n of numbers) {
+      for (const e of (frames[n] as { stageEvents?: { event?: number; transformation?: number }[] }).stageEvents ?? []) {
+        if (typeof e.event === "number" && typeof e.transformation === "number") evs.push({ frame: n - first, event: e.event, transformation: e.transformation });
+      }
+    }
+    stadium = stadiumCycles(evs);
+  }
   let stageName = "Unknown stage";
   try {
     if (stageId >= 0) stageName = stages.getStageName(stageId);
@@ -271,6 +294,7 @@ export async function readForWatching(bytes: ArrayBuffer): Promise<WatchResult> 
       items,
       // A game that counts down (timerType 2 in Slippi's settings: decreasing) shows its clock; others don't.
       fod,
+      stadium,
       quakes: quakes.sort((a, b) => a[0] - b[0]),
       clockStart: (settings as { timerType?: number }).timerType === 2 && settings.startingTimerSeconds ? settings.startingTimerSeconds : null,
       events,

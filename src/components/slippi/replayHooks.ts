@@ -1,11 +1,12 @@
 "use client";
 // What the replay player and the clip player share (round 1043): loading each character's figures, and playing
 // frames at 60 a second times the speed, looping between two frames when asked.
+import { framePacer } from "@/lib/framePacer";
 import { useEffect, useMemo, useState } from "react";
-import { preloadSprites } from "@/lib/outlines";
+import { holdSheets, preloadSprites } from "@/lib/outlines";
 import { loadCostumes } from "@/lib/costume";
 import { stageArtImage } from "@/lib/stageDraw";
-import { REPLAY_CHARACTERS, figureFrame, loadFigures, shieldTilt, type ReplayFigures } from "@/lib/replayFigures";
+import { REPLAY_CHARACTERS, loadFigures, replaySheets, type ReplayFigures } from "@/lib/replayFigures";
 import type { Watch } from "@/lib/replayWatch";
 
 /** Each character's figures, fetched once (Zelda and Sheik both when a replay switches between them). */
@@ -36,21 +37,18 @@ export function useFigures(watch: Watch | null): { figures: Record<number, Repla
   // The painted sheets this replay will show (round 1042), each character's, downloading as soon as their figures are in.
   useEffect(() => {
     if (!watch) return;
+    let count = 0;
     for (const [k, f] of Object.entries(figures)) {
       if (!f?.sprites) continue;
-      const kind = Number(k);
-      const need = new Set<number>();
-      for (const tr of watch.tracks) {
-        for (let i = 0; i < tr.kind.length; i++) {
-          if (!tr.present[i] || tr.kind[i] !== kind) continue;
-          const tilt = tr.state[i] === 179 ? shieldTilt(tr.jx, tr.jy, tr.facing, tr.state, i) : null;
-          const pick = figureFrame(f, tr.state[i], tr.counter[i], tilt);
-          const at = pick && f.sprites.frames[pick.anim]?.[pick.frame - 1];
-          if (at) need.add(at[0]);
-        }
-      }
+      // Round 1140: as the player draws them (thrown poses, held poses, in-between frames), all kept unpacked.
+      const need = replaySheets(watch.tracks, f, Number(k));
+      count += need.size;
+      holdSheets(count);
       preloadSprites(f, need);
     }
+    // Leaving the replay lets them go again (round 1144): the hold used to stay for the rest of the visit, so a phone
+    // that had watched a replay kept hundreds of megabytes of pictures while the next game loaded its own.
+    return () => holdSheets(0);
   }, [watch, figures]);
   return { figures, ready, missing: ready && kinds.some((k) => figures[k] === null) };
 }
@@ -80,10 +78,11 @@ export function usePlayback(
     let last = performance.now();
     let carry = 0;
     let ticks = 0;
+    const pace = framePacer(); // whole refreshes of the screen, so a 60 Hz screen moves exactly a frame a paint (round 1134)
     const step = (now: number) => {
-      carry += Math.min(0.25, (now - last) / 1000) * 60 * speed; // a backgrounded tab doesn't jump ahead
+      carry += (pace(now - last) / 1000) * 60 * speed; // capped at a quarter second: a backgrounded tab doesn't jump ahead
       last = now;
-      const whole = Math.floor(carry);
+      const whole = Math.floor(carry + 1e-6); // 1000 / 60 / 1000 x 60 is a hair under 1
       if (whole > 0 && live) {
         carry -= whole;
         const f = live.frame.current;

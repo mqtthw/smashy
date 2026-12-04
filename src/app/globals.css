@@ -239,7 +239,7 @@
 
   --font-sans: var(--font-body-face), "Segoe UI", Arial, Helvetica, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-display: var(--font-body-face), "Segoe UI", Arial, sans-serif; /* headings: the same humanist face, bold */
+  --font-display: var(--font-display-face), var(--font-body-face), "Arial Narrow", "Segoe UI", Arial, sans-serif; /* titles: Barlow Condensed (round 1133) */
 
   /* Type scale (X-style: 15px body, 13px meta, 20px titles) */
   --text-meta: 0.8125rem;
@@ -392,13 +392,13 @@ body::before {
 }
 
 /* Headings: page titles (h1) and section titles (h2 at title size) are bold, slightly tight, in the
-   body face (round 487 replaced the serif). Add "font-sans" to a heading to leave it at its own weight. */
+   display face (Barlow Condensed since round 1133). Add "font-sans" to a heading to leave it at its own weight. */
 @layer base {
   h1:not(.font-sans),
   h2.text-title:not(.font-sans) {
     font-family: var(--font-display);
     font-weight: 700;
-    letter-spacing: -0.01em;
+    letter-spacing: 0.005em; /* condensed: a hair open (round 1133) */
     font-variant-numeric: lining-nums; /* full-height figures: event names are full of numbers ("#225") */
   }
 }
@@ -517,6 +517,23 @@ body::before {
   &:hover:not(:disabled) {
     background: var(--surface);
     color: var(--foreground);
+  }
+}
+/* The join window's round Discord / Google / Apple icons (components/accounts/JoinDialog.tsx) */
+@utility join-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 9999px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  transition: transform 120ms ease;
+  &:hover:not(:disabled) {
+    transform: scale(1.08);
+  }
+  &:disabled {
+    opacity: 0.6;
   }
 }
 /* Delete, Remove, Report */
@@ -1732,6 +1749,53 @@ body::before {
     color: #12102e;
   }
 }
+/* "Graphics: Plain / Detailed" (round 1164, components/arcade/DetailSwitch.tsx): smaller, and lit without a game's colour. */
+.detail-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.7rem;
+  max-width: 100%;
+  padding: 0.35rem 0.4rem 0.35rem 0.75rem;
+  border: 2px solid #ffd447;
+  background: rgb(255 212 71 / 0.1);
+}
+.detail-label {
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  color: #ffd447;
+}
+.detail-try {
+  flex-basis: 100%;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+/* Round 1165: until a side has been picked in this browser, the bar glows. */
+.detail-new {
+  animation: detail-glow 1.8s ease-in-out infinite;
+}
+@keyframes detail-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(255 212 71 / 0); }
+  50% { box-shadow: 0 0 16px 3px rgb(255 212 71 / 0.65); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .detail-new { animation: none; box-shadow: 0 0 10px 1px rgb(255 212 71 / 0.5); }
+}
+.arcade-seg.detail-seg {
+  border-color: rgb(255 255 255 / 0.4);
+  background: rgb(10 8 40 / 0.6);
+}
+.arcade-seg.detail-seg > button {
+  padding: 0.45rem 1rem;
+  font-size: 0.9rem;
+  color: var(--foreground);
+}
+.arcade-seg.detail-seg > button[aria-pressed="true"] {
+  background: #ffd447;
+  color: #12102e;
+}
 .arcade-toggle {
   display: inline-flex;
   align-items: center;
@@ -1827,6 +1891,26 @@ body::before {
     width: auto;
     animation: skin-bob 2.4s ease-in-out infinite;
   }
+  /* A scene painted from the game (round 1170, GamePhoto): the right side of the band, fading in from the title's side. */
+  &:has(> .arcade-photo) {
+    width: min(70%, 36rem);
+  }
+  & > .arcade-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    mask-image: linear-gradient(90deg, transparent, #000 40%);
+  }
+}
+/* On a start screen it fills the picture's space. */
+.arcade-start-art > .arcade-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .arcade-banner-title {
   z-index: 1;
@@ -1887,7 +1971,8 @@ body::before {
   .arcade-banner-art {
     width: min(55%, 16rem);
     opacity: 0.5;
-    & > svg {
+    & > svg,
+    & > .arcade-photo {
       width: 100%;
       height: 100%;
     }
@@ -2261,7 +2346,7 @@ input.arcade-reveal[type="search"]::-webkit-search-decoration {
 }
 
 /* Melee's own select-screen tile over the stock icon (round 1046, lib/cssTile.ts): the face filling the slot's
-   picture, crisp like the game's; Sheik's is the empty tile back with her stock icon. */
+   picture, crisp like the game's (Sheik's painted from her model, round 1132). */
 .arcade-css-face {
   position: relative;
   overflow: hidden;

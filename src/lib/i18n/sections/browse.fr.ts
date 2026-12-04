@@ -324,4 +324,15 @@ export const browseFr: Record<keyof typeof browseEn, string> = {
   "browse.seed.strength": "Niveau du plateau",
   "browse.seed.strengthTop": "Moyenne du top {n} : {rating}",
   "browse.seed.strengthAll": "tous les joueurs cotés : {rating}",
+  // Lucky Stats card on finished Melee brackets (round 1116)
+  "browse.lucky.tier": "Catégorie",
+  "browse.lucky.field": "Moyenne du plateau",
+  "browse.lucky.upsets": "Upsets",
+  "browse.lucky.ofSets": "sur {sets} sets",
+  "browse.lucky.top": "Top 8 avec les notes Lucky Stats",
+  "browse.lucky.player": "Joueur",
+  "browse.lucky.change": "Écart",
+  "browse.lucky.perf": "Perf.",
+  "browse.lucky.perfNote": "Perf. est la note que valent ses résultats ici.",
+  "browse.lucky.gains": "Plus fortes hausses de note plus bas",
 };

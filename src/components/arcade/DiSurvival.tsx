@@ -11,16 +11,17 @@
 // flight. Where the outlines aren't served (the public copy), the plain shapes are drawn instead.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
-import { Confetti, Picker } from "@/components/arcade/ArcadeBits";
+import { Confetti, Picker, Stocks } from "@/components/arcade/ArcadeBits";
 import { showToast } from "@/components/ui/Toaster";
 import { characterName } from "@/lib/characters";
 import { stockIconUrl } from "@/lib/mainBadge";
 import { cssTile } from "@/lib/cssTile";
-import { drawStage, drawStageArt } from "@/lib/stageDraw";
+import { drawStage, drawStageArt, movingPlatforms } from "@/lib/stageDraw";
+import DetailSwitch from "@/components/arcade/DetailSwitch";
 import { STAGE_SHAPES } from "@/lib/stageShapes.data";
 import { DI_VICTIMS, STAGES, STAGE_KEYS, dealHit, launchAngle, passedTopAlive, resolveHit, touchStick, type DiHit, type Stage, type StageKey, type Stick, type Victim } from "@/lib/diSurvival";
 import { hitScene, type HitScene } from "@/lib/diVisuals";
-import { loadOutlines, paintFigure, type Outlines, loopFrame } from "@/lib/outlines";
+import { loadOutlines, paintFigure, picturesReady, type Outlines, loopFrame } from "@/lib/outlines";
 import type { MessageKey } from "@/lib/i18n/base";
 import { useT } from "@/lib/i18n/client";
 import { FPS, framesAt } from "@/lib/techChase";
@@ -39,6 +40,12 @@ const fit = (stage: Stage) => {
 };
 const sx = (x: number) => W / 2 + x * S;
 const sy = (y: number) => GROUND_Y - y * S;
+/**
+ * How long the attacker stands in view before their move starts (round 1137, Matthew: "the opponent character is
+ * invisible ... until right before they attack"): they used to appear on the move's first frame, only a few frames
+ * before a fast hit, and not at all while their pictures were still loading.
+ */
+const LEAD_FRAMES = 30;
 const FREEZE_FRAMES = 60; // time to read the hit and choose (Smashy's own, not the move's hitlag)
 // How long the result stays up (round 1019: 2.2 s was too short to read, from a tester via Matthew). A tap on the
 // picture, Space or Enter goes on sooner, but not in the first SKIP_AFTER_MS, so a thumb still down can't skip it.
@@ -58,23 +65,51 @@ const ZONE: Record<"top" | "side" | "bottom", MessageKey> = { top: "history.arca
 type Solved = ReturnType<typeof resolveHit>;
 /** The stick as the game hears it: a touch stick inside the deadzone is no stick at all. */
 const heard = (g: Pick<Game, "stick" | "analog">) => (g.analog ? touchStick(g.stick) : g.stick);
-type Game = { phase: "idle" | "windup" | "freeze" | "flight" | "result" | "over"; hit: DiHit | null; scene: HitScene | null; at: number; solved: Solved | null; stick: Stick; analog: boolean; used: Stick; lives: number; survived: number; victim: Victim; stage: Stage };
+// "loading" (round 1106): the hit is chosen and waits for both fighters' pictures before its wind-up starts.
+type Game = { phase: "idle" | "loading" | "windup" | "freeze" | "flight" | "result" | "over"; hit: DiHit | null; scene: HitScene | null; at: number; solved: Solved | null; stick: Stick; analog: boolean; used: Stick; lives: number; survived: number; victim: Victim; stage: Stage };
 // The characters' outlines, by who (loaded as they're needed): the trainers' set, and Does it kill?'s for the moves
 // added in round 1020 (every kill move of twelve characters), used when the first doesn't have the move.
 const figs: Record<string, Outlines | null> = {};
 const killFigs: Record<string, Outlines | null> = {};
+/** Characters whose two files have both answered (there or not): nothing more of theirs is coming. */
+const settled = new Set<string>();
+const asked: Record<string, number> = {};
 const need = (who: string) => {
+  // Neither file came (round 1144: a download that failed on Matthew's phone left the attacker a red block until the
+  // page was reloaded): asked for again, at most every 15 seconds. Files that aren't there aren't fetched twice.
+  if (settled.has(who) && !figs[who] && !killFigs[who] && performance.now() - (asked[who] ?? 0) > 15_000) {
+    settled.delete(who);
+    delete figs[who];
+    delete killFigs[who];
+  }
   if (!(who in figs)) {
+    asked[who] = performance.now();
     figs[who] = null;
     killFigs[who] = null;
-    loadOutlines(who).then((o) => {
-      figs[who] = o;
-    });
-    loadOutlines(who, "kill").then((o) => {
-      killFigs[who] = o;
-    });
+    Promise.all([
+      loadOutlines(who).then((o) => {
+        figs[who] = o;
+      }),
+      loadOutlines(who, "kill").then((o) => {
+        killFigs[who] = o;
+      }),
+    ]).then(() => settled.add(who));
   }
 };
+/** The first of a character's two files that has this move, once it's loaded. */
+const setWith = (who: string, state: string) => [figs[who], killFigs[who]].find((o) => o?.states[state]?.length);
+/**
+ * Whether a move can be shown: its file is here and its pictures are unpacked (round 1106, Matthew's screenshot of a
+ * red block where the attacker should be: the file only started downloading as the hit began, so the wind-up, the
+ * cue this trainer teaches, was missed the first time each attacker came up).
+ */
+const ready = (who: string, state: string) => {
+  const o = setWith(who, state);
+  // No file has the move: ready once both have answered (the open-source copy has no pictures at all).
+  return o ? picturesReady(o, state) : settled.has(who);
+};
+/** How long a hit waits for its pictures before starting anyway (a file that never arrives shows the plain shapes). */
+const LOAD_WAIT_MS = 8000;
 const FLIGHT_ZOOM_FRAMES = 24; // the camera pulling back as the flight starts
 type Hud = { phase: Game["phase"]; lives: number; survived: number; hit: DiHit | null; note: { key: MessageKey; values: Record<string, string | number>; good: boolean } | null; newBest: boolean };
 
@@ -87,14 +122,14 @@ function path(ctx: CanvasRenderingContext2D, points: [number, number][], upTo = 
 /** An outline at a place in the game (feet at x, y), facing `dir`, `state` on `frame`. False if it isn't there. */
 function figure(ctx: CanvasRenderingContext2D, who: string, state: string, frame: number, x: number, y: number, dir: 1 | -1, color: string): boolean {
   // The first set that has this move.
-  const found = [figs[who], killFigs[who]].find((o) => o?.states[state]?.length);
+  const found = setWith(who, state);
   if (!found) return false;
   ctx.save();
   ctx.translate(sx(x), sy(y));
   ctx.scale(dir, 1);
-  paintFigure(ctx, found, who, state, frame, S / 4, color); // round 1041: painted from the game
+  const drawn = paintFigure(ctx, found, who, state, frame, S / 4, color); // round 1041: painted from the game
   ctx.restore();
-  return true;
+  return drawn; // nothing to paint on this frame: the caller's plain shape, not an empty place (round 1144)
 }
 
 function draw(ctx: CanvasRenderingContext2D, g: Game, now: number) {
@@ -110,7 +145,7 @@ function draw(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   let zoom = 1;
   let cx = W / 2;
   let cy = H / 2;
-  if (hit && scene && (g.phase === "windup" || g.phase === "freeze" || g.phase === "flight")) {
+  if (hit && scene && (g.phase === "loading" || g.phase === "windup" || g.phase === "freeze" || g.phase === "flight")) {
     const mx = sx((scene.ax + hit.x0) / 2);
     const my = sy(9);
     const close = Math.max(1, Math.min(6, (W * 0.55) / (Math.max(30, Math.abs(scene.ax - hit.x0) + 22) * S)));
@@ -135,21 +170,24 @@ function draw(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   // The stage: its real shape and platforms from the game (round 1034, lib/stageDraw.ts; a slab before). The flights
   // still only count the blast lines: the platforms aren't landed on.
   const shape = STAGE_SHAPES[stageKey];
-  if (shape && !art) drawStage(ctx, shape, sx, sy, line);
+  if (shape && !art) drawStage(ctx, shape, sx, sy, line, undefined, movingPlatforms(stageKey));
   if (!hit || g.phase === "idle") return;
 
   // The attacker: their move up to the frame it hits, held through the freeze, then the rest of it.
   const face = hit.facing;
-  if (scene) {
-    const frame = g.phase === "windup" ? Math.min(scene.hit, f + 1) : g.phase === "freeze" ? scene.hit : scene.hit + f;
-    const drawn = frame <= scene.frames ? figure(ctx, scene.attacker, scene.state, frame, scene.ax, scene.ay, scene.facing, "#ff6b5e") : figure(ctx, scene.attacker, "Wait", loopFrame(figs[scene.attacker] ?? killFigs[scene.attacker], "Wait"), scene.ax, scene.ay, scene.facing, "#ff6b5e");
-    if (!drawn) {
+  // Still loading: standing once their standing pictures are here (not a flat shape that pops into the picture).
+  if (scene && (g.phase !== "loading" || ready(scene.attacker, "Wait"))) {
+    // Frames into the move (the wind-up starts with the attacker standing, LEAD_FRAMES; still loading: standing too).
+    const into = g.phase === "loading" ? -1 : g.phase === "windup" ? f - LEAD_FRAMES : 0;
+    const frame = g.phase === "windup" ? Math.min(scene.hit, into + 1) : g.phase === "freeze" ? scene.hit : scene.hit + f;
+    const drawn = into >= 0 && frame <= scene.frames ? figure(ctx, scene.attacker, scene.state, frame, scene.ax, scene.ay, scene.facing, "#ff6b5e") : figure(ctx, scene.attacker, "Wait", loopFrame(figs[scene.attacker] ?? killFigs[scene.attacker], "Wait"), scene.ax, scene.ay, scene.facing, "#ff6b5e");
+    if (!drawn && g.phase !== "loading") {
       ctx.fillStyle = "#ff6b5e";
       ctx.fillRect(sx(scene.ax) - 9, sy(scene.ay) - 34, 18, 34);
     }
     // Samus's Charge Shot, flying in.
-    if (scene.shot && g.phase !== "flight" && g.phase !== "result") {
-      const k = g.phase === "windup" ? f + 1 - scene.hit : scene.windup - scene.hit;
+    if (scene.shot && (g.phase === "windup" || g.phase === "freeze")) {
+      const k = g.phase === "windup" ? into + 1 - scene.hit : scene.windup - scene.hit;
       if (k >= 0) {
         ctx.fillStyle = "rgba(255, 220, 120, 0.9)";
         ctx.beginPath();
@@ -201,7 +239,7 @@ function draw(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   const color = g.phase === "freeze" && Math.floor(f / 3) % 2 ? "#ffffff" : "#ffd447";
   let drawn = false;
   if (scene) {
-    if (g.phase === "windup") drawn = figure(ctx, g.victim, "Wait", loopFrame(figs[g.victim] ?? killFigs[g.victim], "Wait"), hit.x0, 0, you, color);
+    if (g.phase === "windup" || g.phase === "loading") drawn = figure(ctx, g.victim, "Wait", loopFrame(figs[g.victim] ?? killFigs[g.victim], "Wait"), hit.x0, 0, you, color);
     else if (g.phase === "freeze") drawn = figure(ctx, g.victim, scene.pose, 1, hit.x0 + (f % 2 ? 0.6 : -0.6), 0, you, color);
     else drawn = figure(ctx, g.victim, scene.pose, 1 + (g.phase === "flight" ? f : 999), px, py, you, color);
   }
@@ -251,16 +289,40 @@ export default function DiSurvival() {
     setHolding(arrow(stick));
   }, []);
 
+  // A hit chosen ahead of when it's played (round 1106), so its attacker's pictures download meanwhile: the first one
+  // as the page opens, each next one while the result is read.
+  const queued = useRef<{ victim: Victim; stage: Stage; survived: number; hit: DiHit; scene: HitScene | null } | null>(null);
+  const deal = useCallback((who: Victim, on: Stage, survived: number) => {
+    const hit = dealHit(Math.random, who, survived, on);
+    // The move as it's shown (round 977): first its startup, then the freeze.
+    const scene = hitScene(hit.move.key, who, hit.x0, hit.facing, launchAngle(hit.move, hit.facing), hit.percent, Math.random);
+    if (scene) need(scene.attacker);
+    queued.current = { victim: who, stage: on, survived, hit, scene };
+  }, []);
+  useEffect(() => deal(victim, STAGES[stage], 0), [deal, victim, stage]);
+
+  /** Starts a chosen hit's wind-up (or its freeze, for a move with none). */
+  const begin = useCallback((now: number) => {
+    const g = game.current;
+    const phase = g.scene ? "windup" : "freeze";
+    Object.assign(g, { phase, at: now, solved: null });
+    setHud((h) => ({ ...h, phase, hit: g.hit, note: null }));
+  }, []);
+
   const nextHit = useCallback((now: number) => {
     const g = game.current;
-    const hit = dealHit(Math.random, g.victim, g.survived, g.stage);
-    // The move as it's shown (round 977): first its startup, then the freeze.
-    const scene = hitScene(hit.move.key, g.victim, hit.x0, hit.facing, launchAngle(hit.move, hit.facing), hit.percent, Math.random);
-    if (scene) need(scene.attacker);
-    const phase = scene && scene.windup > 0 ? "windup" : "freeze";
-    Object.assign(g, { phase, hit, scene, at: now, solved: null });
-    setHud((h) => ({ ...h, phase, hit, note: null }));
-  }, []);
+    const q = queued.current;
+    if (!q || q.victim !== g.victim || q.stage !== g.stage || q.survived !== g.survived) deal(g.victim, g.stage, g.survived);
+    const { hit, scene } = queued.current!;
+    queued.current = null;
+    Object.assign(g, { hit, scene, at: now, solved: null });
+    // Both fighters' pictures first: the attacker's move, and you standing and in the pose the hit puts you in.
+    if (!scene || (ready(scene.attacker, scene.state) && ready(scene.attacker, "Wait") && ready(g.victim, "Wait") && ready(g.victim, scene.pose))) begin(now);
+    else {
+      g.phase = "loading";
+      setHud((h) => ({ ...h, phase: "loading", hit, note: null }));
+    }
+  }, [begin, deal]);
 
   const playArea = useRef<HTMLDivElement>(null);
   const start = useCallback(() => {
@@ -279,7 +341,9 @@ export default function DiSurvival() {
     let id = requestAnimationFrame(function frame(now) {
       const g = game.current;
       const f = framesAt(now - g.at);
-      if (g.phase === "windup" && g.scene && f >= g.scene.windup) {
+      if (g.phase === "loading" && g.scene && ((ready(g.scene.attacker, g.scene.state) && ready(g.scene.attacker, "Wait") && ready(g.victim, "Wait") && ready(g.victim, g.scene.pose)) || now - g.at > LOAD_WAIT_MS)) {
+        begin(now);
+      } else if (g.phase === "windup" && g.scene && f >= LEAD_FRAMES + g.scene.windup) {
         // The move lands: the freeze starts.
         g.phase = "freeze";
         g.at = now;
@@ -298,6 +362,7 @@ export default function DiSurvival() {
         g.at = now;
         if (s.mine.ko) g.lives--;
         else g.survived++;
+        if (g.lives > 0) deal(g.victim, g.stage, g.survived); // the next hit's pictures, while this result is read
         const note: NonNullable<Hud["note"]> = s.mine.ko
           ? { key: "history.arcade.di.r.died", values: { zone: s.mine.ko, arrow: arrow(s.best.stick), you: arrow(g.used) }, good: false }
           : { key: passedTopAlive(s.mine, g.stage) ? "history.arcade.di.r.livedTop" : "history.arcade.di.r.lived", values: { deg: Math.abs(Math.round(s.turned)), you: arrow(g.used) }, good: true };
@@ -319,7 +384,7 @@ export default function DiSurvival() {
       cancelAnimationFrame(id);
       view.stop();
     };
-  }, [nextHit, setBest]);
+  }, [begin, deal, nextHit, setBest]);
 
   useEffect(() => {
     const dir = (e: KeyboardEvent) => {
@@ -431,12 +496,11 @@ export default function DiSurvival() {
       <div className="flex flex-col gap-3">
         <Picker label={t("history.arcade.di.victim")} options={DI_VICTIMS.map((v) => ({ key: v, label: characterName("melee", v) ?? v, icon: stockIconUrl({ game: "melee", character: v }), tile: cssTile(v) }))} value={victim} onPick={setVictim} locked={!idle} token="P1" />
         <Picker label={t("history.arcade.di.stage")} options={STAGE_KEYS.map((k) => ({ key: k, label: STAGES[k].name }))} value={stage} onPick={pickStage} locked={!idle} />
+        <DetailSwitch />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
         <span>{t("history.arcade.di.survived", { n: hud.survived })}</span>
-        <span aria-label={t("history.arcade.tech.lives", { n: hud.lives })} className="tracking-widest">
-          {Array.from({ length: LIVES }, (_, i) => <span key={i} aria-hidden="true" className={i < hud.lives ? "text-brand" : "text-muted opacity-40"}>●</span>)}
-        </span>
+        <Stocks icon={stockIconUrl({ game: "melee", character: victim })} left={hud.lives} total={LIVES} label={t("history.arcade.tech.lives", { n: hud.lives })} />
         <span className="text-muted">{t("history.arcade.hl.best", { n: best })}</span>
       </div>
       <div ref={playArea} className="arcade-play-area flex flex-col gap-3">

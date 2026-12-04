@@ -18,7 +18,13 @@ export const REPLAY_CHARACTERS = [
 /** A character's figures: `states` and `lines` by animation name, and per action state the animation's name (or null). */
 /** One frame's hitboxes: [x, y, radius, hit, and where it was last frame when swept], game units from the position. */
 export type HitFrame = [number, number[][]];
-export type ReplayFigures = Outlines & { names: (string | null)[]; /** Each action's hitboxes by animation (round 1093). */ hits?: Record<string, HitFrame[]> };
+export type ReplayFigures = Outlines & {
+  names: (string | null)[];
+  /** Each action's hitboxes by animation (round 1093). */
+  hits?: Record<string, HitFrame[]>;
+  /** Round 1140: by the thrower's internal character number, per state, the animation a thrown character plays. */
+  thrown?: Record<number, Record<number, string>>;
+};
 
 /**
  * Reads a figures file (see build-replay.mjs for the layout): a u32 header length, a JSON header, then per animation
@@ -29,7 +35,7 @@ export function decodeFigures(buf: ArrayBuffer): ReplayFigures {
   const view = new DataView(buf);
   const headLen = view.getUint32(0, true);
   // `sprites` (round 1042): the painted frames, in sheets in the character's folder (see lib/outlines.ts paintFigure).
-  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, headLen))) as { unit: number; names: string[]; frames: number[]; map: number[]; sprites?: Sprites; hits?: Record<string, HitFrame[]> };
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, headLen))) as { unit: number; names: string[]; frames: number[]; map: number[]; thrown?: Record<string, Record<string, number>>; sprites?: Sprites; hits?: Record<string, HitFrame[]> };
   let p = 4 + headLen;
   const run = () => {
     const n = view.getUint16(p, true);
@@ -63,7 +69,9 @@ export function decodeFigures(buf: ArrayBuffer): ReplayFigures {
       lines[name].push(list());
     }
   });
-  return { unit: head.unit, states, lines, names: head.map.map((i) => (i >= 0 ? head.names[i] : null)), ...(head.sprites ? { sprites: head.sprites } : {}), ...(head.hits ? { hits: head.hits } : {}) };
+  const thrown: Record<number, Record<number, string>> = {};
+  for (const [by, m] of Object.entries(head.thrown ?? {})) thrown[Number(by)] = Object.fromEntries(Object.entries(m).map(([st, i]) => [Number(st), head.names[i]]));
+  return { unit: head.unit, states, lines, names: head.map.map((i) => (i >= 0 ? head.names[i] : null)), ...(head.thrown ? { thrown } : {}), ...(head.sprites ? { sprites: head.sprites } : {}), ...(head.hits ? { hits: head.hits } : {}) };
 }
 
 const files = new Map<string, Promise<ReplayFigures | null>>();
@@ -88,13 +96,22 @@ export function loadFigures(who: string): Promise<ReplayFigures | null> {
   return files.get(who)!;
 }
 
+/** A pick: the animation and its frame (1 = its first), and, when the game draws the pose half way between that
+ *  frame and the next (round 1140), `half`: which of the animation's in-between pictures ("<anim>~") that is. */
+export type FigurePick = { anim: string; frame: number; half?: number };
+
 /**
  * Which animation and frame (1 = its first) to draw for an action state, or null when the state shows nothing. Holding
  * a shield (state 179) is drawn by its tilt instead of the counter (round 1053): "Guard"'s frame is the tilt in degrees
  * plus 10; barely tilted, it's the pose the shield goes up into (GuardOn's last frame), as the game blends toward rest.
+ * Round 1140: a thrown character plays the thrower's animation (`by`: the thrower's internal number), and where the
+ * game plays an animation at another speed the counter lands between frames: the pose is drawn from the nearest half
+ * frame (a counter c shows the animation at c + 1, as at whole frames).
  */
-export function figureFrame(f: ReplayFigures | null, state: number, counter: number, tilt?: ShieldTilt | null): { anim: string; frame: number } | null {
-  const anim = f?.names[state];
+export function figureFrame(f: ReplayFigures | null, state: number, counter: number, tilt?: ShieldTilt | null, by?: number | null): FigurePick | null {
+  if (!f) return null;
+  const thrownAnim = f.thrown && isThrownState(f, state) ? f.thrown[by === 11 ? 10 : (by ?? -1)]?.[state] : undefined;
+  const anim = thrownAnim ?? (f.thrown && isThrownState(f, state) ? null : f.names[state]);
   if (!anim) return null;
   const n = f.states[anim]?.length ?? 0;
   if (!n) return null;
@@ -105,8 +122,96 @@ export function figureFrame(f: ReplayFigures | null, state: number, counter: num
     if (on && m) return { anim: on, frame: m };
   }
   // The counter is how far into the animation they are (it can run past a held last frame, or a long hold kept short).
-  const i = Math.floor(Math.max(0, counter));
-  return { anim, frame: Math.min(n, i + 1) };
+  const c = Math.max(0, counter);
+  if (Number.isInteger(c)) return { anim, frame: Math.min(n, c + 1) };
+  const t = Math.round((c + 1) * 2) / 2;
+  const whole = Math.max(1, Math.min(n, Math.floor(t)));
+  const halves = f.sprites?.frames[`${anim}~`];
+  if (t % 1 && halves && t < n && halves[whole - 1]) return { anim, frame: whole, half: whole - 1 };
+  return { anim, frame: Math.max(1, Math.min(n, Math.round(t))) };
+}
+
+const thrownStates = new WeakMap<object, Set<number>>();
+/** Whether a state is one a thrown character plays the thrower's animation in (round 1140). */
+function isThrownState(f: ReplayFigures, state: number): boolean {
+  let set = thrownStates.get(f.thrown!);
+  if (!set) {
+    set = new Set(Object.values(f.thrown!).flatMap((m) => Object.keys(m).map(Number)));
+    thrownStates.set(f.thrown!, set);
+  }
+  return set.has(state);
+}
+
+/** What a track needs for its figure to be picked (lib/replayWatch.ts Track). */
+type PickTrack = { kind: ArrayLike<number>; state: ArrayLike<number>; counter: ArrayLike<number>; present: ArrayLike<number>; x: ArrayLike<number>; y: ArrayLike<number>; jx: ArrayLike<number>; jy: ArrayLike<number>; facing: ArrayLike<number> };
+
+/** Who holds a thrown character on a frame (round 1140): the nearest other character there, by internal number. */
+export function throwerOf(tracks: readonly PickTrack[], tr: PickTrack, frame: number): number | null {
+  let best: number | null = null;
+  let near = Infinity;
+  for (const o of tracks) {
+    if (o === tr || !o.present[frame]) continue;
+    const d = Math.hypot(o.x[frame] - tr.x[frame], o.y[frame] - tr.y[frame]);
+    if (d < near) {
+      near = d;
+      best = o.kind[frame];
+    }
+  }
+  return best;
+}
+
+/**
+ * The figure to draw for a track on a frame (round 1140), as the replay player draws it: the shield's tilt, the
+ * thrower's animation when thrown, and where a state starts no animation of its own (the game leaves the last one
+ * showing: ftCo_SM_None), the pose they were last drawn in, up to five seconds back. `figs`: each internal number's
+ * figures, for the frames looked back on (Zelda and Sheik switch).
+ */
+export function figurePick(f: ReplayFigures | null, tracks: readonly PickTrack[], tr: PickTrack, frame: number, figs?: (kind: number) => ReplayFigures | null): FigurePick | null {
+  const at = (g: ReplayFigures | null, i: number) => {
+    const st = tr.state[i];
+    const tilt = st === 179 ? shieldTilt(tr.jx, tr.jy, tr.facing, tr.state, i) : null;
+    return figureFrame(g, st, tr.counter[i], tilt, isThrownLike(g, st) ? throwerOf(tracks, tr, i) : null);
+  };
+  const now = at(f, frame);
+  if (now || !f) return now;
+  for (let i = frame - 1; i >= 0 && frame - i <= 300 && tr.present[i]; i--) {
+    if (tr.kind[i] !== tr.kind[frame]) break;
+    const back = at(figs ? figs(tr.kind[i]) : f, i);
+    if (back) return { anim: back.anim, frame: back.frame };
+  }
+  return null;
+}
+const isThrownLike = (f: ReplayFigures | null, state: number) => !!f?.thrown && isThrownState(f, state);
+
+const needs = new WeakMap<object, Map<ReplayFigures, Set<number>>>();
+/**
+ * The painted sheets (by number) a replay shows of a character's figures (round 1140: downloaded from the start, and
+ * the player waits for all of them, so nothing is drawn from the outline mid-replay), in-between frames included.
+ */
+export function replaySheets(tracks: readonly PickTrack[], f: ReplayFigures, kind: number): Set<number> {
+  let byFig = needs.get(tracks);
+  if (!byFig) needs.set(tracks, (byFig = new Map()));
+  const known = byFig.get(f);
+  if (known) return known;
+  // In the order they're first shown (a Set keeps the order things went in), so they start loading in that order.
+  const need = new Set<number>();
+  const frames = f.sprites?.frames;
+  const length = Math.max(0, ...tracks.map((t) => t.kind.length));
+  if (frames) {
+    for (let i = 0; i < length; i++) {
+      for (const tr of tracks) {
+        if (!tr.present[i] || tr.kind[i] !== kind) continue;
+        const pick = figurePick(f, tracks, tr, i);
+        if (!pick) continue;
+        const at = frames[pick.anim]?.[pick.frame - 1];
+        if (at) need.add(at[0]);
+        const half = pick.half !== undefined ? frames[`${pick.anim}~`]?.[pick.half] : 0;
+        if (half) need.add(half[0]);
+      }
+    }
+  }
+  byFig.set(f, need);
+  return need;
 }
 
 /** The shield's states: GuardOn, Guard, GuardOff, GuardDamage, GuardReflect. */

@@ -148,9 +148,9 @@ describe("player pages are open to named crawlers, at their pace (round 791)", (
     expect(isPlayerPage("/players/222927/anything")).toBe(false);
   });
   it("counts toward a crawler's pace, like tournament pages; preloads and other pages don't", () => {
-    expect(countsAsCrawlerPage("/players/222927", none)).toBe(true);
+    expect(countsAsCrawlerPage("/players/222927", none)).toBe(false); // round 1159: built from saved data, never paced
     expect(countsAsCrawlerPage("/events/genesis-x4", none)).toBe(true);
-    expect(countsAsCrawlerPage("/players/222927", (n) => (n === "sec-fetch-dest" ? "empty" : null))).toBe(false);
+    expect(countsAsCrawlerPage("/events/genesis-x4", (n) => (n === "sec-fetch-dest" ? "empty" : null))).toBe(false);
     expect(countsAsCrawlerPage("/events", none)).toBe(false);
     expect(countsAsCrawlerPage("/u/mango", none)).toBe(false);
   });

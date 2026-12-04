@@ -528,4 +528,17 @@ export const peopleEn = {
   "people.live.record": "{wins} W · {losses} L here",
   "people.live.lostTo": "Lost to",
   "people.live.bracket": "View bracket",
+  // Lucky Stats card on player pages (round 1113)
+  "people.lucky.title": "Lucky Stats",
+  "people.lucky.open": "See on Lucky Stats",
+  "people.lucky.rating": "Rating",
+  "people.lucky.worldRank": "#{rank} worldwide",
+  "people.lucky.points": "Lucky Rank points",
+  "people.lucky.region": "In their region",
+  "people.lucky.advanced": "Advanced stats from {games} games (100 is average)",
+  "people.lucky.credit": "Melee ratings and stats by LuckyStats.gg, worked out from start.gg and parry.gg results. They are estimates, not official rankings.",
+  // Lucky Stats head-to-head on set and commentator pages (round 1118)
+  "people.lucky.h2hTitle": "Head-to-head on Lucky Stats",
+  "people.lucky.h2hRatings": "Ratings: {a} {aRating} · {b} {bRating}",
+  "people.lucky.h2hNote": "Offline sets, locals included, counted by LuckyStats.gg from start.gg and parry.gg results.",
 } as const;

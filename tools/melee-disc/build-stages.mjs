@@ -12,6 +12,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import sharp from "sharp";
 import { openDisc } from "./disc.mjs";
+import { pathToPositions } from "./spline.mjs";
 import { animJointTracks, aobjTracks, valueAt } from "./figatree.mjs";
 import { place, readModelAt, worldMatrices } from "./model.mjs";
 import { placeNormal } from "./paint.mjs";
@@ -30,12 +31,38 @@ export const PITCH_TAN = Math.tan((10 * Math.PI) / 180);
 const STAGES = {
   fd: { file: "GrNLa.dat", parts: [3, 4, 5, 6, 7, 8, 9], box: [-250, 250, -145, 195], eye: 600 },
   battlefield: { file: "GrNBa.dat", parts: [1, 3, 4, 5, 6], box: [-230, 230, -115, 205], eye: 600 },
-  yoshis: { file: "GrSt.dat", parts: [1, 3], box: [-180, 180, -95, 175], eye: 600 },
+  // Round 1114: part 2 is Randall (grstory.c grStory_801E3370: the decomp's comments have it the other way round),
+  // riding a path round the stage every 1,200 frames: drawn live only (a still picture would freeze him in one place),
+  // its animation 9 frames behind the replay's frame count (fitted on Matthew's replays, 22 frames standing on him).
+  yoshis: { file: "GrSt.dat", parts: [1, 3], liveParts: [1, 2, 3], liveStart: 9, box: [-180, 180, -95, 175], eye: 600 },
   // Fountain's side platforms move (round 1051): they're left out of the picture and drawn on their own at the heights
   // the replay records (part 2's joints 2 and 3, at x -47 and 47, their top at 0 here).
   fountain: { file: "GrIz.dat", parts: [1, 2, 3], box: [-205, 205, -150, 210], eye: 600, movers: { fodLeft: [2, 2, [-68, -26, -4, 2]], fodRight: [2, 3, [26, 68, -4, 2]] }, fill: "black" },
   dreamland: { file: "GrOp.dat", parts: [3, 4, 5, 7], box: [-260, 260, -130, 255], eye: 600 },
-  stadium: { file: "GrPs.dat", parts: [1, 2, 5], box: [-235, 235, -115, 185], eye: 600 },
+  // Round 1120: live, part 5 (the normal terrain) is its own file, so it can squash and sink as the forms come and go.
+  // `screens` (round 1125): the big screen's pictures, eight joints of part 1 in one place (gr/grpstadium.c
+  // grStadium_801D2528 and the display update show one, hiding the rest). `base` is the everyday screen (bit 0x40,
+  // joint 2); `forms` the next form's picture by its kind (3 fire, 4 grass, 5 normal, 6 rock, 9 water).
+  stadium: {
+    file: "GrPs.dat",
+    parts: [1, 2, 5],
+    liveParts: [1, 2],
+    box: [-235, 235, -115, 185],
+    eye: 600,
+    // `logo` (round 1126, Matthew's ask): Smashy's logo on the everyday screen, in place of the game's live camera view.
+    screens: { part: 1, base: 2, joints: [2, 3, 4, 5, 6, 7, 8, 9], forms: { 3: 3, 4: 4, 5: 6, 6: 7, 9: 9 }, logo: "assets/logo/wordmark-gg.png" },
+  },
+  // Pokémon Stadium's forms (round 1121; grpstadium.c, each a part of its own file at the stage's origin): drawn live
+  // only, over the stadium, by the replay's transformation events. Rock's cart rolls in once and holds (`hold`).
+  stadiumNormal: { file: "GrPs.dat", parts: [5], box: [-235, 235, -115, 185], eye: 600, liveOnly: true },
+  // `over` (round 1124): also a still picture, the form drawn over that stage's live parts, for when live stages are off.
+  stadiumFire: { file: "GrPs1.dat", parts: [3], box: [-235, 235, -115, 185], eye: 600, liveOnly: true, over: "stadium" },
+  stadiumGrass: { file: "GrPs2.dat", parts: [4], box: [-235, 235, -115, 185], eye: 600, liveOnly: true, over: "stadium" },
+  // The windmill turns in code, not by animation (grStadium_801D1B48, Ground_801C3FA4: the joint 7 steps depth first
+  // from the part root under the stage scale joint, the windmill hub, turns -0.5 degrees about Z a frame): `spin`
+  // [part, joint, radians a frame].
+  stadiumWater: { file: "GrPs3.dat", parts: [9, 7, 8], box: [-235, 235, -115, 185], eye: 600, liveOnly: true, over: "stadium", spin: [[9, 7, (-0.5 * Math.PI) / 180]] },
+  stadiumRock: { file: "GrPs4.dat", parts: [6], box: [-235, 235, -115, 185], eye: 600, liveOnly: true, over: "stadium", hold: true },
 };
 
 const norm = (v) => {
@@ -145,10 +172,25 @@ function applyMatAnims(d, model, mats, root, frame) {
   });
 }
 
+/**
+ * The stage's own scale (round 1119): gr/ground.c puts each part's joint tree under a joint scaled by grGroundParam's
+ * first float (get_jobj_inline, HSD_JObjAddNext makes it the parent): Battlefield 0.8, Fountain 0.75, Yoshi's Story 0.7,
+ * the others 1. The collision lines and the fighters' positions are already in those units; the models aren't.
+ */
+export function stageScale(d) {
+  const r = d.roots.grGroundParam;
+  return r ? d.f32(r) : 1;
+}
+/** Triangles scaled about the origin (the stage's scale joint), for the pictures. */
+function scaledTris(tris, k) {
+  return k === 1 ? tris : tris.map((t) => ({ ...t, p: t.p.map(([x, y, z]) => [x * k, y * k, z * k]) }));
+}
+
 /** Every triangle of the chosen parts, placed at their animations' first frame, with what's needed to colour them. */
-function sceneTriangles(d, parts, movers = {}, only = null) {
-  // Joints drawn on their own (movers), left out here; or (`only`: [part, joint]) just that one.
-  const skip = new Set(Object.values(movers).map(([p, j]) => `${p}:${j}`));
+function sceneTriangles(d, parts, movers = {}, only = null, off = []) {
+  // Joints drawn on their own (movers), and joints left off (`off`, [part, joint]), left out here; or (`only`: [part,
+  // joint]) just that one.
+  const skip = new Set([...Object.values(movers), ...off].map(([p, j]) => `${p}:${j}`));
   const head = d.roots.map_head;
   const list = d.u32(head + 8);
   const count = d.u32(head + 12);
@@ -160,7 +202,8 @@ function sceneTriangles(d, parts, movers = {}, only = null) {
     if (!joint || joint === 0xffffffff) continue;
     const model = readModelAt(d, joint);
     const animList = d.u32(g + 4);
-    const tracks = animList && d.u32(animList) ? animJointTracks(d, d.u32(animList)) : [];
+    // PATH tracks become positions along their splines (round 1119, spline.mjs: Randall).
+    const tracks = animList && d.u32(animList) ? pathToPositions(d, d.u32(animList), animJointTracks(d, d.u32(animList))) : [];
     const world = worldMatrices(model.joints, (j) => {
       const t = tracks[j];
       if (!t) return null;
@@ -350,7 +393,32 @@ export function render(tris, box, eye, fillEdges = true) {
 }
 
 // The builder's pieces, for tools/melee-disc/build-live-stages.mjs (round 1060): it draws the same scenes live.
-export { STAGES, applyMatAnims, sceneTriangles, stageSurface };
+/**
+ * Smashy's logo on the everyday screen (round 1126, Matthew's ask; not from the disc). The screen is a 110 x 70 square
+ * whose picture is the game's live camera view (its 124 x 80 texture, mapped corner to corner); here it's the
+ * SMASHY.gg wordmark on a dark screen. Shown as the game shows a picture there (grStadium_801D21E4: a flat colour,
+ * yakumono_param's 150, 180, 180, instead of lighting).
+ */
+async function screenLogo(tris, s) {
+  const sc = s?.screens;
+  if (!sc?.logo) return tris;
+  const [W, H] = [248, 160];
+  const logo = await sharp(sc.logo).resize({ width: Math.round(W * 0.86), height: Math.round(H * 0.6), fit: "inside" }).png().toBuffer();
+  const rgba = await sharp({ create: { width: W, height: H, channels: 4, background: "#0a0c12" } }).composite([{ input: logo, gravity: "centre" }]).raw().toBuffer();
+  let mat = null;
+  return tris.map((t) => {
+    if (t.part !== sc.part || t.model.dobjs[t.t.dobj].joint !== sc.base) return t;
+    mat ??= { ...t.mat, mode: (t.mat.mode & ~2) | 1, diffuse: [150 / 255, 180 / 255, 180 / 255], anim: undefined, textures: [{ ...t.mat.textures[0], w: W, h: H, rgba: new Uint8Array(rgba) }] };
+    return { ...t, mat };
+  });
+}
+
+/** The big screen's pictures other than the everyday one (round 1125), left out of the still pictures. */
+function screensOff(s) {
+  return s?.screens ? s.screens.joints.filter((j) => j !== s.screens.base).map((j) => [s.screens.part, j]) : [];
+}
+
+export { STAGES, applyMatAnims, sceneTriangles, screenLogo, stageSurface };
 
 // Run directly (not imported): build the pictures.
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main();
@@ -363,19 +431,30 @@ async function main() {
   mkdirSync(OUT, { recursive: true });
   const meta = {};
   for (const [key, s] of Object.entries(STAGES)) {
+    if (s.liveOnly && !s.over) continue;
     if (only && !only.includes(key)) continue;
     const d = disc.dat(s.file);
-    const tris = sceneTriangles(d, s.parts, s.movers);
+    // A form over its stage (round 1124): the stage's own live parts and the form's, in the stage's scale.
+    const base = s.over ? disc.dat(STAGES[s.over].file) : d;
+    const tris = s.over
+      ? scaledTris([...(await screenLogo(sceneTriangles(base, STAGES[s.over].liveParts, {}, null, screensOff(STAGES[s.over])), STAGES[s.over])), ...sceneTriangles(d, s.parts)], stageScale(base))
+      : scaledTris(await screenLogo(sceneTriangles(d, s.parts, s.movers, null, screensOff(s)), s), stageScale(d));
     const { w, h, rgba, sky } = render(tris, s.box, s.eye, s.fill ?? true);
     // The moving pieces, each a small picture of its own in the same camera.
     const movers = {};
     for (const [name, [part, joint, box]] of Object.entries(s.movers ?? {})) {
-      const pic = render(sceneTriangles(d, s.parts, {}, [part, joint]), box, s.eye, false);
+      const pic = render(scaledTris(sceneTriangles(d, s.parts, {}, [part, joint]), stageScale(d)), box, s.eye, false);
       await sharp(pic.rgba, { raw: { width: pic.w, height: pic.h, channels: 4 } }).webp({ quality: 90, alphaQuality: 100 }).toFile(`${OUT}/${key}-${name}.webp`);
       movers[name] = { url: `/outlines/melee/stages/${key}-${name}.webp`, left: box[0], right: box[1], bottom: box[2], top: box[3] };
     }
     await sharp(rgba, { raw: { width: w, height: h, channels: 4 } }).webp({ quality: 82, alphaQuality: 90 }).toFile(`${OUT}/${key}.webp`);
-    meta[key] = { url: `/outlines/melee/stages/${key}.webp`, left: s.box[0], right: s.box[1], bottom: s.box[2], top: s.box[3], w, h, sky, ...(Object.keys(movers).length ? { movers } : {}) };
+    // A form's still is listed under its stage (round 1124), by the form's live key.
+    if (s.over) {
+      meta[s.over].forms = { ...meta[s.over].forms, [key]: `/outlines/melee/stages/${key}.webp` };
+      console.log(key, tris.length, "triangles", `${w}x${h}`);
+      continue;
+    }
+    meta[key] = { url: `/outlines/melee/stages/${key}.webp`, left: s.box[0], right: s.box[1], bottom: s.box[2], top: s.box[3], w, h, sky, scale: +stageScale(base).toFixed(4), ...(Object.keys(movers).length ? { movers } : {}) };
     console.log(key, tris.length, "triangles", `${w}x${h}`);
   }
   if (!only) {
@@ -384,7 +463,7 @@ async function main() {
       `// MADE BY tools/melee-disc/build-stages.mjs: don't edit by hand. Each legal stage as the game draws it (round 1044):
 // a picture in public/outlines/melee/stages/ (not in the public copy) covering the game units left..right, bottom..top,
 // lined up with the fighters' plane; sky: the colours along its top and bottom, for past its edges.
-export type StageArt = { url: string; left: number; right: number; bottom: number; top: number; w: number; h: number; sky: [string, string]; movers?: Record<string, StageMover> };
+export type StageArt = { url: string; left: number; right: number; bottom: number; top: number; w: number; h: number; sky: [string, string]; scale?: number; movers?: Record<string, StageMover>; forms?: Record<string, string> };
 /** A moving piece drawn on its own (round 1051: Fountain's side platforms), its picture covering left..right, bottom..top at rest. */
 export type StageMover = { url: string; left: number; right: number; bottom: number; top: number };
 export const STAGE_ART: Record<string, StageArt> = ${JSON.stringify(meta, null, 2)};

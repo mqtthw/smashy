@@ -4,6 +4,7 @@
 // (tools/melee-disc/build-costumes.mjs: public/outlines/melee/replay/costumes.json, kept out of the public copy). The
 // table says, for colours of the first costume grouped by hue, saturation and brightness, the hue and saturation each
 // group becomes and how much brighter or darker; here that becomes a lookup for every colour (5 bits a channel).
+import { missed } from "./drawMisses";
 import type { Outlines } from "./outlines";
 import { sizeOf, type Decoded } from "./decodedImage";
 
@@ -73,7 +74,11 @@ const dressed = new Map<string, Outlines>();
  * recolour them, or as they are for the first costume, or while the tables are loading (and in the public copy).
  */
 export function inCostume<T extends Outlines>(figures: T, who: string, costume: number): T {
-  if (!ready || (costume <= 0 && who !== "nana")) return figures;
+  if (costume <= 0 && who !== "nana") return figures;
+  if (!ready) {
+    if (data) missed(); // the costume colours are on their way: the first costume's for now
+    return figures;
+  }
   const table = ready.costumes[who]?.[Math.max(0, costume)];
   if (!table) return figures;
   const key = `${who}:${costume}`;
@@ -112,6 +117,12 @@ const recoloured = new Map<string, Decoded | HTMLCanvasElement | "pending" | "fa
 let worker: Worker | null | undefined;
 const waiting = new Map<number, { key: string; like: Decoded }>();
 let nextId = 0;
+
+/** Forgets every recoloured sheet (round 1144: the device dropped the pictures they were made from, and may have
+ *  dropped these too), so each is made again from its sheet the next time it's drawn. */
+export function forgetRecoloured(): void {
+  for (const [key, v] of recoloured) if (v !== "pending") recoloured.delete(key);
+}
 
 /** The recoloured parts back in the shape of the picture they came from (strips stay strips, round 1069). */
 function reshape(like: Decoded, parts: (ImageBitmap | HTMLCanvasElement)[]): Decoded | HTMLCanvasElement {

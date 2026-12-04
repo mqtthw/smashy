@@ -2,6 +2,7 @@
 // majors with a full top 8 and a known size; each daily game has its own (round 1028), chosen with ?game=.
 import ArcadeExit from "@/components/arcade/ArcadeExit";
 import type { Metadata } from "next";
+import { cardMeta } from "@/lib/siteMeta";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import DailyTabs from "@/components/arcade/DailyTabs";
@@ -16,7 +17,7 @@ import { T } from "@/lib/i18n/client";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getT())("history.arcade.major.title"), description: "A daily Super Smash Bros. puzzle: a real major's top 8 with the tournament hidden. Five tries to name it." };
+  return cardMeta((await getT())("history.arcade.major.title"), "A daily Super Smash Bros. puzzle: a real major's top 8 with the tournament hidden. Five tries to name it.", "major");
 }
 
 async function Puzzle({ searchParams }: { searchParams: PageProps<"/arcade/major">["searchParams"] }) {

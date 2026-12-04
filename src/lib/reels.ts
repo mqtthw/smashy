@@ -17,6 +17,8 @@ import { rankTopClips } from "./topClips";
 import { LIVE_SEARCHES_SITE_WIDE, LIVE_SHORT_EVERY, reelSearchFilters, reelSearchKey, takeLiveSearch, pauseLiveSearch } from "./reelSearch";
 import { mixPage, postsBefore, postsBeforeWhenClipsEnd, rankPostVideos } from "./reelMix";
 import { getReelPostVideos, type Post } from "./posts";
+import { comboReelRow, readStoredCombo, type LunarCombo } from "./lunarCombos";
+import { fetchLunarCombos } from "./lunarCombosFetch";
 
 export type { ReelPlatform } from "./reelLinks";
 
@@ -45,6 +47,8 @@ export type Reel = {
   sharedBy: { tag: string; handle: string } | null; // a clip someone shared (null for teens, to guests)
   /** A YouTube Short found live for a search (round 716): not saved by Smashy, so no clip page, likes or comments. */
   fromYouTubeSearch?: boolean;
+  /** Round 1152: a Lunar Melee combo (platform "lunar"), played from its replay by Smashy's own player. */
+  lunar?: LunarCombo;
   /** Set for a video from a post: the post, the file, and whether the viewer liked the post. */
   post?: { id: string; videoUrl: string; width: number; height: number; likedByMe: boolean; authorHandle: string };
 };
@@ -83,7 +87,24 @@ export async function syncReels() {
       console.error("YouTube Shorts sync failed", e);
     }
   }
-  return twitch + top + youtube;
+  // Lunar Melee's biggest tournament combos (round 1152): saved as reels so they can be liked and commented on.
+  let lunar = 0;
+  try {
+    lunar = await syncLunarCombos();
+  } catch (e) {
+    console.error("Lunar combos sync failed", e);
+  }
+  return twitch + top + youtube + lunar;
+}
+
+/** Saves Lunar's latest best combos as reels (existing ones keep their likes; their details are refreshed). */
+async function syncLunarCombos() {
+  const combos = await fetchLunarCombos();
+  if (!combos.length) return 0;
+  const db = createAdminClient();
+  const { error } = await db.from("reels").upsert(combos.map(comboReelRow), { onConflict: "clip_id" });
+  if (error) throw error;
+  return combos.length;
 }
 
 /** One collected Twitch clip, ready to save (title cleaned, junk flagged). */
@@ -309,10 +330,11 @@ type ReelRow = {
   clip_id: string; platform: ReelPlatform; channel_login: string; channel_name: string | null; title: string; game: GameKey; view_count: number;
   duration: number | null; thumbnail_url: string | null; video_id: string | null; vod_offset: number | null; created_at: string;
   like_count?: number;
+  lunar?: unknown;
   comments?: { count: number }[];
   sharer?: { tag: string; handle: string } | null;
 };
-const REEL_COLUMNS = "clip_id, platform, channel_login, channel_name, title, game, view_count, duration, thumbnail_url, video_id, vod_offset, created_at, like_count";
+const REEL_COLUMNS = "clip_id, platform, channel_login, channel_name, title, game, view_count, duration, thumbnail_url, video_id, vod_offset, created_at, like_count, lunar";
 
 const toReel = (r: ReelRow): ExternalReel => ({
   clipId: r.clip_id, platform: r.platform, channelLogin: r.channel_login, channelName: r.channel_name, title: r.title, game: r.game, views: r.view_count,
@@ -320,6 +342,7 @@ const toReel = (r: ReelRow): ExternalReel => ({
   comments: r.comments?.[0]?.count ?? 0,
   likes: r.like_count ?? 0,
   sharedBy: r.sharer ?? null,
+  ...(r.platform === "lunar" ? { lunar: readStoredCombo(r.lunar) ?? undefined } : {}),
 });
 
 /**

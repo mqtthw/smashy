@@ -349,26 +349,30 @@ export async function getMyHostedEvents(userId: string | null): Promise<MyHosted
   if (!userId) return [];
   const supabase = await createClient();
   const now = Date.now();
-  const { data: mine } = await supabase.from("hosted_entrants").select("event_id, checked_in_at, placement").eq("user_id", userId).order("created_at", { ascending: false }).limit(100);
-  // Doubles: the events you're on a team in (the team holds the check-in and the placement).
-  const { data: myTeams } = await supabase.from("hosted_team_members").select("event_id, team:hosted_guests!inner ( checked_in_at, placement )").eq("user_id", userId).limit(100);
+  // Finished in the last day stays in the row (with your result) so you can find it again.
+  const shownStatuses = ["open", "closed", "in_progress", "completed"];
+  const recent = new Date(now - 12 * 3600_000).toISOString();
+  // The reads that don't depend on each other go together (they ran one after another until round 1175:
+  // docs/code-review-2026-11-22.md 4.8): your sign-ups, your doubles teams, the events you co-run, the events you host.
+  const [{ data: mine }, { data: myTeams }, { data: co }, asHost] = await Promise.all([
+    supabase.from("hosted_entrants").select("event_id, checked_in_at, placement").eq("user_id", userId).order("created_at", { ascending: false }).limit(100),
+    // Doubles: the events you're on a team in (the team holds the check-in and the placement).
+    supabase.from("hosted_team_members").select("event_id, team:hosted_guests!inner ( checked_in_at, placement )").eq("user_id", userId).limit(100),
+    supabase.from("hosted_cohosts").select("event_id").eq("user_id", userId).limit(50),
+    supabase.from("hosted_events").select(FIELDS).eq("host_id", userId).is("parent_id", null).is("removed_at", null).in("status", shownStatuses).gt("starts_at", recent).limit(20),
+  ]);
   const mineRows = [
     ...((mine ?? []) as { event_id: string; checked_in_at: string | null; placement: number | null }[]),
     ...((myTeams ?? []) as unknown as { event_id: string; team: { checked_in_at: string | null; placement: number | null } }[]).map((t) => ({ event_id: t.event_id, checked_in_at: t.team.checked_in_at, placement: t.team.placement })),
   ];
   const joined = new Map(mineRows.map((r) => [r.event_id, !!r.checked_in_at]));
   const placed = new Map(mineRows.map((r) => [r.event_id, r.placement]));
-  // Finished in the last day stays in the row (with your result) so you can find it again.
-  const shownStatuses = ["open", "closed", "in_progress", "completed"];
-  const recent = new Date(now - 12 * 3600_000).toISOString();
   // Events you help run as a co-TO.
-  const { data: co } = await supabase.from("hosted_cohosts").select("event_id").eq("user_id", userId).limit(50);
   const coIds = ((co ?? []) as { event_id: string }[]).map((r) => r.event_id);
-  const [asPlayer, asHost, asCohost] = await Promise.all([
+  const [asPlayer, asCohost] = await Promise.all([
     joined.size
       ? supabase.from("hosted_events").select(FIELDS).in("id", [...joined.keys()]).is("removed_at", null).in("status", shownStatuses).gt("starts_at", recent)
       : Promise.resolve({ data: [] }),
-    supabase.from("hosted_events").select(FIELDS).eq("host_id", userId).is("parent_id", null).is("removed_at", null).in("status", shownStatuses).gt("starts_at", recent).limit(20),
     coIds.length
       ? supabase.from("hosted_events").select(FIELDS).in("id", coIds).is("removed_at", null).in("status", shownStatuses).gt("starts_at", recent)
       : Promise.resolve({ data: [] }),

@@ -4,10 +4,12 @@
 // hitbox that lands: killSetups.data.ts) meets Fox a little past the
 // percent it starts to kill from, in the middle of Battlefield (its real shape and platforms, killVisuals.data.ts);
 // the hit freezes for the game's hitlag, Fox flies off along the launch the quiz works out (frameGames.ts,
-// diSurvival.ts) while the camera pulls back, and a KO flashes at the blast line. The real outlines (kill set),
-// in the cards' two colours (white and ink), on a canvas the size of the other pictures (200 x 110). Until the
+// diSurvival.ts) while the camera pulls back, and a KO flashes at the blast line. Since round 1106 as the quiz draws
+// it: the fighters painted from the game (kill set) on Battlefield's own picture, on a canvas the size of the other
+// pictures (200 x 110). Until the
 // outlines load, or where they aren't served (the public copy), the plain picture given as `fallback` shows. With
-// reduced motion: the last frame.
+// reduced motion: the last frame. Round 1171 (Matthew: "does it kill needs to look better"): it starts close in on the
+// two of them, big enough to see the knee, and pulls back to the whole stage as Fox flies.
 import { useEffect, useRef, useState } from "react";
 import { hitPose, hurtboxHit, hurtboxesAt } from "@/lib/diVisuals";
 import { STAGES, fly, hitlag, knockback, launchAngle } from "@/lib/diSurvival";
@@ -16,10 +18,11 @@ import { KILL_SETUPS } from "@/lib/killSetups.data";
 import { KILL_LOOKS, STAGE_SHAPES } from "@/lib/killVisuals.data";
 import { MELEE_STATS } from "@/lib/characterStats.melee";
 import { MELEE_MOVES } from "@/lib/meleeMoves.data";
-import { loadOutlines, outlinePath, drawDetail, type Outlines, loopFrame } from "@/lib/outlines";
+import { loadOutlines, type Outlines, loopFrame } from "@/lib/outlines";
+import { drawStageArt } from "@/lib/stageDraw";
+import { RIM, holdStill, paintAt, useCardWidth, type CardShot } from "./cardPaint";
 import { playFrames } from "@/lib/frameLoop";
 
-const W = 200;
 const H = 110;
 const INK = "#12102e";
 const STAGE = STAGES.battlefield;
@@ -49,9 +52,10 @@ function solve() {
   return { scene, flight, percent };
 }
 
-export default function KillArt({ fallback }: { fallback: React.ReactNode }) {
+export default function KillArt({ fallback, ratio = 2, still }: { fallback: React.ReactNode } & CardShot) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [figs, setFigs] = useState<{ falcon: Outlines; fox: Outlines } | null>(null);
+  const W = useCardWidth(canvas, H, !!figs); // as wide as its card (round 1106: the stage's sky fills it)
   useEffect(() => {
     let live = true;
     Promise.all([loadOutlines("captain-falcon", "kill"), loadOutlines("fox", "kill")]).then(([c, f]) => {
@@ -69,21 +73,10 @@ export default function KillArt({ fallback }: { fallback: React.ReactNode }) {
     const pts = flight.points;
     const freeze = hitlag(KNEE.damage);
     const length = IDLE + scene.windup + freeze + pts.length + HOLD;
-    const closeW = 2 * Math.max(...SHAPE.body.map(([x]) => Math.abs(x))) + 20;
-    const close = { x: 0, y: 26, s: Math.min(W / closeW, H / 100) };
+    // Close in: the two of them filling the card's height, between them across.
+    const close = { x: scene.ax / 2, y: 9, s: H / 32 };
     const far = { x: 0, y: (STAGE.top + STAGE.bottom) / 2, s: Math.min((W - 8) / (STAGE.right - STAGE.left), (H - 8) / (STAGE.top - STAGE.bottom)) };
-    const ratio = 2;
-    const fig = (o: Outlines, who: string, state: string, frame: number, x: number, y: number, dir: 1 | -1, s: number, color: string) => {
-      const p = outlinePath(o, who, state, frame, 0.25);
-      if (!p) return;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(dir * s, s);
-      ctx.fillStyle = color;
-      ctx.fill(p, "evenodd");
-      drawDetail(ctx, o, who, state, frame, 0.25); // round 1032: the inner lines
-      ctx.restore();
-    };
+    const fig = (o: Outlines, who: string, state: string, frame: number, x: number, y: number, dir: 1 | -1, s: number, color: string) => paintAt(ctx, o, who, state, frame, x, y, dir, s, color);
     const drawAt = (t: number) => {
       const k = t % length;
       const swing = k - IDLE;
@@ -96,21 +89,32 @@ export default function KillArt({ fallback }: { fallback: React.ReactNode }) {
       const py = (y: number) => H / 2 - (y - cam.y) * cam.s;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      // Battlefield: its body and platforms, in ink; the blast lines dashed.
-      ctx.fillStyle = INK;
-      ctx.globalAlpha = 0.85;
-      ctx.beginPath();
-      SHAPE.body.forEach(([x, y], i) => (i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y))));
-      ctx.closePath();
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2;
-      for (const p of SHAPE.platforms) {
+      // Battlefield as the game draws it (round 1106); its body and platforms in ink until that picture is here.
+      // The blast lines dashed.
+      const art = drawStageArt(ctx, "battlefield", px, py, undefined, undefined, undefined, undefined, still !== undefined); // a link preview: always detailed
+      if (!art) {
+        ctx.fillStyle = INK;
+        ctx.globalAlpha = 0.85;
         ctx.beginPath();
-        p.forEach(([x, y], i) => (i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y))));
-        ctx.stroke();
+        SHAPE.body.forEach(([x, y], i) => (i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y))));
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        for (const p of SHAPE.platforms) {
+          ctx.beginPath();
+          p.forEach(([x, y], i) => (i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y))));
+          ctx.stroke();
+        }
       }
+      // Pulled back, Battlefield's misty sky washes out: the site's indigo over it, so the launch and the KO read.
+      if (art && ease > 0) {
+        ctx.fillStyle = `rgba(16,13,46,${0.55 * ease})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+      ctx.strokeStyle = art ? "rgba(255,90,79,0.85)" : INK;
+      ctx.lineWidth = 2;
       ctx.setLineDash([5, 4]);
       ctx.strokeRect(px(STAGE.left), py(STAGE.top), (STAGE.right - STAGE.left) * cam.s, (STAGE.top - STAGE.bottom) * cam.s);
       ctx.setLineDash([]);
@@ -127,12 +131,12 @@ export default function KillArt({ fallback }: { fallback: React.ReactNode }) {
       }
       // Falcon: standing, the knee up to its hit, held through the freeze, the rest of it, then standing.
       const fFrame = swing < 0 ? 0 : frozen < 0 ? Math.min(scene.hit, swing + 1) : flying <= 0 ? scene.hit : scene.hit + flying;
-      if (fFrame === 0 || fFrame > scene.frames) fig(figs.falcon, "captain-falcon", "Fall", loopFrame(figs.falcon, "Fall", t), px(scene.ax), py(scene.ay), 1, cam.s, INK);
-      else fig(figs.falcon, "captain-falcon", scene.state, fFrame, px(scene.ax), py(scene.ay), 1, cam.s, INK);
+      if (fFrame === 0 || fFrame > scene.frames) fig(figs.falcon, "captain-falcon", "Fall", loopFrame(figs.falcon, "Fall", t), px(scene.ax), py(scene.ay), 1, cam.s, RIM.attacker);
+      else fig(figs.falcon, "captain-falcon", scene.state, fFrame, px(scene.ax), py(scene.ay), 1, cam.s, RIM.attacker);
       // Fox: standing, his hit pose shaking through the freeze, then along the launch.
       const shake = frozen >= 0 && flying <= 0 ? (frozen % 2 ? 0.6 : -0.6) : 0;
-      if (frozen < 0) fig(figs.fox, "fox", "Wait", loopFrame(figs.fox, "Wait", t), px(0), py(0), -1, cam.s, "#fff");
-      else if (flying < pts.length) fig(figs.fox, "fox", scene.pose, 1 + Math.max(0, flying), px(at[0] + shake), py(at[1]), -1, cam.s, "#fff");
+      if (frozen < 0) fig(figs.fox, "fox", "Wait", loopFrame(figs.fox, "Wait", t), px(0), py(0), -1, cam.s, RIM.you);
+      else if (flying < pts.length) fig(figs.fox, "fox", scene.pose, 1 + Math.max(0, flying), px(at[0] + shake), py(at[1]), -1, cam.s, RIM.you);
       // The KO, where he crossed the line.
       if (flying >= pts.length && flight.ko) {
         const [ex, ey] = pts.at(-1)!;
@@ -153,13 +157,11 @@ export default function KillArt({ fallback }: { fallback: React.ReactNode }) {
         ctx.fillText("KO!", x, y);
       }
     };
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      drawAt(length - 1);
-      return;
-    }
+    if (still !== undefined) return holdStill(drawAt, still);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return holdStill(drawAt, length - 1);
     // Each game frame once, only while on screen (round 1060, lib/frameLoop.ts).
     return playFrames(ctx.canvas, drawAt);
-  }, [figs]);
+  }, [figs, ratio, still, W]);
   if (!figs) return <>{fallback}</>;
-  return <canvas ref={canvas} width={W * 2} height={H * 2} aria-hidden="true" />;
+  return <canvas ref={canvas} width={W * ratio} height={H * ratio} aria-hidden="true" />;
 }

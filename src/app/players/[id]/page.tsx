@@ -8,6 +8,8 @@
 // Smashy's saved copy where there is one, and otherwise have limits members don't (guestBudget.ts). Players who asked not to be listed, and
 // Smashy members who don't show their stats (the default for teens), have no page here.
 import { startggKey } from "@/lib/seasonsMath";
+import LuckyStatsCard from "@/components/stats/LuckyStatsCard";
+import { luckyStatsOn } from "@/lib/luckyStats";
 import { SeasonRanks } from "@/components/seasons/SeasonParts";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -105,7 +107,10 @@ async function PlayerContent({ params }: { params: PageProps<"/players/[id]">["p
   // "don't index"): just the name, from Smashy's own saved facts (round 1011). Search crawlers opened
   // ~8,000 player pages a day in late November, most of them these, each a full lookup and the site's
   // single biggest use of server time; the page they'd get can't appear in search results anyway.
-  if (!userId && isCrawler((await headers()).get("user-agent"))) {
+  // Round 1159: a crawler's page never asks start.gg at all (see `crawler` below), so the proxy no longer
+  // paces crawlers here: its "slow down" answers were what Google counted as a failing site.
+  const crawler = !userId && isCrawler((await headers()).get("user-agent"));
+  if (crawler) {
     const [facts, onSmashy] = await Promise.all([playerSearchFacts(id).catch(() => null), onSmashyOnce(id).catch(() => null)]);
     if (!facts?.top8) {
       if (!onSmashy?.allowed) return <p className="p-6 text-muted">{t("people.player.hidden")}</p>;
@@ -122,7 +127,7 @@ async function PlayerContent({ params }: { params: PageProps<"/players/[id]">["p
   let copy: PlayerSnapshot | null = userId ? null : await getPlayerSnapshot(id).catch(() => null);
   const copyPlayer = copy ? await getSavedPlayer(id).catch(() => null) : null;
   if (!copyPlayer) copy = null; // nothing to call them by: look them up as before
-  if (copy && snapshotStale(copy.savedAt, unixNow() * 1000) && !isCrawler((await headers()).get("user-agent"))) {
+  if (copy && snapshotStale(copy.savedAt, unixNow() * 1000) && !crawler) {
     // Older than a day: refreshed after the page is sent, and only when this visitor is within the guest
     // limits and start.gg has room (the same two checks a live guest lookup passes). Crawlers never start one.
     if ((await guestLookup()) === "ok") {
@@ -137,7 +142,8 @@ async function PlayerContent({ params }: { params: PageProps<"/players/[id]">["p
     // A visit that says it came from a search engine, to a player search engines aren't told about (no top 8
     // at a major): no live lookup, the saved page with "Try again" instead (round 798, see arrivedFromSearch).
     const lowPriority = arrivedFromSearch((await headers()).get("referer")) && !(await playerSearchFacts(id).catch(() => null))?.top8;
-    const gate = lowPriority ? "busy" : await guestLookup();
+    // A crawler with no saved copy to read (round 1159): the saved tag and majors, no lookup and no ticket taken.
+    const gate = crawler || lowPriority ? "busy" : await guestLookup();
     if (gate === "slow_down") return <GuestLimit gate={gate} next={`/players/${id}`} t={t} />;
     guestBusy = gate === "busy";
   }
@@ -174,7 +180,7 @@ async function PlayerContent({ params }: { params: PageProps<"/players/[id]">["p
             <PlayerMainIcon playerId={player.playerId} tag={player.tag} />
           </Suspense>
         )}
-        {busy && <p role="status" className="rounded-lg bg-surface px-3 py-1 text-meta text-muted">{t("people.player.busySaved")}</p>}
+        {busy && !crawler && <p role="status" className="rounded-lg bg-surface px-3 py-1 text-meta text-muted">{t("people.player.busySaved")}</p>}
         <h1 className="flex max-w-full flex-col items-center text-3xl leading-tight break-words">
           {player.prefix && <span className="font-sans text-body font-semibold tracking-wide text-muted">{player.prefix}</span>}
           {player.tag}
@@ -218,11 +224,13 @@ async function PlayerContent({ params }: { params: PageProps<"/players/[id]">["p
       <Suspense fallback={null}>
         <PlayerRating playerId={player.playerId} />
       </Suspense>
+      {/* Their Melee rating and stats from Lucky Stats, once its key is set (round 1113). Loads when scrolled to. */}
+      {luckyStatsOn() && <LuckyStatsCard playerId={player.playerId} />}
       {copy ? (
         <Suspense fallback={<CardListSkeleton count={3} label={t("people.player.loadingSets")} className="p-4" />}>
           <SavedPlayerSets playerId={player.playerId} copy={copy} />
         </Suspense>
-      ) : guestBusy ? (
+      ) : crawler ? null : guestBusy ? (
         <div className="m-4 card flex flex-col gap-2 p-4">
           <p className="text-sm text-muted">{t("people.player.busy")}</p>
           <div className="flex flex-wrap gap-2">

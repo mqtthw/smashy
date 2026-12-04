@@ -25,14 +25,20 @@ export const DEFAULT_PARTS = {
 export const CELLS = 6; // grid cells a unit
 export const STORE = 4; // stored points a unit
 
-/** The model-part tables of costume 0: per slot, per part, its variants' mesh numbers. */
-export function partTables(d) {
+/**
+ * The model-part tables of costume 0: per slot, per part, its variants' mesh numbers.
+ * `outlineItem` (round 1164, Mr. Game & Watch: 10): the character's own table of outline pieces, kept with its items
+ * (ftgamewatch.c ftGw_Init_OnLoad: fp->x5AC.xC[4] = *items[10].visibility). It lists, part for part and look for look,
+ * a slightly bigger white copy of each piece, which the game draws as his rim (ftdrawcommon.c ftDrawCommon_80080E18:
+ * a pass of those before the body and one after). Unread before, every one of them was drawn all the time: the rims of
+ * all nine Judge numbers, the bell, the torch and the rest sat on him as white blocks.
+ */
+export function partTables(d, outlineItem = -1) {
   const root = Object.entries(d.roots).find(([n]) => n.startsWith("ftData"))[1];
   const x8 = d.u32(root + 8);
   const count = d.u32(x8);
   const row = d.u32(x8 + 4);
-  const slot = (k) => {
-    const lookup = d.u32(row + k * 4);
+  const table = (lookup) => {
     if (!lookup) return [];
     return Array.from({ length: count }, (_, i) => {
       const n = d.u32(lookup + i * 8);
@@ -40,7 +46,9 @@ export function partTables(d) {
       return Array.from({ length: n }, (_, j) => [...d.data.subarray(d.u32(arr + j * 8 + 4), d.u32(arr + j * 8 + 4) + d.u32(arr + j * 8))]);
     });
   };
-  return { full: slot(0), low: slot(1), scale: d.f32(d.u32(root) + 0x8c) };
+  const slot = (k) => table(d.u32(row + k * 4));
+  const outline = outlineItem >= 0 ? table(d.u32(d.u32(root + 0x48) + outlineItem * 4)) : [];
+  return { full: slot(0), low: slot(1), outline, scale: d.f32(d.u32(root) + 0x8c) };
 }
 
 /** The first bones of the character's physics chains: [bone, count]. */
@@ -51,10 +59,11 @@ export function clothChains(d) {
   return Array.from({ length: d.u32(dyn) }, (_, i) => [d.u32(d.u32(dyn + 4) + i * 0x18), d.u32(d.u32(dyn + 4) + i * 0x18 + 8)]);
 }
 
-/** The meshes hidden on a frame: the low-detail copy, and the variants of each part that aren't picked. */
+/** The meshes hidden on a frame: the low-detail copy, and the variants of each part (and of its outline piece, round
+ *  1164) that aren't picked. */
 export function hiddenMeshes(parts, picked) {
   const hide = new Set(parts.low.flat(2));
-  parts.full.forEach((variants, i) => variants.forEach((list, j) => j !== (picked[i] ?? -1) && list.forEach((m) => hide.add(m))));
+  for (const table of [parts.full, parts.outline ?? []]) table.forEach((variants, i) => variants.forEach((list, j) => j !== (picked[i] ?? -1) && list.forEach((m) => hide.add(m))));
   return hide;
 }
 

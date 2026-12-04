@@ -324,4 +324,15 @@ export const browseJa: Record<keyof typeof browseEn, string> = {
   "browse.seed.strength": "大会のレベル",
   "browse.seed.strengthTop": "上位{n}人の平均{rating}",
   "browse.seed.strengthAll": "レーティングのある全員{rating}",
+  // Lucky Stats card on finished Melee brackets (round 1116)
+  "browse.lucky.tier": "ティア",
+  "browse.lucky.field": "参加者の平均",
+  "browse.lucky.upsets": "番狂わせ",
+  "browse.lucky.ofSets": "{sets}セット中",
+  "browse.lucky.top": "Lucky Statsレーティング付きTOP8",
+  "browse.lucky.player": "プレイヤー",
+  "browse.lucky.change": "変動",
+  "browse.lucky.perf": "パフォ",
+  "browse.lucky.perfNote": "パフォは、この大会での結果に相当するレーティングです。",
+  "browse.lucky.gains": "TOP8以外で大きくレーティングを上げた人",
 };

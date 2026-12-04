@@ -14,6 +14,9 @@
 // the game and Play, and the how-to and the notes on the numbers folded away.
 // Round 958 (Matthew: no "which does more damage" in a game about speed; Guess the move "could use more data" and
 // hid the gap between a move's hits; Does it kill? was "boring without any visuals").
+// Round 1162 (docs/arcade-games-plan.md game 7, Matthew: "could tie in with the games we have"): Guess the move's
+// "Hitboxes only" for Melee, where the question is the move's own hitboxes from the game playing on their own (no
+// character, no frame strip); the strip and the whole move show once answered. A best score of its own.
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { QUIZ_LOOK } from "@/components/arcade/ArcadeArt";
@@ -172,13 +175,16 @@ export default function FrameQuiz({ kind }: { kind: QuizKind }) {
   // Does it kill? has a hard mode, with a best score of its own.
   const [hardStored, setHardStored] = useStoredState("arcade.fq.kill.hard", "");
   const hard = kind === "kill" && hardStored === "1";
+  const [hitsStored, setHitsStored] = useStoredState("arcade.fq.move.hits", "");
   // ... and each can be asked about Ultimate (Does it kill? since round 963, the other two since 968), with best scores
   // of their own. Which is safer on shield? is only Ultimate's.
   const choosesGame = kind !== "shield";
   const [gameStored, setGameStored] = useStoredState(`arcade.fq.${kind}.game`, "melee");
   const ultimate = !choosesGame || gameStored === "ultimate";
+  // Only Melee has the moves' hitboxes from the game.
+  const hitsOnly = kind === "move" && !ultimate && hitsStored === "1";
   const [loading, setLoading] = useState(false);
-  const [bestStored, setBest] = useStoredState(`arcade.fq.${kind}${ultimate && choosesGame ? ".ult" : ""}${hard ? ".hard" : ""}.best`, "0");
+  const [bestStored, setBest] = useStoredState(`arcade.fq.${kind}${ultimate && choosesGame ? ".ult" : ""}${hard ? ".hard" : ""}${hitsOnly ? ".hits" : ""}.best`, "0");
   const best = Number(bestStored) || 0;
   const mv = (m: MoveKey) => t(MOVE[m]);
   const named = (c: MoveChar | string, m: MoveKey, game: GameKey = "melee") => t("history.arcade.fq.of", { char: who(c, game), move: mv(m) });
@@ -252,8 +258,15 @@ export default function FrameQuiz({ kind }: { kind: QuizKind }) {
                   {t("history.arcade.fq.kill.hard")}
                 </button>
               )}
+              {kind === "move" && !ultimate && (
+                <button type="button" className="arcade-toggle" aria-pressed={hitsOnly} onClick={() => { setHitsStored(hitsOnly ? "" : "1"); setAnswers([]); }} title={t("history.arcade.fq.move.hitsHow")}>
+                  <span aria-hidden="true" className="arcade-toggle-dot" />
+                  {t("history.arcade.fq.move.hits")}
+                </button>
+              )}
             </div>
           )}
+          {hitsOnly && <p className="-mt-2 text-sm text-muted">{t("history.arcade.fq.move.hitsHow")}</p>}
           {hard && <p className="-mt-2 text-sm text-muted">{t("history.arcade.fq.kill.hardHow")}</p>}
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={start} disabled={loading} autoFocus className="arcade-promo-btn arcade-start-play">{t(over ? "history.arcade.hl.again" : "history.arcade.fq.play")} →</button>
@@ -263,7 +276,7 @@ export default function FrameQuiz({ kind }: { kind: QuizKind }) {
                 type="button"
                 onClick={async () => {
                   try {
-                    await navigator.clipboard.writeText(`${t(look.title)}${hard ? ` (${t("history.arcade.fq.kill.hard")})` : ""}\n${setsShare(answers)}\nhttps://smashy.gg/arcade/${kind}`);
+                    await navigator.clipboard.writeText(`${t(look.title)}${hard ? ` (${t("history.arcade.fq.kill.hard")})` : ""}${hitsOnly ? ` (${t("history.arcade.fq.move.hits")})` : ""}\n${setsShare(answers)}\nhttps://smashy.gg/arcade/${kind}`);
                     showToast(t("ui.copied"));
                   } catch {
                     showToast(t("ui.shareFailed"));
@@ -304,8 +317,10 @@ export default function FrameQuiz({ kind }: { kind: QuizKind }) {
     if (game === "melee") replay = <MoveReplay moves={[q.a, q.b].map((m) => ({ who: m.char, move: m.move, data: m.data as MoveData, label: named(m.char, m.move) }))} />;
   } else if (question.kind === "move") {
     const { q, game } = question;
-    prompt = t("history.arcade.fq.move.q", { char: who(q.char, game) });
+    prompt = t(hitsOnly && game === "melee" ? "history.arcade.fq.move.qHits" : "history.arcade.fq.move.q", { char: who(q.char, game) });
     extra = <FrameStrip d={q.data} landing={(q.data as Partial<UltMoveData>).landing ?? null} />;
+    // Hitboxes only: they are the question; the strip is part of the answer.
+    if (hitsOnly && game === "melee" && !picked) extra = <MoveReplay hitsOnly moves={[{ who: q.char, move: q.answer, data: q.data as MoveData }]} />;
     options = q.options.map((m) => ({ key: m, label: mv(m) }));
     answer = q.answer;
     explain = t("history.arcade.fq.move.why", { move: named(q.char, q.answer, game) });

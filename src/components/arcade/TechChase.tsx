@@ -8,7 +8,7 @@
 // purple = on the floor (hit, don't grab), green = got away. Three lives; the best score is kept in the browser.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
-import { Confetti, Picker } from "@/components/arcade/ArcadeBits";
+import { Confetti, Picker, Stocks } from "@/components/arcade/ArcadeBits";
 import { showToast } from "@/components/ui/Toaster";
 import type { MessageKey } from "@/lib/i18n/base";
 import { useT } from "@/lib/i18n/client";
@@ -19,6 +19,7 @@ import { stockIconUrl } from "@/lib/mainBadge";
 import { cssTile } from "@/lib/cssTile";
 import { loadOutlines, outlinePath, paintFigure, type Outlines, loopFrame } from "@/lib/outlines";
 import { useStoredState } from "@/lib/useStoredState";
+import DetailSwitch from "@/components/arcade/DetailSwitch";
 import { watchShown } from "@/lib/frameLoop";
 
 const W = 640;
@@ -551,13 +552,12 @@ export default function TechChase() {
           <span aria-hidden="true" className="arcade-toggle-dot" />
           {t("history.arcade.tech.hints")}
         </button>
+        <DetailSwitch />
       </div>
       {(drill !== "all" || !hints) && <p className="-mt-1 text-meta text-muted">{[drill !== "all" && t("history.arcade.tech.drillNote"), !hints && t("history.arcade.tech.hintsHow")].filter(Boolean).join(" ")}</p>}
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
         <span>{t("history.arcade.tech.points", { n: hud.points })}</span>
-        <span aria-label={t("history.arcade.tech.lives", { n: hud.lives })} className="tracking-widest">
-          {Array.from({ length: START_LIVES }, (_, i) => <span key={i} aria-hidden="true" className={i < hud.lives ? "text-brand" : "text-muted opacity-40"}>●</span>)}
-        </span>
+        <Stocks icon={stockIconUrl({ game: "melee", character: player })} left={hud.lives} total={START_LIVES} label={t("history.arcade.tech.lives", { n: hud.lives })} />
         <span className="tabular-nums">{t("history.arcade.tech.percent", { n: hud.percent })}</span>
         <span className="text-muted">{t("history.arcade.hl.best", { n: best })}</span>
       </div>

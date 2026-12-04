@@ -7,7 +7,7 @@ import { defaultGroupId, myEventRank, poolSettled, stillPlayingGroupId, type Pha
 import { myStatus } from "./myStatus";
 import { gameKeyFromStartggId, gameOfEvent, type GameKey } from "../games";
 import { rememberPlayers } from "../playerIndex";
-import { SUPPORTED_GAME_IDS, isTooComplex, playerSetEvents, startggQuery, type StartggOptions } from "../startgg";
+import { SUPPORTED_GAME_IDS, firstPageThatFits, isTooComplex, playerSetEvents, startggQuery, type StartggOptions } from "../startgg";
 import { projectedWinners } from "./projected";
 import { seedOrder } from "../bracketEngine";
 import {
@@ -84,6 +84,8 @@ const BRACKET_SET_FIELDS = `id identifier round fullRoundText state winnerId com
 const POOL_PAGE = 512;
 const MAX_POOL_PAGES = 4;
 const POOL_FIELDS = `id displayIdentifier state`;
+const SETS_PAGE = 50;
+const MAX_POOL_SETS = 2000;
 const EVENT_FIELDS = `id name slug state startAt videogame { id } tournament { name slug timezone startAt endAt }
   phases { id name bracketType phaseOrder phaseGroups(query: { perPage: ${POOL_PAGE} }) { pageInfo { totalPages } nodes { ${POOL_FIELDS} } } }`;
 const EVENT_FIELDS_NO_POOLS = `id name slug state startAt videogame { id } tournament { name slug timezone startAt endAt }
@@ -295,21 +297,23 @@ async function loadPool(eventId: string, groupId?: string | null): Promise<Loade
   // slot fed through one can be followed; they're left off the page after. Other kinds (a ladder,
   // round robin) skip the empty ones: Port Priority DX's Salmon Ladder had ~1,500 of them.
   const elimination = phase?.bracketType === "DOUBLE_ELIMINATION" || phase?.bracketType === "SINGLE_ELIMINATION";
-  const setsPage = (page: number) =>
+  const setsPage = (page: number, perPage: number) =>
     startggQuery<{ phaseGroup: { startAt?: number | null; sets: { pageInfo: { totalPages: number }; nodes: RawSet[] | null } } | null }>(
-      `query S($id: ID!, $page: Int!) { phaseGroup(id: $id) {${page === 1 ? " startAt" : ""}
-        sets(page: $page, perPage: 50, sortType: ROUND, filters: { hideEmpty: ${!elimination}, showByes: ${elimination} }) { pageInfo { totalPages } nodes { ${BRACKET_SET_FIELDS} } }
+      `query S($id: ID!, $page: Int!, $per: Int!) { phaseGroup(id: $id) {${page === 1 ? " startAt" : ""}
+        sets(page: $page, perPage: $per, sortType: ROUND, filters: { hideEmpty: ${!elimination}, showByes: ${elimination} }) { pageInfo { totalPages } nodes { ${BRACKET_SET_FIELDS} } }
       } }`,
-      { id: gid, page },
+      { id: gid, page, per: perPage },
       POOL_TIME_OPTIONAL,
     );
-  const first = await setsPage(1);
+  // 50 sets a page, fewer for team events (crews), where 50 sets are more than start.gg hands over at once.
+  const { data: first, perPage } = await firstPageThatFits((per) => setsPage(1, per), SETS_PAGE);
   const sets: RawSet[] = [...(first.phaseGroup?.sets.nodes ?? [])];
   const ownStartAt = first.phaseGroup?.startAt ?? null; // this pool's scheduled start, sent with its first page of sets
   // The other pages a few at a time, side by side (one after another, a big pool took ~20 seconds).
-  const totalPages = Math.min(first.phaseGroup?.sets.pageInfo.totalPages ?? 1, 40);
+  // At most 2,000 sets, whatever the page size.
+  const totalPages = Math.min(first.phaseGroup?.sets.pageInfo.totalPages ?? 1, Math.ceil(MAX_POOL_SETS / perPage));
   for (let page = 2; page <= totalPages; page += 4) {
-    const batch = await Promise.all(Array.from({ length: Math.min(4, totalPages - page + 1) }, (_, i) => setsPage(page + i)));
+    const batch = await Promise.all(Array.from({ length: Math.min(4, totalPages - page + 1) }, (_, i) => setsPage(page + i, perPage)));
     for (const data of batch) sets.push(...(data.phaseGroup?.sets.nodes ?? []));
   }
   const identifiers = new Map(sets.map((s) => [String(s.id), s.identifier ?? ""]));

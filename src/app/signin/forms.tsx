@@ -2,7 +2,8 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { keepValuesOnSubmit } from "@/lib/forms";
-import { signInWithAppleToken, signInWithEmail, verifyEmailCode, type CodeState, type FormState } from "./actions";
+import { signInWithAppleToken, signInWithDiscord, signInWithEmail, signInWithGoogle, verifyEmailCode, type CodeState, type FormState } from "./actions";
+import { SIGNIN_TAB_EVENT, openSignInTab, type SignInProvider } from "@/lib/signinTab";
 import { appPlatform } from "@/lib/nativePush";
 import { SIGNIN_SENDER } from "@/lib/contact";
 import { useT } from "@/lib/i18n/client";
@@ -60,10 +61,40 @@ export function EmailForm({ next = "" }: { next?: string }) {
   );
 }
 
+/**
+ * A Discord or Google button's form. On a computer the click opens Discord or Google in a new tab, so
+ * this page stays put (lib/signinTab.ts); otherwise the form goes ahead in this tab as it always did.
+ */
+export function ProviderForm({ provider, next = "", children }: { provider: SignInProvider; next?: string; children: React.ReactNode }) {
+  return (
+    <form
+      action={provider === "google" ? signInWithGoogle : signInWithDiscord}
+      onSubmit={(e) => {
+        if (openSignInTab(provider, next)) e.preventDefault();
+      }}
+    >
+      <input type="hidden" name="next" value={next} />
+      {children}
+    </form>
+  );
+}
+
+/** Says so while a sign-in tab opened from this tab is open (the join window, on every page, waits for it). */
+export function SignInTabNote({ className = "" }: { className?: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener(SIGNIN_TAB_EVENT, onOpen);
+    return () => window.removeEventListener(SIGNIN_TAB_EVENT, onOpen);
+  }, []);
+  return open ? <p role="status" className={`text-center text-sm text-muted ${className}`}>{t("signin.tab.finish")}</p> : null;
+}
+
 /** Supabase sends one email a minute to the same address, so "Send again" waits that long after each send. */
 const RESEND_WAIT_S = 60;
 
-function ResendButton({ sent, email, next, action, pending }: {
+export function ResendButton({ sent, email, next, action, pending }: {
   sent: FormState; email: string; next: string; action: (f: FormData) => void; pending: boolean;
 }) {
   const t = useT();
@@ -151,7 +182,7 @@ async function nonces(): Promise<{ raw: string; hashed: string }> {
  * Sign in with Apple, shown only inside the iPhone app (builds from round 431 on carry the native
  * part). Apple requires it next to Discord sign-in there (guideline 4.8).
  */
-export function AppleSignInButton({ next = "" }: { next?: string }) {
+export function AppleSignInButton({ next = "", compact = false }: { next?: string; compact?: boolean }) {
   const [plugin, setPlugin] = useState<AppleSignInPlugin | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -182,6 +213,17 @@ export function AppleSignInButton({ next = "" }: { next?: string }) {
     }
   };
 
+  // The join window (components/accounts/JoinDialog.tsx) shows it as a small round icon, like Discord and Google.
+  if (compact) {
+    return (
+      <>
+        <button type="button" onClick={() => void signIn()} disabled={busy} aria-label={t("signin.apple")} title={t("signin.apple")} className="join-icon bg-black text-white dark:bg-white dark:text-black">
+          <span aria-hidden className="text-2xl leading-none">{""}</span>
+        </button>
+        {error && <p role="alert" className="basis-full text-center text-sm text-danger">{error}</p>}
+      </>
+    );
+  }
   return (
     <div className="flex flex-col gap-2">
       <button type="button" onClick={() => void signIn()} disabled={busy} className="btn btn-lg w-full bg-black text-white hover:opacity-90 dark:bg-white dark:text-black">

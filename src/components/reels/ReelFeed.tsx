@@ -19,6 +19,7 @@ import type { Lang, MessageKey, Values } from "@/lib/i18n/base";
 import SignInLink from "@/components/ui/SignInLink";
 import NewTab from "@/components/ui/NewTab";
 import { seenCookieString } from "@/lib/reelSeenCookie";
+import { LunarComboDetails, LunarComboPlayer, lunarComboTitle } from "./LunarCombo";
 
 type TFn = (key: MessageKey, values?: Values) => string;
 
@@ -220,6 +221,10 @@ function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtL
   const compact = compactFor(useLang());
   const post = reel.post;
   const tall = reel.platform === "youtube" || (!!post && post.height > post.width);
+  // A Lunar Melee combo (round 1152): Smashy's replay player in the box and the combo's own details, with the same
+  // like, comment, save and share buttons as every other reel.
+  const combo = reel.lunar;
+  const title = combo ? lunarComboTitle(t, combo) : reel.title;
   const [whole, setWhole] = useWholeClip();
   const canFill = !tall && !post && reel.platform === "twitch"; // Smashy's own videos keep their player as is
   const fill = canFill && !whole;
@@ -270,7 +275,8 @@ function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtL
   return (
     // overflow-clip, not -hidden: the blurred backdrop is drawn 25% larger, and a "hidden" box can still be
     // scrolled by the browser, so tapping a report reason slid the whole clip sideways.
-    <article className={`relative flex h-full flex-col overflow-clip bg-neutral-950 text-white ${canFill && whole ? "max-md:justify-center" : ""}`} aria-label={reel.title || t("media.reels.clip")}>
+    <article className={`relative flex h-full flex-col overflow-clip bg-neutral-950 text-white ${canFill && whole ? "max-md:justify-center" : ""}`} aria-label={title || t("media.reels.clip")}>
+      {combo && <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,#2a1f6b_0%,transparent_70%)] opacity-60" aria-hidden="true" />}
       {/* Blurred backdrop from the clip's own thumbnail, so wide clips don't float in empty space. Stronger on
           phones (round 827): at 35% the bands above and below a whole wide clip read as flat grey. */}
       {reel.thumbnailUrl && (
@@ -282,6 +288,11 @@ function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtL
       {/* A whole wide clip on a phone (round 818): its area is only as tall as the clip, so the clip and the
           details below it sit together in the middle, instead of the clip floating with empty space around it. */}
       <div className={`relative flex min-h-0 flex-1 items-center justify-center px-2 pt-14 md:px-16 ${fill ? "max-md:px-0" : ""} ${canFill && whole ? "max-md:flex-none" : ""}`}>
+        {combo ? (
+          <div className="w-full max-w-3xl">
+            <LunarComboPlayer combo={combo} active={active} />
+          </div>
+        ) : (
         <div className={`relative overflow-hidden rounded-xl bg-black shadow-2xl ring-1 ring-white/10 ${tall ? "aspect-[9/16] h-full max-h-[62dvh] max-w-full" : fill ? `aspect-video w-full ${FILL_BOX}` : "aspect-video w-full"}`}>
           {active && post ? (
             <PostVideoPlayer src={post.videoUrl} poster={reel.thumbnailUrl} sound={sound} title={reel.title || t("media.reels.clip")} onEnded={onEnded} />
@@ -312,6 +323,7 @@ function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtL
             <img src={reel.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
           ) : null}
         </div>
+        )}
       </div>
 
       <div className="relative flex flex-col gap-3 px-4 pb-4 pt-3 md:px-16">
@@ -320,8 +332,9 @@ function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtL
               title gets one line and the view count is left out, so they aren't said twice. */}
           {/* One line for Twitch clips (their player shows the title too) and for YouTube Shorts (round 816: a
               tall Short needs the room more than a second line of title). */}
-          <h2 className={`${!post && (reel.platform === "twitch" || reel.platform === "youtube") ? "line-clamp-1" : "line-clamp-2"} text-lg font-bold leading-snug drop-shadow`}>{reel.title || t("media.reels.untitled")}</h2>
-          {reel.title && !live && <TranslateButton text={reel.title} source={{ kind: "reel", id: reel.clipId }} tone="dark" />}
+          <h2 className={`${!post && (reel.platform === "twitch" || reel.platform === "youtube") ? "line-clamp-1" : "line-clamp-2"} text-lg font-bold leading-snug drop-shadow`}>{title || t("media.reels.untitled")}</h2>
+          {reel.title && !live && !combo && <TranslateButton text={reel.title} source={{ kind: "reel", id: reel.clipId }} tone="dark" />}
+          {combo ? <LunarComboDetails combo={combo} /> : (
           <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-white/75">
             <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs font-semibold text-white">{GAMES[reel.game].short}</span>
             {post ? (
@@ -355,6 +368,7 @@ function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtL
               </span>
             )}
           </p>
+          )}
         </div>
         <div className={`flex items-start gap-2 ${live ? "justify-end gap-6" : "justify-between"}`}>
           {!live && <><Action label={t("media.reels.like")} count={likes > 0 ? compact.format(likes) : t("media.reels.like")}>
@@ -389,7 +403,7 @@ function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtL
             )}
           </Action>}
           <Action label={t("media.reels.share")}>
-            <ShareButton path={pagePath} title={reel.title || "A clip on Smashy"} label={t("media.reels.shareClip")} className={roundBtn} />
+            <ShareButton path={pagePath} title={title || "A clip on Smashy"} label={t("media.reels.shareClip")} className={roundBtn} />
           </Action>
           <Action label={t("media.reels.more")}>
             <MoreMenu reel={reel} signedIn={signedIn} active={active} />
@@ -559,9 +573,12 @@ export default function ReelFeed({
     soundRef.current = sound;
   });
 
+  // Lunar Melee's combos are reels like any other since round 1152 (saved by the reels refresh, ranked with the rest).
+  const items = reels;
+
   // Which clips are in the list (the observer below re-attaches whenever this changes, including when
   // the first batch is swapped for a reordered one of the same length).
-  const reelIds = reels.map((r) => r.clipId).join(",");
+  const reelIds = items.map((r) => r.clipId).join(",");
 
   const goTo = useCallback((i: number) => {
     const el = box.current?.querySelector<HTMLElement>(`[data-index="${i}"]`);
@@ -616,7 +633,7 @@ export default function ReelFeed({
   }, [initial, loadMore, game, query, seenApplied]);
 
   // A clip that stays on screen for a couple of seconds counts as watched; moving on hides the hint.
-  const activeId = ready ? reels[active]?.clipId : undefined;
+  const activeId = ready ? items[active]?.clipId : undefined;
   useEffect(() => {
     if (!activeId) return;
     const t = setTimeout(() => markSeen(activeId), WATCHED_AFTER_MS);
@@ -637,12 +654,12 @@ export default function ReelFeed({
   const ytCommand = (func: string, args: unknown[] = []) =>
     frame.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*");
   const onShortEnded = useCallback(() => {
-    if (active + 1 < reels.length) goTo(active + 1);
+    if (active + 1 < items.length) goTo(active + 1);
     else {
       ytCommand("seekTo", [0, true]);
       ytCommand("playVideo");
     }
-  }, [active, reels.length, goTo]);
+  }, [active, items.length, goTo]);
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin) || typeof e.data !== "string") return;
@@ -658,7 +675,7 @@ export default function ReelFeed({
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [onShortEnded]);
-  const current = ready ? reels[active] : undefined;
+  const current = ready ? items[active] : undefined;
   // Sound switched on or off while a Short is playing.
   useEffect(() => {
     if (current?.platform === "youtube") ytCommand(sound ? "unMute" : "mute");
@@ -673,10 +690,10 @@ export default function ReelFeed({
     // Safety net: no word from the player at all -> move on once the Short should be over.
     const length = (current.duration && current.duration > 0 ? current.duration : 60) + 5;
     timers.push(setTimeout(() => {
-      if (!heard.current && active + 1 < reels.length) goTo(active + 1);
+      if (!heard.current && active + 1 < items.length) goTo(active + 1);
     }, length * 1000));
     return () => timers.forEach(clearTimeout);
-  }, [current, active, reels.length, goTo]);
+  }, [current, active, items.length, goTo]);
   // Also say hello as soon as the player has loaded.
   const listenToYouTube = useCallback((el: HTMLIFrameElement | null) => {
     frame.current = el;
@@ -718,8 +735,8 @@ export default function ReelFeed({
 
   // Load the next batch a few clips before the end.
   useEffect(() => {
-    if (active >= reels.length - 3) void more();
-  }, [active, reels.length, more]);
+    if (active >= items.length - 3) void more();
+  }, [active, items.length, more]);
 
   const roundTop = "pointer-events-auto shrink-0 rounded-full bg-white/15 p-1.5 text-white backdrop-blur hover:bg-white/25";
   const searchIcon = <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth={2}><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>;
@@ -799,7 +816,7 @@ export default function ReelFeed({
     </div>
   );
 
-  if (!reels.length) {
+  if (!items.length) {
     return (
       <div className="relative flex h-above-dock flex-col items-center justify-center gap-3 bg-neutral-950 px-6 text-center text-white">
         {topBar}
@@ -825,7 +842,7 @@ export default function ReelFeed({
         aria-label={t("media.reels.feedAria")}
         className="h-above-dock snap-y snap-mandatory overflow-y-scroll overscroll-contain outline-none [scrollbar-width:none]"
       >
-        {reels.map((r, i) => (
+        {items.map((r, i) => (
           // The slot is keyed by its place and the clip inside by its id (round 803). The first clips are
           // swapped for a reordered batch about a second after load when this device has watched some of
           // them; keyed by clip id, the slots themselves moved (a clip went from third to first), which
@@ -844,7 +861,7 @@ export default function ReelFeed({
               frameRef={ready && i === active ? listenToYouTube : undefined}
               sound={sound}
               soundPress={soundPress}
-              onEnded={() => (i + 1 < reels.length ? goTo(i + 1) : undefined)}
+              onEnded={() => (i + 1 < items.length ? goTo(i + 1) : undefined)}
               onLike={(on) => setLikedIds((cur) => {
                 const next = new Set(cur);
                 if (on) next.add(r.clipId);

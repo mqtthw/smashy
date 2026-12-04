@@ -15,7 +15,7 @@
 // simplified a little more than the trainers' (to within 1.4 cells, about a quarter unit).
 import fs from "node:fs";
 import zlib from "node:zlib";
-import { actionRows, actions, openDisc, stateAnims } from "./disc.mjs";
+import { actionRows, actions, boneTables, openDisc, stateAnims } from "./disc.mjs";
 import { allTracks, valueAt } from "./figatree.mjs";
 import { apply, readModel, worldMatrices } from "./model.mjs";
 import { DEFAULT_PARTS, ROOT, STORE, clothChains, frameShapes, hiddenMeshes, partTables } from "./outlineLib.mjs";
@@ -43,6 +43,8 @@ export const REPLAY_CHARS = [
 // Parts each character's code starts hidden (-1) for costume 0 (ftParts_80074A4C in the decompilation's
 // ft/kinds/*/); every other part shows its first variant. The trainers' characters keep their own list.
 const HIDDEN = { Gw: [1, 4, 5, 6, 7, 8, 9, 10], Gn: [1], Pe: [3, 1, 6], Fe: [2], Pc: [1, 2, 3], Zd: [1], Sk: [1] };
+// Where a character keeps its table of outline pieces (round 1164, outlineLib.mjs partTables): the item slot.
+const OUTLINE_ITEM = { Gw: 10 };
 const MAX_FRAMES = 240;
 const SIMPLIFY = 1.4;
 const LINE_SIMPLIFY = 0.8;
@@ -58,6 +60,30 @@ const disc = openDisc(iso);
 ROOT.still = true; // the pose without the root's translation, as the game draws a fighter (round 1086, outlineLib.mjs ROOT)
 if (disc.id !== "GALE01" || disc.version !== 2) throw new Error(`This is ${disc.id} version byte ${disc.version}; expected NTSC 1.02.`);
 const outDir = "public/outlines/melee/replay";
+// Round 1140: the "being thrown" animations (T<thrower>Throw... and the like, made on the common bone list), the
+// animations the game plays at uneven speeds (the replay's counter shows it, measured on tournament replays), and
+// what a state shows where the game draws something no animation row names.
+const THROWN_ANIM = /^T[A-Z]/;
+const HALVES = /^(Landing\w*|Run\w*|Walk\w*|Throw\w*|GuardDamage|Rebound\w*)$/;
+// ...and per character, moves of their own the game plays the same way (Ganondorf's down-B landing).
+const HALVES_OF = { Gn: /^Special(Air)?LwEnd$/ };
+// Yoshi's shield (ftyoshiguard.c): GuardHold and GuardDamage keep GuardOn's last pose and swap his body (part 0)
+// for its second look, the egg (ftParts_80074B0C(gobj, 0, 1)).
+const EXTRA = { Ys: [{ name: "GuardEgg", from: "GuardOn", frame: "last", parts: { 0: 1 }, states: [342, 344] }] };
+const bones = boneTables(disc);
+const actsCache = new Map();
+const rowsCache = new Map();
+const actsOf = (c) => actsCache.get(c) ?? actsCache.set(c, actions(disc, c)).get(c);
+const rowsOf = (c) => rowsCache.get(c) ?? rowsCache.set(c, actionRows(disc, c)).get(c);
+/** An animation made on the common bone list (character 33), moved onto a character's model joints. */
+function onBones(tracks, b) {
+  const joints = [];
+  tracks.joints.forEach((t, part) => {
+    const j = b.modelJoint(part);
+    if (j >= 0) joints[j] = t;
+  });
+  return { frames: tracks.frames, joints };
+}
 fs.mkdirSync(outDir, { recursive: true });
 
 /**
@@ -169,7 +195,8 @@ function actionHits(model, a, scale, grab) {
           const at = side(world[b.e.bone], b.e.offset);
           now.set(id, at);
           const from = !made.has(id) || (grab && f === firstGrab + 2) ? last.get(id) : undefined;
-          return [...at, r2((b.size / 256) * scale), grab ? 0 : hit, ...(from && (from[0] !== at[0] || from[1] !== at[1]) ? from : [])];
+          // The hit number, plus 1000 x the hitbox's element (round 1122: the player picks the game's spark by it).
+          return [...at, r2((b.size / 256) * scale), (grab ? 0 : hit) + 1000 * (b.e.element ?? 0), ...(from && (from[0] !== at[0] || from[1] !== at[1]) ? from : [])];
         }),
     ]);
     last = now;
@@ -182,44 +209,106 @@ for (const [kind, code, name] of REPLAY_CHARS) {
   if (only.length && !only.includes(code)) continue;
   const t0 = Date.now();
   const model = readModel(disc.bytes(`Pl${code}Nr.dat`));
-  const acts = actions(disc, code);
-  const rows = actionRows(disc, code);
+  const acts = actsOf(code);
+  const rows = rowsOf(code);
   const pl = disc.dat(`Pl${code}.dat`);
-  const parts = partTables(pl);
+  const parts = partTables(pl, OUTLINE_ITEM[code] ?? -1);
   const chains = clothChains(pl);
   const standing = worldMatrices(model.joints);
   const defaults = DEFAULT_PARTS[name] ?? Object.fromEntries(parts.full.map((_, i) => [i, (HIDDEN[code] ?? []).includes(i) ? -1 : 0]));
   const states = stateAnims(disc, kind);
-  const names = [];
+  // What to draw, in order (the sheets pack in this order, so a replay downloads only what it shows): the character's
+  // own animations, then (round 1140) what the game shows in states no animation of its own covers, then each
+  // thrower's "being thrown" animations played on this character's bones.
+  const jobs = [];
+  const job = (n, tracks, opts = {}) => {
+    jobs.push({ name: n, tracks, frames: opts.frames ?? Math.min(n === "Guard" ? 370 : MAX_FRAMES, Math.max(1, Math.round(tracks.frames))), picks: opts.picks ?? [], at: opts.at, parts: opts.parts, group: opts.group ?? "own" });
+    return jobs.length - 1;
+  };
+  const byName = new Map();
   const map = states.map((row) => {
     const n = row >= 0 ? rows[row] : null;
-    if (!n || !acts.get(n)?.anim) return -1;
-    if (!names.includes(n)) names.push(n);
-    return names.indexOf(n);
+    // "T..." rows are what this character's throws play on whoever it throws (round 1140): see thrown below.
+    if (!n || THROWN_ANIM.test(n) || !acts.get(n)?.anim) return -1;
+    if (!byName.has(n)) {
+      const a = acts.get(n);
+      byName.set(n, job(n, allTracks(a.anim), { picks: a.events.filter((e) => e.what === "part") }));
+    }
+    return byName.get(n);
   });
+  for (const x of EXTRA[code] ?? []) {
+    const t = allTracks(acts.get(x.from).anim);
+    const i = job(x.name, t, { frames: 1, at: () => (x.frame === "last" ? t.frames : x.frame), parts: x.parts });
+    for (const st of x.states) map[st] = i;
+  }
+  // Thrown (round 1140, Matthew: "we need everything"): a thrown character plays the thrower's animation for that
+  // throw (fighter.c Fighter_ChangeMotionState with the thrower, ftdata.c ftData_80085CD8), made on the game's common
+  // bone list and moved onto this character's bones (ftanim.c ftPartsRemap). Without it Yoshi, whose own table has
+  // no such rows (nobody plays his: he swallows), vanished whenever he was thrown.
+  const thrown = {};
+  const seen = new Map();
+  for (const [tk, tcode] of REPLAY_CHARS) {
+    const tacts = actsOf(tcode);
+    const trows = rowsOf(tcode);
+    for (let st = 0; st < 341; st++) {
+      const r = states[st];
+      const n = r >= 0 ? trows[r] : null;
+      if (!n || !THROWN_ANIM.test(n) || !tacts.get(n)?.anim) continue;
+      const key = tacts.get(n).anim.toString("base64");
+      if (!seen.has(key)) seen.set(key, job(`${n}@${tcode}`, onBones(allTracks(tacts.get(n).anim), bones[kind]), { group: tcode }));
+      (thrown[tk] ??= {})[st] = seen.get(key);
+    }
+  }
+  const names = jobs.map((j) => j.name);
   const out = new Out();
   fs.rmSync(`${outDir}/${name}`, { recursive: true, force: true });
   fs.mkdirSync(`${outDir}/${name}`, { recursive: true });
-  const sheet = new SpriteSheet(model, readMaterials(model.dat, model.dobjs), PAINT_CELLS, { width: 1024, height: 1024, quality: 75, name: (n) => `${name}/${n}.webp` });
-  const counts = [];
-  for (const n of names) {
-    const a = acts.get(n);
-    const tracks = allTracks(a.anim);
-    // "Guard" keeps all its frames (round 1053): its frame is the shield's tilt in degrees plus 10 (ftCo_Guard.c), 370 of them.
-    const frames = Math.min(n === "Guard" ? 370 : MAX_FRAMES, Math.max(1, Math.round(tracks.frames)));
-    counts.push(frames);
-    const picks = a.events.filter((e) => e.what === "part");
-    const hang = new Map(chains.filter(([b, k]) => Array.from({ length: k }, (_, i) => tracks.joints[b + i]).every((t) => !t || !Object.keys(t).length)).map(([b]) => [b, standing[b]]));
-    for (let i = 0; i < frames; i++) {
-      const picked = { ...defaults };
-      for (const e of picks) if (e.frame <= i + 1) picked[e.part] = e.variant;
-      let shape;
-      try {
-        shape = frameShapes(model, tracks, Math.min(i + 1, tracks.frames), hiddenMeshes(parts, picked), parts.scale, hang, -1, BIG[code] ?? SIMPLIFY, (BIG[code] ?? SIMPLIFY) * (LINE_SIMPLIFY / SIMPLIFY), GAP[code] ?? 0.6);
-        if (i % PAINT_EVERY === 0) sheet.add(n, i, tracks, Math.min(i + 1, tracks.frames), hiddenMeshes(parts, picked), parts.scale, hang);
-      } catch {
-        shape = { loops: [], lines: [] }; // nothing to draw on this frame (every part hidden)
+  const sheet = new SpriteSheet(model, readMaterials(model.dat, model.dobjs), PAINT_CELLS, { width: 1024, height: 1024, quality: 75, name: (n) => `${name}/${n}.webp`, behind: new Set(parts.outline.flat(2)) });
+  const counts = jobs.map((j) => j.frames);
+  const hangOf = (tracks) => new Map(chains.filter(([b, k]) => Array.from({ length: k }, (_, i) => tracks.joints[b + i]).every((t) => !t || !Object.keys(t).length)).map(([b]) => [b, standing[b]]));
+  const hideAt = (j, i) => {
+    const picked = { ...defaults, ...j.parts };
+    for (const e of j.picks) if (e.frame <= i + 1) picked[e.part] = e.variant;
+    return hiddenMeshes(parts, picked);
+  };
+  // Outlines (shown until the pictures load) and the painted frames, a group at a time: its frames, then the
+  // in-between frames of its animations the game plays at uneven speeds, so those sit in sheets of their own.
+  const shapes = new Map();
+  for (const group of [...new Set(jobs.map((j) => j.group))]) {
+    const mine = jobs.filter((j) => j.group === group);
+    for (const j of mine) {
+      const hang = hangOf(j.tracks);
+      const list = [];
+      for (let i = 0; i < j.frames; i++) {
+        const t = j.at ? j.at(i) : Math.min(i + 1, j.tracks.frames);
+        try {
+          list.push(frameShapes(model, j.tracks, t, hideAt(j, i), parts.scale, hang, -1, BIG[code] ?? SIMPLIFY, (BIG[code] ?? SIMPLIFY) * (LINE_SIMPLIFY / SIMPLIFY), GAP[code] ?? 0.6));
+          if (i % PAINT_EVERY === 0) sheet.add(j.name, i, j.tracks, t, hideAt(j, i), parts.scale, hang);
+        } catch {
+          list.push({ loops: [], lines: [] }); // nothing to draw on this frame (every part hidden)
+        }
       }
+      shapes.set(j.name, list);
+      if (sheet.frames[j.name]) sheet.frames[j.name].length = j.frames; // the unpainted last frame shows the one before
+    }
+    // In-between frames (round 1140, Matthew: "it feels like some frames are skipped"): where the game plays an
+    // animation slower or faster than a frame a frame (a landing cut short, a throw by weight, walking by the stick),
+    // the replay's counter lands between frames and the game draws the pose in between. Painted half way, as
+    // "<name>~": picture i is the pose at i + 1.5. The player draws the nearest, whole or half.
+    for (const j of mine) {
+      if (j.at || !(HALVES.test(j.name) || HALVES_OF[code]?.test(j.name) || THROWN_ANIM.test(j.name)) || j.frames < 2) continue;
+      const hang = hangOf(j.tracks);
+      for (let i = 0; i < j.frames - 1; i++) {
+        try {
+          sheet.add(`${j.name}~`, i, j.tracks, Math.min(i + 1.5, j.tracks.frames), hideAt(j, i), parts.scale, hang);
+        } catch {
+          (sheet.frames[`${j.name}~`] ??= [])[i] = null;
+        }
+      }
+    }
+  }
+  for (const j of jobs) {
+    for (const shape of shapes.get(j.name)) {
       const loops = shape.loops.slice(0, 255);
       const lines = shape.lines.slice(0, 255);
       out.u8(loops.length);
@@ -227,13 +316,12 @@ for (const [kind, code, name] of REPLAY_CHARS) {
       out.u8(lines.length);
       for (const l of lines) out.run(l);
     }
-    if (sheet.frames[n]) sheet.frames[n].length = frames; // the unpainted last frame shows the one before
   }
   const painted = await sheet.write(outDir, name);
   // Each action's hitboxes (round 1093), by animation name.
   const hits = {};
   for (const n of names) {
-    const a = acts.get(n);
+    const a = byName.has(n) ? acts.get(n) : null; // own animations only: the thrown ones hit nobody
     if (!a?.anim) continue;
     try {
       const h = actionHits(model, a, parts.scale, n === "Catch" || n === "CatchDash");
@@ -242,7 +330,7 @@ for (const [kind, code, name] of REPLAY_CHARS) {
       /* an action whose script this reader can't follow: no boxes */
     }
   }
-  const head = Buffer.from(JSON.stringify({ v: 1, unit: STORE, kind, names, frames: counts, map, sprites: painted.sprites, hits }));
+  const head = Buffer.from(JSON.stringify({ v: 1, unit: STORE, kind, names, frames: counts, map, thrown, sprites: painted.sprites, hits }));
   const len = Buffer.alloc(4);
   len.writeUInt32LE(head.length);
   // Gzipped (the browser unpacks it with DecompressionStream): servers don't compress an unknown file type.

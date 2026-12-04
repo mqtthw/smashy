@@ -29,6 +29,6 @@ describe("stage pictures (round 1044)", () => {
   });
 
   it.skipIf(!existsSync("public/outlines/melee/stages"))("has each picture", () => {
-    for (const art of Object.values(STAGE_ART)) expect(existsSync(`public${art.url}`)).toBe(true);
+    for (const art of Object.values(STAGE_ART)) expect(existsSync(`public${art.url.split("?")[0]}`)).toBe(true);
   });
 });

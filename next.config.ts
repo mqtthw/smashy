@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import type { NextConfig } from "next";
 
 // Content security policy, the parts that cost nothing (round 573, code review S8): no plug-in content
@@ -8,6 +9,9 @@ import type { NextConfig } from "next";
 const CSP_BASE = "object-src 'none'; base-uri 'self'";
 
 const nextConfig: NextConfig = {
+  // Whether the Arcade trainers' link-preview pictures are in this copy (round 1106, lib/siteMeta.ts cardMeta): they're
+  // made from the game's art, so the open-source copy has none and its pages keep the site's own picture.
+  env: { ARCADE_CARD_PICTURES: existsSync("public/outlines/melee/cards/di.jpg") ? "1" : "" },
   cacheComponents: true,
   experimental: {
     // Photos on posts go through a server action. The browser shrinks them first (usually well
@@ -65,6 +69,15 @@ const nextConfig: NextConfig = {
       },
       // The embed page gets the same rules, minus the framing one.
       { source: "/host/:id/embed", headers: [{ key: "Content-Security-Policy", value: CSP_BASE }] },
+      // The games' pictures and data files, asked for with a fingerprint of the file in the address (round 1143: the
+      // characters' 2-3 MB sprite sheets, tools/melee-disc/paint.mjs; 1145: the stages; 1146: the data files,
+      // lib/gameFiles.ts): kept for good, so a return visit reads them straight from the phone instead of first asking
+      // whether each changed. A rebuilt file gets a new fingerprint, so a new address.
+      {
+        source: "/outlines/:path*",
+        has: [{ type: "query", key: "h" }],
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
   turbopack: {

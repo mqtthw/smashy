@@ -10,7 +10,7 @@ import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { unixNow } from "@/lib/format";
 import { getMajors, isParryggMajor } from "@/lib/majors";
 import { getMyPicks } from "@/lib/pickemPicks";
-import { getMajorSinglesEvents } from "@/lib/pickemStartgg";
+import { getMajorSinglesEvents, getPickemSets } from "@/lib/pickemStartgg";
 import { pageMeta } from "@/lib/siteMeta";
 import { getUserId } from "@/lib/supabase/server";
 import { T } from "@/lib/i18n/client";
@@ -23,6 +23,12 @@ async function Majors() {
   // Pick'em reads start.gg's seeds and standings, so majors found on parry.gg aren't offered.
   const majors = [...live, ...upcoming].filter((m) => !isParryggMajor(m.slug)).slice(0, 6);
   const withEvents = await Promise.all(majors.map(async (m) => ({ m, events: await getMajorSinglesEvents(m.slug).catch(() => []) })));
+  // Events underway: how many of their sets can be picked now (the bracket read is shared and cached a minute).
+  const openSets = new Map(
+    await Promise.all(
+      withEvents.flatMap(({ events }) => events.filter((e) => e.state === "ACTIVE")).map(async (e) => [e.id, (await getPickemSets(e.id).catch(() => [])).filter((s) => s.status === "open").length] as const),
+    ),
+  );
   const now = unixNow();
   const shown = withEvents.filter((x) => x.events.length);
   if (!shown.length) return <p className="card p-4 text-sm text-muted"><T k="play.pickem.noMajors" /></p>;
@@ -48,7 +54,11 @@ async function Majors() {
                     <span className="min-w-0 flex-1 truncate">
                       {e.name} <span className="text-meta text-muted"><T k="play.pickem.entrants" values={{ n: e.entrants }} /></span>
                     </span>
-                    <span className={`shrink-0 text-meta ${open ? "font-semibold text-brand" : "text-muted"}`}><T k={open ? "play.pickem.pickNow" : e.state === "COMPLETED" ? "play.pickem.final" : "play.pickem.locked"} /></span>
+                    {openSets.get(e.id) ? (
+                      <span className="shrink-0 text-meta font-semibold text-brand"><T k="play.pickem.setsOpen" values={{ n: openSets.get(e.id)! }} /></span>
+                    ) : (
+                      <span className={`shrink-0 text-meta ${open ? "font-semibold text-brand" : "text-muted"}`}><T k={open ? "play.pickem.pickNow" : e.state === "COMPLETED" ? "play.pickem.final" : "play.pickem.locked"} /></span>
+                    )}
                   </Link>
                 </li>
               );

@@ -275,6 +275,27 @@
 .ah-card:hover .ah-art > canvas {
   transform: scale(1.08) rotate(-2deg);
 }
+/* A card whose picture is a photo of the game (round 1106, the replay player's): it fills the space, and what's
+   drawn over it (the play button) sits on top of it. */
+.ah-art > .ah-photo,
+.ah-art > .arcade-photo {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Round 1170: the scenes painted from the game (GamePhoto) lean in a little on hover, as the drawn pictures do. */
+.ah-art > .arcade-photo {
+  position: relative; /* over the drifting speed lines, which would stripe the picture */
+  transition: transform 0.35s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+.ah-card:hover .ah-art > .arcade-photo {
+  transform: scale(1.06);
+}
+.ah-art > .ah-over {
+  grid-area: 1 / 1;
+  height: 100%;
+}
 .ah-body {
   display: flex;
   flex: 1;
@@ -302,10 +323,6 @@
 }
 .ah-card:hover .ah-title::after {
   width: 4rem;
-}
-.ah-line {
-  font-size: 0.85rem;
-  color: var(--muted, #b7b2e0);
 }
 .ah-foot {
   display: flex;
@@ -458,9 +475,6 @@
     }
     & .ah-title {
       font-size: 0.92rem;
-    }
-    & .ah-line {
-      font-size: 0.75rem;
     }
     & .ah-foot {
       font-size: 0.72rem;

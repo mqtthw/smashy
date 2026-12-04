@@ -1,5 +1,6 @@
 // Pick'em for one singles event at a major: make your picks before it starts; after that, everyone's
-// picks on a leaderboard, scored from start.gg's final standings once it's over.
+// picks on a leaderboard, scored from start.gg's final standings once it's over. Once it has started, the final
+// bracket's sets can be picked one by one (docs/pickem-sets-plan.md, components/pickem/SetPicks.tsx).
 import Icon from "@/components/ui/Icon";
 import { connection } from "next/server";
 import type { Metadata } from "next";
@@ -8,13 +9,15 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import GameBadge from "@/components/GameBadge";
 import PickForm from "@/components/pickem/PickForm";
+import SetPicks from "@/components/pickem/SetPicks";
 import Avatar from "@/components/ui/Avatar";
 import LocalTime from "@/components/ui/LocalTime";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { unixNow } from "@/lib/format";
-import { CHAMPION_POINTS, crowdPicks, MAX_POINTS, scorePicks, TOP8_POINTS } from "@/lib/pickem";
-import { countPicks, getBoard, getMyPick } from "@/lib/pickemPicks";
-import { getPickemEvent, getPickemStandings } from "@/lib/pickemStartgg";
+import { CHAMPION_POINTS, crowdPicks, MAX_POINTS, TOP8_POINTS } from "@/lib/pickem";
+import { countPicks, getBoard, getMyPick, getSetPicks } from "@/lib/pickemPicks";
+import { crowdSplit, scoreSetPicks } from "@/lib/pickemSets";
+import { getPickemEvent, getPickemSets, getPickemStandings } from "@/lib/pickemStartgg";
 import { pageMeta } from "@/lib/siteMeta";
 import { getUserId } from "@/lib/supabase/server";
 import { LangProvider, T } from "@/lib/i18n/client";
@@ -89,8 +92,23 @@ async function Pickem({ params, searchParams }: PageProps<"/pickem/[eventId]">) 
     );
   }
 
-  const placements = event.state === "COMPLETED" ? await getPickemStandings(event.id).catch(() => null) : null;
-  const { rows, all } = await getBoard(event.id, userId, placements);
+  const [placements, sets, setPicks] = await Promise.all([
+    event.state === "COMPLETED" ? getPickemStandings(event.id).catch(() => null) : null,
+    getPickemSets(event.id).catch(() => null),
+    getSetPicks(event.id),
+  ]);
+  // Set by set: this member's picks, and everyone's for sets that have locked (never before, so nobody copies).
+  const setMap = new Map((sets ?? []).map((s) => [s.id, s]));
+  const byMember = new Map<string, typeof setPicks>();
+  for (const p of setPicks) byMember.set(p.userId, [...(byMember.get(p.userId) ?? []), p]);
+  const setScores = new Map([...byMember].map(([id, list]) => [id, { points: scoreSetPicks(list, setMap).points, firstAt: list.map((p) => p.pickedAt).sort()[0] }]));
+  const { rows, all } = await getBoard(event.id, userId, placements, setScores);
+  const mySets = Object.fromEntries(setPicks.filter((p) => p.userId === userId).map((p) => [p.setId, p.pick]));
+  const setCrowd = Object.fromEntries((sets ?? []).filter((s) => s.status === "locked" || s.status === "done").map((s) => [s.id, crowdSplit(s, setPicks)]));
+  const mySetScore = userId && sets ? scoreSetPicks(byMember.get(userId) ?? [], setMap) : null;
+  // Points to show: the sheet's once there are final standings, sets' as soon as one picked set has finished.
+  const scored = !!placements || [...setScores.values()].some((s) => s.points > 0) || (sets ?? []).some((s) => s.status === "done" && setPicks.some((p) => p.setId === s.id));
+  const withSets = setPicks.length > 0;
   const following = sp.who === "following" && !!userId;
   const shown = following ? rows.filter((r) => r.followed || r.me) : rows;
   const me = rows.find((r) => r.me);
@@ -101,7 +119,9 @@ async function Pickem({ params, searchParams }: PageProps<"/pickem/[eventId]">) 
       {me && (
         <section className="card flex flex-col gap-1 p-4" aria-label={t("play.pickem.yourPicks")}>
           <p className="text-sm">
-            {placements ? (
+            {withSets && scored ? (
+              withBold(t("play.pickem.youTotal", { points: MARK, rank: me.rank, total: rows.length, sheet: me.sheetPoints, sets: me.setPoints }), me.points)
+            ) : placements ? (
               withBold(
                 me.rank === 1
                   ? t("play.pickem.youScoredBest", { points: MARK, max: MAX_POINTS })
@@ -112,11 +132,22 @@ async function Pickem({ params, searchParams }: PageProps<"/pickem/[eventId]">) 
               t("play.pickem.picksIn")
             )}
           </p>
-          <p className="text-sm text-muted">
-            {t("play.pickem.champion")} <b className={placements ? (me.championRight ? "text-success" : "text-foreground") : "text-foreground"}>{tagOf(me.champion, me.tags)}</b> · {t("play.pickem.top8")} {me.top8.map((id) => tagOf(id, me.tags)).join(", ")}
-          </p>
+          {me.sheet && (
+            <p className="text-sm text-muted">
+              {t("play.pickem.champion")} <b className={placements ? (me.championRight ? "text-success" : "text-foreground") : "text-foreground"}>{tagOf(me.champion, me.tags)}</b> · {t("play.pickem.top8")} {me.top8.map((id) => tagOf(id, me.tags)).join(", ")}
+            </p>
+          )}
         </section>
       )}
+      <section className="flex flex-col gap-2" aria-labelledby="sets">
+        <h2 id="sets" className="font-bold">{t("play.pickem.sets.title")}</h2>
+        <p className="text-sm text-muted">{t("play.pickem.sets.intro")}</p>
+        {mySetScore && mySetScore.right + mySetScore.wrong + mySetScore.pending > 0 && (
+          <p className="text-sm">{t("play.pickem.sets.score", { right: mySetScore.right, picked: mySetScore.right + mySetScore.wrong, points: mySetScore.points })}</p>
+        )}
+        {sets ? <SetPicks eventId={event.id} sets={sets} mine={mySets} crowd={setCrowd} signedIn={!!userId} /> : <p className="card p-4 text-sm text-muted">{t("play.pickem.cantReach")}</p>}
+        <p className="text-meta text-muted">{t("play.pickem.sets.refresh")}</p>
+      </section>
       {crowd.length > 0 && (
         <section className="card flex flex-col gap-1 p-4" aria-labelledby="crowd">
           <h2 id="crowd" className="font-bold">{t("play.pickem.crowd")}</h2>
@@ -134,7 +165,7 @@ async function Pickem({ params, searchParams }: PageProps<"/pickem/[eventId]">) 
       )}
       <section className="flex flex-col gap-2" aria-labelledby="board">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="board" className="font-bold">{placements ? t("play.pickem.leaderboard") : t("play.pickem.everyonesPicks")}</h2>
+          <h2 id="board" className="font-bold">{scored ? t("play.pickem.leaderboard") : t("play.pickem.everyonesPicks")}</h2>
           {userId && (
             <nav aria-label={t("play.pickem.whose")} className="flex gap-2 text-sm">
               <Link href={`/pickem/${event.id}`} aria-current={!following ? "page" : undefined} className="chip">{t("play.pickem.everyone")}</Link>
@@ -146,15 +177,19 @@ async function Pickem({ params, searchParams }: PageProps<"/pickem/[eventId]">) 
           <ol className="card divide-y divide-line">
             {shown.slice(0, 100).map((r) => (
               <li key={r.userId} className={`flex items-center gap-3 px-4 py-2 text-sm ${r.me ? "bg-brand/5" : ""}`}>
-                {placements && <span className="w-6 shrink-0 text-right font-mono tabular-nums text-muted">{r.rank}</span>}
+                {scored && <span className="w-6 shrink-0 text-right font-mono tabular-nums text-muted">{r.rank}</span>}
                 <Avatar name={r.tag} src={r.avatarUrl} size="sm" />
                 <span className="min-w-0 flex-1">
                   <Link href={`/u/${r.handle}`} className="block truncate font-semibold hover:underline">{r.tag}</Link>
-                  <span className="block truncate text-meta text-muted"><Icon name="trophy" /> {tagOf(r.champion, r.tags)}</span>
+                  <span className="block truncate text-meta text-muted">
+                    {r.sheet && <><Icon name="trophy" /> {tagOf(r.champion, r.tags)}</>}
+                    {r.sheet && withSets && " · "}
+                    {withSets && t("play.pickem.boardSplit", { sheet: r.sheetPoints, sets: r.setPoints })}
+                  </span>
                 </span>
-                {placements && (
+                {scored && (
                   <span className="shrink-0 font-mono font-bold tabular-nums">
-                    {scorePicks(r, placements).points}
+                    {r.points}
                     <span className="font-normal text-muted">{t("play.pickem.pts")}</span>
                   </span>
                 )}

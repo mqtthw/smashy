@@ -5,9 +5,11 @@ import type { Metadata } from "next";
 import { ArcadeBanner, GAME_LOOK } from "@/components/arcade/ArcadeArt";
 import TechChase from "@/components/arcade/TechChase";
 import { getT } from "@/lib/i18n/server";
+import { cardMeta } from "@/lib/siteMeta";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getT())("history.arcade.tech.title"), description: "A free browser reaction game inspired by Super Smash Bros. Melee's tech chase: read how they get up, chase with A and D, grab with Space." };
+  // Its card is the picture a link to it shows (round 1106).
+  return cardMeta((await getT())("history.arcade.tech.title"), "A free browser reaction game inspired by Super Smash Bros. Melee's tech chase: read how they get up, chase with A and D, grab with Space.", "tech-chase");
 }
 
 export default function TechChasePage() {

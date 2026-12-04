@@ -205,6 +205,22 @@ export function isTooComplex(e: unknown): boolean {
   return e instanceof Error && /query complexity is too high/i.test(e.message);
 }
 
+/**
+ * Asks for a first page of `perPage` items, halving the page size while start.gg says the reply is
+ * too big (down to `min`). Returns the reply and the size that fitted, so the caller asks for the
+ * other pages at that size too. Team events need it: a set between two crews of five is ~21 objects,
+ * so 50 sets came to 1,052 (round 1172).
+ */
+export async function firstPageThatFits<T>(ask: (perPage: number) => Promise<T>, perPage: number, min = 10): Promise<{ data: T; perPage: number }> {
+  for (let size = perPage; ; size = Math.max(min, Math.floor(size / 2))) {
+    try {
+      return { data: await ask(size), perPage: size };
+    } catch (e) {
+      if (!isTooComplex(e) || size <= min) throw e;
+    }
+  }
+}
+
 // ---------- Shapes we use in the app ----------
 
 /** A start.gg account's profile picture URL (the biggest size), or null if they haven't set one. */

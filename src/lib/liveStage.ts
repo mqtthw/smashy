@@ -6,18 +6,22 @@
 //
 // On for everyone since round 1080 (Matthew, 2026-11-28: "Turn them on"). The switch: ?live-stage=0 on any page turns it
 // off in this browser, ?live-stage=1 back on (kept in localStorage).
+import { missed } from "./drawMisses";
+import { gameFile } from "./gameFiles";
 
 type Tev = { on: number; c: number[]; a: number[]; k: number[]; t0: number[]; t1: number[] };
 type Tex = { tev?: Tev; img: number; coord: number; set: number; op: number; alphaOp: number; blend: number; scale: [number, number]; translate: [number, number]; repeat: [number, number]; wrap: [number, number] };
 type Anim = { frames: number; diffuse?: [number, number, number][]; alpha?: number[]; tex?: ({ u?: number[]; v?: number[]; su?: number[]; sv?: number[]; blend?: number[]; img?: number[]; k?: number[][]; t0?: number[][]; t1?: number[][] } | null)[] };
 type Mat = { diffuse: [number, number, number]; alpha: number; xlu: boolean; add: boolean; srcOne: boolean; textures: Tex[]; anim?: Anim; zTest?: boolean; zWrite?: boolean };
-type Joint = { p: number; r: number[]; t: number[]; s: number[]; k?: Record<string, number[][]>; b?: number };
+type Joint = { p: number; r: number[]; t: number[]; s: number[]; k?: Record<string, number[][]>; b?: number; z?: number };
 type Meta = {
-  v: number; box: [number, number, number, number]; eye: number; cam?: { pan: number; pitchK: number; yawK: number }; loop: number; images: { url: string; w: number; h: number }[]; materials: Mat[];
+  v: number; box: [number, number, number, number]; eye: number; cam?: { pan: number; pitchK: number; yawK: number }; scale?: number; start?: number; hold?: boolean; loop: number; images: { url: string; w: number; h: number }[]; materials: Mat[];
   draws: [number, number, number, number][];
   /** Moving parts' joints and keyframes (round 1065), and the bones they move ([part, joint]; bone 0 doesn't move). */
   parts?: Record<string, { loop: number; joints: Joint[] }>;
   bones?: [number, number][];
+  /** The big screen's pictures (round 1125): joints of `part`, one shown at a time; `forms`: by form kind. */
+  screen?: { part: number; base: number; joints: number[]; forms: Record<string, number> };
 };
 
 /** A keyframed value at frame `f` (tools/melee-disc/figatree.mjs at): [frame, value, slope in, slope out, how]. */
@@ -52,7 +56,7 @@ function mul(a: number[], b: number[]): number[] {
 }
 
 /** Each moving bone's matrix on frame `frame`, as WebGL wants them (4 x 4, by columns); bone 0 stays put. */
-export function boneMatrices(meta: Pick<Meta, "parts" | "bones">, frame: number): Float32Array {
+export function boneMatrices(meta: Pick<Meta, "parts" | "bones">, frame: number, hide?: Set<string>): Float32Array {
   const out = new Float32Array(48 * 16);
   const id = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
   const put = (i: number, m: number[]) => out.set([m[0], m[4], m[8], 0, m[1], m[5], m[9], 0, m[2], m[6], m[10], 0, m[3], m[7], m[11], 1], i * 16);
@@ -67,7 +71,7 @@ export function boneMatrices(meta: Pick<Meta, "parts" | "bones">, frame: number)
       world = [];
       for (const j of p.joints) {
         const v = (ty: number, def: number) => (j.k?.[ty] ? keyAt(j.k[ty], f) : def);
-        const local = srt([v(8, j.s[0]), v(9, j.s[1]), v(10, j.s[2])], [v(1, j.r[0]), v(2, j.r[1]), v(3, j.r[2])], [v(5, j.t[0]), v(6, j.t[1]), v(7, j.t[2])]);
+        const local = srt([v(8, j.s[0]), v(9, j.s[1]), v(10, j.s[2])], [v(1, j.r[0]), v(2, j.r[1]), v(3, j.r[2]) + (j.z ? j.z * frame : 0)], [v(5, j.t[0]), v(6, j.t[1]), v(7, j.t[2])]);
         const w = j.p < 0 ? local : mul(world[j.p], local);
         // A billboard (jobj.h; round 1074: FD's star glow, Dream Land's and Fountain's sparkles) faces the camera, which
         // looks straight down Z: keep where it is and its size, drop its turn (all but its own roll for the kind that
@@ -82,13 +86,14 @@ export function boneMatrices(meta: Pick<Meta, "parts" | "bones">, frame: number)
       }
       worlds.set(part, world);
     }
-    if (i + 1 < 48) put(i + 1, world[joint] ?? id);
+    // A hidden joint (round 1125: the big screen's pictures not showing) is shrunk to nothing.
+    if (i + 1 < 48) put(i + 1, hide?.has(`${part}:${joint}`) ? [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] : (world[joint] ?? id));
   });
   return out;
 }
 
 /** Stages that have live files. */
-export const LIVE_STAGES = new Set(["battlefield", "fd", "yoshis", "fountain", "dreamland", "stadium"]);
+export const LIVE_STAGES = new Set(["battlefield", "fd", "yoshis", "fountain", "dreamland", "stadium", "stadiumNormal", "stadiumFire", "stadiumGrass", "stadiumWater", "stadiumRock"]);
 const KEY = "smashy.liveStages";
 
 /** Whether live stages are on: yes unless this browser turned them off (?live-stage=0). */
@@ -116,8 +121,8 @@ export function onLiveStage(f: () => void): () => void {
 async function load(key: string) {
   loaded.set(key, "loading");
   try {
-    const base = `/outlines/melee/stages/live/${key}`;
-    const [meta, gz] = await Promise.all([fetch(`${base}.json`).then((r) => (r.ok ? (r.json() as Promise<Meta>) : Promise.reject(new Error("meta")))), fetch(`${base}.bin`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("bin"))))]);
+    const base = `stages/live/${key}`;
+    const [meta, gz] = await Promise.all([fetch(gameFile(`${base}.json`)).then((r) => (r.ok ? (r.json() as Promise<Meta>) : Promise.reject(new Error("meta")))), fetch(gameFile(`${base}.bin`)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("bin"))))]);
     const verts = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     const images = await Promise.all(
       meta.images.map(
@@ -140,13 +145,19 @@ async function load(key: string) {
 const VS = `#version 300 es
 in vec3 pos; in vec4 uv; in vec3 nrm; in vec4 col; in float bone;
 uniform mat4 bones[48];
-uniform vec2 centre; uniform float eye; uniform vec4 map; uniform vec2 size; uniform vec2 lean;
+uniform vec2 centre; uniform float eye; uniform vec4 map; uniform vec2 size; uniform vec2 lean; uniform float stageScale; uniform vec2 root;
 out vec4 vUv; out vec3 vN; out vec4 vCol;
 void main() {
   // Depth: nearer (larger z) is smaller, squeezed into -1..1 however far back it is (FD's background is thousands of
   // units away).
   int b = int(bone + 0.5);
-  vec3 w = b > 0 ? (bones[b] * vec4(pos, 1.0)).xyz : pos;
+  // The stage's own scale joint, parent of everything (round 1119; gr/ground.c get_jobj_inline): Battlefield 0.8,
+  // Fountain 0.75, Yoshi's Story 0.7. Without it the models were bigger than the collision lines the fighters stand on.
+  vec3 w = (b > 0 ? (bones[b] * vec4(pos, 1.0)).xyz : pos);
+  // The part's own root (round 1121): Pokémon Stadium squashes a form flat and lifts or sinks it (grpstadium.c
+  // grStadium_801D1840): y scaled by root.x, then moved by root.y.
+  w.y = w.y * root.x + root.y;
+  w *= stageScale;
   // The game camera's turn and downward look (round 1101): what's further back shifts by its depth times their
   // tangents, the fighters' plane (z = 0) staying where it is.
   w.xy -= w.z * lean;
@@ -246,14 +257,17 @@ void main() {
   outCol = vec4(c, a);
 }`;
 
-type GLState = { gl: WebGL2RenderingContext; prog: WebGLProgram; vao: WebGLVertexArrayObject; count: number; key: string; tex: Map<string, WebGLTexture>; u: Record<string, WebGLUniformLocation | null> };
+/** One stage file's mesh on the GPU (round 1121: several at once, for Pokémon Stadium's forms). */
+type Mesh = { vao: WebGLVertexArrayObject; count: number; tex: Map<string, WebGLTexture>; uni: Map<number, MatU> };
+type GLState = { gl: WebGL2RenderingContext; prog: WebGLProgram; u: Record<string, WebGLUniformLocation | null>; meshes: Map<string, Mesh> };
 let canvas: HTMLCanvasElement | null = null;
 let state: GLState | null = null;
 let broken = false;
 
-function setup(key: string, data: Loaded): GLState | null {
+function setup(key: string, data: Loaded): (GLState & { mesh: Mesh }) | null {
   if (broken || typeof document === "undefined") return null;
-  if (state?.key === key) return state;
+  const have = state?.meshes.get(key);
+  if (state && have) return { ...state, mesh: have };
   canvas ??= document.createElement("canvas");
   const gl = (state?.gl ?? canvas.getContext("webgl2", { premultipliedAlpha: false, antialias: true })) as WebGL2RenderingContext | null;
   if (!gl) {
@@ -299,11 +313,12 @@ function setup(key: string, data: Loaded): GLState | null {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(data.verts, 8 + nv * VSIZE, ni), gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    const names = ["addMode", "bones", "centre", "eye", "lean", "map", "size", "diffuse", "alpha", "ntex", "solid", "t0", "t1", "t2", "t3", "coord", "set", "op", "aop", "blend", "scaleA", "scaleB", "moveA", "moveB", "tevOn", "tevC", "tevA", "tevK", "tevR0", "tevR1"];
+    const names = ["addMode", "bones", "centre", "eye", "lean", "stageScale", "root", "map", "size", "diffuse", "alpha", "ntex", "solid", "t0", "t1", "t2", "t3", "coord", "set", "op", "aop", "blend", "scaleA", "scaleB", "moveA", "moveB", "tevOn", "tevC", "tevA", "tevK", "tevR0", "tevR1"];
     const u = Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(prog, n)]));
-    state?.tex.forEach((t) => gl.deleteTexture(t));
-    state = { gl, prog, vao, count: ni, key, tex: new Map(), u };
-    return state;
+    state ??= { gl, prog, u, meshes: new Map() };
+    const mesh: Mesh = { vao, count: ni, tex: new Map(), uni: new Map() };
+    state.meshes.set(key, mesh);
+    return { ...state, mesh };
   } catch (e) {
     // Shown once, so a browser that can't draw it says why (the picture shows instead).
     console.warn("Live stage drawing is off:", e);
@@ -313,11 +328,10 @@ function setup(key: string, data: Loaded): GLState | null {
 }
 
 /** A picture as a texture with the wrap modes asked for (0 clamp, 1 repeat, 2 mirror), made once. */
-function texture(st: GLState, data: Loaded, img: number, wrap: [number, number]): WebGLTexture {
+function texture(gl: WebGL2RenderingContext, mesh: Mesh, data: Loaded, img: number, wrap: [number, number]): WebGLTexture {
   const k = `${img}:${wrap[0]}:${wrap[1]}`;
-  let t = st.tex.get(k);
+  let t = mesh.tex.get(k);
   if (t) return t;
-  const { gl } = st;
   t = gl.createTexture()!;
   gl.bindTexture(gl.TEXTURE_2D, t);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -327,7 +341,7 @@ function texture(st: GLState, data: Loaded, img: number, wrap: [number, number])
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, mode(wrap[1]));
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  st.tex.set(k, t);
+  mesh.tex.set(k, t);
   return t;
 }
 
@@ -335,11 +349,18 @@ function texture(st: GLState, data: Loaded, img: number, wrap: [number, number])
  * The stage drawn live on `frame` (the stage's own frame count, from when it loaded) into `ctx`, placed by `sx` and
  * `sy` as the picture would be. False when it can't be (off, no WebGL, not loaded yet): draw the picture instead.
  */
-export function drawLiveStage(ctx: CanvasRenderingContext2D, key: string | null | undefined, sx: (x: number) => number, sy: (y: number) => number, frame: number): boolean {
+/** Another stage file drawn in the same pass (round 1121): Pokémon Stadium's forms, squashed (`sy`) and lifted (`ty`). */
+export type LiveExtra = { key: string; sy: number; ty: number; frame: number };
+
+export function drawLiveStage(ctx: CanvasRenderingContext2D, key: string | null | undefined, sx: (x: number) => number, sy: (y: number) => number, frame: number, extras: LiveExtra[] = [], screen: number | null = null): boolean {
   if (!key || !LIVE_STAGES.has(key) || broken || !liveStagesOn()) return false;
   const got = loaded.get(key);
   if (!got) void load(key);
-  if (!got || got === "loading" || got === "failed") return false;
+  if (!got || got === "loading") {
+    missed(); // its files are on their way: the still picture for now
+    return false;
+  }
+  if (got === "failed") return false;
   const st = setup(key, got);
   if (!st || !canvas) return false;
   const { gl, u } = st;
@@ -365,7 +386,6 @@ export function drawLiveStage(ctx: CanvasRenderingContext2D, key: string | null 
   gl.clearDepth(1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.useProgram(st.prog);
-  gl.bindVertexArray(st.vao);
   // The game's camera where the view is (round 1101; cm/camera.c, constants cm_803BCCA0 and cm_803BCB64): looking at
   // the view's middle from as far as a 30-degree field of view needs for the height shown (at least the picture's
   // distance), pitched down by the stage's
@@ -394,72 +414,21 @@ export function drawLiveStage(ctx: CanvasRenderingContext2D, key: string | null 
   }
   gl.uniform4f(u.map, ax * m.a * k, (bx * m.a + m.e) * k, ay * m.d * k, (by * m.d + m.f) * k);
   gl.uniform2f(u.size, W, H);
-  gl.uniformMatrix4fv(u.bones, false, boneMatrices(meta, frame));
   ["t0", "t1", "t2", "t3"].forEach((n, i) => gl.uniform1i(u[n], i));
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LESS);
-  const f = ((Math.floor(frame) % meta.loop) + meta.loop) % meta.loop;
-  for (const [mi, first, count, glass] of meta.draws) {
-    const mat = meta.materials[mi];
-    const a = mat.anim;
-    const af = a ? f % a.frames : 0;
-    const diffuse = a?.diffuse?.[af] ?? mat.diffuse;
-    gl.uniform3f(u.diffuse, diffuse[0], diffuse[1], diffuse[2]);
-    gl.uniform1f(u.alpha, a?.alpha?.[af] ?? mat.alpha);
-    const tx = mat.textures.slice(0, 4);
-    gl.uniform1i(u.ntex, tx.length);
-    const pad = <T,>(v: T[], d: T) => [0, 1, 2, 3].map((i) => v[i] ?? d);
-    gl.uniform4iv(u.coord, pad(tx.map((t) => t.coord), 0));
-    gl.uniform4iv(u.set, pad(tx.map((t) => (t.set ? 1 : 0)), 0));
-    gl.uniform4iv(u.op, pad(tx.map((t) => t.op), 0));
-    gl.uniform4iv(u.aop, pad(tx.map((t) => t.alphaOp), 0));
-    gl.uniform4fv(u.blend, pad(tx.map((t, i) => a?.tex?.[i]?.blend?.[af] ?? (t.blend || 0)), 0));
-    // The game's texture matrix (sysdolphin tobj.c MakeTextureMtx): (uv - translate) × repeat / scale, a mirrored T
-    // shifted one tile (round 1097; until then (uv × repeat × scale + translate), which smeared Dream Land's tree top and
-    // hid Pokémon Stadium's field).
-    // The scale may move too (round 1099: tobj.h HSD_A_T_SCAU/SCAV).
-    const scaleOf = (i: number, k: 0 | 1) => (k === 0 ? a?.tex?.[i]?.su?.[af] : a?.tex?.[i]?.sv?.[af]) ?? tx[i].scale[k] ?? 1;
-    const perI = (i: number, k: 0 | 1) => (Math.abs(scaleOf(i, k)) < 1e-6 ? 0 : (tx[i].repeat[k] || 1) / scaleOf(i, k));
-    const per = (t: Tex, k: 0 | 1) => perI(tx.indexOf(t), k);
-    const sc = tx.map((_, i) => [perI(i, 0), perI(i, 1)]);
-    const mv = tx.map((t, i) => {
-      const u = a?.tex?.[i]?.u?.[af] ?? (t.translate[0] || 0);
-      const v = a?.tex?.[i]?.v?.[af] ?? (t.translate[1] || 0);
-      return [-u * per(t, 0), -v * per(t, 1) - (t.wrap[1] === 2 ? 1 : 0)];
-    });
-    const two = (v: number[][], k: number) => [...(v[k] ?? [1, 1]), ...(v[k + 1] ?? [1, 1])];
-    gl.uniform4fv(u.scaleA, two(sc, 0));
-    gl.uniform4fv(u.scaleB, two(sc, 2));
-    // The colour stages (round 1099), with FD's moving konst colours.
-    const tevs = [0, 1, 2, 3].map((i) => tx[i]?.tev);
-    const reg = (i: number, name: "k" | "t0" | "t1") => (a?.tex?.[i]?.[name]?.[af] ?? tevs[i]?.[name] ?? [0, 0, 0, 0]).map((v) => v / 255);
-    gl.uniform4iv(u.tevOn, tevs.map((t) => t?.on ?? 0));
-    gl.uniform4iv(u.tevC, tevs.flatMap((t) => t?.c ?? [0, 0, 0, 0]));
-    gl.uniform4iv(u.tevA, tevs.flatMap((t) => t?.a ?? [0, 0, 0, 0]));
-    gl.uniform4fv(u.tevK, [0, 1, 2, 3].flatMap((i) => reg(i, "k")));
-    gl.uniform4fv(u.tevR0, [0, 1, 2, 3].flatMap((i) => reg(i, "t0")));
-    gl.uniform4fv(u.tevR1, [0, 1, 2, 3].flatMap((i) => reg(i, "t1")));
-    gl.uniform4fv(u.moveA, [...(mv[0] ?? [0, 0]), ...(mv[1] ?? [0, 0])]);
-    gl.uniform4fv(u.moveB, [...(mv[2] ?? [0, 0]), ...(mv[3] ?? [0, 0])]);
-    tx.forEach((t, i) => {
-      gl.activeTexture(gl.TEXTURE0 + i);
-      gl.bindTexture(gl.TEXTURE_2D, texture(st, got, a?.tex?.[i]?.img?.[af] ?? t.img, t.wrap));
-    });
-    gl.uniform1i(u.solid, glass ? 0 : 1);
-    gl.uniform1i(u.addMode, glass && mat.add ? (mat.srcOne ? 2 : 1) : 0);
-    // The material's own depth settings where it has them (round 1074: FD's star glow isn't hidden by the star's core).
-    if (mat.zTest === false) gl.disable(gl.DEPTH_TEST);
-    else gl.enable(gl.DEPTH_TEST);
-    if (glass) {
-      gl.enable(gl.BLEND);
-      gl.depthMask(false);
-      if (mat.add) gl.blendFunc(gl.ONE, gl.ONE); // the shader has weighed it (addMode)
-      else gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    } else {
-      gl.disable(gl.BLEND);
-      gl.depthMask(mat.zWrite !== false);
-    }
-    gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
+  // The big screen's picture (round 1125): the next form's while the game shows it, else the everyday one.
+  const sc = meta.screen;
+  const showing = sc ? ((screen !== null ? sc.forms[screen] : undefined) ?? sc.base) : null;
+  const hide = sc ? new Set(sc.joints.filter((j) => j !== showing).map((j) => `${sc.part}:${j}`)) : undefined;
+  drawMesh(gl, u, st.mesh, got, frame, 1, 0, hide);
+  for (const e of extras) {
+    if (!LIVE_STAGES.has(e.key) || e.sy <= 0) continue;
+    const x = loaded.get(e.key);
+    if (!x) void load(e.key);
+    if (!x || x === "loading" || x === "failed") continue;
+    const xs = setup(e.key, x);
+    if (xs) drawMesh(gl, u, xs.mesh, x, e.frame, e.sy, e.ty);
   }
   gl.depthMask(true);
   gl.enable(gl.DEPTH_TEST);
@@ -469,4 +438,182 @@ export function drawLiveStage(ctx: CanvasRenderingContext2D, key: string | null 
   ctx.drawImage(canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.restore();
   return true;
+}
+
+/** One stage file's triangles, its bones and materials at `frame`, its root squashed by `rsy` and lifted by `rty`. */
+function drawMesh(gl: WebGL2RenderingContext, u: Record<string, WebGLUniformLocation | null>, mesh: Mesh, got: Loaded, frame: number, rsy: number, rty: number, hide?: Set<string>) {
+  const { meta } = got;
+  gl.bindVertexArray(mesh.vao);
+  gl.uniform1f(u.stageScale, meta.scale ?? 1);
+  gl.uniform2f(u.root, rsy, rty);
+  // An animation that plays once and holds its last pose (round 1121: Pokémon Stadium's rock cart, 512 frames).
+  const holdEnd = Math.max(1, ...Object.values(meta.parts ?? {}).map((p) => p.loop));
+  const at = meta.hold ? Math.max(0, Math.min(frame, holdEnd - 0.01)) : frame - (meta.start ?? 0);
+  gl.uniformMatrix4fv(u.bones, false, boneMatrices(meta, at, hide));
+  const f = ((Math.floor(at) % meta.loop) + meta.loop) % meta.loop;
+  // Round 1149 (Matthew: "it's so choppy"): FD is 1,349 draws a frame and Battlefield 1,052, each a material's ~25
+  // settings sent to the graphics card, which took most of a frame. Each material's settings are now worked out once per
+  // animation frame (matUniforms) and only the ones that differ from the last draw's are sent (glSetter).
+  const set = glSetter(gl);
+  for (const [mi, first, count, glass] of meta.draws) {
+    const mat = meta.materials[mi];
+    const a = mat.anim;
+    const af = a ? f % a.frames : 0;
+    const m = matUniforms(mesh, meta, mi, af);
+    set.f(u.diffuse, m.diffuse);
+    set.f(u.alpha, m.alpha);
+    set.i(u.ntex, m.ntex);
+    set.i(u.coord, m.coord);
+    set.i(u.set, m.set);
+    set.i(u.op, m.op);
+    set.i(u.aop, m.aop);
+    set.f(u.blend, m.blend);
+    set.f(u.scaleA, m.scaleA);
+    set.f(u.scaleB, m.scaleB);
+    set.i(u.tevOn, m.tevOn);
+    set.i(u.tevC, m.tevC);
+    set.i(u.tevA, m.tevA);
+    set.f(u.tevK, m.tevK);
+    set.f(u.tevR0, m.tevR0);
+    set.f(u.tevR1, m.tevR1);
+    set.f(u.moveA, m.moveA);
+    set.f(u.moveB, m.moveB);
+    m.tex.forEach(([img, wrap], i) => set.tex(i, texture(gl, mesh, got, img, wrap)));
+    set.i(u.solid, glass ? 0 : 1);
+    set.i(u.addMode, glass && mat.add ? (mat.srcOne ? 2 : 1) : 0);
+    // The material's own depth settings where it has them (round 1074: FD's star glow isn't hidden by the star's core).
+    set.cap(gl.DEPTH_TEST, mat.zTest !== false);
+    if (glass) {
+      set.cap(gl.BLEND, true);
+      set.depthMask(false);
+      if (mat.add) set.blend(1); // the shader has weighed it (addMode)
+      else set.blend(2);
+    } else {
+      set.cap(gl.BLEND, false);
+      set.depthMask(mat.zWrite !== false);
+    }
+    gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
+  }
+}
+
+/**
+ * Sends WebGL settings only when they differ from what this pass last sent (round 1149). Made fresh for each mesh drawn,
+ * so state set elsewhere between meshes is never assumed.
+ */
+function glSetter(gl: WebGL2RenderingContext) {
+  const last = new Map<WebGLUniformLocation, Float32Array | Int32Array>();
+  const caps = new Map<number, boolean>();
+  const units: (WebGLTexture | null)[] = [];
+  let mask: boolean | null = null;
+  let mode = 0;
+  const same = (loc: WebGLUniformLocation, v: Float32Array | Int32Array) => {
+    const was = last.get(loc);
+    if (was === v) return true;
+    if (was && was.length === v.length) {
+      let i = 0;
+      while (i < v.length && was[i] === v[i]) i++;
+      if (i === v.length) return true;
+    }
+    last.set(loc, v);
+    return false;
+  };
+  return {
+    f(loc: WebGLUniformLocation | null, v: Float32Array) {
+      if (!loc || same(loc, v)) return;
+      if (v.length === 1) gl.uniform1f(loc, v[0]);
+      else if (v.length === 3) gl.uniform3fv(loc, v);
+      else gl.uniform4fv(loc, v);
+    },
+    i(loc: WebGLUniformLocation | null, v: Int32Array | number) {
+      if (!loc) return;
+      const arr = typeof v === "number" ? (v === 0 ? ZERO : v === 1 ? ONE : v === 2 ? TWO : new Int32Array([v])) : v;
+      if (same(loc, arr)) return;
+      if (arr.length === 1) gl.uniform1i(loc, arr[0]);
+      else gl.uniform4iv(loc, arr);
+    },
+    tex(unit: number, t: WebGLTexture) {
+      if (units[unit] === t) return;
+      units[unit] = t;
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+    },
+    cap(cap: number, on: boolean) {
+      if (caps.get(cap) === on) return;
+      caps.set(cap, on);
+      if (on) gl.enable(cap);
+      else gl.disable(cap);
+    },
+    depthMask(on: boolean) {
+      if (mask === on) return;
+      mask = on;
+      gl.depthMask(on);
+    },
+    /** 1: added (ONE, ONE); 2: see-through (alpha over). */
+    blend(m: 1 | 2) {
+      if (mode === m) return;
+      mode = m;
+      if (m === 1) gl.blendFunc(gl.ONE, gl.ONE);
+      else gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    },
+  };
+}
+const ZERO = new Int32Array([0]);
+const ONE = new Int32Array([1]);
+const TWO = new Int32Array([2]);
+
+type MatU = {
+  diffuse: Float32Array; alpha: Float32Array; ntex: Int32Array; coord: Int32Array; set: Int32Array; op: Int32Array; aop: Int32Array;
+  blend: Float32Array; scaleA: Float32Array; scaleB: Float32Array; tevOn: Int32Array; tevC: Int32Array; tevA: Int32Array;
+  tevK: Float32Array; tevR0: Float32Array; tevR1: Float32Array; moveA: Float32Array; moveB: Float32Array; tex: [number, [number, number]][];
+};
+
+/** Material `mi`'s settings on its animation frame `af`, worked out once and kept with the mesh (round 1149). */
+function matUniforms(mesh: Mesh, meta: Meta, mi: number, af: number): MatU {
+  const key = mi * 65536 + af;
+  const had = mesh.uni.get(key);
+  if (had) return had;
+  const mat = meta.materials[mi];
+  const a = mat.anim;
+  const diffuse = a?.diffuse?.[af] ?? mat.diffuse;
+  const tx = mat.textures.slice(0, 4);
+  const pad = <T,>(v: T[], d: T) => [0, 1, 2, 3].map((i) => v[i] ?? d);
+  // The game's texture matrix (sysdolphin tobj.c MakeTextureMtx): (uv - translate) × repeat / scale, a mirrored T
+  // shifted one tile (round 1097; until then (uv × repeat × scale + translate), which smeared Dream Land's tree top and
+  // hid Pokémon Stadium's field).
+  // The scale may move too (round 1099: tobj.h HSD_A_T_SCAU/SCAV).
+  const scaleOf = (i: number, k: 0 | 1) => (k === 0 ? a?.tex?.[i]?.su?.[af] : a?.tex?.[i]?.sv?.[af]) ?? tx[i].scale[k] ?? 1;
+  const perI = (i: number, k: 0 | 1) => (Math.abs(scaleOf(i, k)) < 1e-6 ? 0 : (tx[i].repeat[k] || 1) / scaleOf(i, k));
+  const sc = tx.map((_, i) => [perI(i, 0), perI(i, 1)]);
+  const mv = tx.map((t, i) => {
+    const u = a?.tex?.[i]?.u?.[af] ?? (t.translate[0] || 0);
+    const v = a?.tex?.[i]?.v?.[af] ?? (t.translate[1] || 0);
+    return [-u * perI(i, 0), -v * perI(i, 1) - (t.wrap[1] === 2 ? 1 : 0)];
+  });
+  const two = (v: number[][], k: number) => [...(v[k] ?? [1, 1]), ...(v[k + 1] ?? [1, 1])];
+  // The colour stages (round 1099), with FD's moving konst colours.
+  const tevs = [0, 1, 2, 3].map((i) => tx[i]?.tev);
+  const reg = (i: number, name: "k" | "t0" | "t1") => (a?.tex?.[i]?.[name]?.[af] ?? tevs[i]?.[name] ?? [0, 0, 0, 0]).map((v) => v / 255);
+  const m: MatU = {
+    diffuse: new Float32Array([diffuse[0], diffuse[1], diffuse[2]]),
+    alpha: new Float32Array([a?.alpha?.[af] ?? mat.alpha]),
+    ntex: new Int32Array([tx.length]),
+    coord: new Int32Array(pad(tx.map((t) => t.coord), 0)),
+    set: new Int32Array(pad(tx.map((t) => (t.set ? 1 : 0)), 0)),
+    op: new Int32Array(pad(tx.map((t) => t.op), 0)),
+    aop: new Int32Array(pad(tx.map((t) => t.alphaOp), 0)),
+    blend: new Float32Array(pad(tx.map((t, i) => a?.tex?.[i]?.blend?.[af] ?? (t.blend || 0)), 0)),
+    scaleA: new Float32Array(two(sc, 0)),
+    scaleB: new Float32Array(two(sc, 2)),
+    tevOn: new Int32Array(tevs.map((t) => t?.on ?? 0)),
+    tevC: new Int32Array(tevs.flatMap((t) => t?.c ?? [0, 0, 0, 0])),
+    tevA: new Int32Array(tevs.flatMap((t) => t?.a ?? [0, 0, 0, 0])),
+    tevK: new Float32Array([0, 1, 2, 3].flatMap((i) => reg(i, "k"))),
+    tevR0: new Float32Array([0, 1, 2, 3].flatMap((i) => reg(i, "t0"))),
+    tevR1: new Float32Array([0, 1, 2, 3].flatMap((i) => reg(i, "t1"))),
+    moveA: new Float32Array([...(mv[0] ?? [0, 0]), ...(mv[1] ?? [0, 0])]),
+    moveB: new Float32Array([...(mv[2] ?? [0, 0]), ...(mv[3] ?? [0, 0])]),
+    tex: tx.map((t, i) => [a?.tex?.[i]?.img?.[af] ?? t.img, t.wrap]),
+  };
+  mesh.uni.set(key, m);
+  return m;
 }

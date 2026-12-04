@@ -3,17 +3,18 @@
 // (lib/replayFigures.ts, lib/outlines.ts paintFigure), on the stage's real shape (lib/stageDraw.ts), with shields,
 // items, port tags and the clock; and the review layers: trails, what each character is doing, their controllers,
 // and the damage and stocks along the bottom.
-import { paintFigure } from "./outlines";
+import { paintFigure, sheetsIn, spriteReady } from "./outlines";
 import { colourOf } from "./replayClip";
-import { REPLAY_CHARACTERS, figureFrame, figureMiddle, shieldAlpha, shieldPress, shieldRadius, shieldShift, shieldTilt, type ReplayFigures } from "./replayFigures";
+import { REPLAY_CHARACTERS, figureFrame, figureMiddle, figurePick, shieldAlpha, shieldPress, shieldRadius, shieldShift, shieldTilt, type ReplayFigures } from "./replayFigures";
 import { inCostume } from "./costume";
 import { drawMeleeClock, drawMeleeHud, type HudPlayer } from "./meleeHud";
 import { quakeOffset } from "./screenQuake";
-import { drawMoveEffect } from "./replayEffects";
+import { drawHitEffect, drawMoveEffect, moveTurn } from "./replayEffects";
+import { stadiumForms, stadiumScreen } from "./stadiumForms";
 import { drawDiscItem } from "./replayItems";
 import { BUTTONS, cameraBox, clockText, type Track, type Watch, type WatchItem } from "./replayWatch";
 import { STAGES } from "./diSurvival";
-import { drawStage, drawStageArt } from "./stageDraw";
+import { drawStage, drawStageArt, movingPlatforms, stadiumPlain } from "./stageDraw";
 import { STAGE_SHAPES } from "./stageShapes.data";
 
 /** Port colours as the game shows them (red, blue, yellow, green), and a light fill of each. */
@@ -57,6 +58,7 @@ export type Cam = { cx: number; cy: number; w: number; at: number } | null;
 export function actionLabel(anim: string | null | undefined): string | null {
   if (!anim) return null;
   const SHORT: [RegExp, string][] = [
+    [/^T[A-Z]/, "Thrown"], // the thrower's animation for a thrown character (round 1140)
     [/^Attack1[1-3]/, "Jab"], [/^Attack100/, "Rapid jab"], [/^AttackDash/, "Dash attack"], [/^AttackS3/, "Ftilt"], [/^AttackHi3/, "Utilt"], [/^AttackLw3/, "Dtilt"],
     [/^AttackS4/, "Fsmash"], [/^AttackHi4/, "Usmash"], [/^AttackLw4/, "Dsmash"], [/^AttackAirN/, "Nair"], [/^AttackAirF/, "Fair"], [/^AttackAirB/, "Bair"],
     [/^AttackAirHi/, "Uair"], [/^AttackAirLw/, "Dair"], [/^LandingAir(N|F|B|Hi|Lw)/, "Landing lag"], [/^Landing/, "Landing"], [/^Catch(Dash)?$/, "Grab"],
@@ -71,6 +73,32 @@ export function actionLabel(anim: string | null | undefined): string | null {
   ];
   for (const [re, name] of SHORT) if (re.test(anim)) return name;
   return anim.replace(/([a-z])([A-Z])/g, "$1 $2");
+}
+
+/**
+ * Whether the painted pictures frames `from` to `to` show are ready, in each player's costume (round 1140: the player
+ * starts once the first seconds' are, and waits, as a video does, when it catches up with ones still loading, so no
+ * character is drawn from the outline part way through). In-between frames aren't waited for: the whole frame
+ * next to one is drawn until it's in.
+ */
+export function replayPicturesIn(w: Watch, figures: Record<number, ReplayFigures | null>, from: number, to: number): boolean {
+  const seen = new Set<string>();
+  for (const tr of w.tracks) {
+    for (let i = Math.max(0, from); i <= Math.min(to, w.frames - 1); i++) {
+      if (!tr.present[i]) continue;
+      const kind = tr.kind[i];
+      const base = figures[kind];
+      if (!base?.sprites) continue;
+      const pick = figurePick(base, w.tracks, tr, i);
+      const at = pick && base.sprites.frames[pick.anim]?.[pick.frame - 1];
+      if (!at) continue;
+      const key = `${tr.port}|${kind}|${at[0]}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!sheetsIn(inCostume(base, kind === 11 ? "nana" : (REPLAY_CHARACTERS[kind] ?? ""), tr.costume), [at[0]])) return false;
+    }
+  }
+  return true;
 }
 
 /** Draws frame `frame` of `w` filling a W×H canvas area. `cam` is the eased camera; the new one is returned. */
@@ -123,7 +151,17 @@ export function drawReplay(
   // The stage as the game draws it (round 1044); its outline where there's no picture (the public copy, still loading).
   const heights = w.fod ? { fodLeft: w.fod.left[frame], fodRight: w.fod.right[frame] } : undefined;
   // The stage's own frame count runs from when it loads, 123 frames before "GO!" (frame -123), for the live drawing.
-  if (!drawStageArt(ctx, w.stage, sx, sy, heights, w.firstFrame + frame + 123) && shape) drawStage(ctx, shape, sx, sy, (px) => px);
+  // Pokémon Stadium's form on this frame (round 1121), drawn over the stadium in the live stage.
+  const extras = w.stage === "stadium" ? stadiumForms(w.stadium ?? [], frame) : undefined;
+  const screen = w.stage === "stadium" ? stadiumScreen(w.stadium ?? [], frame) : null;
+  const stageFrame = w.firstFrame + frame + 123;
+  if (!drawStageArt(ctx, w.stage, sx, sy, heights, stageFrame, extras, screen) && shape) {
+    // The plain look (round 1150), with what moves (round 1151): Fountain's platforms, Yoshi's Story's cloud, and
+    // Pokémon Stadium's form on this frame in place of its everyday platforms.
+    const plain = extras?.length ? stadiumPlain(shape, extras) : null;
+    if (plain) drawStage(ctx, plain.shape, sx, sy, (px) => px, undefined, plain.lines, plain.floor);
+    else drawStage(ctx, shape, sx, sy, (px) => px, undefined, movingPlatforms(w.stage, heights, stageFrame));
+  }
 
   // Trails: where each character's middle has been over the last half second, fading out.
   if (opts.trails) {
@@ -161,7 +199,8 @@ export function drawReplay(
     const state = tr.state[frame];
     // A held shield tilts with the stick (round 1053): the body's pose and where the bubble sits.
     const tilt = GUARD.has(state) ? shieldTilt(tr.jx, tr.jy, tr.facing, tr.state, frame) : null;
-    const pick = figureFrame(f, state, tr.counter[frame], tilt);
+    // Round 1140: the thrower's animation when thrown, the last pose where a state starts none, half frames.
+    const pick = figurePick(f, w.tracks, tr, frame);
     if (opts.hitboxes && pick && f?.hits?.[pick.anim]) {
       const on = f.hits[pick.anim].find(([fr]) => fr === pick.frame)?.[1];
       if (on?.length) boxes.push({ x: tr.x[frame], y: tr.y[frame], facing: tr.facing[frame], on, grab: pick.anim.startsWith("Catch") });
@@ -172,25 +211,32 @@ export function drawReplay(
     const y = sy(tr.y[frame]);
     const who = REPLAY_CHARACTERS[kind] ?? "?";
     if (REBIRTH.has(state)) drawHalo(ctx, x, y, s);
+    // How far they move this frame: to the next frame while the move goes on (its first frame has the speed it starts
+    // with, not the last move's), else from the one before.
+    const goesOn = frame + 1 < w.frames && tr.present[frame + 1] && tr.state[frame + 1] === state;
+    const moving = frame > 0 && tr.present[frame - 1];
+    const vx = goesOn ? tr.x[frame + 1] - tr.x[frame] : moving ? tr.x[frame] - tr.x[frame - 1] : 0;
+    const vy = goesOn ? tr.y[frame + 1] - tr.y[frame] : moving ? tr.y[frame] - tr.y[frame - 1] : 0;
     if (pick && f) {
       ctx.save();
       ctx.translate(x, y);
       ctx.scale((tr.facing[frame] * s) / f.unit, s / f.unit);
+      // A move that turns with the flight (round 1131: Fox's and Falco's up-B) turns the body as the game does.
+      const turn = moveTurn(who, state, tr.facing[frame], vx, vy);
+      if (turn) {
+        ctx.translate(turn.pivot[0] * f.unit, -turn.pivot[1] * f.unit);
+        ctx.rotate(-turn.angle);
+        ctx.translate(-turn.pivot[0] * f.unit, turn.pivot[1] * f.unit);
+      }
       // Painted from the game, rimmed in the port's colour (the outline, filled light, until its picture loads).
       // Invincible (the hurtbox can't be hit: after respawning, for one), the game flashes them white.
       const flash = tr.hurt[frame] === 1 && Math.floor(frame / 4) % 2 === 0;
-      paintFigure(ctx, f, `r:${who}`, pick.anim, pick.frame, 1, flash ? "#ffffff" : PORT_INK[col], PORT_FILL[col]);
+      // The pose half way to the next frame (round 1140) once its picture is in, else the whole frame.
+      const half = pick.half !== undefined && spriteReady(f, `${pick.anim}~`, pick.half + 1);
+      paintFigure(ctx, f, `r:${who}`, half ? `${pick.anim}~` : pick.anim, half ? pick.half! + 1 : pick.frame, 1, flash ? "#ffffff" : PORT_INK[col], PORT_FILL[col]);
       ctx.restore();
       // The move's effect from the disc (round 1094: Fox's up-B fire and reflector), at its joint.
-      const moving = frame > 0 && tr.present[frame - 1];
-      drawMoveEffect(ctx, who, state, tr.counter[frame], {
-        x,
-        y,
-        facing: tr.facing[frame],
-        vx: moving ? tr.x[frame] - tr.x[frame - 1] : 0,
-        vy: moving ? tr.y[frame] - tr.y[frame - 1] : 0,
-        s,
-      });
+      drawMoveEffect(ctx, who, state, tr.counter[frame], { x, y, facing: tr.facing[frame], vx, vy, s });
     } else if (!f) {
       // No figures (the open-source copy, or offline): a marker where they stand.
       ctx.fillStyle = PORT_FILL[col];
@@ -225,7 +271,7 @@ export function drawReplay(
     }
     // Whose is whose: a small port tag over the head, and what they're doing under it.
     if (!tr.follower && state > 10) {
-      const anim = f?.names[state];
+      const anim = pick?.anim ?? f?.names[state];
       const label = opts.actions ? actionLabel(anim) : null;
       // Landing from an aerial: whether the L-cancel came out (the replay records it, round 1049).
       const lc = anim?.startsWith("LandingAir") && tr.lc[frame] ? (tr.lc[frame] === 1 ? " · L-cancel ✓" : " · L-cancel ✗") : "";
@@ -233,7 +279,7 @@ export function drawReplay(
     }
   }
   drawHitboxes(ctx, boxes, sx, sy, s);
-  for (const tr of shown) drawHitSpark(ctx, tr, frame, sx, sy, s);
+  for (const tr of shown) if (!drawDiscHitSpark(ctx, tr, shown, figures, frame, sx, sy, s)) drawHitSpark(ctx, tr, frame, sx, sy, s);
   for (const tr of w.tracks) if (!tr.follower) drawKo(ctx, tr, frame, blast, sx, sy, s);
 
   const placed: [number, number, number, number][] = [];
@@ -571,7 +617,8 @@ type Boxes = { x: number; y: number; facing: number; on: number[][]; grab: boole
 function drawHitboxes(ctx: CanvasRenderingContext2D, all: Boxes[], sx: (x: number) => number, sy: (y: number) => number, s: number) {
   for (const b of all) {
     for (const [x, y, r, hit, px, py] of b.on) {
-      const color = b.grab ? "#c58bff" : HIT_COLORS[hit % HIT_COLORS.length];
+      // The hit number (its colour) is the field's last three digits; above them, the element (round 1121).
+      const color = b.grab ? "#c58bff" : HIT_COLORS[(hit % 1000) % HIT_COLORS.length];
       const R = Math.max(2, r * s);
       const cx = sx(b.x + x * b.facing);
       const cy = sy(b.y + y);
@@ -619,6 +666,66 @@ function drawHalo(ctx: CanvasRenderingContext2D, x: number, y: number, s: number
  * A hit: a white-and-gold burst at the body for the hit's hitlag (the freeze), from the frame it lands. How big
  * follows the damage it did. Drawn by hand, not the game's own effect pictures.
  */
+/**
+ * The game's hit spark (round 1112), from the disc: a hit is a frame on which the character's percent went up. The spark
+ * is drawn where the hit met them, as near as the replay tells: the attacker's hitbox (as the Hitboxes switch shows it)
+ * nearest the body, at its edge toward the body, else the body's middle. Its size comes from the damage, and a hit
+ * launching at 5.4 or more (knockback 180: ftCommonData +0x3F0) gets the strong one. Fire, electric and slash hits get
+ * their own (round 1122, from the hitbox's element in the hit lists). True when the game's pictures did the drawing.
+ */
+function drawDiscHitSpark(ctx: CanvasRenderingContext2D, tr: Track, shown: Track[], figures: Record<number, ReplayFigures | null>, frame: number, sx: (x: number) => number, sy: (y: number) => number, s: number): boolean {
+  let h = -1;
+  for (let i = frame; i > 0 && frame - i <= 30; i--) {
+    if (tr.present[i] && tr.present[i - 1] && tr.percent[i] > tr.percent[i - 1] + 0.01) {
+      h = i;
+      break;
+    }
+  }
+  if (h < 0) return false;
+  const dealt = tr.percent[h] - tr.percent[h - 1];
+  let launch = 0;
+  for (let i = h; i < Math.min(tr.launch.length, h + 30); i++) launch = Math.max(launch, tr.launch[i]);
+  const strong = launch / 0.03 >= 180;
+  const body: [number, number] = [tr.x[h], tr.y[h] + 8];
+  let at = body;
+  let best = Infinity;
+  let element = 0;
+  for (const a of shown) {
+    if (a === tr || !a.present[h]) continue;
+    const f = figures[a.kind[h]] ?? null;
+    for (const i of [h, h - 1]) {
+      const pick = figureFrame(f, a.state[i], a.counter[i]);
+      const on = pick && f?.hits?.[pick.anim]?.find(([fr]) => fr === pick.frame)?.[1];
+      // The game lets the lowest-numbered of a move's hitboxes that touches win (the lists are in that order), so any
+      // hitbox reaching the body (within REACH of its middle, standing in for the hurtboxes) beats a nearer later one.
+      const REACH = 6;
+      for (const [k, [x, y, r, hitField, px, py]] of (on ?? []).entries()) {
+        const c: [number, number] = [a.x[i] + x * a.facing[i], a.y[i] + y];
+        let q = c;
+        if (px !== undefined && py !== undefined) {
+          const b: [number, number] = [a.x[i] + px * a.facing[i], a.y[i] + py];
+          const vx = c[0] - b[0];
+          const vy = c[1] - b[1];
+          const t = Math.max(0, Math.min(1, ((body[0] - b[0]) * vx + (body[1] - b[1]) * vy) / (vx * vx + vy * vy || 1)));
+          q = [b[0] + vx * t, b[1] + vy * t];
+        }
+        const d = Math.hypot(body[0] - q[0], body[1] - q[1]);
+        const score = d - r <= REACH ? -1000 + k : d - r;
+        if (score < best) {
+          best = score;
+          element = Math.floor((hitField ?? 0) / 1000);
+          const k = d > 0 ? Math.min(r, d) / d : 0;
+          at = [q[0] + (body[0] - q[0]) * k, q[1] + (body[1] - q[1]) * k];
+        }
+      }
+    }
+  }
+  // The element's own spark (ftcoll.c hit_effect_ids): fire 1002, electric 1001, slash 1004; others the normal one.
+  const kindOf = element === 1 ? "fire" : element === 2 ? "electric" : element === 3 ? "slash" : strong ? "strong" : "normal";
+  if (kindOf !== "normal" && kindOf !== "strong" && drawHitEffect(ctx, kindOf, frame - h, { x: sx(at[0]), y: sy(at[1]), s, scale: 1 })) return true;
+  return drawHitEffect(ctx, strong ? "strong" : "normal", frame - h, { x: sx(at[0]), y: sy(at[1]), s, scale: strong ? 1 : Math.max(0.3, Math.min(1.5, 0.04 * dealt + 0.3)) });
+}
+
 function drawHitSpark(ctx: CanvasRenderingContext2D, tr: Track, frame: number, sx: (x: number) => number, sy: (y: number) => number, s: number) {
   if (!tr.hitlag[frame] || !isDamage(tr.state[frame])) return;
   let start = frame;

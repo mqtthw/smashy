@@ -141,6 +141,11 @@ const main: Record<Exclude<MessageKey, SectionKey>, string> = {
   "signin.google": "Google で続ける",
   "signin.apple": "Apple で続ける",
   "signin.appleFailed": "Apple でログインできませんでした。もう一度試すか、メールを使ってください。",
+  "signin.tab.finish": "新しいタブでログインを完了してください。完了すると、このページは自動で更新されます。",
+  "signin.tab.working": "ログイン中…",
+  "signin.tab.done": "ログインしました",
+  "signin.tab.close": "このタブは閉じて大丈夫です。元のタブで Smashy を使えます。",
+  "signin.tab.stay": "このタブで続ける",
   "signin.discordBeta": "ベータ期間中はこちらがおすすめです。メールのログインリンクは届くまで時間がかかることがあります。",
   "signin.discordReady": "一番早い方法です。メールのリンクでもログインできます。届かない場合は迷惑メールフォルダを確認してください。",
   "signin.quickWays": "ワンタップでメールを待たずに入れる、一番早い方法です。メールのリンクでもログインできます。届かない場合は迷惑メールフォルダを確認してください。",
@@ -199,6 +204,11 @@ const main: Record<Exclude<MessageKey, SectionKey>, string> = {
   "signin.sendLink": "リンクを送る",
   "signin.badDate": "正しい日付を選んでください。",
   "signin.badEmail": "有効なメールアドレスを入力してください。",
+  "signin.dialog.or": "または",
+  "signin.dialog.emailLabel": "メールアドレス",
+  "signin.dialog.emailButton": "コードを送る",
+  "signin.dialog.codeSent": "{email} にコードを送りました。ここに入力してください。",
+  "signin.dialog.codeLabel": "メールに届いたコード",
 };
 
 export const ja: Record<MessageKey, string> = {

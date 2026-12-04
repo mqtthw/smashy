@@ -12,7 +12,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import zlib from "node:zlib";
 import sharp from "sharp";
-import { STAGES, sceneTriangles } from "./build-stages.mjs";
+import { STAGES, sceneTriangles, screenLogo, stageScale } from "./build-stages.mjs";
 import { openDisc } from "./disc.mjs";
 import { aobjTracks, valueAt } from "./figatree.mjs";
 import { decodeTexture, intensityPixels } from "./texture.mjs";
@@ -30,7 +30,7 @@ function tevOf(tev) {
 const OUT = "public/outlines/melee/stages/live";
 // Yoshi's Story isn't here: nothing on it moves by material animation (its clouds move by joint animation, not played
 // yet), so the picture shows all there is.
-const LIVE = ["battlefield", "fd", "yoshis", "fountain", "dreamland", "stadium"];
+const LIVE = ["battlefield", "fd", "yoshis", "fountain", "dreamland", "stadium", "stadiumNormal", "stadiumFire", "stadiumGrass", "stadiumWater", "stadiumRock"];
 
 const [iso, ...only] = process.argv.slice(2);
 if (!iso) throw new Error("Give the path to the Melee v1.02 disc image.");
@@ -41,7 +41,8 @@ for (const key of LIVE) {
   if (only.length && !only.includes(key)) continue;
   const s = STAGES[key];
   const d = disc.dat(s.file);
-  const tris = sceneTriangles(d, s.parts, s.movers);
+  // Smashy's logo on Pokémon Stadium's everyday screen (round 1126).
+  const tris = await screenLogo(sceneTriangles(d, s.liveParts ?? s.parts, s.movers), s);
 
   // Joints that move (round 1065: Yoshi's Story's clouds, Battlefield's light shards): a joint whose own tracks change
   // value, and everything under it. Their vertices are kept in the joint's own space, numbered by a bone the drawing
@@ -56,6 +57,10 @@ for (const key of LIVE) {
       if (!tr) return;
       for (const [ty, ks] of Object.entries(tr)) if (MOVES.includes(+ty) && ks.length > 1 && ks.some((k) => Math.abs(k.value - ks[0].value) > 1e-4)) own.add(j);
     });
+    // Joints the stage's code turns every frame (round 1123: Pokémon Stadium's windmill) move too.
+    for (const [p, j] of s.spin ?? []) if (p === part) own.add(j);
+    // The big screen's pictures (round 1125) move too: the drawing hides all but the one showing.
+    if (s.screens?.part === part) for (const j of s.screens.joints) own.add(j);
     const mv = new Set();
     for (const jt of model.joints) if (own.has(jt.index) || (jt.parent >= 0 && mv.has(jt.parent))) mv.add(jt.index);
     if (mv.size) moving.set(part, mv);
@@ -248,8 +253,15 @@ for (const key of LIVE) {
     eye: s.eye,
     // The game camera's settings (gr/types.h GroundParam, read by gr/ground.c Ground_801C0800; round 1101): its fixed
     // pan in degrees (+0x14), and how much it pitches and turns with where the fighters are (+0x18, +0x1C).
+    // The stage's own scale (round 1119, gr/ground.c get_jobj_inline): the drawer scales everything by it last.
+    scale: +stageScale(d).toFixed(4),
+    // How many frames the stage's animations run behind the replay's count (round 1119: Yoshi's Story's Randall).
+    ...(s.liveStart ? { start: s.liveStart } : {}),
+    ...(s.hold ? { hold: true } : {}),
+    ...(s.screens ? { screen: s.screens } : {}),
     cam: (() => {
       const r = d.roots.grGroundParam;
+      if (!r) return undefined; // a form's file: the stadium's camera is used
       return { pan: d.data.readInt32BE(r + 0x14), pitchK: +d.f32(r + 0x18).toFixed(4), yawK: +d.f32(r + 0x1c).toFixed(4) };
     })(),
     loop,
@@ -273,7 +285,9 @@ for (const key of LIVE) {
           }
           // b: billboard flags (jobj.h 0x200-0xE00, 0x2000; round 1074): the joint turns to face the camera.
           const b = jt.flags & 0x2e00;
-          return { p: jt.parent, r: jt.rot.map(r4), t: jt.pos.map(r4), s: jt.scale.map(r4), ...(Object.keys(k).length ? { k } : {}), ...(b ? { b } : {}) };
+          // z: radians the code turns it about Z each frame (round 1123).
+          const z = (s.spin ?? []).find(([p, j]) => p === part && j === jt.index)?.[2];
+          return { p: jt.parent, r: jt.rot.map(r4), t: jt.pos.map(r4), s: jt.scale.map(r4), ...(Object.keys(k).length ? { k } : {}), ...(b ? { b } : {}), ...(z ? { z: +z.toFixed(6) } : {}) };
         });
         return [part, { loop, joints }];
       }),

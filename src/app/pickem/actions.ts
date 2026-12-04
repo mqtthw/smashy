@@ -6,7 +6,8 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/actionErrors";
 import { checkPicks } from "@/lib/pickem";
-import { getPickemEvent } from "@/lib/pickemStartgg";
+import { checkSetPick } from "@/lib/pickemSets";
+import { getPickemEvent, getPickemSets, getSetNow } from "@/lib/pickemStartgg";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getVerifiedUserId } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n/server";
@@ -66,5 +67,42 @@ export async function clearPicks(eventId: string): Promise<ActionResult> {
   const { error } = await createAdminClient().from("pickem_picks").delete().eq("event_id", Number(eventId)).eq("user_id", userId);
   if (error) return { error: t("play.pickem.err.clearFailed") };
   refresh();
+  return {};
+}
+
+/**
+ * A set pick (docs/pickem-sets-plan.md): the winner of one set of the final bracket, before it starts. Checked against
+ * the bracket as cached (the set is in this event and both players are in it) and against start.gg right now (it
+ * hasn't started), so a set that just started can't be picked.
+ */
+export async function saveSetPick(eventId: string, setId: string, entrantId: string): Promise<ActionResult> {
+  const userId = await requireUser();
+  const t = await getT();
+  if (![eventId, setId, entrantId].every((x) => typeof x === "string" && /^\d{1,12}$/.test(x))) return { error: t("play.pickem.err.unavailable") };
+  const event = await getPickemEvent(eventId).catch(() => null);
+  if (!event || !event.game || !event.singles) return { error: t("play.pickem.err.notMajor") };
+  const sets = await getPickemSets(eventId).catch(() => null);
+  if (!sets) return { error: t("play.pickem.sets.err.saveFailed") };
+  const set = sets.find((s) => s.id === setId);
+  const why = checkSetPick(set, entrantId);
+  if (why) return { error: t(why) };
+  const now = await getSetNow(setId).catch(() => null);
+  if (!now || now.eventId !== eventId) return { error: t("play.pickem.sets.err.saveFailed") };
+  if (now.status !== "open") return { error: t("play.pickem.sets.err.locked") };
+  const db = createAdminClient();
+  const { data: profile } = await db.from("profiles").select("id").eq("id", userId).maybeSingle();
+  if (!profile) return { error: t("play.pickem.err.finishProfile") };
+  const side = set!.sides.find((s) => s?.entrantId === entrantId)!;
+  const { error } = await db.from("pickem_set_picks").upsert({
+    event_id: Number(eventId),
+    set_id: Number(setId),
+    user_id: userId,
+    pick: entrantId,
+    tag: side.tag.slice(0, 80) || "?",
+    round: set!.round.slice(0, 80),
+    worth: set!.worth,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) return { error: t("play.pickem.sets.err.saveFailed") };
   return {};
 }

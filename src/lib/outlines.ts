@@ -6,7 +6,9 @@
 // `lines` (round 1032): each frame's inner lines, open runs stored the same way (see outlineLines).
 // `sprites` (round 1041): each frame as a picture painted from the game's own model, textures and lighting (paint.mjs),
 // packed into sheets next to the file; `base` is the folder the file came from (set when it's loaded).
-import { pictureReady, recolour } from "./costume";
+import { missed } from "./drawMisses";
+import { gameFile, hasGameFile } from "./gameFiles";
+import { forgetRecoloured, pictureReady, recolour } from "./costume";
 import { drawPart, imageStore, type Decoded } from "./decodedImage";
 export type Outlines = { unit: number; states: Record<string, number[][][]>; lines?: Record<string, number[][][]>; marks?: { shine?: [number, number, number] }; trail?: SwordTrail; swords?: Record<string, (number[] | 0)[]>; sprites?: Sprites; base?: string; lut?: Uint8Array; lutKey?: string };
 /** Painted frames (round 1041): per state, per frame [sheet, x, y, w, h, left, top] in pixels at `cells` a game unit
@@ -21,41 +23,134 @@ export type Sprites = { cells: number; sheets: string[]; frames: Record<string, 
  */
 export type SwordTrail = { from: number; to: number; oldFrom: number; oldTo: number; alpha: [number, number]; inner: [number, number, number]; outer: [number, number, number] };
 
+// ---------- Plain or painted (round 1154) ----------
+// Matthew, after the plain stage look (round 1150): the fighters the same way. A character's painted frames are 2 to
+// 2.5 MB to download and about 65 MB once unpacked, a sheet, and a game holds several; the outline (filled, with its
+// inner lines, as before round 1041) is a few hundred points already in the character's file. So the outline is what's
+// drawn unless this browser has switched "Fighter details" on (localStorage; the switch is
+// components/arcade/DetailSwitch.tsx). Off, no sheet is downloaded or unpacked.
+export const FIGHTER_DETAIL_KEY = "smashy.fighterDetail";
+let detail: boolean | undefined;
+let detailAlways = false;
+/** Whether fighters are drawn as painted from the game (this browser switched the details on). */
+export function fighterDetail(): boolean {
+  if (detailAlways) return true;
+  if (typeof window === "undefined") return false;
+  if (detail === undefined) {
+    try {
+      detail = window.localStorage.getItem(FIGHTER_DETAIL_KEY) === "1";
+    } catch {
+      detail = false;
+    }
+  }
+  return detail;
+}
+/** Sets it for this page (the switch saves it), and has the players draw again. */
+export function setFighterDetail(on: boolean): void {
+  if (detail === on) return;
+  detail = on;
+  pictureReady();
+}
+/** Painted whatever the setting, while `on` (the page that makes the link-preview pictures). */
+export function alwaysFighterDetail(on: boolean): void {
+  detailAlways = on;
+  pictureReady();
+}
+
 const files = new Map<string, Promise<Outlines | null>>();
 /** A character's outlines (fetched once a page), or null when they aren't there. `set` "kill": Does it kill?'s own
  *  files (round 1001: each character's kill moves, standing, and hit poses; tools/melee-disc/build-kill.mjs). */
 export function loadOutlines(who: string, set: "trainers" | "kill" = "trainers"): Promise<Outlines | null> {
-  const url = set === "kill" ? `/outlines/melee/kill/${who}.json` : `/outlines/melee/${who}.json`;
-  if (!files.has(url)) files.set(url, fetchOutlines(url));
+  const path = set === "kill" ? `kill/${who}.json` : `${who}.json`;
+  // A character with no file (round 1161: Pikachu has no trainer outlines) isn't asked for: each ask brought back a
+  // 14 KB "not found" page.
+  if (!hasGameFile(path)) return Promise.resolve(null);
+  const url = gameFile(path);
+  // A download that failed (not a file that isn't there) is forgotten, so the next ask tries again (round 1144: on a
+  // phone it left a character without pictures until the page was reloaded).
+  if (!files.has(url)) files.set(url, fetchOutlines(url, () => files.delete(url)));
   return files.get(url)!;
 }
 
-/** Fetches an outlines file, noting the folder it came from (for its sprite sheets). Null when it isn't there. */
-export function fetchOutlines(url: string): Promise<Outlines | null> {
+/** Fetches an outlines file, noting the folder it came from (for its sprite sheets). Null when it isn't there, or
+ *  when it couldn't be fetched (`failed` is called then). */
+export function fetchOutlines(url: string, failed?: () => void): Promise<Outlines | null> {
   return fetch(url)
-    .then((r) => (r.ok ? r.json() : null))
+    .then((r) => {
+      if (!r.ok && r.status !== 404) failed?.();
+      return r.ok ? r.json() : null;
+    })
     .then((o: Outlines | null) => {
       if (!o) return null;
       const base = url.slice(0, url.lastIndexOf("/") + 1);
       // Start the pictures downloading now, so they're there by the time the game draws them.
-      for (const s of o.sprites?.sheets ?? []) sheets.load(base + s);
+      // (Not in the plain look, round 1154: nothing is downloaded until the details are switched on.)
+      if (fighterDetail()) for (const s of o.sprites?.sheets ?? []) sheets.load(base + s);
       return { ...o, base };
     })
-    .catch(() => null);
+    .catch(() => {
+      failed?.();
+      return null;
+    });
 }
 
 // Unpacked before they're drawn (round 1060, lib/decodedImage.ts): drawn straight from an <img>, a sheet's first frame
 // stood the game still while the browser unpacked all of it.
-const sheets = imageStore({ onReady: pictureReady, cut: true }); // round 1063: a paused replay draws it once it's in
+const sheets = imageStore({ onReady: pictureReady, onLost: forgetRecoloured, cut: true }); // round 1063: a paused replay draws it once it's in
 /** A sprite sheet once it's unpacked and ready to draw (it starts loading the first time it's asked for), else null. */
 function sheetImage(url: string): Decoded | null {
   return sheets.get(url);
 }
 
+/**
+ * Whether a state's painted frames can be drawn now: its sheets are downloaded and unpacked (round 1106: the DI trainer
+ * waits for this before a move starts, so the attacker's wind-up is never missed). True for a file with no pictures.
+ */
+export function picturesReady(o: Outlines | null | undefined, state: string): boolean {
+  if (!fighterDetail() || !o?.sprites || !o.base) return true; // the plain look needs none
+  const used = new Set<number>();
+  for (const f of o.sprites.frames[state] ?? []) if (f) used.add(f[0]);
+  for (const n of used) if (o.sprites.sheets[n] && !sheets.get(o.base + o.sprites.sheets[n])) return false;
+  return true;
+}
+
+/**
+ * Whether one painted frame can be drawn now, in the file's costume (round 1140: the replay player draws an in-between
+ * frame only once it's in, else the whole frame next to it, never the outline). Starts its recolouring if needed.
+ */
+export function spriteReady(o: Outlines | null | undefined, state: string, frame: number): boolean {
+  const list = o?.sprites?.frames[state];
+  if (!fighterDetail() || !list?.length || !o?.sprites || !o.base) return false; // the plain look has no in-between poses
+  const at = list[Math.max(0, Math.min(list.length, Math.round(frame)) - 1)];
+  return !!at && sheetIn(o, at[0]);
+}
+
+/** Whether sheet `n` of a file is unpacked (and, in a costume, recoloured; that starts here if it hasn't). */
+function sheetIn(o: Outlines, n: number): boolean {
+  if (!fighterDetail() || !o.sprites || !o.base || !o.sprites.sheets[n]) return true;
+  const url = o.base + o.sprites.sheets[n];
+  const plain = sheetImage(url);
+  if (!plain) return false;
+  return !(o.lut && o.lutKey) || !!recolour(plain, o.lut, `${o.lutKey}|${url}`);
+}
+
+/** Whether all of sheets `which` (by number) are ready to draw (round 1140: the replay player waits for them all). */
+export function sheetsIn(o: Outlines | null | undefined, which: Iterable<number>): boolean {
+  if (!o?.sprites || !o.base) return true;
+  for (const n of which) if (!sheetIn(o, n)) return false;
+  return true;
+}
+
+/** Keeps room for `count` sheets of 1024 x 1024 unpacked at once (round 1140: the replay player's every sheet, so none is
+ *  freed and unpacked again part way through; at most 160, about 640 MB, which a doubles replay can come near). */
+export function holdSheets(count: number) {
+  sheets.holdAtLeast(Math.min(160, count) * 1024 * 1024 * 1.05);
+}
+
 /** Starts sheets `which` (by number) of a file's painted frames downloading (round 1042: the replay player asks for
  *  exactly the ones a replay uses). */
 export function preloadSprites(o: Outlines | null | undefined, which: Iterable<number>) {
-  if (!o?.sprites || !o.base) return;
+  if (!fighterDetail() || !o?.sprites || !o.base) return;
   for (const n of which) if (o.sprites.sheets[n]) sheets.load(o.base + o.sprites.sheets[n]);
 }
 
@@ -71,10 +166,11 @@ export function paintFigure(ctx: CanvasRenderingContext2D, o: Outlines | null | 
   const path = outlinePath(o, who, state, frame, scale);
   const list = o?.sprites?.frames[state];
   const at = list?.length ? list[Math.max(0, Math.min(list.length, Math.round(frame)) - 1)] : 0;
-  const sheet = at && o?.sprites && o.base ? o.base + o.sprites.sheets[at[0]] : null;
+  const sheet = fighterDetail() && at && o?.sprites && o.base ? o.base + o.sprites.sheets[at[0]] : null; // the plain look: the outline
   const plain = sheet ? sheetImage(sheet) : null;
   // In another costume (round 1047, lib/costume.ts): the sheet recoloured once.
   const img = plain && o?.lut && o.lutKey ? recolour(plain, o.lut, `${o.lutKey}|${sheet}`) : plain;
+  if (sheet && !img) missed(); // its sheet (or the costume's recolouring) is still on its way: the outline for now
   if (!path && !img) return false;
   const fade = /rgba\([^)]*,\s*([0-9.]+)\)/.exec(color);
   ctx.save();
@@ -84,11 +180,17 @@ export function paintFigure(ctx: CanvasRenderingContext2D, o: Outlines | null | 
     const k = (o.unit / o.sprites.cells) * scale;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    drawPart(ctx, img, x, y, w, h, left * k, top * k, w * k, h * k); // round 1069: from the strip that holds it
     // A colour that says something (whose figure, a timing hint) as a rim; the plain near-white fill as a soft dark
     // edge instead, so the figure stands off the background without a white halo.
     const plain = /^(#fff|#ffffff|#e8ecff|rgba\(232,\s*236,\s*255)/i.test(color);
-    if (path) strokeIn(ctx, path, plain ? 1 : 1.4, plain ? "rgba(12, 10, 40, 0.7)" : fade ? color.replace(/,\s*[0-9.]+\)$/, ", 1)") : color);
+    const rim = plain ? "rgba(12, 10, 40, 0.7)" : fade ? color.replace(/,\s*[0-9.]+\)$/, ", 1)") : color;
+    // Round 1130 (Matthew: "the character outlines and interactions should look cleaner"): the rim is the picture's own
+    // shape, a little bigger, behind it, so it hugs the painted edge exactly at any size. The traced outline is
+    // simplified on its own, so drawn over the picture it wandered on and off the body, most visibly zoomed in. A
+    // faded figure keeps the traced line: copies of its rim would show through it.
+    const rimmed = !fade && rimFromPicture(ctx, img, x, y, w, h, left * k, top * k, w * k, h * k, rim, plain ? 1 : 1.3);
+    drawPart(ctx, img, x, y, w, h, left * k, top * k, w * k, h * k); // round 1069: from the strip that holds it
+    if (!rimmed && path) strokeIn(ctx, path, plain ? 1 : 1.4, rim);
     drawTrail(ctx, o, state, frame, scale);
   } else if (path) {
     ctx.fillStyle = fill;
@@ -257,6 +359,40 @@ export function drawDetail(ctx: CanvasRenderingContext2D, o: Outlines | null | u
   const lines = outlineLines(o, who, state, frame, scale);
   if (lines) strokeIn(ctx, lines, 1.6);
   drawTrail(ctx, o, state, frame, scale);
+}
+
+let scratch: HTMLCanvasElement | null = null;
+/**
+ * A rim `px` CSS pixels wide round part of a picture, drawn where the picture will then go (round 1130): the part's
+ * shape filled with `color` on a scratch canvas, drawn eight times round a circle that wide. False when there's no
+ * canvas to do it with (the caller strokes the traced outline instead).
+ */
+function rimFromPicture(ctx: CanvasRenderingContext2D, img: Decoded | HTMLCanvasElement, x: number, y: number, w: number, h: number, dx: number, dy: number, dw: number, dh: number, color: string, px: number): boolean {
+  if (typeof document === "undefined" || w <= 0 || h <= 0) return false;
+  scratch ??= document.createElement("canvas");
+  if (scratch.width < w || scratch.height < h) {
+    scratch.width = Math.max(scratch.width, w);
+    scratch.height = Math.max(scratch.height, h);
+  }
+  const s = scratch.getContext("2d");
+  if (!s) return false;
+  s.globalCompositeOperation = "source-over";
+  s.clearRect(0, 0, w, h);
+  drawPart(s, img, x, y, w, h, 0, 0, w, h);
+  s.globalCompositeOperation = "source-in";
+  s.fillStyle = color;
+  s.fillRect(0, 0, w, h);
+  s.globalCompositeOperation = "source-over";
+  // The rim's width in the canvas's current units (the figure is drawn scaled, and mirrored when facing left).
+  const m = ctx.getTransform();
+  const perCss = pixelsPerCss(ctx.canvas);
+  const ux = (px * perCss) / (Math.hypot(m.a, m.b) || 1);
+  const uy = (px * perCss) / (Math.hypot(m.c, m.d) || 1);
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    ctx.drawImage(scratch, 0, 0, w, h, dx + Math.cos(a) * ux, dy + Math.sin(a) * uy, dw, dh);
+  }
+  return true;
 }
 
 /** Strokes a path `px` CSS pixels wide however the canvas is scaled and zoomed: the canvas's own pixels per CSS pixel, over how much the transform scales. */

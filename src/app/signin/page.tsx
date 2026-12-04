@@ -8,10 +8,9 @@ import { Suspense } from "react";
 import Logo from "@/components/Logo";
 import { AGE_BLOCK_COOKIE } from "@/lib/age";
 import { getUserId } from "@/lib/supabase/server";
-import { signInWithDiscord, signInWithGoogle } from "./actions";
 import { getAuthProviders } from "@/lib/authProviders";
 import { INVITE_COOKIE, isInviteOnly } from "@/lib/invites";
-import { AppleSignInButton, EmailForm, GoogleMark, WebOnly } from "./forms";
+import { AppleSignInButton, EmailForm, GoogleMark, ProviderForm, SignInTabNote, WebOnly } from "./forms";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { safeReturnPath } from "@/lib/returnTo";
 import LanguageSwitch from "@/components/LanguageSwitch";
@@ -57,21 +56,20 @@ async function Steps({ searchParams }: Pick<PageProps<"/signin">, "searchParams"
       <AppleSignInButton next={next} />
       {providers.google && (
         <WebOnly>
-          <form action={signInWithGoogle}>
-            <input type="hidden" name="next" value={next} />
+          <ProviderForm provider="google" next={next}>
             <button className="btn btn-lg w-full gap-2 border border-[#dadce0] bg-white text-[#1f1f1f] hover:bg-[#f8f9fa]">
               <GoogleMark />
               {t("signin.google")}
             </button>
-          </form>
+          </ProviderForm>
         </WebOnly>
       )}
-      <form action={signInWithDiscord}>
-        <input type="hidden" name="next" value={next} />
+      <ProviderForm provider="discord" next={next}>
         <button className="btn btn-lg w-full bg-[#5865F2] text-white hover:opacity-90">
           {t("signin.discord")}
         </button>
-      </form>
+      </ProviderForm>
+      <SignInTabNote className="-mt-3" />
       {/* Until sign-in emails go through Smashy's own mail setup (docs/launch-checklist.md), point people to Discord. */}
       {process.env.NEXT_PUBLIC_EMAIL_SIGNIN_READY !== "1" ? (
         <p className="-mt-3 text-center text-xs text-muted">{t("signin.discordBeta")}</p>

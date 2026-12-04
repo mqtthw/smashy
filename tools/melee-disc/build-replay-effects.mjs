@@ -16,6 +16,7 @@ import { actionRows, actions, openDisc, stateAnims } from "./disc.mjs";
 import { allTracks, animJointTracks, valueAt } from "./figatree.mjs";
 import { apply, place, readModel, readModelAt, worldMatrices } from "./model.mjs";
 import { partTables } from "./outlineLib.mjs";
+import { billboardQuad, createSystem, KIND, readParticleBank } from "./particles.mjs";
 import { placeNormal } from "./paint.mjs";
 import { applyTev, intensityAlpha, readMaterials, sample, textureCoord } from "./texture.mjs";
 
@@ -59,6 +60,10 @@ const FILES = {
   marth: ["EfMsData.dat", "effMarsDataTable"],
   jigglypuff: ["EfPrData.dat", "effPurinDataTable"],
   pikachu: ["EfPkData.dat", "effPikachuDataTable"],
+  // Round 1108: Sheik's and Peach's particles are in the common bank (EfCoData, bank 0); their own files are read for
+  // the rest (Sheik shares Zelda's).
+  sheik: ["EfZdData.dat", "effZeldaDataTable"],
+  peach: ["EfPeData.dat", "effPeachDataTable"],
 };
 /**
  * Which of a character's action states shows which model effect, as its own code spawns them (decomp
@@ -70,7 +75,14 @@ const FILES = {
 const STATES = {
   // [effect, the joint it's on (1 TransN, 4 HipN), true when it turns with the way the fighter moves].
   fox: {
-    353: [3, 1], 354: [3, 1], 355: [4, 4, true], 356: [4, 4, true],
+    353: [3, 1], 354: [3, 1],
+    // The launch fire (round 1131): efalt.c 0x48C is efLib_Create_Attach (HipN's place only, its own size) with
+    // efLib_Cb_SetRotYZ_FromFighter turning it each frame: a quarter turn about Y for the way he faces, then about Z by
+    // -(90 degrees - the flight angle). It's painted for a flight angle of 0 (straight ahead: Z turn -90 degrees), and
+    // the player turns it, and the body, about XRotN by the angle he flies at (ftFox_SpecialHi_RotateModel turns
+    // XRotN, joint 2, by that angle; the animation leaves him lying straight ahead).
+    355: [{ fx: 4, joint: 4, place: "face", scaled: false, rotZ: -Math.PI / 2, turn: true, pivot: 2 }],
+    356: [{ fx: 4, joint: 4, place: "face", scaled: false, rotZ: -Math.PI / 2, turn: true, pivot: 2 }],
     // The reflector (ftfoxspeciallw.c): starting it spawns 1161 (effect 1, 20 frames); the loop 1160 (effect 0: lifetime
     // 0, so it stays, its animation looping every 6 frames, kept through the loop and end by Ft_MF_KeepGfx); a reflect
     // 1162 (effect 2). [.., true] would hold an effect's last frame instead of repeating it.
@@ -137,7 +149,29 @@ Object.assign(STATES, {
   jigglypuff: Object.fromEntries([365, 366, 367, 368].map((k) => [k, [{ fx: 0, joint: 5, place: "world", once: true }]])),
   // Round 1102: Pikachu's Thunder (ftpikachuspeciallw.c): when the bolt reaches him he goes to 361 (365 in the air) and
   // efAsync spawns 1216, efLib_Create_Attach of the Pikachu table's 0 on TopN: its place only, not scaled or turned.
-  pikachu: { 361: [{ fx: 0, joint: 0, place: "world", scaled: false, once: true }], 365: [{ fx: 0, joint: 0, place: "world", scaled: false, once: true }] },
+  pikachu: {
+    361: [{ fx: 0, joint: 0, place: "world", scaled: false, once: true }],
+    365: [{ fx: 0, joint: 0, place: "world", scaled: false, once: true }],
+    // Round 1106, particles: Skull Bash (ftpikachuspecials.c). Charging (344, 349 in the air) starts 1214, hsd_8039EFAC
+    // of generator 7004 on HipN (joint 4); the launch (347 / 352) 1215, generator 7005 (ftPk_SpecialN_SpawnEffect0/1).
+    344: [{ gen: 7004, joint: 4 }],
+    349: [{ gen: 7004, joint: 4 }],
+    347: [{ gen: 7005, joint: 4 }],
+    352: [{ gen: 7005, joint: 4 }],
+  },
+  // Round 1108, common-bank particles (bank 0, EfCoData):
+  // - Sheik's Vanish (ftseakspecialhi.c): its start (355, 358 in the air) spawns 1284, efsync 0x504: generator 0x6D placed
+  //   once at her hip (HipN, joint 4) and sized as she is (AppSRT); reappearing (357 / 360) spawns 1285, 0x79, the same
+  //   way (fn_80112ED8 / fn_80113038, on the state's first frame).
+  // - Peach's float (ftpeachfloat.c ftPe_8011BB6C): 341 spawns 1236, efLib_CreateGenerator_Attach of 0x11E on TransN
+  //   (joint 1), which it follows.
+  sheik: {
+    355: [{ gen: 0x6d, bank: 0, joint: 4, placed: true }],
+    358: [{ gen: 0x6d, bank: 0, joint: 4, placed: true }],
+    357: [{ gen: 0x79, bank: 0, joint: 4, placed: true }],
+    360: [{ gen: 0x79, bank: 0, joint: 4, placed: true }],
+  },
+  peach: { 341: [{ gen: 0x11e, bank: 0, joint: 1 }] },
 });
 /**
  * A state's effects as a list of { fx, joint, place, scaled, turn, hold, from, once }: `place` "joint" turns the effect
@@ -150,7 +184,7 @@ function entriesOf(v) {
   return list.map((e) => (Array.isArray(e) ? { fx: e[0], joint: e[1], turn: e[2], hold: e[3] } : e)).map((e) => ({ place: "joint", scaled: true, from: 0, ...e }));
 }
 /** The fighters: file code and internal character number (as Slippi records it). */
-const FIGHTERS = { fox: { code: "Fx", kind: 1 }, falco: { code: "Fc", kind: 22 }, "captain-falcon": { code: "Ca", kind: 2 }, ganondorf: { code: "Gn", kind: 25 }, samus: { code: "Ss", kind: 13 }, marth: { code: "Ms", kind: 18 }, jigglypuff: { code: "Pr", kind: 15 }, pikachu: { code: "Pk", kind: 12 } };
+const FIGHTERS = { fox: { code: "Fx", kind: 1 }, falco: { code: "Fc", kind: 22 }, "captain-falcon": { code: "Ca", kind: 2 }, ganondorf: { code: "Gn", kind: 25 }, samus: { code: "Ss", kind: 13 }, marth: { code: "Ms", kind: 18 }, jigglypuff: { code: "Pr", kind: 15 }, pikachu: { code: "Pk", kind: 12 }, sheik: { code: "Sk", kind: 7 }, peach: { code: "Pe", kind: 9 } };
 const OUT = "public/outlines/melee/replay/effects";
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -234,12 +268,67 @@ function unturned(joints, world, j, p) {
 }
 
 /** Triangles drawn side-on (x = the model's Z, y = up, nearer = smaller X) into a w x h picture around (ox, oy). */
-function raster(tris, box) {
+function raster(tris, box, quads = []) {
   const [x0, x1, y0, y1] = box;
   const W = Math.max(1, Math.ceil((x1 - x0) * PX));
   const H = Math.max(1, Math.ceil((y1 - y0) * PX));
   const img = new Float32Array(W * H * 4);
   const depth = new Float32Array(W * H).fill(Infinity);
+  // Particles (round 1106; psdisp.c): a camera-facing square per particle, its texture coloured env + (prim - env) x
+  // texture (with PrimEnv; prim x texture without; prim alone untextured), alpha the same way times the corners'
+  // trail alpha, added (blend 1) or laid over (blend 0).
+  const drawQuad = (q) => {
+    const pts = q.corners.map(([x, y]) => [(x - x0) * PX, (y1 - y) * PX]);
+    const tex = q.tex;
+    const wrap = (v, n, mode) => {
+      if (mode !== "mirror") return Math.max(0, Math.min(n - 1, v));
+      const m = ((v % (2 * n)) + 2 * n) % (2 * n);
+      return m < n ? m : 2 * n - 1 - m;
+    };
+    for (const [ia, ib, ic] of [
+      [0, 1, 2],
+      [0, 2, 3],
+    ]) {
+      const [a, b, c] = [pts[ia], pts[ib], pts[ic]];
+      const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      if (Math.abs(area) < 1e-9) continue;
+      const xs = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])));
+      const xe = Math.min(W - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
+      const ys = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1])));
+      const ye = Math.min(H - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
+      for (let y = ys; y <= ye; y++) {
+        for (let x = xs; x <= xe; x++) {
+          const px = x + 0.5;
+          const py = y + 0.5;
+          const w0 = ((b[0] - px) * (c[1] - py) - (b[1] - py) * (c[0] - px)) / area;
+          const w1 = ((c[0] - px) * (a[1] - py) - (c[1] - py) * (a[0] - px)) / area;
+          const w2 = 1 - w0 - w1;
+          if (w0 < -0.005 || w1 < -0.005 || w2 < -0.005) continue;
+          const va = q.alpha[ia] * w0 + q.alpha[ib] * w1 + q.alpha[ic] * w2;
+          let t = [255, 255, 255, 255];
+          if (tex) {
+            const u = q.uv[ia][0] * w0 + q.uv[ib][0] * w1 + q.uv[ic][0] * w2;
+            const v = q.uv[ia][1] * w0 + q.uv[ib][1] * w1 + q.uv[ic][1] * w2;
+            const tx = wrap(Math.floor(u * tex.w), tex.w, q.wrap[0]);
+            const ty = wrap(Math.floor(v * tex.h), tex.h, q.wrap[1]);
+            const k = (ty * tex.w + tx) * 4;
+            t = [tex.rgba[k], tex.rgba[k + 1], tex.rgba[k + 2], tex.rgba[k + 3]];
+          }
+          const col = [0, 1, 2, 3].map((ch) => (tex ? (q.primEnv ? q.env[ch] + ((q.prim[ch] - q.env[ch]) * t[ch]) / 255 : (q.prim[ch] * t[ch]) / 255) : q.prim[ch]));
+          const al = Math.max(0, Math.min(1, (col[3] / 255) * va));
+          if (al <= 0.003) continue;
+          const i = y * W + x;
+          if (q.blend === 1) {
+            for (let ch = 0; ch < 3; ch++) img[i * 4 + ch] = Math.min(255, img[i * 4 + ch] + col[ch] * al);
+            img[i * 4 + 3] = Math.min(1, img[i * 4 + 3] + (al * Math.max(col[0], col[1], col[2])) / 255);
+          } else {
+            for (let ch = 0; ch < 3; ch++) img[i * 4 + ch] = img[i * 4 + ch] * (1 - al) + col[ch] * al;
+            img[i * 4 + 3] = img[i * 4 + 3] + (1 - img[i * 4 + 3]) * al;
+          }
+        }
+      }
+    }
+  };
   const draw = (tri, blend) => {
     const pts = tri.p.map(([x, y, z]) => [(z - x0) * PX, (y1 - y) * PX, x]);
     const [a, b, c] = pts;
@@ -291,6 +380,7 @@ function raster(tris, box) {
   for (const t of tris.filter((x) => !x.xlu)) draw(t, false);
   // See-through parts back to front (furthest first: largest X).
   for (const t of tris.filter((x) => x.xlu).sort((a, b) => Math.max(...b.p.map((q) => q[0])) - Math.max(...a.p.map((q) => q[0])))) draw(t, true);
+  for (const q of quads) drawQuad(q);
   const rgba = Buffer.alloc(W * H * 4);
   for (let i = 0; i < W * H; i++) {
     const a = img[i * 4 + 3];
@@ -317,6 +407,59 @@ function trim(p) {
   return { W, H, rgba, dx: l, dy: t };
 }
 
+/**
+ * A model effect of a table (round 1112: shared by the characters' loop and the hit sparks): its frames' triangles in
+ * its own space, null for a particle-only entry, or "end" past the table's last.
+ */
+function readEffect(d, t, i) {
+  const e = t + 8 + i * 0x14;
+  if (e + 0x14 > d.data.length) return "end";
+  const joint = d.u32(e + 4);
+  if (joint >= d.data.length) return "end";
+  if (!joint) return null; // a particle-only effect: no model
+  let fx;
+  try {
+    fx = readModelAt(d, joint);
+  } catch {
+    return "end";
+  }
+  const life = d.f32(e);
+  const animRoot = d.u32(e + 8);
+  const matRoot = d.u32(e + 12);
+  let tracks;
+  try {
+    tracks = animRoot ? animJointTracks(d, animRoot) : [];
+  } catch {
+    return "end"; // past the table's real entries (Pikachu's ends in data that isn't an effect)
+  }
+  let last = 1;
+  for (const j of tracks) if (j) for (const ks of Object.values(j)) last = Math.max(last, ks.at(-1)?.frame ?? 0);
+  // Its length: a looping animation (aobj.h AOBJ_LOOP on its first joint) repeats every `end` frames; else it runs
+  // through its last key (or its lifetime).
+  let aobj = 0;
+  for (let p = animRoot; p && !aobj; p = d.u32(p) || d.u32(p + 4)) aobj = d.u32(p + 8);
+  const loops = aobj ? (d.u32(aobj) & (1 << 29)) !== 0 : false;
+  const end = aobj ? Math.round(d.f32(aobj + 4)) : 0;
+  const n = loops && end > 0 ? end : Math.max(1, Math.round(life > 1 ? Math.min(life, last + 1) : last + 1));
+  const mats = intensityAlpha(readMaterials(d, fx.dobjs));
+  const frames = [];
+  for (let f = 0; f < n; f++) {
+    if (matRoot) applyMatAnims(d, fx, mats, matRoot, f);
+    frames.push(paintEffect(d, fx, mats.map((m) => ({ ...m, diffuse: [...m.diffuse], textures: m.textures.map((x) => ({ ...x })) })), tracks, f));
+  }
+  return frames;
+}
+
+/** Each effect file's bank number: its place in efasync.c's list (EfCoData 0, EfMrData 1, ...). */
+const BANK_OF = Object.fromEntries(
+  ["Co", "Mr", "Ss", "Fx", "Ca", "Kb", "Lk", "Pk", "Dk", "Ys", "Ns", "Pr", "Kp", "Mt", "Ic", "Pe", "Ms", "Zd", "Lg", "Gn"].map((c, i) => [`Ef${c}Data.dat`, i]),
+);
+// The common particle bank (EfCoData.dat, bank 0), for generators any character starts (round 1108).
+const COMMON_BANK = (() => {
+  const d = disc.dat("EfCoData.dat");
+  return readParticleBank(d, d.roots.effCommonDataTable);
+})();
+
 for (const [who, [file, table]] of Object.entries(FILES)) {
   const d = disc.dat(file);
   const t = d.roots[table];
@@ -327,46 +470,19 @@ for (const [who, [file, table]] of Object.entries(FILES)) {
   const acts = actions(disc, code);
   const rows = actionRows(disc, code);
   const stateRows = stateAnims(disc, kind);
+  // Its particle programs (round 1106). The bank number is the file's place in the game's list (efasync.c; round 1108:
+  // Peach's bank says num 0, so its first id can't be trusted for it).
+  const pbank = readParticleBank(d, t);
+  const pbankNo = BANK_OF[file] ?? Math.floor(pbank.num / 1000);
+  const banks = { 0: COMMON_BANK, [pbankNo]: pbank };
   // Each model effect in the table: its frames' triangles in its own space.
   const effects = [];
   for (let i = 0; i < 64; i++) {
-    const e = t + 8 + i * 0x14;
-    if (e + 0x14 > d.data.length) break;
-    const joint = d.u32(e + 4);
-    if (joint >= d.data.length) break;
-    if (!joint) continue; // a particle-only effect: no model
-    let fx;
-    try {
-      fx = readModelAt(d, joint);
-    } catch {
-      break;
-    }
-    const life = d.f32(e);
-    const animRoot = d.u32(e + 8);
-    const matRoot = d.u32(e + 12);
-    let tracks;
-    try {
-      tracks = animRoot ? animJointTracks(d, animRoot) : [];
-    } catch {
-      break; // past the table's real entries (Pikachu's ends in data that isn't an effect)
-    }
-    let last = 1;
-    for (const j of tracks) if (j) for (const ks of Object.values(j)) last = Math.max(last, ks.at(-1)?.frame ?? 0);
-    // Its length: a looping animation (aobj.h AOBJ_LOOP on its first joint) repeats every `end` frames; else it runs
-    // through its last key (or its lifetime).
-    let aobj = 0;
-    for (let p = animRoot; p && !aobj; p = d.u32(p) || d.u32(p + 4)) aobj = d.u32(p + 8);
-    const loops = aobj ? (d.u32(aobj) & (1 << 29)) !== 0 : false;
-    const end = aobj ? Math.round(d.f32(aobj + 4)) : 0;
-    const n = loops && end > 0 ? end : Math.max(1, Math.round(life > 1 ? Math.min(life, last + 1) : last + 1));
-    const mats = intensityAlpha(readMaterials(d, fx.dobjs));
-    const frames = [];
-    for (let f = 0; f < n; f++) {
-      if (matRoot) applyMatAnims(d, fx, mats, matRoot, f);
-      frames.push(paintEffect(d, fx, mats.map((m) => ({ ...m, diffuse: [...m.diffuse], textures: m.textures.map((x) => ({ ...x })) })), tracks, f));
-    }
-    effects[i] = frames;
-    if (preview) console.log(who, "effect", i, "life", life, "frames", n, loops ? "loops" : "");
+    const r = readEffect(d, t, i);
+    if (r === "end") break;
+    if (!r) continue;
+    effects[i] = r;
+    if (preview) console.log(who, "effect", i, "frames", r.length);
   }
   // Each action state that shows an effect: the fighter's animation posed frame by frame (the root still, as the
   // replay's pictures are, build-replay.mjs ROOT), the effect on its joint as that joint is turned and placed, in the
@@ -374,16 +490,24 @@ for (const [who, [file, table]] of Object.entries(FILES)) {
   const states = {};
   const cells = [];
   for (const state of Object.keys(STATES[who])) {
-    const list = entriesOf(STATES[who][state]).filter((e) => effects[e.fx]);
+    const list = entriesOf(STATES[who][state]).filter((e) => e.gen !== undefined || effects[e.fx]);
     const name = rows[stateRows[Number(state)]];
     const a = name ? acts.get(name) : null;
     if (!list.length || !a?.anim) continue;
     const turn = list.some((e) => e.turn);
-    const k = list.map((e) => e.fx).join("+");
+    const k = list.map((e) => (e.gen !== undefined ? "gen" + e.gen : e.fx)).join("+");
     const flag = a.events.find((e) => e.what === "flag")?.frame ?? 0;
     const tracks = allTracks(a.anim);
     const n = Math.max(1, Math.round(tracks.frames));
     const placed = [];
+    const quadFrames = [];
+    // Where a turning effect's fighter is turned about: its `pivot` joint's place on the first frame (across, up).
+    let pivot = null;
+    // Particle generators (round 1106): one system per state, a generator started on its frame on its joint (the
+    // joint's world matrix in game units, hsd_8039EFAC's jobj) and moved with it each frame, then stepped.
+    const gens = list.filter((e) => e.gen !== undefined);
+    const sys = gens.length ? createSystem({ banks, seed: 1 }) : null;
+    const live = new Map();
     for (let g = 0; g < n; g++) {
       const world = worldMatrices(model.joints, (j) => {
         const tj = tracks.joints[j];
@@ -393,7 +517,43 @@ for (const [who, [file, table]] of Object.entries(FILES)) {
         return { rot: [v(1, jt.rot[0]), v(2, jt.rot[1]), v(3, jt.rot[2])], pos: j === 1 ? [0, 0, 0] : [v(5, jt.pos[0]), v(6, jt.pos[1]), v(7, jt.pos[2])], scale: [v(8, jt.scale[0]), v(9, jt.scale[1]), v(10, jt.scale[2])] };
       });
       const tris = [];
+      const pj = list.find((e) => e.pivot !== undefined)?.pivot;
+      if (pj !== undefined && !pivot) pivot = [world[pj][11] * scale, world[pj][7] * scale];
+      if (sys) {
+        for (const e of gens) {
+          const start = e.from === "flag" ? flag : e.from;
+          const m = world[e.joint].slice(0, 12).map((v) => v * scale);
+          const bankNo = e.bank ?? pbankNo;
+          if (g === start) live.set(e, e.placed ? sys.spawnGeneratorAppSRT(bankNo, e.gen, { translate: [m[3], m[7], m[11]], scale }) : sys.spawnGenerator(bankNo, e.gen, { transform: m }));
+          const gen = live.get(e);
+          if (gen?.jobj && !e.placed) gen.jobj.mtx = [m.slice(0, 4), m.slice(4, 8), m.slice(8, 12)];
+        }
+        sys.step();
+        // The side view: the camera's right is the fighter's Z, up is Y (as raster lays them out).
+        quadFrames.push(
+          sys
+            .particles()
+            .filter((p) => p.visible)
+            .map((p) => {
+              const q = billboardQuad(p, { right: [0, 0, 1], up: [0, 1, 0] });
+              const tg = banks[p.bank]?.texGroups[p.texGroup];
+              const rgba = p.textured && tg ? tg.texture(p.poseNum, p.palNum, p.kind) : null;
+              return {
+                corners: q.corners.map(([x, y, z]) => [z, y, x]),
+                uv: q.uv,
+                alpha: q.alpha,
+                wrap: q.wrap,
+                tex: rgba ? { w: tg.w, h: tg.h, rgba } : null,
+                prim: p.primCol,
+                env: p.envCol,
+                primEnv: !!(p.kind & KIND.PrimEnv),
+                blend: p.blend,
+              };
+            }),
+        );
+      } else quadFrames.push([]);
       for (const e of list) {
+        if (e.gen !== undefined) continue;
         const frames = effects[e.fx];
         const start = e.from === "flag" ? flag : e.from;
         let at = g - start;
@@ -432,11 +592,12 @@ for (const [who, [file, table]] of Object.entries(FILES)) {
       }
       placed.push(tris);
     }
-    const all = placed.flat().flatMap((x) => x.p);
+    // Particle corners as fighter-space points (z across, y up) for the box.
+    const all = [...placed.flat().flatMap((x) => x.p), ...quadFrames.flat().flatMap((q) => q.corners.map(([zx, y]) => [0, y, zx]))];
     if (!all.length) continue;
     const box = [Math.min(...all.map((q) => q[2])) - 1, Math.max(...all.map((q) => q[2])) + 1, Math.min(...all.map((q) => q[1])) - 1, Math.max(...all.map((q) => q[1])) + 1];
-    const pics = placed.map((tr) => trim(raster(tr, box)));
-    states[state] = { box: box.map((x) => Math.round(x * 100) / 100), frames: pics.map((p) => cells.push(p) - 1), ...(turn ? { turn: true } : {}) };
+    const pics = placed.map((tr, g) => trim(raster(tr, box, quadFrames[g])));
+    states[state] = { box: box.map((x) => Math.round(x * 100) / 100), frames: pics.map((p) => cells.push(p) - 1), ...(turn ? { turn: true } : {}), ...(pivot ? { pivot: pivot.map((x) => Math.round(x * 100) / 100) } : {}) };
     console.log(who, "state", state, name, "effect", k, "frames", n, "box", box.map((x) => x.toFixed(1)).join(","));
     if (preview) {
       const dir = process.env.EFFECT_PREVIEW_DIR;
@@ -473,7 +634,90 @@ for (const [who, [file, table]] of Object.entries(FILES)) {
     .toFile(`${OUT}/${who}.webp`);
   // Each state: its box (game units from the position: left, right, bottom, top) and each frame's [x, y, w, h] in the
   // sheet and [dx, dy] where it sits in the box (pixels from its top left); `turn` when it turns with the way they move.
-  const meta = { v: 2, unit: PX, sheet: `/outlines/melee/replay/effects/${who}.webp`, states: Object.fromEntries(Object.entries(states).map(([s, e]) => [s, { box: e.box, frames: e.frames.map((q) => [...at[q], cells[q].dx, cells[q].dy]), ...(e.turn ? { turn: true } : {}) }])) };
+  const meta = { v: 2, unit: PX, sheet: `/outlines/melee/replay/effects/${who}.webp`, states: Object.fromEntries(Object.entries(states).map(([s, e]) => [s, { box: e.box, frames: e.frames.map((q) => [...at[q], cells[q].dx, cells[q].dy]), ...(e.turn ? { turn: true } : {}), ...(e.pivot ? { pivot: e.pivot } : {}) }])) };
   fs.writeFileSync(`${OUT}/${who}.json`, JSON.stringify(meta));
   console.log(who, "sheet", `${SHEET}x${H}`, cells.length, "frames", Math.round(fs.statSync(`${OUT}/${who}.webp`).size / 1024), "KB");
+}
+
+// Hit sparks (round 1112; ft/ftcoll.c spawnHitEffect and ftColl_80078538, ef/efasync.c): a normal hit (element 0)
+// shows the common table's model effect 9 (10 one time in 8), placed where the hit met and sized 0.04 x damage + 0.3
+// (0.3 to 1.5) by the player; a hit whose knockback reaches ftCommonData +0x3F0 (180) starts generator 0xB there
+// instead. Each is painted at the origin, the game's way up (no facing), into the "hits" sheet.
+{
+  const d = disc.dat("EfCoData.dat");
+  const t = d.roots.effCommonDataTable;
+  const toWorld = (q) => [-q[2], q[1], q[0]]; // world X across, as raster lays the fighter's Z
+  const sparks = {};
+  for (const [name, i] of [
+    ["normal", 9],
+    ["normalAlt", 10],
+  ]) {
+    const frames = readEffect(d, t, i);
+    if (!frames || frames === "end") continue;
+    sparks[name] = { tris: frames.map((tr) => tr.map((x) => ({ ...x, p: x.p.map(toWorld) }))), quads: frames.map(() => []) };
+  }
+  // The elements' own (round 1122; efasync.c): slash 1004 is model effect 8 (turned at random in the game; drawn
+  // unturned here); fire 1002 starts generator 0x14 (0x3EA), electric 1001 generator 0xC (0x3E9).
+  {
+    const frames = readEffect(d, t, 8);
+    if (frames && frames !== "end") sparks.slash = { tris: frames.map((tr) => tr.map((x) => ({ ...x, p: x.p.map(toWorld) }))), quads: frames.map(() => []) };
+  }
+  for (const [name, gid] of [
+    ["strong", 0xb],
+    ["fire", 0x14],
+    ["electric", 0xc],
+  ]) {
+    const sys = createSystem({ banks: { 0: COMMON_BANK }, seed: 1 });
+    sys.spawnGenerator(0, gid, { pos: [0, 0, 0] });
+    const quads = [];
+    for (let g = 0; g < 90; g++) {
+      sys.step();
+      const ps = sys.particles().filter((p) => p.visible);
+      if (g > 0 && !ps.length && !sys.generators().length) break;
+      quads.push(
+        ps.map((p) => {
+          const q = billboardQuad(p, { right: [1, 0, 0], up: [0, 1, 0] });
+          const tg = COMMON_BANK.texGroups[p.texGroup];
+          const rgba = p.textured && tg ? tg.texture(p.poseNum, p.palNum, p.kind) : null;
+          return { corners: q.corners.map(([x, y]) => [x, y]), uv: q.uv, alpha: q.alpha, wrap: q.wrap, tex: rgba ? { w: tg.w, h: tg.h, rgba } : null, prim: p.primCol, env: p.envCol, primEnv: !!(p.kind & KIND.PrimEnv), blend: p.blend };
+        }),
+      );
+    }
+    sparks[name] = { tris: quads.map(() => []), quads };
+  }
+  const states = {};
+  const cells = [];
+  for (const [name, sp] of Object.entries(sparks)) {
+    const pts = [...sp.tris.flat().flatMap((x) => x.p), ...sp.quads.flat().flatMap((q) => q.corners.map(([x, y]) => [0, y, x]))];
+    if (!pts.length) continue;
+    const box = [Math.min(...pts.map((q) => q[2])) - 1, Math.max(...pts.map((q) => q[2])) + 1, Math.min(...pts.map((q) => q[1])) - 1, Math.max(...pts.map((q) => q[1])) + 1];
+    const pics = sp.tris.map((tr, g) => trim(raster(tr, box, sp.quads[g])));
+    states[name] = { box: box.map((x) => Math.round(x * 100) / 100), frames: pics.map((p) => cells.push(p) - 1) };
+    console.log("hits", name, "frames", pics.length, "box", box.map((x) => x.toFixed(1)).join(","));
+  }
+  if (!preview) {
+    const SHEET = 2048;
+    let x = 0;
+    let y = 0;
+    let row = 0;
+    const at = [];
+    for (const p of cells) {
+      if (x + p.W > SHEET) {
+        x = 0;
+        y += row;
+        row = 0;
+      }
+      at.push([x, y, p.W, p.H]);
+      x += p.W;
+      row = Math.max(row, p.H);
+    }
+    const H = y + row;
+    await sharp({ create: { width: SHEET, height: Math.max(1, H), channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+      .composite(cells.map((p, q) => ({ input: p.rgba, raw: { width: p.W, height: p.H, channels: 4 }, left: at[q][0], top: at[q][1] })))
+      .webp({ quality: 85, alphaQuality: 90 })
+      .toFile(`${OUT}/hits.webp`);
+    const meta = { v: 2, unit: PX, sheet: "/outlines/melee/replay/effects/hits.webp", states: Object.fromEntries(Object.entries(states).map(([k, e]) => [k, { box: e.box, frames: e.frames.map((q) => [...at[q], cells[q].dx, cells[q].dy]) }])) };
+    fs.writeFileSync(`${OUT}/hits.json`, JSON.stringify(meta));
+    console.log("hits sheet", `${SHEET}x${H}`, cells.length, "frames", Math.round(fs.statSync(`${OUT}/hits.webp`).size / 1024), "KB");
+  }
 }

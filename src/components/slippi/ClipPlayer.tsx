@@ -10,6 +10,7 @@ import { onLiveStage } from "@/lib/liveStage";
 import { onReplayEffects } from "@/lib/replayEffects";
 import { onReplayItems } from "@/lib/replayItems";
 import { onStageArt } from "@/lib/stageDraw";
+import DetailSwitch from "@/components/arcade/DetailSwitch";
 import { DEFAULT_DRAW, drawReplay, type Cam, type DrawOptions } from "@/lib/replayDraw";
 import { downloadFile, recordVideo, videoFormat, videoName } from "@/lib/replayVideo";
 import type { Watch } from "@/lib/replayWatch";
@@ -28,16 +29,20 @@ export function ViewSwitches({ opts, setOpts }: { opts: DrawOptions; setOpts: Re
     </button>
   );
   return (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("play.watch.show")}>
-      {sw("inputs", t("play.watch.inputs"))}
-      {sw("actions", t("play.watch.actions"))}
-      {sw("trails", t("play.watch.trails"))}
-      {sw("hitboxes", t("play.watch.hitboxes"))}
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("play.watch.show")}>
+        {sw("inputs", t("play.watch.inputs"))}
+        {sw("actions", t("play.watch.actions"))}
+        {sw("trails", t("play.watch.trails"))}
+        {sw("hitboxes", t("play.watch.hitboxes"))}
+      </div>
+      <DetailSwitch />
     </div>
   );
 }
 
-export default function ClipPlayer({ watch, title, autoPlay = true }: { watch: Watch; title: string; autoPlay?: boolean }) {
+/** `compact` (round 1129, Reels): only the picture and the slider; a tap on the picture plays and pauses. */
+export default function ClipPlayer({ watch, title, autoPlay = true, compact = false }: { watch: Watch; title: string; autoPlay?: boolean; compact?: boolean }) {
   const t = useT();
   const { figures, ready, missing } = useFigures(watch);
   const [frame, setFrame] = useState(0);
@@ -145,6 +150,7 @@ export default function ClipPlayer({ watch, title, autoPlay = true }: { watch: W
         aria-label={t("play.watch.position")}
         className="w-full"
       />
+      {!compact && (<>
       <div className="flex flex-wrap items-center gap-1.5">
         <button type="button" className="btn btn-sm btn-outline" aria-label={t("play.watch.back")} onClick={() => step(-1)}>‹</button>
         <button type="button" className="btn btn-sm btn-primary min-w-20" onClick={() => setPlaying((p) => !p)}>
@@ -177,6 +183,7 @@ export default function ClipPlayer({ watch, title, autoPlay = true }: { watch: W
           {error && <span className="text-meta text-danger" role="alert">{error}</span>}
         </div>
       )}
+      </>)}
     </div>
   );
 }

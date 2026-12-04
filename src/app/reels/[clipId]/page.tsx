@@ -10,6 +10,7 @@ import PostCard from "@/components/feed/PostCard";
 import TalkComposer from "@/components/feed/TalkComposer";
 import GameBadge from "@/components/GameBadge";
 import ClipEmbed, { YouTubeNotice } from "@/components/reels/ClipEmbed";
+import { LunarComboDetails, LunarComboPlayer } from "@/components/reels/LunarCombo";
 import LiveReportButton from "@/components/play/LiveReportButton";
 import ShareButton from "@/components/ui/ShareButton";
 import { clipUrl } from "@/lib/reelLinks";
@@ -58,14 +59,22 @@ async function ClipContent(props: PageProps<"/reels/[clipId]">) {
     <LangProvider lang={lang}>
     <article className="flex flex-col">
       <div className="flex flex-col gap-3 px-4 pt-4">
-        <ClipEmbed clipId={reel.clipId} platform={reel.platform} title={reel.title} autoplay />
+        {reel.lunar ? (
+          // A Lunar Melee combo (round 1152): Smashy's replay player, and whose combo it is, on the reels' dark card.
+          <div className="flex flex-col gap-2 rounded-xl bg-neutral-950 p-3 text-white">
+            <LunarComboPlayer combo={reel.lunar} active />
+            <LunarComboDetails combo={reel.lunar} />
+          </div>
+        ) : (
+          <ClipEmbed clipId={reel.clipId} platform={reel.platform} title={reel.title} autoplay />
+        )}
         <div className="flex flex-col gap-1">
           <h1 className="text-title font-bold">{reel.title || t("media.reels.untitled")}</h1>
           {reel.title && <TranslateButton text={reel.title} source={{ kind: "reel", id: reel.clipId }} />}
           <p className="flex flex-wrap items-center gap-x-2 text-meta text-muted">
             <GameBadge game={reel.game} />
             <span>{reel.channelName ?? reel.channelLogin}</span>
-            <span>· {t("media.reels.views", { n: reel.views, count: new Intl.NumberFormat(localeFor(lang), { notation: "compact" }).format(reel.views) })}</span>
+            {!reel.lunar && <span>· {t("media.reels.views", { n: reel.views, count: new Intl.NumberFormat(localeFor(lang), { notation: "compact" }).format(reel.views) })}</span>}
             {reel.sharedBy && (
               <span>
                 · {t("media.reels.sharedBy")} <Link href={`/u/${reel.sharedBy.handle}`} className="font-semibold text-foreground hover:underline">{reel.sharedBy.tag}</Link>
@@ -87,9 +96,11 @@ async function ClipContent(props: PageProps<"/reels/[clipId]">) {
             <NewTab /></a>
           )}
           <ShareButton path={`/reels/${encodeURIComponent(reel.clipId)}`} title={reel.title || "A clip on Smashy"} label={t("media.reels.shareClip")} className="btn btn-sm btn-ghost" />
-          <a href={clipUrl(reel)} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-ghost">
-            {t(reel.platform === "youtube" ? "media.clip.onYouTube" : "media.clip.onTwitch")}
-          <NewTab /></a>
+          {!reel.lunar && (
+            <a href={clipUrl(reel)} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-ghost">
+              {t(reel.platform === "youtube" ? "media.clip.onYouTube" : "media.clip.onTwitch")}
+            <NewTab /></a>
+          )}
         </div>
         {reel.platform === "youtube" && <YouTubeNotice />}
         {userId && (

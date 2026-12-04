@@ -324,4 +324,15 @@ export const browseEs: Record<keyof typeof browseEn, string> = {
   "browse.seed.strength": "Nivel del evento",
   "browse.seed.strengthTop": "Media del top {n}: {rating}",
   "browse.seed.strengthAll": "todos los jugadores con rating: {rating}",
+  // Lucky Stats card on finished Melee brackets (round 1116)
+  "browse.lucky.tier": "Categoría",
+  "browse.lucky.field": "Promedio del field",
+  "browse.lucky.upsets": "Upsets",
+  "browse.lucky.ofSets": "de {sets} sets",
+  "browse.lucky.top": "Top 8 con ratings de Lucky Stats",
+  "browse.lucky.player": "Jugador",
+  "browse.lucky.change": "Cambio",
+  "browse.lucky.perf": "Rend.",
+  "browse.lucky.perfNote": "Rend. es el rating que valieron sus resultados aquí.",
+  "browse.lucky.gains": "Las mayores subidas de rating más abajo",
 };

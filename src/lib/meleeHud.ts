@@ -2,6 +2,7 @@
 // each player's damage in the game's digits, tinted as the game tints them, their stock icons in the costume they
 // picked, and their name, along the bottom of the picture. The pictures come from IfAll.dat
 // (tools/melee-disc/build-hud.mjs: public/outlines/melee/hud/, kept out of the public copy, where plain text shows).
+import { gameFile } from "./gameFiles";
 
 /**
  * The colour the game gives the damage digits (decomp ifstatus.c, colours read from main.dol at 0x804D57A8): white at
@@ -26,14 +27,13 @@ export function stockCell(external: number, internalKind: number, costume: numbe
   return [Math.max(0, Math.min(25, col)), Math.max(0, Math.min(5, costume))];
 }
 
-const BASE = "/outlines/melee/hud/";
 const images = new Map<string, HTMLImageElement>();
 function hudImage(name: string): HTMLImageElement | null {
   if (typeof Image === "undefined") return null;
   let img = images.get(name);
   if (!img) {
     img = new Image();
-    img.src = BASE + name;
+    img.src = gameFile(`hud/${name}`);
     images.set(name, img);
   }
   return img.complete && img.naturalWidth ? img : null;

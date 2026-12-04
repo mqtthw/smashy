@@ -530,4 +530,17 @@ export const peopleFr: Record<keyof typeof peopleEn, string> = {
   "people.live.record": "{wins} V · {losses} D ici",
   "people.live.lostTo": "Perdu contre",
   "people.live.bracket": "Voir le bracket",
+  // Lucky Stats card on player pages (round 1113)
+  "people.lucky.title": "Lucky Stats",
+  "people.lucky.open": "Voir sur Lucky Stats",
+  "people.lucky.rating": "Note",
+  "people.lucky.worldRank": "#{rank} mondial",
+  "people.lucky.points": "Points Lucky Rank",
+  "people.lucky.region": "Dans sa région",
+  "people.lucky.advanced": "Stats avancées sur {games} parties (100 = la moyenne)",
+  "people.lucky.credit": "Notes et stats Melee par LuckyStats.gg, calculées à partir des résultats start.gg et parry.gg. Ce sont des estimations, pas des classements officiels.",
+  // Lucky Stats head-to-head on set and commentator pages (round 1118)
+  "people.lucky.h2hTitle": "Face-à-face sur Lucky Stats",
+  "people.lucky.h2hRatings": "Notes : {a} {aRating} · {b} {bRating}",
+  "people.lucky.h2hNote": "Sets hors ligne, locaux compris, comptés par LuckyStats.gg à partir des résultats start.gg et parry.gg.",
 };

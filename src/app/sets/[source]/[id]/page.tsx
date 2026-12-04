@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Fragment, Suspense, type ReactNode } from "react";
+import { cache, Fragment, Suspense, type ReactNode } from "react";
 import PostCard from "@/components/feed/PostCard";
 import TalkComposer from "@/components/feed/TalkComposer";
 import GameBadge from "@/components/GameBadge";
 import { LiveDot } from "@/components/majors/MajorParts";
 import { getSet, isSource } from "@/lib/brackets";
-import { bracketPath, setWatchMoment, SOURCE_NAMES, type SetDetail, type SetPlayer } from "@/lib/brackets/types";
+import { bracketPath, setWatchMoment, SOURCE_NAMES, type BracketSource, type SetDetail, type SetPlayer } from "@/lib/brackets/types";
 import VodPlayer from "@/components/brackets/VodPlayer";
 import ShareButton from "@/components/ui/ShareButton";
 import { HeadToHeadCard } from "@/components/stats/StatsCards";
@@ -20,6 +20,10 @@ import { getUserId } from "@/lib/supabase/server";
 import { postAboutSet } from "../../actions";
 import { SetSkeleton } from "@/components/ui/Skeleton";
 import SetVods from "@/components/vods/SetVods";
+import LunarGames from "@/components/slippi/LunarGames";
+import LuckyHeadToHead from "@/components/stats/LuckyHeadToHead";
+import { luckyStatsOn } from "@/lib/luckyStats";
+import { lunarSetId } from "@/lib/lunar";
 import { scoreLine, scoreText } from "@/lib/brackets/score";
 import { LangProvider } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
@@ -36,14 +40,20 @@ function withNode(text: string, node: ReactNode) {
   return <>{text.split(/(\u0001)/).map((part, i) => (part === MARK ? <Fragment key={i}>{node}</Fragment> : part))}</>;
 }
 
-async function load(props: PageProps<"/sets/[source]/[id]">) {
-  const { source, id } = await props.params;
-  if (!isSource(source)) notFound();
-  const set = await getSet(source, decodeURIComponent(id)).catch((e) => {
+/** One start.gg/parry.gg read per page view, shared by the title and the page (React cache: when the kept
+ *  copy is missing or start.gg is busy, the two used to ask twice and log the failure twice). */
+const setOnce = cache((source: BracketSource, id: string) =>
+  getSet(source, id).catch((e) => {
     // Next.js stopping a background page build isn't a real failure; don't log it as one.
     if ((e as { digest?: string })?.digest !== "HANGING_PROMISE_REJECTION") console.error("Set load failed", e);
     return undefined;
-  });
+  }),
+);
+
+async function load(props: PageProps<"/sets/[source]/[id]">) {
+  const { source, id } = await props.params;
+  if (!isSource(source)) notFound();
+  const set = await setOnce(source, decodeURIComponent(id));
   return { source, set };
 }
 
@@ -98,6 +108,8 @@ async function SetContent(props: PageProps<"/sets/[source]/[id]">) {
   const now = unixNow();
   const [a, b] = set.players;
   const done = set.state === "done";
+  // Lunar Melee keeps replays of some finished Melee sets under their start.gg number (round 1111, lib/lunar.ts).
+  const lunarId = done && set.event.game === "melee" ? lunarSetId(source, set.id) : null;
   const name = (entrantId: string | null) => (entrantId === a?.entrantId ? a?.name : entrantId === b?.entrantId ? b?.name : null);
   // Names open the player's page: their record and recent sets.
   const playerHref = (p: SetPlayer | null) => (source === "startgg" && p?.playerId ? `/players/${p.playerId}` : null);
@@ -173,6 +185,9 @@ async function SetContent(props: PageProps<"/sets/[source]/[id]">) {
         </section>
       )}
 
+      {/* The set's games as Slippi replays, where Lunar Melee has them (round 1111): played back in Smashy's player. */}
+      {lunarId && <LunarGames id={lunarId} className="mx-4 mt-3" />}
+
       {/* Videos members added (any set: streamed or not). */}
       {source !== "smashy" && (
         <Suspense fallback={null}>
@@ -186,6 +201,11 @@ async function SetContent(props: PageProps<"/sets/[source]/[id]">) {
             <SetHeadToHead a={{ id: a.playerId, name: a.name }} b={{ id: b.playerId, name: b.name }} setId={set.id} t={t} />
           </Suspense>
         </div>
+      )}
+
+      {/* Their Melee record with locals, from Lucky Stats (round 1118): for guests too; the route hides hidden players. */}
+      {source === "startgg" && set.event.game === "melee" && a?.playerId && b?.playerId && luckyStatsOn() && (
+        <LuckyHeadToHead a={{ id: a.playerId, name: a.name }} b={{ id: b.playerId, name: b.name }} className="mx-4 mt-3" />
       )}
 
       <div className="flex flex-wrap gap-2 px-4 py-3">

@@ -15,7 +15,7 @@ describe("painted figures", () => {
       const o = JSON.parse(fs.readFileSync(file, "utf8")) as Outlines;
       if (!o.sprites) continue;
       const dir = path.dirname(file);
-      for (const sheet of o.sprites.sheets) expect(fs.existsSync(path.join(dir, sheet)), `${file}: ${sheet}`).toBe(true);
+      for (const sheet of o.sprites.sheets) expect(fs.existsSync(path.join(dir, sheet.split("?")[0])), `${file}: ${sheet}`).toBe(true);
       for (const [state, frames] of Object.entries(o.states)) {
         const pics = o.sprites.frames[state];
         expect(pics?.length, `${file} ${state}`).toBe(frames.length);

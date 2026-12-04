@@ -82,7 +82,7 @@ export async function savePlayerSnapshot(opts: { playerId: string; sets: PlayerS
     const row = snapshotRow(opts.playerId, opts.sets, opts.results, new Date(now).toISOString(), opts.allowEmpty);
     if (!row || !snapshotDue(opts.playerId, now)) return false;
     if (!snapshotWorthSaving(opts.viewerSignedIn, opts.viewerSignedIn || !!opts.hasCopy || (await hasMajorTop8(opts.playerId)), opts.hasCopy)) return false;
-    const { error } = await createAdminClient().from("player_snapshots").upsert({ ...row, sets: row.sets as unknown as Json, results: row.results as unknown as Json }, { onConflict: "player_id" });
+    const { error } = await createAdminClient().from("player_snapshots").upsert({ ...row, sets: row.sets as unknown as NonNullable<Json>, results: row.results as unknown as NonNullable<Json> }, { onConflict: "player_id" });
     if (error) throw new Error(error.message);
     return true;
   } catch (e) {

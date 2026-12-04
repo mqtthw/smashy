@@ -6,22 +6,26 @@
 // colour; a grab's boxes are purple. Played at half speed on a loop, or one frame at a time with the slider. Several
 // moves (Which is faster?) play side by side on the same clock, from their frame 1, so the one whose hitbox shows up
 // first is the faster. Where the files aren't there (the public copy), nothing is shown.
+// `hitsOnly` (round 1162, Guess the move's "Hitboxes only", docs/arcade-games-plan.md game 7): the question itself,
+// so only the hitboxes play: no character, no floor (which would tell an aerial from a ground move) and no name.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "@/lib/i18n/client";
 import type { MoveData, MoveKey } from "@/lib/meleeMoves.data";
+import { gameFile } from "@/lib/gameFiles";
+import DetailSwitch from "@/components/arcade/DetailSwitch";
 import { fetchOutlines, outlinePath, paintFigure, type Outlines } from "@/lib/outlines";
 
 // The frame strip's colours, one a hit (FrameQuiz.tsx), so a hitbox here and its frames there match.
 const HIT_COLORS = ["#ff5a4f", "#ffd447", "#5ad1ff", "#7dff9a", "#c58bff", "#ffa040"];
 const GRAB = "#c58bff";
-const STATES: Record<MoveKey, string> = { jab: "Attack11", dashAttack: "AttackDash", ftilt: "AttackS3S", utilt: "AttackHi3", dtilt: "AttackLw3", fsmash: "AttackS4", usmash: "AttackHi4", dsmash: "AttackLw4", nair: "AttackAirN", fair: "AttackAirF", bair: "AttackAirB", uair: "AttackAirHi", dair: "AttackAirLw", grab: "Catch", dashGrab: "CatchDash" };
+export const MOVE_STATES: Record<MoveKey, string> = { jab: "Attack11", dashAttack: "AttackDash", ftilt: "AttackS3S", utilt: "AttackHi3", dtilt: "AttackLw3", fsmash: "AttackS4", usmash: "AttackHi4", dsmash: "AttackLw4", nair: "AttackAirN", fair: "AttackAirF", bair: "AttackAirB", uair: "AttackAirHi", dair: "AttackAirLw", grab: "Catch", dashGrab: "CatchDash" };
 
 /** One character's moves file: outlines by state, and each move's hitboxes ([frame, [[x, y, radius, hit]...]], game units, y up). */
 // Each box: [x, y, radius, hit] and, from its second frame on, [..., x, y] where it was last frame (round 1035).
-type MoveFile = Outlines & { hits: Partial<Record<MoveKey, [number, number[][]][]>> };
+export type MoveFile = Outlines & { hits: Partial<Record<MoveKey, [number, number[][]][]>> };
 const files = new Map<string, Promise<MoveFile | null>>();
-function loadMoves(who: string): Promise<MoveFile | null> {
-  if (!files.has(who)) files.set(who, fetchOutlines(`/outlines/melee/moves/${who}.json`) as Promise<MoveFile | null>);
+export function loadMoves(who: string): Promise<MoveFile | null> {
+  if (!files.has(who)) files.set(who, fetchOutlines(gameFile(`moves/${who}.json`)) as Promise<MoveFile | null>);
   return files.get(who)!;
 }
 
@@ -33,7 +37,7 @@ const PAD = 14;
 /** The box around every frame's outline and hitboxes, in game units (x across, y up). */
 function bounds(f: MoveFile, m: ReplayMove) {
   let x0 = -6, x1 = 6, y0 = 0, y1 = 12;
-  for (const frame of f.states[STATES[m.move]] ?? []) {
+  for (const frame of f.states[MOVE_STATES[m.move]] ?? []) {
     for (const d of frame) {
       let x = 0, y = 0;
       for (let k = 0; k < d.length; k += 2) {
@@ -59,7 +63,7 @@ function bounds(f: MoveFile, m: ReplayMove) {
 const fit = (b: ReturnType<typeof bounds>) => Math.min((W - PAD * 2) / (b.x1 - b.x0), (H - PAD * 2) / (b.y1 - b.y0));
 
 /** One move's picture; `k`: pixels a game unit, the same for moves shown side by side so their sizes compare. */
-function Picture({ m, file, frame, k }: { m: ReplayMove; file: MoveFile; frame: number; k: number }) {
+function Picture({ m, file, frame, k, hitsOnly }: { m: ReplayMove; file: MoveFile; frame: number; k: number; hitsOnly: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useMemo(() => bounds(file, m), [file, m]);
   useEffect(() => {
@@ -70,14 +74,14 @@ function Picture({ m, file, frame, k }: { m: ReplayMove; file: MoveFile; frame: 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, W, H);
     // The floor under a move done standing; an aerial is in the air.
-    if (!STATES[m.move].startsWith("AttackAir")) {
+    if (!hitsOnly && !MOVE_STATES[m.move].startsWith("AttackAir")) {
       ctx.fillStyle = "rgba(190,200,255,0.35)";
       ctx.fillRect(0, oy, W, 2);
     }
-    const state = STATES[m.move];
+    const state = MOVE_STATES[m.move];
     const shown = Math.min(frame, file.states[state]?.length ?? 1);
     const path = outlinePath(file, `moves:${m.who}`, state, shown, k / file.unit);
-    if (path) {
+    if (path && !hitsOnly) {
       ctx.save();
       ctx.translate(ox, oy);
       // Round 1041: painted from the game; faded once the move is over.
@@ -107,11 +111,11 @@ function Picture({ m, file, frame, k }: { m: ReplayMove; file: MoveFile; frame: 
       ctx.strokeStyle = color;
       ctx.stroke();
     }
-  }, [box, file, frame, m, k]);
+  }, [box, file, frame, m, k, hitsOnly]);
   return <canvas ref={canvas} width={W} height={H} className="block h-auto w-full" />;
 }
 
-export default function MoveReplay({ moves }: { moves: ReplayMove[] }) {
+export default function MoveReplay({ moves, hitsOnly = false }: { moves: ReplayMove[]; hitsOnly?: boolean }) {
   const t = useT();
   const [files, setFiles] = useState<{ key: string; f: (MoveFile | null)[] } | null>(null);
   const key = moves.map((m) => m.who).join("|");
@@ -146,9 +150,9 @@ export default function MoveReplay({ moves }: { moves: ReplayMove[] }) {
           return (
             <div key={`${m.who}-${m.move}`} className="flex min-w-0 flex-col gap-1">
               <div className="overflow-hidden rounded-[var(--radius-sm,0.5rem)] bg-[rgb(10_8_40/0.55)]">
-                <Picture m={m} file={files.f[i]!} frame={shown} k={k} />
+                <Picture m={m} file={files.f[i]!} frame={shown} k={k} hitsOnly={hitsOnly} />
               </div>
-              {m.label && (
+              {m.label && !hitsOnly && (
                 <p className="text-center text-meta font-semibold">
                   {m.label}
                   {out && <span className="ml-1 text-success">· {t("history.arcade.fq.frame", { n: m.data.start })}</span>}
@@ -176,7 +180,8 @@ export default function MoveReplay({ moves }: { moves: ReplayMove[] }) {
         />
         <span className="w-24 text-right text-meta tabular-nums">{t("history.arcade.fq.replay.frame", { n: shown, total })}</span>
       </div>
-      <figcaption className="text-meta text-muted">{t("history.arcade.fq.replay.caption")}</figcaption>
+      {!hitsOnly && <DetailSwitch />}
+      <figcaption className="text-meta text-muted">{t(hitsOnly ? "history.arcade.fq.replay.hitsCaption" : "history.arcade.fq.replay.caption")}</figcaption>
     </figure>
   );
 }

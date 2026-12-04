@@ -12,17 +12,20 @@
 // one player, and zoom; full screen; notes kept in the browser with the replay; and clips: mark a start and an end (or
 // clip a punish), then save it to My clips, post it to the feed, or download it as a video. The drawing is shared
 // with the feed's clip player (lib/replayDraw.ts).
+import { countMisses } from "@/lib/drawMisses";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { saveReplayClip } from "@/app/replays/clip-actions";
 import { useT } from "@/lib/i18n/client";
 import { onCostumes } from "@/lib/costume";
 import { onLiveStage } from "@/lib/liveStage";
 import { onReplayEffects } from "@/lib/replayEffects";
 import { onReplayItems } from "@/lib/replayItems";
+import LunarLoader from "./LunarLoader";
 import { onStageArt } from "@/lib/stageDraw";
 import { colourOf, encodeClip, MAX_CLIP_FRAMES, sliceWatch } from "@/lib/replayClip";
-import { DEFAULT_DRAW, PORT_INK, actionLabel, drawReplay, type Cam, type CameraMode, type DrawOptions } from "@/lib/replayDraw";
+import { DEFAULT_DRAW, PORT_INK, actionLabel, drawReplay, replayPicturesIn, type Cam, type CameraMode, type DrawOptions } from "@/lib/replayDraw";
+import { figurePick } from "@/lib/replayFigures";
 import { clipAround, clipRange, gameTime, jumpTo, keepMoment, momentAt, notesKey, readNotes, type MomentFilter, type Note } from "@/lib/replayReview";
 import { downloadFile, recordVideo, videoFormat, videoName } from "@/lib/replayVideo";
 import type { ReplayEvent, Watch } from "@/lib/replayWatch";
@@ -98,6 +101,43 @@ export default function ReplayPlayer() {
   useEffect(() => {
     shown.current = frame;
   }, [frame]);
+  // Drawn ahead off screen before it's shown (round 1134, Matthew: "the graphics look very strange and choppy when a
+  // replay is first loading"): every 8th frame of the first eight seconds, again every quarter second, until a pass
+  // needs nothing that's still loading (lib/drawMisses.ts: the painted characters and their costumes, the stage, the
+  // live stage, effects), or eight seconds have gone by on a slow connection. Until then the screen stays dark with
+  // "Loading", instead of outlines and pieces popping in while it plays.
+  const [warmFor, setWarmFor] = useState<Watch | null>(null);
+  const warm = !!watch && warmFor === watch;
+  const latest = useRef({ figures, opts });
+  useEffect(() => {
+    latest.current = { figures, opts };
+  }, [figures, opts]);
+  useEffect(() => {
+    if (!watch || !ready) return;
+    const probe = document.createElement("canvas");
+    probe.width = 320;
+    probe.height = 200;
+    const ctx = probe.getContext("2d");
+    const start = shown.current;
+    const end = Math.min(watch.frames - 1, start + 480);
+    const began = performance.now();
+    let timer = 0;
+    const check = () => {
+      if (!ctx) return setWarmFor(watch);
+      const { figures: figs, opts: o } = latest.current;
+      let view: Cam = null;
+      const misses = countMisses(() => {
+        for (let f = start; f <= end; f += 8) view = drawReplay(ctx, 320, 200, watch, f, figs, view, o);
+      });
+      // Round 1140 (Matthew: "smooth without chops or missing textures"): and every picture of the first twenty
+      // seconds is in (the rest keep loading in the order they're shown, and playing waits for them: see buffering).
+      const all = misses === 0 && replayPicturesIn(watch, figs, start, start + 1200);
+      if (all || performance.now() - began > 20000) setWarmFor(watch);
+      else timer = window.setTimeout(check, 250);
+    };
+    timer = window.setTimeout(check, 0);
+    return () => clearTimeout(timer);
+  }, [watch, ready]); // not again when a view switch changes: only for a new replay
   const drawAt = useCallback((f: number) => {
     const c = canvas.current;
     const ctx = c?.getContext("2d");
@@ -110,12 +150,27 @@ export default function ReplayPlayer() {
       c.height = Math.round(H * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!warm) {
+      ctx.clearRect(0, 0, W, H); // dark (the box's own colour) with "Loading" over it until the first seconds are ready
+      return;
+    }
     cam.current = drawReplay(ctx, W, H, watch, f, figures, cam.current, opts);
-  }, [watch, figures, opts]);
+  }, [watch, figures, opts, warm]);
   const draw = useCallback(() => drawAt(shown.current), [drawAt]);
   useEffect(() => drawAt(frame), [drawAt, frame]);
   const live = useMemo(() => ({ frame: shown, paint: drawAt }), [drawAt]);
-  usePlayback(watch?.frames ?? 0, playing && ready, speed, setFrame, setPlaying, looping ? range : null, false, live);
+  // Round 1140: while playing, if the next three seconds' pictures aren't all in yet, it waits for them (as a video
+  // buffers) instead of drawing characters as outlines; checked five times a second.
+  const [buffering, setBuffering] = useState(false);
+  useEffect(() => {
+    if (!watch || !warm || !playing) return; // a stale "waiting" is checked again within a fifth of a second
+    const id = window.setInterval(() => {
+      const f = shown.current;
+      setBuffering(!replayPicturesIn(watch, latest.current.figures, f, f + 180));
+    }, 200);
+    return () => clearInterval(id);
+  }, [watch, warm, playing]);
+  usePlayback(watch?.frames ?? 0, playing && ready && warm && !buffering, speed, setFrame, setPlaying, looping ? range : null, false, live);
   // A replay just opened (round 1073): if its controls are below what's on screen (a phone, above the bottom bar),
   // bring them up, without scrolling the top of the picture away. Once per replay, so it never fights the reader.
   useEffect(() => {
@@ -213,6 +268,10 @@ export default function ReplayPlayer() {
 
   return (
     <div className="flex flex-col gap-3">
+      {/* Opened on one of Lunar Melee's games (round 1111, ?lunar=): it's fetched and handed to open(). */}
+      <Suspense fallback={null}>
+        <LunarLoader onFile={open} />
+      </Suspense>
       <label
         className={`card flex cursor-pointer flex-col items-center gap-2 border-2 border-dashed text-center ${watch ? "p-2" : "p-4"} ${dragging ? "border-white/60" : "border-white/15"}`}
         onDragOver={(e) => {
@@ -247,7 +306,8 @@ export default function ReplayPlayer() {
                 role="img"
                 onClick={() => setPlaying((p) => !p)}
               />
-              {!ready && <p className="absolute inset-0 grid place-items-center text-meta text-muted">{t("play.watch.loadingFigures")}</p>}
+              {!(ready && warm) && <p className="absolute inset-0 grid place-items-center text-meta text-muted" role="status">{t("play.watch.loadingFigures")}</p>}
+              {ready && warm && playing && buffering && <p className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-meta text-muted" role="status">{t("play.watch.loadingFigures")}</p>}
             </div>
 
             <ReplayTimeline watch={watch} frame={frame} onSeek={seek} range={range} notes={notes} label={t("play.watch.timeline")} />
@@ -280,7 +340,7 @@ export default function ReplayPlayer() {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {people.map((tr) => {
               const col = PORT_INK[colourOf(tr)];
-              const doing = actionLabel(figures[tr.kind[frame]]?.names[tr.state[frame]]);
+              const doing = actionLabel(figurePick(figures[tr.kind[frame]] ?? null, watch.tracks, tr, frame)?.anim);
               return (
                 <div key={tr.port} className="card flex flex-col gap-0.5 p-2" style={{ borderLeft: `4px solid ${col}` }}>
                   <span className="truncate text-meta font-bold">

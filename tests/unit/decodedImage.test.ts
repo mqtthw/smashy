@@ -65,3 +65,12 @@ describe("strips (round 1069)", () => {
     }
   });
 });
+
+describe("anyInk (round 1144)", () => {
+  it("is false only when every pixel is fully see-through", async () => {
+    const { anyInk } = await import("@/lib/decodedImage");
+    expect(anyInk([0, 0, 0, 0, 255, 255, 255, 0])).toBe(false);
+    expect(anyInk([0, 0, 0, 0, 0, 0, 0, 1])).toBe(true);
+    expect(anyInk([])).toBe(false);
+  });
+});

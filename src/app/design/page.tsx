@@ -54,7 +54,7 @@ const COLORS: { group: string; tokens: [name: string, use: string][] }[] = [
 ];
 
 const TYPE: [cls: string, label: string, sample: string][] = [
-  ["font-display text-2xl font-black", "Page title · 24/32 Source Sans 3 Bold (every h1 gets this)", "Events"],
+  ["font-display text-2xl font-black", "Page title · 24/32 Barlow Condensed Bold (every h1 gets this)", "Events"],
   ["text-display font-bold", "Display · 31/36 bold", "Texas Smash Weekly"],
   ["text-title font-bold", "Title · 20/24 bold", "Saturday Night Smash #42"],
   ["text-body", "Body · 15/20", "Took a set off a Fox for the first time. Ledge-hopped Fair is the answer."],
@@ -117,7 +117,7 @@ export default function DesignPage() {
         ))}
       </Section>
 
-      <Section title="Type" note="Source Sans 3 (a humanist sans in the spirit of Frutiger) for text and titles, Geist Mono for codes and numbers.">
+      <Section title="Type" note="Barlow for text, Barlow Condensed for titles, Geist Mono for codes and numbers.">
         <ul className="flex flex-col gap-4">
           {TYPE.map(([cls, label, sample]) => (
             <li key={label} className="flex flex-col gap-1">

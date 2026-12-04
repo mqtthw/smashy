@@ -3,7 +3,9 @@
 import { getLang } from "@/lib/i18n/server";
 import { authErrorCode, signinErrorPath } from "@/lib/authErrors";
 import type { EmailOtpType } from "@supabase/supabase-js";
+import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
+import { SIGNIN_TAB_COOKIE } from "@/lib/signinTab";
 import { createClient } from "@/lib/supabase/server";
 
 /** Only allow redirects within Smashy (prevents "open redirect" tricks). */
@@ -23,6 +25,11 @@ export async function GET(request: NextRequest) {
   if (!code && !tokenHash && !searchParams.get("error_description") && searchParams.get("message") && next.startsWith("/profile")) {
     return NextResponse.redirect(`${origin}/profile?email_change=half#signin-methods`);
   }
+
+  // Sign-in that was opened in a new tab (lib/signinTab.ts): this is that tab. The note is used once.
+  const jar = await cookies();
+  const signInTab = next === "/welcome" && Boolean(code) && jar.has(SIGNIN_TAB_COOKIE);
+  if (signInTab) jar.delete(SIGNIN_TAB_COOKIE);
 
   const supabase = await createClient();
   let error: { message: string } | null = null;
@@ -52,5 +59,7 @@ export async function GET(request: NextRequest) {
     const { data: auth } = await supabase.auth.getUser();
     if (auth.user) await supabase.from("profiles").update({ lang: await getLang() }).eq("id", auth.user.id).is("lang", null);
   } catch {}
+  // The new tab tells the tab that opened it, then closes itself (auth/done).
+  if (signInTab) return NextResponse.redirect(`${origin}/auth/done`);
   return NextResponse.redirect(`${origin}${next}`);
 }

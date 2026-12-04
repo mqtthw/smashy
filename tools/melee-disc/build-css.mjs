@@ -3,7 +3,7 @@
 // MnSelectChrDataTable's menu model, decomp mn/mncharsel.h: each tile joint has two meshes, the tile's grey back and the
 // character's picture with their name written under it). The written name is cut off (the trainers show the name
 // translated, under the tile), leaving 64 x 33. A 26th cell is the tile's empty back, for Sheik: the game has no Sheik
-// tile (you pick Zelda and hold A as the match starts), so the trainers put Sheik's own stock icon on it.
+// tile (you pick Zelda and hold A as the match starts), so build-sheik-tile.mjs (run after this one) adds a 27th cell, Sheik painted from her model (round 1132).
 //
 //   npx tsx tools/melee-disc/build-css.mjs "<path to the Melee v1.02 disc image>"
 import { mkdirSync, writeFileSync } from "node:fs";

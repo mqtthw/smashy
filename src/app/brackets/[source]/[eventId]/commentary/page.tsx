@@ -9,6 +9,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import AutoRefresh from "@/components/brackets/AutoRefresh";
 import MajorHeadToHead from "@/components/history/MajorHeadToHead";
+import LuckyHeadToHead from "@/components/stats/LuckyHeadToHead";
+import { luckyStatsOn } from "@/lib/luckyStats";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { getBracket, isSource } from "@/lib/brackets";
 import { otherSets, pickCommentarySet, runOf, runRecord } from "@/lib/brackets/commentary";
@@ -148,6 +150,10 @@ async function Commentary(props: PageProps<"/brackets/[source]/[eventId]/comment
               <Suspense fallback={null}>
                 <MajorHeadToHead a={ids[0]} b={ids[1]} aTag={a.name} bTag={b.name} t={t} />
               </Suspense>
+              {/* Locals too, from Lucky Stats (round 1118), for Melee. `key`: a new set starts a new lookup. */}
+              {e.game === "melee" && luckyStatsOn() && (
+                <LuckyHeadToHead key={`${ids[0]}-${ids[1]}`} a={{ id: ids[0], name: a.name }} b={{ id: ids[1], name: b.name }} />
+              )}
               {!userId && <p className="text-meta text-muted">{t("event.comm.signInForRecent")}</p>}
             </>
           ) : null}

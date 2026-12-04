@@ -14,9 +14,27 @@
 /** The scraper's browser name: Chrome 158 on Linux, as Chrome reports it (2026-11-23 onwards). */
 export const SCRAPER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
 
-/** Whether this browser's visits are counted at all. */
-export function countThisBrowser(userAgent: string | null | undefined): boolean {
-  return userAgent !== SCRAPER_USER_AGENT;
+/**
+ * Whether this browser's visits are counted at all. Round 1117: and not a browser that says it's being driven
+ * by a program (`navigator.webdriver`, which Chrome sets when automated).
+ */
+export function countThisBrowser(userAgent: string | null | undefined, automated = false): boolean {
+  return !automated && userAgent !== SCRAPER_USER_AGENT;
+}
+
+/**
+ * Whether a Web Analytics page view on this address is sent (round 1117). From Dec 1, 2026 a fleet of ~123
+ * automated Chrome browsers ("Windows", US) opened ~2,100 pages an hour, ~75% of them set pages and ~17%
+ * player pages; each page view is a paid Web Analytics event, and on Dec 1 they were half of Smashy's Vercel
+ * bill ($1.35 of $2.70). Set pages and players' own pages aren't counted any more; every other page is.
+ */
+export function keepAnalyticsEvent(url: string): boolean {
+  try {
+    const path = new URL(url, "https://smashy.gg").pathname;
+    return !/^\/sets\//.test(path) && !/^\/players\/\d+\/?$/.test(path);
+  } catch {
+    return true;
+  }
 }
 
 /** Whether a measurement taken on this page address is sent. */

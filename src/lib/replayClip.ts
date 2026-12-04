@@ -35,17 +35,19 @@ export function sliceWatch(w: Watch, from: number, to: number): Watch {
       ...t,
       kind: cut(t.kind), x: cut(t.x), y: cut(t.y), facing: cut(t.facing), state: cut(t.state), counter: cut(t.counter), percent: cut(t.percent),
       stocks: cut(t.stocks), shield: cut(t.shield), present: cut(t.present), jx: cut(t.jx), jy: cut(t.jy), cx: cut(t.cx), cy: cut(t.cy), trig: cut(t.trig), btn: cut(t.btn),
-      hitlag: cut(t.hitlag), hurt: cut(t.hurt), lc: cut(t.lc),
+      hitlag: cut(t.hitlag), hurt: cut(t.hurt), lc: cut(t.lc), launch: cut(t.launch),
     }))
     .filter((t) => t.present.some((v) => v));
   const events = w.events.flatMap((e): ReplayEvent[] =>
     e.kind === "punish"
-      ? e.end >= a && e.start <= b ? [{ ...e, start: Math.max(0, e.start - a), end: Math.min(b, e.end) - a }] : []
+      ? e.end >= a && e.start <= b ? [{ ...e, start: Math.max(0, e.start - a), end: Math.min(b, e.end) - a, hits: e.hits?.filter((h) => h.at >= a && h.at <= b).map((h) => ({ ...h, at: h.at - a })) }] : []
       : e.at >= a && e.at <= b ? [{ ...e, at: e.at - a }] : [],
   );
   const fod = w.fod ? { left: w.fod.left.slice(a, b + 1), right: w.fod.right.slice(a, b + 1) } : null;
   const quakes = (w.quakes ?? []).filter(([at]) => at >= a - 21 && at <= b).map(([at, size]) => [at - a, size] as [number, number]);
-  return { ...w, firstFrame: w.firstFrame + a, frames: b - a + 1, tracks, items: w.items.slice(a, b + 1), events, fod, quakes };
+  // Pokémon Stadium's transformations (round 1121), counted from the clip's first frame.
+  const stadium = w.stadium ? w.stadium.map((c) => ({ ...c, f4: c.f4 - a, f5: c.f5 - a, f6: c.f6 - a })) : null;
+  return { ...w, firstFrame: w.firstFrame + a, frames: b - a + 1, tracks, items: w.items.slice(a, b + 1), events, fod, quakes, stadium };
 }
 
 /** The card's summary of a clip. */
@@ -85,6 +87,8 @@ type Head = {
   /** Fountain's platform heights where they change: [frame, left, right]. */
   fod?: [number, number, number][];
   quakes?: [number, number][];
+  /** Pokémon Stadium's transformations (round 1121): [from, to, f4, f5, f6]. */
+  stadium?: [number, number, number, number, number][];
 };
 
 /** A clip as bytes (before compressing): a u32 header length, a JSON header, each track's fields, then the items. */
@@ -96,6 +100,7 @@ export function packClip(w: Watch): Uint8Array {
     events: w.events,
     ...(w.fod ? { fod: fodChanges(w.fod) } : {}),
     ...(w.quakes?.length ? { quakes: w.quakes } : {}),
+    ...(w.stadium?.length ? { stadium: w.stadium.map((c) => [c.from, c.to, c.f4, c.f5, c.f6] as [number, number, number, number, number]) } : {}),
   };
   const headBytes = new TextEncoder().encode(JSON.stringify(head));
   const perFrame = FIELDS.reduce((sum, [, type]) => sum + SIZE[type], 0);
@@ -190,6 +195,12 @@ export function unpackClip(bytes: Uint8Array): Watch {
     firstFrame: Number(head.firstFrame) || 0, frames: n, tracks, items, clockStart: typeof head.clockStart === "number" ? head.clockStart : null, events,
     fod: Array.isArray(head.fod) ? fodFromChanges(head.fod, n) : null,
     quakes: Array.isArray(head.quakes) ? head.quakes.filter((q): q is [number, number] => Array.isArray(q) && Number.isInteger(q[0]) && [1, 2, 3].includes(q[1])) : [],
+    stadium: Array.isArray(head.stadium)
+      ? head.stadium
+          .filter((c): c is [number, number, number, number, number] => Array.isArray(c) && c.length === 5 && c.every(Number.isInteger))
+          .slice(0, 50)
+          .map(([from, to, f4, f5, f6]) => ({ from, to, f4, f5, f6 }))
+      : null,
   };
 }
 
