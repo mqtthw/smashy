@@ -380,7 +380,8 @@ export const peopleEs: Record<keyof typeof peopleEn, string> = {
   "people.search.askThe": "Pregunta en el Discord de {name} ({game}) ↗︎",
   "people.search.morePosts": "Más publicaciones",
   "people.search.noResults": "No hay resultados para “{q}”.",
-  "people.search.eventsNote": "Esto busca eventos organizados en Smashy y majors. Para locales cerca de ti, mira {link}.",
+  "people.search.eventsNote": "Esto busca eventos organizados en Smashy, majors y torneos de start.gg por nombre. Para locales cerca de ti, mira {link}.",
+  "people.search.startggTournaments": "Torneos en start.gg",
   "people.search.signedInMore": "Algunos resultados solo se ven cuando inicias sesión.",
   "people.search.lookingPartner": " · busca pareja",
 

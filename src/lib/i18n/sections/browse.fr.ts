@@ -66,7 +66,7 @@ export const browseFr: Record<keyof typeof browseEn, string> = {
   "browse.events.hostIt": "+ Organise-le sur Smashy",
   "browse.events.startggDown": "Impossible de joindre start.gg pour le moment. On affiche les brackets organisés sur Smashy ; réessaie dans quelques minutes.",
   "browse.events.viewLabel": "Vue des tournois",
-  "browse.events.nearYou": "Près de toi",
+  "browse.events.nearYou": "Pour toi",
   "browse.events.firstTime": "Premier tournoi ? Voilà à quoi t’attendre",
 
   // Events list (near you)

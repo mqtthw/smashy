@@ -380,7 +380,8 @@ export const peopleJa: Record<keyof typeof peopleEn, string> = {
   "people.search.askThe": "{name}（{game}）のDiscordで質問する ↗︎",
   "people.search.morePosts": "投稿をもっと見る",
   "people.search.noResults": "「{q}」の結果はありません。",
-  "people.search.eventsNote": "ここではSmashyで開催される大会と大型大会を検索します。近くのローカル大会は{link}をご覧ください。",
+  "people.search.eventsNote": "ここではSmashyで開催される大会、大型大会、start.ggの大会を名前で検索します。近くのローカル大会は{link}をご覧ください。",
+  "people.search.startggTournaments": "start.ggの大会",
   "people.search.signedInMore": "一部の結果はログイン時のみ表示されます。",
   "people.search.lookingPartner": " · 相方募集中",
 

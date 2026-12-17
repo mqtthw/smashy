@@ -378,7 +378,8 @@ export const peopleEn = {
   "people.search.askThe": "Ask the {name} ({game}) Discord ↗︎",
   "people.search.morePosts": "More posts",
   "people.search.noResults": "No results for “{q}”.",
-  "people.search.eventsNote": "This searches events hosted on Smashy and majors. For locals near you, see {link}.",
+  "people.search.eventsNote": "This searches events hosted on Smashy, majors and start.gg tournaments by name. For locals near you, see {link}.",
+  "people.search.startggTournaments": "Tournaments on start.gg",
   "people.search.signedInMore": "Some results are only visible when you're signed in.",
   "people.search.lookingPartner": " · looking for a partner",
 

@@ -11,12 +11,22 @@ import { LIMITS } from "@/lib/practice";
 import { CHALK, stickerCostumes, stickerIcon } from "@/lib/practiceBoard";
 import { updateDoc, usePractice } from "@/lib/practiceStore";
 import { addBranch, addCharacter, addNode, AREAS, BOARD_BRANCHES, branchOnBoard, placeNode, branchToShare, childrenOf, decodeBranch, encodeBranch, findIn, indent, markCounts, MORE_AREAS, moveNode, outdent, patchNode, pathTo, removeNode, TREE, treeRoom, under, type Mark, type SharedBranch, type Tree, type TreeNode } from "@/lib/practiceTree";
+import { FLOW_BOARD, flowOnBoard, hasFlow } from "@/lib/practiceTreeFlow";
 import { nowBranches, routineFromBranch } from "@/lib/practiceTreeLinks";
 import { addGoal } from "./GoalsTab";
+import TreeFlow from "./TreeFlow";
 
 const MARK_COLOR = ["transparent", CHALK[1], CHALK[3], CHALK[4]] as const;
 const MARK_NAME: MessageKey[] = ["practice.tree.mark.0", "practice.tree.mark.1", "practice.tree.mark.2", "practice.tree.mark.3"];
 const OPEN_KEY = "smashy.practice.tree.open";
+const VIEW_KEY = "smashy.practice.tree.view";
+const readView = (): "list" | "flow" => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "flow" ? "flow" : "list";
+  } catch {
+    return "list";
+  }
+};
 
 const setTree = (change: (t: Tree) => Tree) => updateDoc((d) => ({ ...d, tree: change(d.tree) }));
 
@@ -166,6 +176,7 @@ function NodePanel({ node, tree, onOpen, onAdd, onGone, isPage }: { node: TreeNo
   const i = sibs.findIndex((n) => n.id === node.id);
   const path = pathTo(tree, node.id);
   const below = under(tree, node.id).size;
+  const boardMost = hasFlow(tree, node.id) ? FLOW_BOARD : BOARD_BRANCHES;
   const goalText = (path.length > 1 ? `${path[0].title}: ${node.title}` : node.title).slice(0, LIMITS.text);
   const hasGoal = p.doc.goals.some((g) => g.text === goalText);
   // Notes typed and then left by closing the panel (not by clicking away) are kept too.
@@ -271,7 +282,8 @@ function NodePanel({ node, tree, onOpen, onAdd, onGone, isPage }: { node: TreeNo
           onClick={() => {
             let ok = false;
             updateDoc((d) => {
-              const next = branchOnBoard(d.board, d.tree, node.id, [t("practice.board.map.now"), t("practice.board.map.later"), t("practice.board.map.ok")]);
+              // A branch whose branches hold answers is drawn as a branching picture; any other as the map colored by marks.
+              const next = hasFlow(d.tree, node.id) ? flowOnBoard(d.board, d.tree, node.id) : branchOnBoard(d.board, d.tree, node.id, [t("practice.board.map.now"), t("practice.board.map.later"), t("practice.board.map.ok")]);
               ok = next !== null;
               return next ? { ...d, board: next } : d;
             });
@@ -316,7 +328,7 @@ function NodePanel({ node, tree, onOpen, onAdd, onGone, isPage }: { node: TreeNo
       {onBoard === "done" && (
         <p className="text-meta" role="status">
           ✓ {t("practice.tree.boardDone")}{" "}
-          {childrenOf(tree, node.id).length > BOARD_BRANCHES && `${t("practice.tree.boardSome", { n: BOARD_BRANCHES })} `}
+          {childrenOf(tree, node.id).length > boardMost && `${t("practice.tree.boardSome", { n: boardMost })} `}
           <button
             type="button"
             className="link"
@@ -438,6 +450,15 @@ export default function TreeTab() {
   const [adding, setAdding] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  /** The open branch as an outline to edit, or as a flow to read (lib/practiceTreeFlow.ts). */
+  const [view, setViewState] = useState<"list" | "flow">(readView);
+  const setView = (v: "list" | "flow") => {
+    setViewState(v);
+    setSel(null);
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {}
+  };
   const [msg, setMsg] = useState<MessageKey | null>(null);
   /** The branch being dragged by its handle, and where it would land: before, inside or after the branch it's over. */
   const [drag, setDrag] = useState<{ id: string; over: string; zone: "before" | "inside" | "after" } | null>(null);
@@ -764,13 +785,22 @@ export default function TreeTab() {
           {at.note && sel !== at.id && <p className="whitespace-pre-wrap break-words text-sm text-muted">{at.note}</p>}
           {sel === at.id && <NodePanel key={at.id} node={at} tree={tree} isPage onOpen={() => {}} onAdd={() => setAdding(at.id)} onGone={() => go(at.parent)} />}
 
-          {inside.length > childrenOf(tree, at.id).length && (
+          {inside.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t("practice.tree.view")}>
+              {(["list", "flow"] as const).map((v) => (
+                <button key={v} type="button" aria-pressed={view === v} title={v === "flow" ? t("practice.tree.flow.tip") : undefined} className={`rounded-full border px-2.5 py-0.5 text-meta ${view === v ? "border-brand bg-brand/15 font-semibold" : "border-line hover:bg-surface"}`} onClick={() => setView(v)}>
+                  {v === "list" ? "☰" : "⇢"} {t(v === "list" ? "practice.tree.view.list" : "practice.tree.view.flow")}
+                </button>
+              ))}
+            </div>
+          )}
+          {view === "list" && inside.length > childrenOf(tree, at.id).length && (
             <div className="flex flex-wrap gap-1.5">
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOpen((s) => inside.forEach((id) => s.add(id)))}>▾ {t("practice.tree.expand")}</button>
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOpen((s) => inside.forEach((id) => s.delete(id)))}>▸ {t("practice.tree.collapse")}</button>
             </div>
           )}
-          {rows(at.id, 0)}
+          {view === "flow" && inside.length > 0 ? <TreeFlow key={at.id} tree={tree} id={at.id} onGo={go} /> : rows(at.id, 0)}
           {adding === at.id
             ? addForm(at)
             : here.length < TREE.depth && (

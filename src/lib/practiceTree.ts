@@ -8,7 +8,10 @@ import type { GameKey } from "./games";
 import type { MessageKey } from "./i18n/core";
 import { MAP_CHALK, packJson, skillMap, stickerIcon, unpackJson, type Board } from "./practiceBoard";
 
-export const TREE = { nodes: 240, depth: 6, title: 60, note: 600, chars: 16000, share: 80 } as const;
+// Round 1584 (Matthew: "I need structure and written out gameplans with specifics for every character and playstyle
+// with every option covered"): room for whole matchup gameplans. A full one is about 150 branches and 28,000
+// characters, so the tree holds several, and one link can carry a whole character.
+export const TREE = { nodes: 800, depth: 6, title: 60, note: 600, chars: 120000, share: 300 } as const;
 
 /** The player's own mark on a branch: nothing, working on it now, later, or comfortable. Never set by Smashy. */
 export type Mark = 0 | 1 | 2 | 3;

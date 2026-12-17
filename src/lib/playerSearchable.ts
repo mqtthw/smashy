@@ -6,9 +6,12 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import { getSavedPlayer } from "./playerIndex";
 import { hasMajorTop8 } from "./playerSnapshots";
-import { orThrow, unreadable, type Unreadable } from "./savedRead";
+import { errorText, orThrow, unreadable, type Unreadable } from "./savedRead";
 import { playersHidingStats } from "./playerStats";
 import { createAdminClient } from "./supabase/admin";
+
+// Moved to savedRead.ts in round 1589 (the VOD list uses it too); still exported here for the tests.
+export { errorText };
 
 /**
  * What a player page's title and "index me" mark need: the saved tag, and whether they have a top 8 at a
@@ -42,12 +45,6 @@ async function keptSearchFacts(playerId: string): Promise<{ tag: string; prefix:
   return { tag: saved.tag, prefix: saved.prefix, top8: await hasMajorTop8(playerId) };
 }
 
-/** A database error's message (they arrive as plain objects, not Errors). Exported for tests. */
-export function errorText(e: unknown): string {
-  if (e instanceof Error) return e.message;
-  const message = (e as { message?: unknown } | null)?.message;
-  return typeof message === "string" ? message : String(e);
-}
 
 /** The player ids in a page of saved top 8s (singles rows only carry one). Exported for tests. */
 export function top8PlayerIds(rows: { top8: unknown }[]): string[] {

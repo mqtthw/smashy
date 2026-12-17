@@ -131,6 +131,39 @@ function biggestEvent(t: SmashyTournament) {
   return [...t.events].sort((a, b) => (b.numEntrants ?? 0) - (a.numEntrants ?? 0))[0];
 }
 
+/** start.gg's online tournaments as rows of the Online list (finished ones stay a couple of hours, for results). */
+function startggOnlineRows(tournaments: SmashyTournament[], nowSec: number): OnlineRow[] {
+  return dropFinished(tournaments, nowSec).map((t) => ({
+    key: `startgg-${t.id}`,
+    // Started (or just finished: these stay listed a couple of hours): straight to the biggest event's
+    // bracket on Smashy; otherwise the tournament page.
+    href: (isRunning(t, nowSec) || ended(t, nowSec)) && t.events.length ? bracketPath("startgg", (isRunning(t, nowSec) ? currentBracket(t, nowSec) : undefined)?.id ?? biggestEvent(t).id) : `/events/${t.slug}`,
+    live: isRunning(t, nowSec),
+    finished: ended(t, nowSec),
+    name: t.name,
+    startAt: bracketStart(t, nowSec), // when brackets start (start.gg's tournament start can be days earlier)
+    games: [...new Set(t.events.map((e) => e.game))].map((game) => ({
+      game,
+      entrants: Math.max(0, ...t.events.filter((e) => e.game === game).map((e) => e.numEntrants ?? 0)) || null,
+    })),
+    signupsOpen: t.isRegistrationOpen && bracketStart(t, nowSec) > nowSec,
+    onSmashy: false,
+    brackets: t.events.map((e) => ({ name: e.name, startAt: e.startAt })),
+  }));
+}
+
+/**
+ * The same "Big online brackets" row on the "Relevant" tab (round 1587, Matthew: "Add them there"): a
+ * 458-player online bracket was only on the Online tab, which most visitors never open. Reads the Online
+ * tab's kept list (shared, an hour), so it asks start.gg nothing more. Nothing shown when there are none.
+ */
+async function BigOnlineNearYou() {
+  await connection(); // per visit: which brackets are coming or running depends on the current time
+  const [startgg, t] = await Promise.all([getOnlineTournaments().catch(() => [] as SmashyTournament[]), getT()]);
+  const nowSec = unixNow();
+  return <BigOnline rows={bigOnline(startggOnlineRows(startgg, nowSec), nowSec)} t={t} />;
+}
+
 /**
  * The Online tab: online brackets anyone can enter, from start.gg (anywhere) and hosted on Smashy,
  * soonest first. Hard to find unless you already know about them, so they get their own tab.
@@ -159,23 +192,7 @@ async function OnlineEvents() {
         friends: followedLabel(friendsIn[e.id]),
         brackets: [],
       })),
-    ...dropFinished(startgg ?? [], nowSec).map((t) => ({
-      key: `startgg-${t.id}`,
-      // Started: straight to the biggest event's bracket on Smashy; otherwise the tournament page.
-      // Started (or just finished: these stay listed a couple of hours): straight to the bracket.
-      href: (isRunning(t, nowSec) || ended(t, nowSec)) && t.events.length ? bracketPath("startgg", (isRunning(t, nowSec) ? currentBracket(t, nowSec) : undefined)?.id ?? biggestEvent(t).id) : `/events/${t.slug}`,
-      live: isRunning(t, nowSec),
-      finished: ended(t, nowSec),
-      name: t.name,
-      startAt: bracketStart(t, nowSec), // when brackets start (start.gg's tournament start can be days earlier)
-      games: [...new Set(t.events.map((e) => e.game))].map((game) => ({
-        game,
-        entrants: Math.max(0, ...t.events.filter((e) => e.game === game).map((e) => e.numEntrants ?? 0)) || null,
-      })),
-      signupsOpen: t.isRegistrationOpen && bracketStart(t, nowSec) > nowSec,
-      onSmashy: false,
-      brackets: t.events.map((e) => ({ name: e.name, startAt: e.startAt })),
-    })),
+    ...startggOnlineRows(startgg ?? [], nowSec),
     // Series on their own sites, listed by hand (round 772): the fixed weekly times, linking out.
     ...upcomingRecurring(nowSec).map(({ series, startAt }) => ({
       key: `${series.id}-${startAt}`,
@@ -276,6 +293,7 @@ async function EventsTabs({ searchParams }: { searchParams: PageProps<"/events">
         // shared lists now (rounds 563-564), so waiting for the slowest costs little.
         <Suspense fallback={<CardListSkeleton count={5} label={t("browse.events.loading")} className="p-4" />}>
           <Majors />
+          <BigOnlineNearYou />
           <Hosted>
             <RegionEvents searchParams={searchParams} />
           </Hosted>

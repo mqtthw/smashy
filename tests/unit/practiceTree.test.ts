@@ -53,7 +53,7 @@ describe("building a tree", () => {
     let t: Tree = [];
     for (let i = 0; i < TREE.nodes + 5; i++) t = addNode(t, "", { title: `Branch ${i}` })?.tree ?? t;
     expect(t.length).toBeLessThanOrEqual(TREE.nodes);
-    expect(JSON.stringify(t).length).toBeLessThan(30000);
+    expect(JSON.stringify(t).length).toBeLessThan(250000); // well inside the plan's 500,000 bytes in the database
     expect(addNode(t, "", { title: "one more" })).toBeNull();
   });
 });
@@ -147,6 +147,36 @@ describe("sharing a branch", () => {
     let full: Tree = [];
     for (let i = 0; i < TREE.nodes - 2; i++) full = addNode(full, "", { title: `B${i}` })?.tree ?? full;
     expect(addBranch(full, branchToShare(s.t, s.fox)!)).toBeNull();
+  });
+});
+
+describe("room for whole gameplans (round 1584)", () => {
+  // One matchup written out in full: a character, 5 parts, 6 situations each, 4 options under each with a long note.
+  const gameplan = () => {
+    const list: { id: string; parent: string; title: string; note: string }[] = [{ id: "plan", parent: "", title: "Falco gameplan", note: "" }];
+    for (let p = 0; p < 5; p++) {
+      list.push({ id: `part-${p}`, parent: "plan", title: `Part ${p}`, note: "" });
+      for (let s = 0; s < 6; s++) {
+        list.push({ id: `sit-${p}-${s}`, parent: `part-${p}`, title: `${p}.${s} He is on your shield`, note: "" });
+        for (let o = 0; o < 4; o++) list.push({ id: `opt-${p}-${s}-${o}`, parent: `sit-${p}-${s}`, title: `HE: option ${o}`, note: "-> shine out of shield, then grab. ".repeat(5) });
+      }
+    }
+    return list;
+  };
+  it("keeps three full gameplans in one tree", () => {
+    const three = [0, 1, 2].flatMap((n) => gameplan().map((x) => ({ ...x, id: `${n}-${x.id}`, parent: x.parent && `${n}-${x.parent}` })));
+    expect(three.length).toBeGreaterThan(450);
+    expect(cleanTree(three)).toHaveLength(three.length);
+  });
+  it("carries a whole gameplan in one link, and adds all of it", async () => {
+    const t = cleanTree(gameplan());
+    const shared = branchToShare(t, "plan")!;
+    expect(shared).toHaveLength(t.length);
+    const code = (await encodeBranch(shared))!;
+    expect(code.length).toBeLessThan(40000);
+    const back = (await decodeBranch(code))!;
+    expect(back).toHaveLength(t.length);
+    expect(addBranch([], back)!.tree).toHaveLength(t.length);
   });
 });
 

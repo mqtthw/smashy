@@ -548,6 +548,28 @@ export async function searchPastTournaments(q: {
   return { tournaments, total, read: raws.length };
 }
 
+/**
+ * Tournaments with `term` in their name, newest first, coming and past, in person and online (round 1585:
+ * the search box). One request, kept for an hour and shared by every server. `term` is one lower-case
+ * word (`startggNameTerm`), so "cashbox", "Cashbox 52" and "the cashbox" all share one kept answer.
+ */
+export async function searchTournamentsByName(term: string): Promise<SmashyTournament[]> {
+  "use cache: remote";
+  cacheLife("hours");
+  const query = `
+    query TournamentsByName($perPage: Int!, $videogameIds: [ID]!, $name: String!) {
+      tournaments(query: { page: 1, perPage: $perPage, sortBy: "startAt desc", filter: { name: $name, videogameIds: $videogameIds } }) {
+        nodes { ${TOURNAMENT_FIELDS} }
+      }
+    }
+  `;
+  const { data } = await firstPageThatFits(
+    (perPage) => startggQuery<{ tournaments: { nodes: RawTournament[] | null } }>(query, { perPage, name: term, videogameIds: SUPPORTED_GAME_IDS }),
+    30,
+  );
+  return (data.tournaments.nodes ?? []).flatMap((raw) => (TEST_NAME.test(raw.name) ? [] : (toSmashyTournament(raw, "all") ?? [])));
+}
+
 // ---------- A player's tournament history ----------
 
 export type HistoryEntry = {

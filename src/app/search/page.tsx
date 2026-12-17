@@ -72,6 +72,8 @@ import Icon from "@/components/ui/Icon";
 import NewTab from "@/components/ui/NewTab";
 import { searchMajors } from "@/lib/majors";
 import { majorHref } from "@/lib/handMajors";
+import { getOnlineTournaments, searchTournamentsByName, type SmashyTournament } from "@/lib/startgg";
+import { startggNameTerm, tournamentHits, tournamentOver } from "@/lib/tournamentSearch";
 
 /** Searches to try on the empty search page (round 842): a character, a nickname, some tech, a tag. */
 const SEARCH_EXAMPLES = ["falcon", "puff", "waveshine", "Zain", "#SSBU_CLOUD"];
@@ -285,6 +287,69 @@ async function StartggPlayers({ q }: { q: string }) {
       {partial && <p className="text-meta text-muted">{t("people.search.partial")}</p>}
       {/* The how-it-works note only when nothing was found (round 882): under real results it read like a developer note. */}
       {hits.length === 0 && how}
+    </section>
+  );
+}
+
+/** "No results", with the main places under it so it isn't a dead end (round 907). */
+function NoResults({ q, t }: { q: string; t: Translate }) {
+  return (
+    <div className="flex flex-col gap-2 px-4">
+      <p className="text-muted">{t("people.search.noResults", { q })}</p>
+      <span className="flex flex-wrap gap-2 text-sm">
+        <Link href="/games" className="chip">{t("ui.guest.t.characters")}</Link>
+        <Link href="/events" className="chip">{t("ui.guest.t.events")}</Link>
+        <Link href="/history" className="chip">{t("ui.guest.t.history")}</Link>
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Tournaments on start.gg whose name fits the search (round 1585): before this, a tournament that wasn't
+ * hosted on Smashy or a major could only be opened by pasting its start.gg link. One start.gg request per
+ * word searched, kept for an hour and shared (searchTournamentsByName). A guest past their limits
+ * (guestBudget.ts), or anyone while start.gg is busy, is answered from the Online tab's kept list, which
+ * costs start.gg nothing. `nothing`: the rest of the search found nothing, so this says "No results" if
+ * it finds nothing either.
+ */
+async function StartggTournaments({ q, limit, nothing, t }: { q: string; limit: number; nothing: boolean; t: Translate }) {
+  const term = startggNameTerm(q);
+  const none = nothing ? <NoResults q={q} t={t} /> : null;
+  if (!term) return none;
+  const userId = await getUserId();
+  const gate: GuestLookup = userId ? "ok" : await guestLookup();
+  const [byName, online] = await Promise.all([
+    gate === "ok" ? searchTournamentsByName(term).catch((e) => (console.error("Tournament search failed", e instanceof Error ? e.message : e), null)) : null,
+    getOnlineTournaments().catch(() => [] as SmashyTournament[]),
+  ]);
+  const now = unixNow();
+  const hits = tournamentHits(q, [byName ?? [], online], now, limit);
+  if (!hits.length) return none;
+  return (
+    <section className="flex flex-col gap-1 px-4" aria-labelledby="search-startgg">
+      <h2 id="search-startgg" className="font-bold">{t("people.search.startggTournaments")}</h2>
+      <ul className="divide-y divide-line">
+        {hits.map((x) => {
+          const games = [...new Set(x.events.map((e) => e.game))];
+          const live = x.events.some((e) => e.state === "ACTIVE") || (x.startAt <= now && !tournamentOver(x, now));
+          return (
+            <li key={x.slug}>
+              <Link href={`/events/${x.slug}`} className="flex items-center gap-3 py-2 hover:underline">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{x.name}</span>
+                  <span className="block truncate text-meta text-muted">
+                    {live ? t("people.search.liveNow") : <LocalTime iso={new Date(x.startAt * 1000).toISOString()} style="dayDateTime" />}
+                    {" · "}
+                    {[x.events.every((e) => e.online) ? t("event.online") : x.city, x.numAttendees ? t("browse.entrants", { n: x.numAttendees }) : null].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+                <span className="flex shrink-0 flex-col items-end gap-1">{games.slice(0, 2).map((g) => <GameBadge key={g} game={g} />)}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
@@ -508,6 +573,13 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
           </section>
         )}
 
+        {/* start.gg tournaments by name (round 1585). In its own Suspense: start.gg can be slow, the rest shouldn't wait. */}
+        {want("events") && (
+          <Suspense fallback={nothing ? <PeopleSkeleton count={2} label={t("people.search.searchingStartgg")} /> : null}>
+            <StartggTournaments q={q} limit={tab === "top" ? 4 : 15} nothing={nothing} t={t} />
+          </Suspense>
+        )}
+
         {seasons.length > 0 && (
           <section className="flex flex-col gap-1 px-4" aria-labelledby="search-seasons">
             <h2 id="search-seasons" className="font-bold">{t("season.title")}</h2>
@@ -602,17 +674,9 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
           </section>
         )}
 
-        {/* No results isn't a dead end (round 907, checklist.design): the main places under it (the players search link is above). */}
-        {nothing && (
-          <div className="flex flex-col gap-2 px-4">
-            <p className="text-muted">{t("people.search.noResults", { q })}</p>
-            <span className="flex flex-wrap gap-2 text-sm">
-              <Link href="/games" className="chip">{t("ui.guest.t.characters")}</Link>
-              <Link href="/events" className="chip">{t("ui.guest.t.events")}</Link>
-              <Link href="/history" className="chip">{t("ui.guest.t.history")}</Link>
-            </span>
-          </div>
-        )}
+        {/* No results isn't a dead end (round 907, checklist.design): the main places under it (the players search link is above).
+            On the Top and Events tabs, StartggTournaments says it instead, once it knows it found none either. */}
+        {nothing && !want("events") && <NoResults q={q} t={t} />}
         {tab === "events" && (
           <p className="px-4 text-sm text-muted">
             {withNode(t("people.search.eventsNote", { link: "\u0001" }), <Link href="/events" className="link">{t("nav.events")}</Link>)}

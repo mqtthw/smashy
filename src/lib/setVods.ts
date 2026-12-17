@@ -5,6 +5,7 @@ import "server-only";
 import { getSet } from "./brackets";
 import { bracketPlayers, loadEngineSets, toBracket } from "./hostedBracket";
 import { getHostedEvent } from "./hostedEvents";
+import { errorText, orThrow, unreadable, type Unreadable } from "./savedRead";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 import { createGuestClient } from "./supabase/guest";
@@ -46,11 +47,23 @@ export const VOD_SETS_TAG = "vods:sets";
  * shared by every page, answers "none" without either.
  */
 async function setsWithVods(): Promise<string[]> {
+  return orThrow(await keptSetsWithVods());
+}
+
+// The kept answer. A database timeout used to be thrown in here, and Next.js logs every error thrown inside a kept
+// answer as an uncaught page error (on /, /vods and player pages, Dec 2026), though every caller catches it. Now it
+// returns round 1550's marker, kept for a few seconds only (one warning in the log), and setsWithVods throws the same
+// error outside, so callers behave as before (round 1589).
+async function keptSetsWithVods(): Promise<string[] | Unreadable> {
   "use cache: remote";
-  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
   cacheTag(VOD_SETS_TAG);
   const { data, error } = await createGuestClient().from("set_vods").select("source, set_id").limit(20000);
-  if (error) throw error; // not kept: the next page asks again
+  // Exactly one cacheLife call may run per call, so each path sets its own.
+  if (error) {
+    cacheLife("seconds");
+    return unreadable(`Couldn't read which sets have VODs: ${errorText(error)}`);
+  }
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
   return [...new Set((data ?? []).map((r) => `${r.source}:${r.set_id}`))];
 }
 

@@ -22,3 +22,10 @@ export function orThrow<T>(value: T | Unreadable): T {
   if (isUnreadable(value)) throw new Error(value.unreadable);
   return value;
 }
+
+/** A database error's message (they arrive as plain objects, not Errors). From playerSearchable.ts (round 1569). */
+export function errorText(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  const message = (e as { message?: unknown } | null)?.message;
+  return typeof message === "string" ? message : String(e);
+}
