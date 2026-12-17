@@ -1,9 +1,12 @@
 // Link preview for a set: a scoreboard (both players, the score, who won), the round and tournament.
+// Drawn in the menu-skin frame of lib/ogCard.tsx (round 1244). Next names the picture by a fingerprint of THIS file, so
+// after a look change in ogCard, edit this note too (CARD_LOOK below) or Discord keeps showing its old copy.
+// CARD_LOOK: 2
 // Bracket data is public (it comes from start.gg / parry.gg), and getSet is cached.
 import { getSet, isSource } from "@/lib/brackets";
 import type { SetDetail, SetPlayer } from "@/lib/brackets/types";
 import { GAMES } from "@/lib/games";
-import { BRAND, clip, GAME_COLOR, LINE, MUTED, OG_SIZE, OG_TYPE, renderOg, siteCard, SURFACE } from "@/lib/ogCard";
+import { BRAND, clip, GAME_COLOR, LINE, MUTED, NO_STORE, OG_SIZE, OG_TYPE, renderOg, siteCard, SURFACE } from "@/lib/ogCard";
 import { scoreText } from "@/lib/brackets/score";
 
 export const alt = "A set on Smashy";
@@ -30,7 +33,14 @@ function Row({ p, other, waiting, set }: { p: SetPlayer | null; other: SetPlayer
 export default async function Image({ params }: { params: Promise<{ source: string; id: string }> }) {
   const { source, id } = await params;
   if (!isSource(source)) return siteCard();
-  const set = await getSet(source, decodeURIComponent(id)).catch(() => null);
+  // A busy or slow start.gg/parry.gg throws: that generic card isn't kept (round 1250), so the next preview
+  // tries again. Before, it was kept an hour (a day stale) like a set that really doesn't exist (null).
+  let set: SetDetail | null;
+  try {
+    set = await getSet(source, decodeURIComponent(id));
+  } catch {
+    return siteCard(NO_STORE);
+  }
   if (!set) return siteCard();
 
   const game = set.event.game;

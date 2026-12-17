@@ -3,6 +3,10 @@
 // Shared by server and browser code.
 import type { GameKey } from "./games";
 import type { HighlightType } from "./highlightTypes";
+import { THIRD_CHAIR_VIDEOS, type ThirdChairVideo } from "./thirdChairTechs.data";
+import { MELEE_GUIDE_VIDEOS } from "./meleeGuides.data";
+import { PPLUS_GUIDE_VIDEOS } from "./pplusGuides.data";
+import { ULTIMATE_GUIDE_VIDEOS, type GuideVideo } from "./ultimateGuides.data";
 
 /** `general`: useful but not a must-have; shown under "General resources" at the bottom instead of the numbered list. */
 export type Essential = { title: string; url: string; why: string; cta: string; credit?: string; general?: true; more?: { label: string; url: string } };
@@ -128,6 +132,24 @@ export const GAME_ESSENTIALS: Partial<Record<GameKey, Essential[]>> = {
       why: "Play P+ online with rollback netplay: a free app for Windows, Mac and Linux with lobbies, matchmaking around the clock, a doubles queue, ranked 1v1s, spectating and saved replays of every game. You bring your own Brawl disc image.",
       cta: "Get Brawl Online",
     },
+    {
+      // Round 1239 (Matthew sent the link). Each character's part is also on their P+ page (pplusGuides.data.ts).
+      title: "250+ Advanced Project Plus Techniques",
+      url: "https://www.youtube.com/watch?v=VEVRiUb4PA8",
+      why: "An hour of advanced tech for the whole cast: general techniques first, then a part for every character, then lost tech. The creator notes the clips come from an older version of P+, so some may not work on the newest one.",
+      cta: "Watch on YouTube",
+      credit: "By Cali Crab, with thanks to the P+ Labbing community.",
+      general: true,
+    },
+    {
+      // Round 1240 (Matthew sent the playlist). Each character's part is also on their P+ page (pplusGuides.data.ts).
+      title: "Best Players of each Project+ Character",
+      url: "https://www.youtube.com/playlist?list=PL1vmysbJZ7atDpIgFWJfV8h-3sFT56CI_",
+      why: "A five-part series, about 45 minutes in all, with a short look at a top player of every character and their play, in character select order. Picked as of 2021, so some players have moved on since.",
+      cta: "Watch the series",
+      credit: "By Project M Nexus: written by Sabre, graphics by Motobug, voiced by Che.",
+      general: true,
+    },
   ],
 };
 
@@ -201,6 +223,64 @@ export const CHARACTER_COOKBOOKS: Partial<Record<GameKey, Record<string, string>
 export function cookbookUrl(game: GameKey, character: string): string | null {
   const slug = CHARACTER_COOKBOOKS[game]?.[character];
   return slug ? `https://cookbook.gg/${slug}` : null;
+}
+
+/**
+ * Third Chair's Melee guide videos on YouTube: a "2020 Melee Techs Guide" for every character (round 1201, Matthew:
+ * "Great resources for every melee character"), "Melee Chaingrab Guides" for 18 (round 1202) and four game-wide ones.
+ * Each video's chapters (every tech it shows, with its time) are in thirdChairTechs.data.ts, made by
+ * tools/thirdchair/build.mjs from the videos' own descriptions (round 1203, Matthew: "so the knowledge isn't locked
+ * behind the video"), so they're listed on the pages and found by search, each linking to its moment in the video.
+ */
+export const THIRD_CHAIR_PLAYLIST = "https://www.youtube.com/playlist?list=PLQRQYzKDzrDo0LzNE4_UsAa4aOBoQG-7R";
+export const THIRD_CHAIR_CHAINGRAB_PLAYLIST = "https://www.youtube.com/playlist?list=PLQRQYzKDzrDpwsHor3Ze1k31OKM08p9kl";
+
+/** A YouTube video, at a moment (seconds) if given. */
+export function youtubeAt(id: string, at?: number): string {
+  return `https://www.youtube.com/watch?v=${id}${at ? `&t=${at}s` : ""}`;
+}
+
+/** Every guide channel video for a game: Ultimate's (round 1204) and Melee's SSBM Tutorials videos. */
+export function guideVideoList(game: GameKey): GuideVideo[] {
+  return game === "ultimate" ? ULTIMATE_GUIDE_VIDEOS : game === "melee" ? MELEE_GUIDE_VIDEOS : game === "pplus" ? PPLUS_GUIDE_VIDEOS : [];
+}
+
+/** Whether a video teaches how to play against this character (a `counter` video, or a matchup guide against them). */
+export function isCounterFor(v: GuideVideo, character: string): boolean {
+  return v.against?.includes(character) ?? v.kind === "counter";
+}
+
+/**
+ * Guide channels' videos about a character (round 1204, Matthew: "Do the same for Ultimate guide channels", then
+ * "Do the same for the melee guide channels"): for Ultimate, IzAwSmash's "Art of" guides (with chapters),
+ * Choctopus's "How To Play" guides and TravPlay's "How to Beat" videos (ultimateGuides.data.ts); for Melee, SSBM
+ * Tutorials' character videos (meleeGuides.data.ts). How-to-play guides first, chaptered ones first.
+ */
+export function ultimateGuides(game: GameKey, character: string): GuideVideo[] {
+  // Order: how to play, then videos of top players (round 1240, P+), then how to play against.
+  const rank = (v: GuideVideo) => (isCounterFor(v, character) ? 4 : v.kind === "players" ? 2 : 0) + (v.items.length ? 0 : 1);
+  return guideVideoList(game).filter((v) => v.characters.includes(character) || v.against?.includes(character)).sort((a, b) => rank(a) - rank(b));
+}
+
+/** Guide channels' game-wide lessons, about no one character (round 1231: SSBM Tutorials' Melee lessons), for the game's page. */
+export function gameGuideLessons(game: GameKey): GuideVideo[] {
+  return guideVideoList(game).filter((v) => !v.characters.length && !v.against?.length);
+}
+
+/** The character's Third Chair video of that kind (Melee only), or null. */
+export function thirdChairVideo(game: GameKey, character: string, kind: "tech" | "chaingrab"): ThirdChairVideo | null {
+  return game === "melee" ? (THIRD_CHAIR_VIDEOS.find((v) => v.character === character && v.kind === kind) ?? null) : null;
+}
+
+/** Third Chair's game-wide Melee videos (general techs, terminology, glitches, extra chaingrabs). */
+export function thirdChairGeneral(game: GameKey): ThirdChairVideo[] {
+  return game === "melee" ? THIRD_CHAIR_VIDEOS.filter((v) => v.kind === "general") : [];
+}
+
+/** "1:05" from 65 seconds. */
+export function clockTime(s: number): string {
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 }
 
 /**
@@ -600,7 +680,7 @@ export const CHARACTER_LIBRARIES: Partial<Record<GameKey, Record<string, { credi
         { group: "Practice", title: "2020 Melee general techs guide (video)", url: "https://www.youtube.com/watch?v=DAJJ0FEkIBQ", by: "Third Chair" },
         { group: "Practice", title: "Secrets of the ledge: TAS ledgedash inputs (video)", url: "https://www.youtube.com/watch?v=FzOctYnwwuc", by: "Aziz Al-Yami" },
         { group: "Practice", title: "Longer waveland back (video)", url: "https://www.youtube.com/watch?v=7cdedWw-Xbw", by: "RognutSSBM" },
-        { group: "Practice", title: "Side-B float cancelling (video, Marth; works for Roy)", url: "https://www.youtube.com/watch?v=GEDpLQP-3Cs", by: "Acryte" },
+        { group: "Practice", title: "Side-B float canceling (video, Marth; works for Roy)", url: "https://www.youtube.com/watch?v=GEDpLQP-3Cs", by: "Acryte" },
         { group: "Practice", title: "Bonk dash tutorial (video, Marth)", url: "https://www.youtube.com/watch?v=9qO60iE32T8" },
         { group: "Practice", title: "How to pivot down tilt on GameCube controller (video)", url: "https://www.youtube.com/watch?v=FmzoXzHP0xc", by: "Acryte" },
         { group: "Practice", title: "How to properly down throw down tilt (video)", url: "https://www.youtube.com/watch?v=othCKlwoS4A", by: "KoDoRiN" },
@@ -823,7 +903,7 @@ export const CHARACTER_LIBRARIES: Partial<Record<GameKey, Record<string, { credi
         { group: "Practice", title: "The \"S\": a landing mixup (video)", url: "https://www.youtube.com/watch?v=j6w5x13s3r4", by: "Void" },
         { group: "Practice", title: "Lagless landing out of tumble (video)", url: "https://www.youtube.com/watch?v=k-etZw5uIAI", by: "Void" },
         { group: "Practice", title: "The Light: aerial landings for reversals (video)", url: "https://www.youtube.com/watch?v=DPs1wiQecx8", by: "Void" },
-        { group: "Practice", title: "Double shield cancelling (video)", url: "https://www.youtube.com/watch?v=okV8Rnuc6LY", by: "GimR" },
+        { group: "Practice", title: "Double shield canceling (video)", url: "https://www.youtube.com/watch?v=okV8Rnuc6LY", by: "GimR" },
         { group: "Practice", title: "Flick SDI, dash walk SDI and triple SDI (video)", url: "https://www.youtube.com/watch?v=AKpw86z09Sg", by: "GimR" },
         { group: "Practice", title: "Directional airdodge out of hitstun off ledge", url: "https://x.com/_Greenix/status/1715206409569083502", by: "Greenix" },
         { group: "Practice", title: "Runoff buffered aerials: no more sticky ledges (video)", url: "https://www.youtube.com/watch?v=Nk85614IOyE", by: "JforJonas" },
@@ -904,7 +984,7 @@ export const CHARACTER_LIBRARIES: Partial<Record<GameKey, Record<string, { credi
         { group: "Practice", title: "The \"S\": a landing mixup (video)", url: "https://www.youtube.com/watch?v=j6w5x13s3r4", by: "Void" },
         { group: "Practice", title: "Lagless landing out of tumble (video)", url: "https://www.youtube.com/watch?v=k-etZw5uIAI", by: "Void" },
         { group: "Practice", title: "The Light: aerial landings for reversals (video)", url: "https://www.youtube.com/watch?v=DPs1wiQecx8", by: "Void" },
-        { group: "Practice", title: "Double shield cancelling (video)", url: "https://www.youtube.com/watch?v=okV8Rnuc6LY", by: "GimR" },
+        { group: "Practice", title: "Double shield canceling (video)", url: "https://www.youtube.com/watch?v=okV8Rnuc6LY", by: "GimR" },
         { group: "Practice", title: "Flick SDI, dash walk SDI and triple SDI (video)", url: "https://www.youtube.com/watch?v=AKpw86z09Sg", by: "GimR" },
         { group: "Practice", title: "Directional airdodge out of hitstun off ledge", url: "https://x.com/_Greenix/status/1715206409569083502", by: "Greenix" },
         { group: "Practice", title: "Runoff buffered aerials: no more sticky ledges (video)", url: "https://www.youtube.com/watch?v=Nk85614IOyE", by: "JforJonas" },
@@ -1054,8 +1134,8 @@ export const CHARACTER_LIBRARIES: Partial<Record<GameKey, Record<string, { credi
         { group: "Punishes & data", title: "Who avoids the air Choke 50/50 by rolling away", url: "https://x.com/MGK_Ganondorf/status/1187666922277494785", by: "MGK" },
         { group: "Punishes & data", title: "Air Choke: dash away from getup attack", url: "https://x.com/MGK_Ganondorf/status/1187931866013110272", by: "MGK" },
         { group: "Punishes & data", title: "Air Choke: parry getup attack", url: "https://x.com/MGK_Ganondorf/status/1188263390134689792", by: "MGK" },
-        { group: "Practice", title: "Ledge-cancelling Wizkick", url: "https://x.com/MGK_Ganondorf/status/1149289978398035968", by: "MGK" },
-        { group: "Practice", title: "Ledge-cancelling by pushback (video)", url: "https://x.com/MGK_Ganondorf/status/1218395371107303425", by: "MGK" },
+        { group: "Practice", title: "Ledge-canceling Wizkick", url: "https://x.com/MGK_Ganondorf/status/1149289978398035968", by: "MGK" },
+        { group: "Practice", title: "Ledge-canceling by pushback (video)", url: "https://x.com/MGK_Ganondorf/status/1218395371107303425", by: "MGK" },
         { group: "Matchups", title: "Ledge attack vs R.O.B.'s Gyro", url: "https://x.com/MGK_Ganondorf/status/1272020369298214912", by: "MGK" },
         { group: "Punishes & data", title: "Hitbox and hurtbox GIFs", url: "https://drive.google.com/drive/folders/1IfIbGOR6Yr_KcQtY7mrddBeTMY9M8cn2?usp=sharing" },
         { group: "General Melee", title: "Knockback and hitstun calculator", url: "https://rubendal.github.io/SSBU-Calculator/", by: "rubendal" },
@@ -1193,7 +1273,7 @@ export const CHARACTER_LIBRARIES: Partial<Record<GameKey, Record<string, { credi
         { group: "General Melee", title: "Smash Box Kazuya guide (for box controllers)", url: "https://x.com/Enj0yTG/status/1834668547295133830", by: "Enj0y" },
         { group: "General Melee", title: "Kazuya on a GRAM controller", url: "https://x.com/Enj0yTG/status/1899218437744070742", by: "Enj0y" },
         { group: "Practice", title: "How to EWGF and crouch dash/wavedash (video)", url: "https://www.youtube.com/watch?v=P5t-0EsB56M", by: "RiddlesMK" },
-        { group: "Practice", title: "Kazuya dash cancelling in depth", url: "https://docs.google.com/document/d/18Xa2cjlNEvB1sxWv7zN7wAcucnVHu_9lKDhNjJeC28U/edit?usp=drivesdk", by: "Inlajin" },
+        { group: "Practice", title: "Kazuya dash canceling in depth", url: "https://docs.google.com/document/d/18Xa2cjlNEvB1sxWv7zN7wAcucnVHu_9lKDhNjJeC28U/edit?usp=drivesdk", by: "Inlajin" },
         { group: "Practice", title: "The Art of Crouch Jab Loops", url: "https://x.com/Enj0yTG/status/2093473708237005265", by: "Enj0y" },
         { group: "Practice", title: "Ferps tech: covering every platform tech option", url: "https://x.com/iam_hippo_/status/1512092184073359373", by: "hippo and ferps" },
         { group: "Punishes & data", title: "Kazuya and the art of platform tech chasing (video)", url: "https://www.youtube.com/watch?v=htrhn-2IfHE", by: "Enj0y" },
@@ -1597,7 +1677,7 @@ export const CHARACTER_LIBRARIES: Partial<Record<GameKey, Record<string, { credi
         { group: "Practice", title: "Platform drop aerials (video)", url: "https://www.youtube.com/watch?v=mwdeF4PEAnc" },
         { group: "Practice", title: "Platform drop Gyro toss (video)", url: "https://www.youtube.com/watch?v=NMGx3XjG7-w" },
         { group: "Practice", title: "Pivot cancel tilt applications (video)", url: "https://www.youtube.com/watch?v=xXzLwvMlPmU" },
-        { group: "Practice", title: "Extended dash-cancelled attacks for chaining down tilts (video)", url: "https://www.youtube.com/watch?v=q5ztzZSzL2A" },
+        { group: "Practice", title: "Extended dash-canceled attacks for chaining down tilts (video)", url: "https://www.youtube.com/watch?v=q5ztzZSzL2A" },
         { group: "Practice", title: "10 R.O.B. challenges (video)", url: "https://www.youtube.com/watch?v=deij_aqI8i4" },
         { group: "Punishes & data", title: "R.O.B. frame data", url: "https://ultimateframedata.com/rob.php", by: "Ultimate Frame Data" },
       ],
@@ -1664,9 +1744,9 @@ export const CHARACTER_LIBRARIES: Partial<Record<GameKey, Record<string, { credi
         { group: "Practice", title: "Tech playlist", url: "https://www.youtube.com/playlist?list=PLz1UsqNkGygnQm9F4_7Hx6W9G02XlFopW", by: "Mad Ice King" },
         { group: "Practice", title: "Easy wavebounce macro guide (video)", url: "https://www.youtube.com/watch?v=eknb9efD1EU" },
         { group: "Practice", title: "A+B smash tech", url: "https://docs.google.com/document/d/1o8eScu1CXbYNrowzQPVWo50aNGQ71pm0Xeph3l-0GF0/", by: "Avokha" },
-        { group: "Practice", title: "Charge storage cancelling (video)", url: "https://www.youtube.com/watch?v=vDQYpKvAGjQ" },
+        { group: "Practice", title: "Charge storage canceling (video)", url: "https://www.youtube.com/watch?v=vDQYpKvAGjQ" },
         { group: "Practice", title: "Roll cancel boost grab (video)", url: "https://www.youtube.com/watch?v=y1If8eSLKwI" },
-        { group: "Practice", title: "Dash-cancelled pivot grab (video)", url: "https://www.youtube.com/watch?v=WVQ66fQnoaQ" },
+        { group: "Practice", title: "Dash-canceled pivot grab (video)", url: "https://www.youtube.com/watch?v=WVQ66fQnoaQ" },
         { group: "Practice", title: "All item tech (video)", url: "https://www.youtube.com/watch?v=TPSoau8EZgs", by: "WhyDo" },
         { group: "Matchups", title: "Matchup notes (Mario to Game & Watch)", url: "https://docs.google.com/spreadsheets/d/1HWBc372vFW9gGzzggY5ShT6c3GOkb2QYUQQsv1XhuDA/" },
         { group: "Matchups", title: "Best spells for each matchup", url: "https://x.com/artisticallyjul/status/1241076667109474304", by: "Jul" },

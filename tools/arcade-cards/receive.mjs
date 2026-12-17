@@ -14,7 +14,7 @@
 //        { const c = document.querySelector("canvas"), o = document.createElement("canvas"); o.width = c.width; o.height = Math.round(c.height * 0.74);
 //          o.getContext("2d").drawImage(c, 0, 0); o.toBlob((b) => fetch("http://localhost:3978/art?name=replay", { method: "POST", body: b })); }
 //   4. open http://localhost:3000/arcade/card-shots, wait for the pictures to show, and in the console run
-//        for (const k of ["di", "kill", "tech-chase", "replay", "major", "punish", "exchange", "name", "react", "stage"]) console.log(await __cardShot(k, "http://localhost:3978/card"))
+//        for (const k of ["di", "kill", "tech-chase", "replay", "major", "punish", "exchange", "name", "react", "stage", "frames", "move", "shield", "higher-lower", "sets", "player", "gauntlet", "arcade"]) console.log(await __cardShot(k, "http://localhost:3978/card"))
 //      (the painted games' cards: npx tsx tools/melee-disc/build-arcade-cards.mjs "<disc image>" first)
 //
 // Only this computer can reach it (127.0.0.1), it only answers pages opened from localhost, and it only writes the
@@ -25,10 +25,12 @@ import sharp from "sharp";
 
 // The games whose cards are painted from the disc (round 1170, tools/melee-disc/build-arcade-cards.mjs, which makes
 // their <name>.webp first).
-const PAINTED = ["major", "punish", "exchange", "name", "react", "stage"];
+const PAINTED = ["major", "punish", "exchange", "name", "react", "stage", "l-cancel", "short-hop", "parry", "tech", "tech-read", "ledge", "getup", "dodge"];
 
 const OUT = "public/outlines/melee/cards";
-const CARDS = new Set(["di", "kill", "tech-chase", "replay", ...PAINTED]);
+// round 1366: the games drawn in plain shapes, and the Arcade itself (six painted cards side by side).
+const PLAIN = ["frames", "move", "shield", "higher-lower", "sets", "player", "gauntlet", "arcade"];
+const CARDS = new Set(["di", "kill", "tech-chase", "replay", ...PAINTED, ...PLAIN]);
 const ART = new Set(["replay"]);
 const PORT = 3978;
 fs.mkdirSync(OUT, { recursive: true });

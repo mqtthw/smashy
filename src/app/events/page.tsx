@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { RegionSeasons } from "@/components/seasons/SeasonParts";
-import OverflowRow from "@/components/ui/OverflowRow";
+import PageHeader from "@/components/ui/PageHeader";
+import PageMore from "@/components/ui/PageMore";
 import Link from "next/link";
 import { after, connection } from "next/server";
 import { Suspense } from "react";
@@ -49,29 +50,27 @@ async function RegionEvents({ searchParams }: { searchParams: PageProps<"/events
     return null;
   });
   after(() => refreshRegionIfStale(region)); // keep this region's saved list fresh (at most every 3 hours)
-  const heading = (
-    <div className="flex flex-wrap items-center gap-2 px-4 pt-4">
-      {/* The picker shows the region already; a heading beside it said it twice (round 867). */}
-      <h2 className="sr-only">{regionName(region)}</h2>
-      <RegionPicker current={region} path="/events" label={t("browse.events.showIn")} />
-      <Suspense fallback={null}>
-        <RegionSeasons region={region} label={regionName(region)} className="w-full" />
-      </Suspense>
-    </div>
-  );
+  // The picker shows the region already; a heading beside it said it twice (round 867).
+  const title = <h2 className="sr-only">{regionName(region)}</h2>;
+  const picker = <RegionPicker current={region} path="/events" label={t("browse.events.showIn")} />;
 
   if (!events) {
     return (
       <>
-        {heading}
+        {title}
+        <div className="px-4 pt-4">{picker}</div>
         <p className="p-6 text-muted">{t("browse.events.loadFailed")}</p>
       </>
     );
   }
   return (
     <>
-      {heading}
-      <EventsBrowser key={region} rows={eventRows(events.tournaments, events.expected, unixNow())} region={region} regionLabel={regionName(region)} />
+      {title}
+      {/* One row of controls, then the list (round 1312); the region's seasons moved under the list. */}
+      <EventsBrowser key={region} rows={eventRows(events.tournaments, events.expected, unixNow())} region={region} regionLabel={regionName(region)} picker={picker} />
+      <Suspense fallback={null}>
+        <RegionSeasons region={region} label={regionName(region)} className="px-4 pb-3" />
+      </Suspense>
       {/* A one-time setup, so it sits under the list rather than above it (round 867). */}
       <CalendarSubscribe region={region} regionLabel={regionName(region)} />
       {events.recent.length > 0 && <RecentResults tournaments={events.recent.slice(0, 10)} />}
@@ -299,23 +298,25 @@ async function Majors() {
 export default function EventsPage(props: PageProps<"/events">) {
   return (
     <section>
-      <header className="px-4 pt-6 pb-3">
-        <h1 className="text-2xl font-bold"><T k="nav.events" /></h1>
-        {/* For someone who has never entered one (the menu skin, round 910). */}
-        <Link href="/new#first-local" className="skin-new link mt-1 block w-fit text-sm font-semibold"><T k="browse.events.firstTime" /></Link>
-        {/* Side doors, kept quiet: the page's red is for events that are live and for actions. */}
-        <span id="events-more" className="sr-only"><T k="browse.events.moreNav" /></span>
-        <OverflowRow labelledBy="events-more" className="mt-2 text-meta">
-          <Link href="/brackets" className="chip py-1"><T k="browse.events.openAnyBracket" /></Link>
-          <Link href="/my-sets" className="chip py-1"><T k="browse.events.mySets" /></Link>
-          {/* Leagues, Seasons and Smash history up front (Matthew, round 536): the Feed's More menu no longer lists them. */}
-          <Link href="/leagues" className="chip py-1"><T k="league.title" /></Link>
-          <Link href="/seasons" className="chip py-1"><T k="season.navLink" /></Link>
-          <Link href="/history" className="chip py-1"><T k="history.navLink" /></Link>
-          <Link href="/scenes" className="chip py-1"><T k="browse.events.scenesRulesets" /></Link>
-          <Link href="/strike" className="chip py-1"><T k="browse.events.strikeStages" /></Link>
-        </OverflowRow>
-      </header>
+      {/* The title and one "More" menu (round 1312): the side doors were a line and a row of chips under it. */}
+      <div className="px-4 pt-4 pb-2">
+        <PageHeader
+          title={<T k="nav.events" />}
+          action={
+            <PageMore>
+              {/* For someone who has never entered one (the menu skin, round 910). */}
+              <Link href="/new#first-local"><T k="browse.events.firstTime" /></Link>
+              <Link href="/brackets"><T k="browse.events.openAnyBracket" /></Link>
+              <Link href="/my-sets"><T k="browse.events.mySets" /></Link>
+              <Link href="/leagues"><T k="league.title" /></Link>
+              <Link href="/seasons"><T k="season.navLink" /></Link>
+              <Link href="/history"><T k="history.navLink" /></Link>
+              <Link href="/scenes"><T k="browse.events.scenesRulesets" /></Link>
+              <Link href="/strike"><T k="browse.events.strikeStages" /></Link>
+            </PageMore>
+          }
+        />
+      </div>
       <Suspense fallback={<CardListSkeleton count={5} label="Loading events…" className="p-4" />}>
         <EventsTabs searchParams={props.searchParams} />
       </Suspense>

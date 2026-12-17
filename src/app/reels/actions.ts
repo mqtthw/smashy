@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { POST_MAX_LENGTH } from "@/lib/postConstants";
-import { postErrorMessage } from "@/lib/postErrors";
+import { isRuleRefusal, postErrorMessage } from "@/lib/postErrors";
 import { submitClip } from "@/lib/reelSubmissions";
 import { getReel, getReels, searchReels } from "@/lib/reels";
 import { cleanReelQuery } from "@/lib/reelSearch";
@@ -81,7 +81,7 @@ export async function postAboutReel(_prev: TalkState, formData: FormData): Promi
     ...(mode === "feed" ? { quote_reel_id: reel.clipId } : { reel_clip_id: reel.clipId }),
   });
   if (error) {
-    console.error("postAboutReel failed", error.code, error.message);
+    if (!isRuleRefusal(error.code)) console.error("postAboutReel failed", error.code, error.message);
     return { error: postErrorMessage(error.message, error.code) };
   }
   refresh();

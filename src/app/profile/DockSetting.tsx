@@ -2,6 +2,7 @@
 // Pick the phone's bottom-bar tabs (round 1039, from a player in the Discord: "maybe add the feature to customize ur
 // hotbar"). Up to five, with Profile always at the end; the bar changes as you tap. Kept in this browser only, so it
 // works without an account. Phones only: bigger screens show every tab in the side bar.
+import Hint from "@/components/ui/Hint";
 import { DOCK_CHOICES, DOCK_DEFAULT, DOCK_KEY, DOCK_MAX, NAV_TABS, readDock, toggleDock } from "@/lib/navTabs";
 import { useT } from "@/lib/i18n/client";
 import { useStoredState } from "@/lib/useStoredState";
@@ -15,10 +16,9 @@ export default function DockSetting() {
   return (
     <section className="card flex flex-col gap-3 p-4 md:hidden">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-meta font-semibold uppercase tracking-wide text-muted">{t("people.dock.title")}</h2>
+        <h2 className="flex items-center gap-2 text-meta font-semibold uppercase tracking-wide text-muted">{t("people.dock.title")}<Hint>{t("people.dock.body", { max: DOCK_MAX })}</Hint></h2>
         <span className="text-meta tabular-nums text-muted">{dock.length}/{DOCK_MAX}</span>
       </div>
-      <p className="text-meta text-muted">{t("people.dock.body", { max: DOCK_MAX })}</p>
       <ul className="grid grid-cols-2 gap-2">
         {choices.map((tab) => {
           const on = dock.includes(tab.href);

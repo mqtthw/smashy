@@ -4,17 +4,20 @@
 // (lib/stageArt.data.ts, rendered from the game; the outline from its collision where the picture isn't there, as in
 // the public copy); once answered it zooms out to the whole stage with the slice marked. The heights and widths are
 // shown on the stages' collision outlines, both at the same scale.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { challengeCode, newSeed, readChallenge, seededStream } from "@/lib/arcadeChallenge";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
-import { Confetti, Pips, Reveal } from "@/components/arcade/ArcadeBits";
+import { AnswerKeys, Confetti, KeyNum, Pips, Reveal, Missed, type MissedItem } from "@/components/arcade/ArcadeBits";
 import { showToast } from "@/components/ui/Toaster";
 import { setsRank, setsShare, type SetsRank } from "@/lib/arcade";
 import type { MessageKey } from "@/lib/i18n/base";
 import { useT } from "@/lib/i18n/client";
 import { drawStage, drawStageArt, onStageArt } from "@/lib/stageDraw";
-import { STAGE_ROUND, SLICE_W, STAGE_NAMES, newStageQuestion, stageWidth, type Platform, type QuizStage, type StageQuestion } from "@/lib/stageQuiz";
+import { STAGE_ROUND, SLICE_W, STAGE_NAMES, newStageQuestion, stageQuestionKey, stageWidth, type Platform, type QuizStage, type StageQuestion } from "@/lib/stageQuiz";
+import { REDRAWS, askedBefore } from "@/lib/frameGames";
 import { STAGE_SHAPES } from "@/lib/stageShapes.data";
 import { useStoredState } from "@/lib/useStoredState";
+import { sharpen } from "@/lib/sharpCanvas";
 
 const RANK: Record<SetsRank, MessageKey> = { perfect: "history.arcade.fq.rank.perfect", top8: "history.arcade.sets.rank.top8", pools: "history.arcade.sets.rank.pools", out: "history.arcade.sets.rank.out" };
 const GOLD = "#ffd447";
@@ -33,7 +36,7 @@ function Slice({ q, whole }: { q: Extract<StageQuestion, { kind: "slice" }>; who
       const [cx, cy] = whole ? [0, 15] : [q.cx, q.cy];
       const sx = (x: number) => W / 2 + (x - cx) * k;
       const sy = (y: number) => H / 2 - (y - cy) * k;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      sharpen(ctx, W, H);
       ctx.fillStyle = "#0d0b2a";
       ctx.fillRect(0, 0, W, H);
       if (!drawStageArt(ctx, q.stage, sx, sy, undefined, undefined, undefined, null, true)) {
@@ -78,7 +81,7 @@ function Outline({ stage, platform, k, label }: { stage: QuizStage; platform: Pl
     if (!ctx || !shape) return;
     const sx = (x: number) => w / 2 + x * k;
     const sy = (y: number) => h - 38 - y * k;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    sharpen(ctx, w, h);
     ctx.clearRect(0, 0, w, h);
     drawStage(ctx, shape, sx, sy, px);
     ctx.strokeStyle = GOLD;
@@ -119,24 +122,52 @@ function Outline({ stage, platform, k, label }: { stage: QuizStage; platform: Pl
   );
 }
 
+const noChange = () => () => {};
+
 export default function StageQuiz() {
   const t = useT();
   const look = GAME_LOOK.stage;
   const [question, setQuestion] = useState<StageQuestion | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [answers, setAnswers] = useState<boolean[]>([]);
+  const [missed, setMissed] = useState<MissedItem[]>([]); // round 1366
   const [bestStored, setBest] = useStoredState("arcade.stage.best", "0");
   const best = Number(bestStored) || 0;
   const units = (n: number) => t("history.arcade.stage.units", { n });
 
+  // round 1368: challenge a friend, as in the knowledge quizzes (round 1360): every round is dealt from a seed, and a
+  // link ("?c=m00-seed-score") deals the same ten with the sender's score to beat. Played once; then rounds are new.
+  const search = useSyncExternalStore(noChange, () => window.location.search, () => "");
+  const linked = useMemo(() => readChallenge(search, STAGE_ROUND), [search]);
+  const [chal, setChal] = useState<"pending" | "playing" | "done">("pending");
+  const forced = linked && chal !== "done" ? linked : null;
+  const [seed, setSeed] = useState(0);
+  const rand = useRef<() => number>(Math.random);
+  // Round 1350: nothing asked twice in a round.
+  const asked = useRef(new Set<string>());
+  const draw = (last?: StageQuestion | null) => {
+    let q = newStageQuestion(rand.current, last);
+    for (let i = 0; i < REDRAWS && askedBefore(asked.current, stageQuestionKey(q)); i++) q = newStageQuestion(rand.current, last);
+    return q;
+  };
   const start = () => {
+    let use = forced;
+    if (forced && chal === "playing") {
+      setChal("done");
+      use = null;
+    } else if (forced) setChal("playing");
+    const s = use ? use.seed : newSeed();
+    setSeed(s);
+    rand.current = seededStream(s);
+    asked.current.clear();
+    setMissed([]);
     setAnswers([]);
     setPicked(null);
-    setQuestion(newStageQuestion(Math.random));
+    setQuestion(draw());
   };
   const next = () => {
     setPicked(null);
-    setQuestion(answers.length >= STAGE_ROUND ? null : newStageQuestion(Math.random, question));
+    setQuestion(answers.length >= STAGE_ROUND ? null : draw(question));
   };
 
   const style = { "--tile": look.color } as React.CSSProperties;
@@ -158,6 +189,7 @@ export default function StageQuiz() {
         ) : (
           <p className="text-sm">{t("history.arcade.stage.how")}</p>
         )}
+        {forced && <p className="text-sm font-semibold">{over ? t(score > forced.score ? "history.arcade.ch.won" : score === forced.score ? "history.arcade.ch.tied" : "history.arcade.ch.lost", { n: forced.score, total: STAGE_ROUND }) : t("history.arcade.ch.intro", { n: forced.score, total: STAGE_ROUND })}</p>}
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={start} autoFocus className="arcade-promo-btn arcade-start-play">{t(over ? "history.arcade.hl.again" : "history.arcade.play")} →</button>
           {(best > 0 || over) && <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: Math.max(best, over ? score : 0), total: STAGE_ROUND })}</span>}
@@ -177,7 +209,25 @@ export default function StageQuiz() {
               {t("history.arcade.share")}
             </button>
           )}
+          {over && (
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const code = challengeCode({ game: "melee", hard: false, hits: false, seed, score });
+                  await navigator.clipboard.writeText(`${t("history.arcade.ch.text", { title: t(look.title), n: score, total: STAGE_ROUND })}\nhttps://smashy.gg/arcade/stage?c=${code}`);
+                  showToast(t("history.arcade.ch.copied"));
+                } catch {
+                  showToast(t("ui.shareFailed"));
+                }
+              }}
+              className="btn btn-md btn-outline"
+            >
+              {t("history.arcade.ch.send")}
+            </button>
+          )}
         </div>
+        {over && <Missed items={missed} />}
         <p className="text-meta text-muted">{t("history.arcade.stage.note")}</p>
       </div>
     );
@@ -210,6 +260,7 @@ export default function StageQuiz() {
     const list = [...answers, key === answer];
     setPicked(key);
     setAnswers(list);
+    if (key !== answer) setMissed((m) => [...m, { q: prompt, lines: [explain] }]);
     if (list.length >= STAGE_ROUND && list.filter(Boolean).length > best) setBest(String(list.filter(Boolean).length));
   };
   const right = picked === answer;
@@ -224,11 +275,13 @@ export default function StageQuiz() {
         <h2 className="arcade-pop text-lg font-bold">{prompt}</h2>
         {q.kind === "slice" && <Slice q={q} whole={picked !== null} />}
         <div className="grid grid-cols-2 gap-2 sm:gap-3">
-          {options.map((o) => {
+          {!picked && <AnswerKeys keys={options.map((o) => o.key)} pick={pick} />}
+          {options.map((o, i) => {
             const state = !picked ? "" : o.key === answer ? "arcade-right" : o.key === picked ? "arcade-wrong" : "";
             return (
               <button key={o.key} type="button" onClick={() => pick(o.key)} disabled={picked !== null} className={`arcade-side arcade-pop card arcade-answer flex min-h-16 flex-col items-center justify-center gap-1 p-3 text-center sm:min-h-20 ${state}`}>
                 <span className="text-base font-black italic leading-tight sm:text-lg">{picked && o.key === answer && <span className="text-success">✓ </span>}{o.label}</span>
+                {!picked && <KeyNum n={i + 1} />}
               </button>
             );
           })}

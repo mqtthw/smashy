@@ -36,7 +36,14 @@ if (!iso) throw new Error("Give the path to the disc image.");
 const disc = openDisc(iso);
 if (disc.id !== "GALE01" || disc.version !== 2) throw new Error(`This is ${disc.id} version byte ${disc.version}; expected NTSC 1.02.`);
 
-const CHARS = { fox: "Fx", falco: "Fc", marth: "Ms", sheik: "Sk", "captain-falcon": "Ca", peach: "Pe", jigglypuff: "Pr", ganondorf: "Gn", samus: "Ss" };
+// Round 1380: OUTLINE_SET=hop draws only the jump's states for the short hop trainer, for all twelve characters, into
+// its own folder (give it as the second argument: public/outlines/melee/hop). Nothing else changes.
+const HOP = process.env.OUTLINE_SET === "hop";
+// The jump squat plays the "Landing" animation from its start (the game has no separate one).
+const HOP_STATES = ["Wait", "JumpF", "Fall", "Landing"];
+const CHARS = HOP
+  ? { fox: "Fx", falco: "Fc", marth: "Ms", sheik: "Sk", "captain-falcon": "Ca", peach: "Pe", jigglypuff: "Pr", pikachu: "Pk", samus: "Ss", ganondorf: "Gn", luigi: "Lg", "dr-mario": "Dr" }
+  : { fox: "Fx", falco: "Fc", marth: "Ms", sheik: "Sk", "captain-falcon": "Ca", peach: "Pe", jigglypuff: "Pr", ganondorf: "Gn", samus: "Ss" };
 // The DI trainer (round 977, Matthew: "we want accurate visuals for the DI survival game because the visual cues of
 // seeing the move that you are DIing is essential"): each attacker's move, and each victim's hit poses (which one
 // the game plays is worked out by build-di.mjs and lib/diVisuals.ts). Ganondorf and Samus only attack.
@@ -76,7 +83,7 @@ for (const [who, code] of Object.entries(CHARS)) {
   // Marth's sword trail (round 1032): its settings, and the sword on each frame it records ([x, y, depth, dx, dy, ddepth], or 0).
   const trail = swordTrail(pl, who);
   const swords = {};
-  const names = ATTACK_ONLY.includes(who) ? ["Wait", ...ATTACKS[who]] : [...VICTIM, ...HIT_POSES, ...(PLAYABLE.includes(who) ? PLAYER : []), ...(HITS[who] ? [HITS[who]] : []), ...(ATTACKS[who] ?? [])];
+  const names = HOP ? HOP_STATES : ATTACK_ONLY.includes(who) ? ["Wait", ...ATTACKS[who]] : [...VICTIM, ...HIT_POSES, ...(PLAYABLE.includes(who) ? PLAYER : []), ...(HITS[who] ? [HITS[who]] : []), ...(ATTACKS[who] ?? [])];
   for (const name of [...new Set(names)]) {
     const a = (ALIAS[name] ?? [name]).map((n) => acts.get(n)).find((x) => x?.anim);
     if (!a) throw new Error(`${who}: ${name} has no animation`);
@@ -101,7 +108,7 @@ for (const [who, code] of Object.entries(CHARS)) {
   // trainer draws a plain hexagon where its hitbox is: centred on the hitbox's bone on the shine's first frame,
   // with the hitbox's radius, both scaled by the model scaling as in the game. Stored as [x, y, radius].
   const marks = {};
-  if (who === "falco") {
+  if (who === "falco" && !HOP) {
     const a = acts.get("SpecialLwStart");
     const box = a.events.find((e) => e.what === "hitbox");
     const tracks = allTracks(a.anim);

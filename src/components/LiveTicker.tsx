@@ -2,7 +2,9 @@
 // 915, Matthew: "I really like the rotating bar"): what's on near you, the next majors and the week's
 // results, running right to left, each a link. It waits while pointed at; people who ask for less
 // motion get a row they can scroll. The look is `.ticker` in globals.css.
-import Link from "next/link";
+// Round 1564: its links preload only when touched or pointed at (IntentLink): running past, each one used to preload
+// as it came into view, two billed requests per event per visit.
+import IntentLink from "@/components/ui/IntentLink";
 import { MajorDates } from "@/components/majors/MajorText";
 import { getRegionEvents, type TexasEvents } from "@/lib/events";
 import { isRunning, whenLabel } from "@/lib/format";
@@ -33,10 +35,10 @@ export default function LiveTicker({ items, className = "" }: { items: TickerIte
           <ul key={copy} aria-hidden={copy === 1} className="flex shrink-0">
             {items.map((it) => (
               <li key={it.href} className="shrink-0">
-                <Link href={it.href} tabIndex={copy === 1 ? -1 : undefined} className="flex items-center gap-2 px-4 py-1.5 text-sm whitespace-nowrap hover:underline">
+                <IntentLink href={it.href} tabIndex={copy === 1 ? -1 : undefined} className="flex items-center gap-2 px-4 py-1.5 text-sm whitespace-nowrap hover:underline">
                   <span className={`text-meta font-black tracking-wide uppercase italic ${it.live ? "text-like" : "text-brand"}`}>{it.label}</span>
                   <span className="font-semibold">{it.name}</span>
-                </Link>
+                </IntentLink>
               </li>
             ))}
           </ul>

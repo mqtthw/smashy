@@ -34,6 +34,7 @@ export function localRound(label: string, t: Tr): string {
   if (label === "Pool") return t("hostbracket.round.poolOnly");
   if (label === "Swiss rounds") return t("hostbracket.round.swissRounds");
   if (label === "Final bracket") return t("hostbracket.round.finalBracket");
+  if (label === "Bye") return t("event.bye");
   const feeder = /^(Winner|Loser) of (.+)$/.exec(label);
   if (feeder) return t(feeder[1] === "Winner" ? "hostbracket.round.winnerOf" : "hostbracket.round.loserOf", { id: feeder[2] });
   return label;

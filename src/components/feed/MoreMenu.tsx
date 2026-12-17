@@ -12,7 +12,8 @@ import type { MessageKey } from "@/lib/i18n/core";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import NotificationBadge from "@/components/social/NotificationBadge";
 import MessageBadge from "@/components/messages/MessageBadge";
-import { DISCORD_INVITE } from "@/lib/contact";
+import { DISCORD_INVITE, KOFI_URL } from "@/lib/contact";
+import WebOnly from "@/components/WebOnly";
 
 // Notifications and Messages first, About last, set apart (Matthew). Not preloaded (round 552): the
 // panel is closed nearly every time the Feed opens, so preloading six pages each visit was waste.
@@ -22,6 +23,8 @@ const ITEMS: { href: string; label: MessageKey; icon: IconName; badge?: "notific
   { href: "/messages", label: "nav.messages", icon: "mail", badge: "messages" },
   { href: "/discuss", label: "nav.discuss", icon: "chat" },
   { href: "/new", label: "nav.new", icon: "users" },
+  { href: "/improve", label: "nav.improve", icon: "chart" }, // round 1260
+  { href: "/practice", label: "nav.practice", icon: "clock" }, // docs/practice-tool-plan.md
   { href: "/saved", label: "ui.more.saved", icon: "bookmark" },
 ];
 
@@ -180,6 +183,19 @@ export default function MoreMenu({ className, profile, admin }: { className: str
                   <Icon name="info" className="text-xl" />
                   {t("ui.more.about")}
                 </Link>
+                {/* Round 1540: the FAQ, and Support Smashy once there's a Ko-fi page (website only, never in the store apps). */}
+                <Link href="/faq" prefetch={false} className="flex items-center gap-4 px-5 py-3 text-base font-semibold text-muted hover:bg-surface hover:text-foreground">
+                  <Icon name="clipboard" className="text-xl" />
+                  {t("ui.more.faq")}
+                </Link>
+                {KOFI_URL && (
+                  <WebOnly>
+                    <Link href="/donate" prefetch={false} className="flex items-center gap-4 px-5 py-3 text-base font-semibold text-muted hover:bg-surface hover:text-foreground">
+                      <Icon name="heart" className="text-xl" />
+                      {t("ui.more.donate")}
+                    </Link>
+                  </WebOnly>
+                )}
               </div>
             </div>
           </div>,

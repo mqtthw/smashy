@@ -77,4 +77,24 @@ export const COMMANDS = [
     ],
   },
   { name: "next", ...d("Your next set (only you see the answer)", "Tu próximo set (solo tú ves la respuesta)", "あなたの次の試合（あなたにだけ表示）", "Ton prochain set (toi seul vois la réponse)") },
+  // Smashy the assistant's kill switch and log (docs/persona/). Hidden from everyone but server admins, and the
+  // site answers only Matthew's Discord account (PERSONA_OWNER_DISCORD_ID).
+  {
+    name: "assistant",
+    ...d("Smashy the assistant: stop, start, status, log or reply", "Smashy, el asistente: parar, reanudar, estado, registro o responder", "アシスタントのSmashy：停止・再開・状態・記録・返信", "Smashy l'assistant : arrêter, reprendre, état, journal ou répondre"),
+    default_member_permissions: "0",
+    dm_permission: false,
+    options: [
+      { type: 1, name: "stop", ...d("Stop all sending and posting now", "Detener ya todos los envíos y publicaciones", "すべての送信と投稿を今すぐ停止", "Arrêter tout envoi et toute publication maintenant") },
+      { type: 1, name: "start", ...d("Let Smashy send again", "Dejar que Smashy vuelva a enviar", "Smashyの送信を再開", "Laisser Smashy envoyer à nouveau") },
+      { type: 1, name: "status", ...d("Paused or running, and how many drafts are waiting", "En pausa o activo, y cuántos borradores esperan", "停止中か稼働中か、待っている下書きの数", "En pause ou actif, et combien de brouillons attendent") },
+      { type: 1, name: "log", ...d("The latest things Smashy did", "Lo último que hizo Smashy", "Smashyの最近の動作", "Les dernières actions de Smashy") },
+      {
+        type: 1,
+        name: "reply",
+        ...d("Ask Smashy to draft a reply to a tweet", "Pedir a Smashy un borrador de respuesta a un tuit", "ツイートへの返信の下書きをSmashyに頼む", "Demander à Smashy un brouillon de réponse à un tweet"),
+        options: [{ type: 3, name: "link", required: true, max_length: 300, ...d("The tweet's link", "El enlace del tuit", "ツイートのリンク", "Le lien du tweet") }],
+      },
+    ],
+  },
 ];

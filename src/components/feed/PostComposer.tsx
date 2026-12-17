@@ -63,7 +63,10 @@ export default function PostComposer({
   signups: givenSignups,
   templates,
   placeholder,
+  compact = false,
 }: {
+  /** Starts as one line and opens to three when you click into it (the Feed, round 1310: the posts sit higher). */
+  compact?: boolean;
   parentId?: string;
   replyTo?: string; // replying to a reply inside a thread
   rulesetId?: string; // posting into a ruleset's discussion
@@ -94,6 +97,7 @@ export default function PostComposer({
   const [template, setTemplate] = useState<Template | null>(null);
   const [picker, setPicker] = useState<null | "placed" | "signed_up">(null);
   const [body, setBody] = useState("");
+  const [opened, setOpened] = useState(false); // a compact box, once clicked into or typed in, stays open
   const [game, setGameState] = useState<FeedGame>(defaultGame);
   const [character, setCharacter] = useState("");
   // The game follows the Feed tab you're on (round 721). Switching tabs keeps this same composer on
@@ -281,7 +285,8 @@ export default function PostComposer({
           void addImages(files);
         }}
         maxLength={POST_MAX_LENGTH}
-        rows={parentId ? 2 : 3}
+        onFocus={() => setOpened(true)}
+        rows={parentId ? 2 : compact && !opened && !body ? 1 : 3}
         placeholder={placeholder ?? t("feed.compose.placeholder")}
         aria-label={parentId ? t("feed.compose.writeReply") : t("feed.compose.writePost")}
         className="w-full resize-none bg-transparent text-base outline-none placeholder:text-muted"

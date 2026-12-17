@@ -78,6 +78,11 @@ describe("pick'em set by set", () => {
     );
     expect(score).toEqual({ points: 4, right: 2, wrong: 0, pending: 2 });
     expect(scoreSetPicks([{ setId: "51", pick: "1", worth: 3 }], sets)).toEqual({ points: 0, right: 0, wrong: 1, pending: 0 });
+    // A DQ: start.gg names the player who goes through, but it scores nothing either way.
+    const [dq] = toBracketSets([set(54, 1, "Winners Round 1", [scored(A, 0), scored(B, -1)], { state: 3, winnerId: 1 })], phases);
+    expect(dq.status).toBe("done");
+    expect(dq.winner).toBeNull();
+    expect(scoreSetPicks([{ setId: "54", pick: "1", worth: 1 }, { setId: "54", pick: "2", worth: 1 }], new Map([["54", dq]]))).toEqual({ points: 0, right: 0, wrong: 0, pending: 0 });
     expect(crowdSplit(sets.get("50")!, [{ setId: "50", pick: "1" }, { setId: "50", pick: "2" }, { setId: "50", pick: "1" }, { setId: "51", pick: "1" }])).toEqual([2, 1]);
   });
 });

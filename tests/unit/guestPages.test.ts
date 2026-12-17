@@ -1,7 +1,7 @@
 // The limit on how fast a signed-out visitor may open pages that read start.gg (it stops crawlers
 // from using up the site's start.gg allowance).
 import { beforeEach, describe, expect, it } from "vitest";
-import { CRAWLER_PAGES, GUEST_PAGES, GUEST_PAGES_WINDOW_MS, countsAsCrawlerPage, isPlayerPage, countsAsGuestPage, crawlerName, takeCrawlerPage, crawlerOffLimits, isCrawler, readsOutside, resetGuestPages, takeGuestPage, notABrowser } from "@/lib/guestPages";
+import { CRAWLER_PAGES, GUEST_PAGES, GUEST_PAGES_WINDOW_MS, countsAsCrawlerPage, isPlayerPage, isSearchEngine, countsAsGuestPage, crawlerName, takeCrawlerPage, crawlerOffLimits, isCrawler, readsOutside, resetGuestPages, takeGuestPage, notABrowser } from "@/lib/guestPages";
 
 const T0 = 1_800_000_000_000;
 const noHeaders = () => null;
@@ -156,5 +156,18 @@ describe("player pages are open to named crawlers, at their pace (round 791)", (
   });
   it("doesn't add player pages to a person's page limit (they have the lookup limits instead)", () => {
     expect(countsAsGuestPage("/players/222927", false, none)).toBe(false);
+  });
+});
+
+describe("search engines (round 1523)", () => {
+  it("Google, Bing, Apple and DuckDuckGo are never paced; other crawlers still are", () => {
+    const ua = (s: string) => crawlerName(s);
+    expect(isSearchEngine(ua("Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"))).toBe(true);
+    expect(isSearchEngine(ua("Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"))).toBe(true);
+    expect(isSearchEngine(ua("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.1.1 Safari/605.1.15 (Applebot/0.1; +http://www.apple.com/go/applebot)"))).toBe(true);
+    expect(isSearchEngine(ua("DuckDuckBot/1.1; (+http://duckduckgo.com/duckduckbot.html)"))).toBe(true);
+    expect(isSearchEngine(ua("Mozilla/5.0 (compatible; ExaSearchBot/1.0)"))).toBe(false);
+    expect(isSearchEngine(ua("Mozilla/5.0 (compatible; SemrushBot/7~bl; +http://www.semrush.com/bot.html)"))).toBe(false);
+    expect(isSearchEngine(null)).toBe(false);
   });
 });

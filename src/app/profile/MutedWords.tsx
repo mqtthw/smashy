@@ -1,5 +1,6 @@
 "use client";
 
+import Hint from "@/components/ui/Hint";
 import { useOptimistic, useState, useTransition } from "react";
 import { showToast } from "@/components/ui/Toaster";
 import { setMutedWords } from "./actions";
@@ -25,8 +26,7 @@ export default function MutedWords({ words }: { words: string[] }) {
   };
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 font-semibold">{t("people.muted.title")}</legend>
-      <p className="-mt-1 text-meta text-muted">{t("people.muted.help")}</p>
+      <legend className="mb-1 flex items-center gap-2 font-semibold">{t("people.muted.title")}<Hint>{t("people.muted.help")}</Hint></legend>
       <div className="flex gap-2">
         <input
           value={draft}

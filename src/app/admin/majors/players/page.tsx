@@ -30,7 +30,7 @@ async function Players() {
         <p className="text-muted">
           Results added by hand (before start.gg) name players without a start.gg id. Link each name to the player it is, so their
           player page, &quot;Top 8s at majors&quot; and the year tallies count it. A green suggestion is a player who placed at a major under
-          the same name (capitals, spaces and dots ignored); a grey one is only someone on start.gg with that tag, often a different
+          the same name (capitals, spaces and dots ignored); a gray one is only someone on start.gg with that tag, often a different
           person (there are many &quot;Mango&quot;s), so check before linking. A name two people used in different games
           (Smash 4&apos;s &quot;ZeRo&quot;, Smash 64&apos;s &quot;Zero&quot;) can be linked once per game: pick the game next to the id. A different spelling (&quot;Mango&quot; and
           &quot;Mang0&quot;) needs the player pasted in. Only link when you&apos;re sure it&apos;s the same person.

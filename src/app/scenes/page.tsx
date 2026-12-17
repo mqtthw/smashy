@@ -75,7 +75,7 @@ async function SceneList({ searchParams }: { searchParams: PageProps<"/scenes">[
         </Link>
       ) : (
         <p className="text-sm text-muted">
-          {t("media.scenes.runOne")} <Link href="/signin" className="text-brand">{t("media.scenes.join")}</Link> {t("media.scenes.toRequest")}
+          {t("media.scenes.runOne")} <Link prefetch={false} href="/signin" className="text-brand">{t("media.scenes.join")}</Link> {t("media.scenes.toRequest")}
         </p>
       )}
     </div>

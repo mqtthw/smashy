@@ -17,7 +17,7 @@ export default function RegionPicker({ current, path, label: labelProp }: { curr
   const [pending, startTransition] = useTransition();
   const [shown, setShown] = useOptimistic(current);
   return (
-    <label className="flex items-center gap-1.5 text-sm text-muted">
+    <label className="flex min-w-0 items-center gap-1.5 text-sm text-muted">
       <span className="sr-only sm:not-sr-only">{label}</span>
       <select
         value={shown}
@@ -28,7 +28,7 @@ export default function RegionPicker({ current, path, label: labelProp }: { curr
             router.push(`${path}?region=${encodeURIComponent(next)}`);
           });
         }}
-        className="field max-w-48 px-2 py-1 text-sm font-semibold"
+        className="field min-w-0 max-w-48 px-2 py-1 text-sm font-semibold"
         aria-label={label}
         aria-busy={pending}
       >

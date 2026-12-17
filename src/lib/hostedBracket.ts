@@ -545,6 +545,7 @@ export function toBracket(event: HostedEvent, sets: EngineSet[], players: Map<st
       won: s.winner === i + 1,
     };
   };
+  const waiting = (s: EngineSet, i: 0 | 1): string | null => (s.p[i].id ? null : s.p[i].bye ? "Bye" : feeders.get(`${s.key}:${i + 1}`) ?? null);
   const toSet = (s: EngineSet): BracketSet => ({
     id: s.key,
     identifier: s.identifier,
@@ -553,7 +554,8 @@ export function toBracket(event: HostedEvent, sets: EngineSet[], players: Map<st
     winnersSide: s.bracket !== "L",
     state: s.state === "done" ? "done" : s.state === "live" ? "live" : "pending",
     players: [player(s, 0), player(s, 1)],
-    waitingOn: [s.p[0].id ? null : feeders.get(`${s.key}:1`) ?? null, s.p[1].id ? null : feeders.get(`${s.key}:2`) ?? null],
+    // A slot a bye dropped into says "Bye", not "Loser of ?" (the set it came from has no letter). Round 1577.
+    waitingOn: [waiting(s, 0), waiting(s, 1)],
     completedAt: null,
   });
   const map = new Map<string, BracketRound>();

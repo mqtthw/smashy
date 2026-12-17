@@ -13,8 +13,9 @@ import { drawStage, drawStageArt } from "@/lib/stageDraw";
 import { STAGE_SHAPES } from "@/lib/stageShapes.data";
 import { hitScene, type HitScene } from "@/lib/diVisuals";
 import { loadOutlines, type Outlines, loopFrame } from "@/lib/outlines";
-import { RIM, holdStill, paintAt, useCardWidth, type CardShot } from "./cardPaint";
+import { RIM, holdStill, paintAt, useCardWidth, type CardShot, useNearScreen } from "./cardPaint";
 import { playFrames } from "@/lib/frameLoop";
+import { cardsFile, type CardFigure } from "@/lib/cardFigures";
 
 const H = 110;
 const INK = "#12102e";
@@ -37,19 +38,27 @@ function solve(): Shot | null {
   return { scene, none: r.none.points, best: r.best.flight.points, stick: r.best.stick };
 }
 
+/** What this card plays (round 1567, lib/cardFigures.ts): the fighters' small files hold just these. */
+export function CARD_STATES(): CardFigure[] {
+  const shot = solve();
+  return shot ? [{ set: "trainers", who: "fox", states: ["Wait", shot.scene.pose] }, { set: "trainers", who: "marth", states: ["Wait", shot.scene.state] }] : [];
+}
+
 export default function DiArt({ fallback, ratio = 2, still }: { fallback: React.ReactNode } & CardShot) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [figs, setFigs] = useState<{ fox: Outlines; marth: Outlines } | null>(null);
   const W = useCardWidth(canvas, H, !!figs); // as wide as its card (round 1106: the stage's sky fills it)
+  const [probe, near] = useNearScreen(still !== undefined); // round 1560: only when its card is about to be seen
   useEffect(() => {
+    if (!near) return;
     let live = true;
-    Promise.all([loadOutlines("fox"), loadOutlines("marth")]).then(([f, m]) => {
+    Promise.all([loadOutlines(cardsFile("fox")), loadOutlines(cardsFile("marth"))]).then(([f, m]) => {
       if (live && f && m) setFigs({ fox: f, marth: m });
     });
     return () => {
       live = false;
     };
-  }, []);
+  }, [near]);
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
     const shot = solve();
@@ -143,6 +152,6 @@ export default function DiArt({ fallback, ratio = 2, still }: { fallback: React.
     // Each game frame once, only while on screen (round 1060, lib/frameLoop.ts).
     return playFrames(ctx.canvas, drawAt);
   }, [figs, ratio, still, W]);
-  if (!figs) return <>{fallback}</>;
+  if (!figs) return <>{fallback}<span ref={probe} hidden /></>;
   return <canvas ref={canvas} width={W * ratio} height={H * ratio} aria-hidden="true" />;
 }

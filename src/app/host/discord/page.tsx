@@ -25,7 +25,7 @@ async function Content() {
     return (
       <div className="card flex flex-col gap-3 p-4">
         <p>{t("hostrun.bot.signIn")}</p>
-        <Link href="/signin?next=/host/discord" className="btn btn-md btn-primary self-start">{t("signin.pageTitle")}</Link>
+        <Link prefetch={false} href="/signin?next=/host/discord" className="btn btn-md btn-primary self-start">{t("signin.pageTitle")}</Link>
       </div>
     );
   }

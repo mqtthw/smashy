@@ -18,6 +18,12 @@ export const WAIT_MAX = 4000;
 /** Frames after the move's first hit before a round with no press counts as missed. */
 export const LATE_AFTER = 45;
 export const ROUND = 10;
+/**
+ * Frames taken off every measured time (round 1348): what a screen and a keyboard or touch screen add between the move
+ * being drawn and the press arriving, about 50 ms on an ordinary setup. Without it a frame-15 move had to be answered
+ * in 13 frames (217 ms) with that delay counted against the player, at or under what people can do.
+ */
+export const SCREEN_FRAMES = 3;
 
 export type ReactMove = { who: MoveChar; move: MoveKey; data: MoveData; air: boolean };
 
@@ -59,7 +65,7 @@ export type Verdict =
 export function judge(move: MoveData, shownAt: number | null, pressedAt: number | null): Verdict {
   if (pressedAt === null) return { kind: "missed" };
   if (shownAt === null || pressedAt < shownAt) return { kind: "early" };
-  const frames = Math.floor(((pressedAt - shownAt) * 60) / 1000);
+  const frames = Math.max(0, Math.floor(((pressedAt - shownAt) * 60) / 1000) - SCREEN_FRAMES);
   return { kind: frames + 1 < move.start ? "in" : "late", frames };
 }
 

@@ -1,4 +1,5 @@
 // Seasons: scenes' own rankings on Smashy (each run by its admins), plus the viewer's own.
+import PageHeader from "@/components/ui/PageHeader";
 import { SeasonRanks } from "@/components/seasons/SeasonParts";
 import { memberKey, startggKey } from "@/lib/seasonsMath";
 import { getLinkedPlayer } from "@/lib/playerStats";
@@ -74,11 +75,12 @@ async function SeasonList({ searchParams }: { searchParams: PageProps<"/seasons"
 export default function SeasonsPage(props: PageProps<"/seasons">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold"><T k="season.title" /></h1>
-        <p className="text-sm text-muted"><T k="season.intro" /></p>
-        <Link href="/seasons/new" className="btn btn-md btn-primary self-start"><T k="season.start" /></Link>
-      </header>
+      {/* Round 1328: the intro is behind the "?"; the start button sits on the title's row. */}
+      <PageHeader
+        title={<T k="season.title" />}
+        hint={<T k="season.intro" />}
+        action={<Link href="/seasons/new" className="btn btn-sm btn-primary"><T k="season.start" /></Link>}
+      />
       <Suspense fallback={<CardListSkeleton count={3} />}>
         <SeasonList searchParams={props.searchParams} />
       </Suspense>

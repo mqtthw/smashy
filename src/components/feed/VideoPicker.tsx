@@ -37,15 +37,20 @@ function fileSeconds(url: string): Promise<number | null> {
 }
 
 /** Sends the file to the one-time upload link, reporting progress. */
-function sendFile(path: string, token: string, file: File, onProgress: (pct: number) => void): Promise<boolean> {
+function sendFile(start: { path: string; token: string; uploadUrl?: string }, file: File, onProgress: (pct: number) => void): Promise<boolean> {
   return new Promise((resolve) => {
-    const url = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/upload/sign/${POST_VIDEO_UPLOADS_BUCKET}/${path}?token=${encodeURIComponent(token)}`;
     const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url);
-    xhr.setRequestHeader("apikey", process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!);
-    xhr.setRequestHeader("x-upsert", "false");
-    xhr.setRequestHeader("content-type", file.type);
-    xhr.setRequestHeader("cache-control", "max-age=3600");
+    if (start.uploadUrl) {
+      // Cloudflare R2 (round 1458): a signed link that works on its own.
+      xhr.open("PUT", start.uploadUrl);
+      xhr.setRequestHeader("content-type", file.type);
+    } else {
+      xhr.open("PUT", `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/upload/sign/${POST_VIDEO_UPLOADS_BUCKET}/${start.path}?token=${encodeURIComponent(start.token)}`);
+      xhr.setRequestHeader("apikey", process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!);
+      xhr.setRequestHeader("x-upsert", "false");
+      xhr.setRequestHeader("content-type", file.type);
+      xhr.setRequestHeader("cache-control", "max-age=3600");
+    }
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
     xhr.onload = () => resolve(xhr.status >= 200 && xhr.status < 300);
     xhr.onerror = () => resolve(false);
@@ -73,7 +78,7 @@ export function AddVideoButton({ setVideos, full }: { setVideos: SetVideos; full
 
     const start = await startVideo(file.size, file.type).catch(() => ({ error: t("feed.video.saveFailed") }));
     if ("error" in start) return update({ status: "error", error: start.error });
-    if (!(await sendFile(start.path, start.token, file, (progress) => update({ progress })))) return update({ status: "error", error: t("feed.video.notUploaded") });
+    if (!(await sendFile(start, file, (progress) => update({ progress })))) return update({ status: "error", error: t("feed.video.notUploaded") });
 
     update({ status: "processing", progress: 100 });
     try {

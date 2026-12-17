@@ -14,7 +14,7 @@ const tag = (p: SetPlayer) => (
 );
 
 /**
- * "Top 3" strip for a finished bracket. `words`: the copied text's title and "full bracket" line in
+ * A finished bracket's winner on one line, opening to the Top 3 (or Top 8) and "Copy results". `words`: the copied text's title and "full bracket" line in
  * the reader's language (from the page, which reads it on the server). `standings`: the event's
  * places beyond the Top 3 when known (start.gg), so "Copy results" pastes a Top 8.
  */
@@ -26,31 +26,43 @@ export default function Podium({ podium, name, url, words, standings }: { podium
   // Places 4 to 8 when the event's standings are known (start.gg), under the medals: two columns read
   // down the left one first, like the Top 8 picture.
   const rest = (standings ?? []).filter((s) => s.place > 3 && s.place <= 8);
+  // Folded to one line (round 1574): the winner, and "Top 8" to open the rest. The box used to push
+  // the bracket itself off a phone's first screen. A plain <details>, so it needs no script.
   return (
-    <section aria-labelledby="podium-top3" className="mx-4 mb-3 card p-3">
-      <h2 id="podium-top3" className="mb-1.5 text-meta font-semibold uppercase tracking-wide text-muted">{rest.length ? <T k="event.pic.top" values={{ n: 3 + rest.length }} /> : <T k="browse.podium.top3" />}</h2>
-      <ol className="flex flex-col gap-1">
-        {rows.map(([place, n, p]) => (
-          <li key={n} className="flex min-w-0 items-center gap-2">
-            <PlaceMark place={n} />
-            <span className="sr-only"><T k={place} values={{ n }} />:</span>
-            {tag(p)}
-          </li>
-        ))}
-      </ol>
-      {rest.length > 0 && (
-        <ol className="mt-1.5 grid grid-flow-col grid-cols-2 gap-x-4 gap-y-1 border-t border-line pt-1.5 text-sm" style={{ gridTemplateRows: `repeat(${Math.ceil(rest.length / 2)}, auto)` }}>
-          {rest.map((s, i) => (
-            <li key={i} className="flex min-w-0 items-center gap-2">
-              <PlaceMark place={s.place} size="sm" />
-              <span className="min-w-0 truncate">{s.prefix && <span className="text-muted">{s.prefix} </span>}{s.tag}</span>
+    <details className="group card mx-4 mb-3">
+      <summary className="flex cursor-pointer list-none items-center gap-2 p-3 [&::-webkit-details-marker]:hidden">
+        <PlaceMark place={1} />
+        <span className="sr-only"><T k="event.place.first" values={{ n: 1 }} />:</span>
+        {tag(podium.first)}
+        <span className="ml-auto flex shrink-0 items-center gap-1 text-meta font-semibold uppercase tracking-wide text-muted">
+          {rest.length ? <T k="event.pic.top" values={{ n: 3 + rest.length }} /> : <T k="browse.podium.top3" />}
+          <span aria-hidden="true" className="transition-transform group-open:rotate-180 motion-reduce:transition-none">▾</span>
+        </span>
+      </summary>
+      <div className="px-3 pb-3">
+        <ol className="flex flex-col gap-1">
+          {rows.slice(1).map(([place, n, p]) => (
+            <li key={n} className="flex min-w-0 items-center gap-2">
+              <PlaceMark place={n} />
+              <span className="sr-only"><T k={place} values={{ n }} />:</span>
+              {tag(p)}
             </li>
           ))}
         </ol>
-      )}
-      <div className="mt-2">
-        <CopyResults text={text} />
+        {rest.length > 0 && (
+          <ol className="mt-1.5 grid grid-flow-col grid-cols-2 gap-x-4 gap-y-1 border-t border-line pt-1.5 text-sm" style={{ gridTemplateRows: `repeat(${Math.ceil(rest.length / 2)}, auto)` }}>
+            {rest.map((s, i) => (
+              <li key={i} className="flex min-w-0 items-center gap-2">
+                <PlaceMark place={s.place} size="sm" />
+                <span className="min-w-0 truncate">{s.prefix && <span className="text-muted">{s.prefix} </span>}{s.tag}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        <div className="mt-2">
+          <CopyResults text={text} />
+        </div>
       </div>
-    </section>
+    </details>
   );
 }

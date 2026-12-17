@@ -6,6 +6,6 @@ import { getFeed, type FeedGame } from "./posts";
 
 export async function getGuestNewestFeed(game: FeedGame | undefined) {
   "use cache: remote";
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 });
+  cacheLife({ stale: 60, revalidate: 300, expire: 3600 }); // every 5 minutes, not every minute: each refresh is a paid cache save (round 1454)
   return getFeed({ game, userId: null });
 }

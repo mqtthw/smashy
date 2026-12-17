@@ -6,6 +6,7 @@ import PastFinder from "@/components/brackets/PastFinder";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import LiveOnSmashy from "./LiveOnSmashy";
 import { T } from "@/lib/i18n/client";
+import PageHeader from "@/components/ui/PageHeader";
 
 export const metadata: Metadata = {
   title: "Smash Bros. brackets: open any bracket, find past tournaments",
@@ -21,12 +22,8 @@ export const metadata: Metadata = {
 export default function BracketsPage(props: PageProps<"/brackets">) {
   return (
     <section className="flex flex-col gap-5 p-4">
-      <header className="pt-2">
-        <h1 className="text-2xl font-bold"><T k="browse.brackets.title" /></h1>
-        <p className="text-muted">
-          <T k="browse.brackets.intro" />
-        </p>
-      </header>
+      {/* Round 1320: the intro and the old footer line are behind the "?". */}
+      <PageHeader title={<T k="browse.brackets.title" />} hint={<><T k="browse.brackets.intro" /> <T k="browse.brackets.footer" /></>} />
       <OpenLinkForm />
       <RecentBracketsList />
       <Suspense fallback={null}>
@@ -35,9 +32,6 @@ export default function BracketsPage(props: PageProps<"/brackets">) {
       <Suspense fallback={<CardListSkeleton count={3} />}>
         <PastFinder searchParams={props.searchParams} />
       </Suspense>
-      <p className="text-meta text-muted">
-        <T k="browse.brackets.footer" />
-      </p>
     </section>
   );
 }

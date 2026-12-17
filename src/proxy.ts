@@ -2,7 +2,7 @@
 // start.gg requests, and slows down one signed-out address that opens start.gg-backed pages faster
 // than a person would (see lib/guestPages.ts).
 import { NextResponse, type NextRequest } from "next/server";
-import { GUEST_PAGES_RETRY_S, countsAsCrawlerPage, countsAsGuestPage, crawlerName, crawlerOffLimits, isPlayerPage, isAiTrainingCrawler, isCrawler, notABrowser, takeCrawlerPage, takeGuestPage } from "@/lib/guestPages";
+import { GUEST_PAGES_RETRY_S, countsAsCrawlerPage, countsAsGuestPage, crawlerName, crawlerOffLimits, isPlayerPage, isSearchEngine, isAiTrainingCrawler, isCrawler, notABrowser, takeCrawlerPage, takeGuestPage } from "@/lib/guestPages";
 import { updateSession } from "@/lib/supabase/proxy";
 import { apiBucket, takeApiCall } from "@/lib/apiLimit";
 import { canonicalLinkHeader, oldAddressRedirect } from "@/lib/siteMeta";
@@ -52,8 +52,10 @@ export async function proxy(request: NextRequest) {
   }
   // Round 771: a crawler that names itself opens the start.gg-backed pages it's allowed on (tournaments,
   // weeklies) at a slow pace, counted by its name, since it comes from many addresses.
+  // Round 1523: never the big search engines (isSearchEngine), whom a 429 pushed out of Google's results.
   const crawler = crawlerName(ua);
-  if (crawler && countsAsCrawlerPage(request.nextUrl.pathname, (name) => request.headers.get(name)) && !takeCrawlerPage(crawler, Date.now()).ok) {
+  const searchEngine = isSearchEngine(crawler);
+  if (crawler && !searchEngine && countsAsCrawlerPage(request.nextUrl.pathname, (name) => request.headers.get(name)) && !takeCrawlerPage(crawler, Date.now()).ok) {
     return new NextResponse("Slow down: these pages read start.gg, which allows Smashy only so many requests a minute. Come back in a couple of minutes.\n", {
       status: 429,
       headers: { "Retry-After": String(GUEST_PAGES_RETRY_S), "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
@@ -62,7 +64,7 @@ export async function proxy(request: NextRequest) {
   const { response, signedIn } = await updateSession(request);
   const canonical = canonicalLinkHeader(request.headers.get("host"), request.nextUrl.pathname, request.nextUrl.search);
   if (canonical) response.headers.set("Link", canonical);
-  if (countsAsGuestPage(request.nextUrl.pathname, signedIn, (name) => request.headers.get(name))) {
+  if (!searchEngine && countsAsGuestPage(request.nextUrl.pathname, signedIn, (name) => request.headers.get(name))) {
     const address = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || request.headers.get("x-real-ip") || "unknown";
     const { ok, left } = takeGuestPage(address, Date.now());
     if (!ok) {
@@ -79,7 +81,7 @@ export async function proxy(request: NextRequest) {
 
 /**
  * Which requests run the proxy (round 1009). Not static files and images, and not the site's own icon,
- * manifest, service worker and robots.txt (they never need a sign-in or a limit). Not the site quietly
+ * manifest, service worker, robots.txt and post-video forwards under /v (they never need a sign-in or a limit). Not the site quietly
  * preloading a link either ("next-router-prefetch"): in the week to Nov 27 those were about two thirds of
  * the proxy's runs, about four per link on screen per visit, and the proxy was ~38% of all server time.
  * A preload only fetches a page's shared outline (partialPrefetching); opening the page is a normal
@@ -95,7 +97,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      source: "/((?!(?:_next/static|_next/image|favicon\\.ico|icon|apple-icon|sw\\.js|manifest\\.webmanifest|robots\\.txt)(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+      source: "/((?!(?:_next/static|_next/image|favicon\\.ico|icon|apple-icon|sw\\.js|manifest\\.webmanifest|robots\\.txt|v)(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
       has: [{ type: "header", key: "cookie", value: ".*sb-[^=;]*-auth-token.*" }],
       missing: [
         { type: "header", key: "next-router-prefetch" },
@@ -111,11 +113,11 @@ export const config = {
     },
     // Same names as AI_TRAINING_CRAWLERS in lib/guestPages.ts (a test keeps the two lists together).
     {
-      source: "/((?!(?:_next/static|_next/image|favicon\\.ico|icon|apple-icon|sw\\.js|manifest\\.webmanifest|robots\\.txt)(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+      source: "/((?!(?:_next/static|_next/image|favicon\\.ico|icon|apple-icon|sw\\.js|manifest\\.webmanifest|robots\\.txt|v)(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
       has: [{ type: "header", key: "user-agent", value: ".*(?:GPTBot|ClaudeBot|anthropic-ai|meta-externalagent|Amazonbot|CCBot|Bytespider|Applebot-Extended|cohere-training-data-crawler|Diffbot|Timpibot|ImagesiftBot|omgili).*" }],
     },
     {
-      source: "/((?!(?:_next/static|_next/image|favicon\\.ico|icon|apple-icon|sw\\.js|manifest\\.webmanifest|robots\\.txt)(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+      source: "/((?!(?:_next/static|_next/image|favicon\\.ico|icon|apple-icon|sw\\.js|manifest\\.webmanifest|robots\\.txt|v)(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
       has: [{ type: "host", value: ".*\\.vercel\\.app" }],
     },
     // The public API always, even an address that ends like an image (round 717): otherwise it would

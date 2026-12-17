@@ -7,6 +7,12 @@
 /** How long a page's database call may take before it gives up. */
 export const PAGE_DB_TIMEOUT_MS = 8000;
 
+/** A plain read of the saved sets (the one table localReads.ts keeps); a cheap check before loading that file. */
+function isSetsRead(input: Parameters<typeof fetch>[0], init: Parameters<typeof fetch>[1]): boolean {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  return url.includes("/rest/v1/major_sets?") && (init?.method ?? "GET") === "GET";
+}
+
 /**
  * `fetch` that gives up after `ms`, and still honors the caller's own abort signal.
  *
@@ -20,6 +26,12 @@ export function timedFetch(ms: number = PAGE_DB_TIMEOUT_MS): typeof fetch {
     const limit = AbortSignal.timeout(ms);
     const signal = init?.signal ? AbortSignal.any([init.signal, limit]) : limit;
     try {
+      // A server on someone's computer keeps the saved-sets reads on disk for 12 hours (localReads.ts, round
+      // 1334). Vercel never takes this path, so the live site never loads that file.
+      if (!process.env.VERCEL && isSetsRead(input, init)) {
+        const { keepsLocalReads, localReadFetch } = await import("./localReads");
+        if (keepsLocalReads()) return await localReadFetch(fetch, input, { ...init, signal });
+      }
       return await fetch(input, { ...init, signal });
     } catch (e) {
       if (limit.aborted) throw new DOMException(`TimeoutError: the database took longer than ${ms / 1000} s`, "AbortError");

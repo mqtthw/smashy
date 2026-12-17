@@ -9,7 +9,7 @@ import { useEffect, useRef } from "react";
 import { useT } from "@/lib/i18n/client";
 import { alwaysFighterDetail } from "@/lib/outlines";
 import type { MessageKey } from "@/lib/i18n/base";
-import { GAME_LOOK, QUIZ_LOOK } from "./ArcadeArt";
+import { ART, GAME_LOOK, GAUNTLET_LOOK, QUIZ_LOOK } from "./ArcadeArt";
 import DiArt from "./DiArt";
 import KillArt from "./KillArt";
 import TechChaseArt from "./TechChaseArt";
@@ -41,6 +41,14 @@ const SHOTS: Shot[] = [
     ["exchange", GAME_LOOK.exchange],
     ["name", GAME_LOOK.name],
     ["react", GAME_LOOK.react],
+    ["l-cancel", GAME_LOOK.lcancel],
+    ["short-hop", GAME_LOOK.shorthop],
+    ["parry", GAME_LOOK.parry],
+    ["tech", GAME_LOOK.utech],
+    ["tech-read", GAME_LOOK.techread],
+    ["ledge", GAME_LOOK.ledge],
+    ["getup", GAME_LOOK.getup],
+    ["dodge", GAME_LOOK.dodge],
     ["stage", GAME_LOOK.stage],
   ] as const).map(([key, look]): Shot => ({
     key,
@@ -50,7 +58,63 @@ const SHOTS: Shot[] = [
     // eslint-disable-next-line @next/next/no-img-element -- drawn onto a canvas here, not shown as a page picture
     art: <img src={`/outlines/melee/cards/${key}.webp`} alt="" />,
   })),
+  // round 1366: the games drawn in plain shapes had no picture of their own (a link showed the site's). Their shapes
+  // are fitted above the title, on the card's color.
+  { key: "frames", ...QUIZ_LOOK.frames, above: true },
+  { key: "move", ...QUIZ_LOOK.move, above: true },
+  { key: "shield", ...QUIZ_LOOK.shield, above: true },
+  { key: "higher-lower", ...GAME_LOOK.hl, above: true },
+  { key: "sets", ...GAME_LOOK.sets },
+  { key: "player", title: "history.arcade.player.title", line: "history.arcade.player.line", color: "#ff6b5e", art: ART.player, above: true },
+  { key: "gauntlet", ...GAUNTLET_LOOK, above: true },
+  // The Arcade itself: six of the painted cards side by side (put together in __cardShot).
+  { key: "arcade", title: "history.arcade.title", line: "history.arcade.card.tag", color: "#ffd447", art: null },
 ];
+const MOSAIC = ["punish", "stage", "exchange", "react", "name", "replay"];
+
+/** A plain card's shapes (an SVG on the page) as a picture a canvas can draw. */
+async function svgPicture(svg: SVGSVGElement): Promise<HTMLImageElement> {
+  const copy = svg.cloneNode(true) as SVGSVGElement;
+  copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  copy.setAttribute("width", "1200");
+  copy.setAttribute("height", "660");
+  copy.setAttribute("font-family", "Arial, sans-serif");
+  return loadPicture(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`);
+}
+function loadPicture(src: string): Promise<HTMLImageElement> {
+  return new Promise((done, fail) => {
+    const img = new Image();
+    img.onload = () => done(img);
+    img.onerror = () => fail(new Error(`Couldn't load ${src.slice(0, 60)}`));
+    img.src = src;
+  });
+}
+/** The Arcade's own picture: six painted cards, three across and two down. */
+async function mosaic(): Promise<HTMLCanvasElement> {
+  const out = document.createElement("canvas");
+  out.width = W;
+  out.height = H;
+  const ctx = out.getContext("2d")!;
+  const pictures = await Promise.all(MOSAIC.map((k) => loadPicture(`/outlines/melee/cards/${k}.webp`)));
+  const cw = W / 3;
+  const ch = H / 2;
+  pictures.forEach((p, i) => {
+    const x = (i % 3) * cw;
+    const y = Math.floor(i / 3) * ch;
+    const k = Math.max(cw / p.naturalWidth, ch / p.naturalHeight);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, cw, ch);
+    ctx.clip();
+    ctx.drawImage(p, x + (cw - p.naturalWidth * k) / 2, y + (ch - p.naturalHeight * k) / 2, p.naturalWidth * k, p.naturalHeight * k);
+    ctx.restore();
+  });
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 6;
+  for (const x of [cw, cw * 2]) ctx.strokeRect(x, -10, 0, H + 20);
+  ctx.strokeRect(-10, ch, W + 20, 0);
+  return out;
+}
 
 /** A picture, 1200 x 630: the card's art filling it, its title and line over a dark band at the bottom. */
 function compose(art: HTMLCanvasElement | HTMLImageElement, title: string, line: string, color: string, font: string, above = false): HTMLCanvasElement {
@@ -71,8 +135,8 @@ function compose(art: HTMLCanvasElement | HTMLImageElement, title: string, line:
   const ah = art instanceof HTMLImageElement ? art.naturalHeight : art.height;
   ctx.imageSmoothingQuality = "high";
   if (above) {
-    const k = (H * 0.8) / ah;
-    ctx.drawImage(art, (W - aw * k) / 2, 0, aw * k, ah * k);
+    const k = (H * 0.66) / ah;
+    ctx.drawImage(art, (W - aw * k) / 2 + 60, 40, aw * k, ah * k);
   } else {
     const k = Math.max(H / ah, W / aw);
     ctx.drawImage(art, (W - aw * k) / 2, (H - ah * k) / 2, aw * k, ah * k);
@@ -103,7 +167,8 @@ function compose(art: HTMLCanvasElement | HTMLImageElement, title: string, line:
   ctx.font = `italic 900 26px ${font}`;
   const tag = "SMASHY.GG · ARCADE";
   const tw = ctx.measureText(tag).width;
-  const tx = W - 40 - (tw + 36);
+  // A plain card's shapes reach the top right corner (Guess the move's question mark), so its tag sits top left.
+  const tx = above ? 40 : W - 40 - (tw + 36);
   ctx.fillStyle = "rgba(10,8,32,0.78)";
   ctx.fillRect(tx, 34, tw + 36, 46);
   ctx.fillStyle = color;
@@ -132,7 +197,8 @@ export default function CardShots() {
     window.__cardShot = async (key, to) => {
       const shot = SHOTS.find((s) => s.key === key);
       const box = boxes.current[key];
-      const art = box?.querySelector<HTMLCanvasElement | HTMLImageElement>("canvas, img");
+      const svg = box?.querySelector<SVGSVGElement>(":scope > svg");
+      const art = shot?.key === "arcade" ? await mosaic() : svg ? await svgPicture(svg) : box?.querySelector<HTMLCanvasElement | HTMLImageElement>("canvas, img");
       if (!shot || !art) throw new Error(`No picture for ${key} yet.`);
       const font = getComputedStyle(document.body).fontFamily;
       const blob = await new Promise<Blob | null>((done) => compose(art, t(shot.title), t(shot.line), shot.color, font, shot.above).toBlob(done, "image/png"));

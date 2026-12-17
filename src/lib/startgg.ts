@@ -108,7 +108,8 @@ const takeSiteSlot = siteSlots(async (want) => {
     return { granted: row.granted, waitMs: row.wait_ms };
   } catch (e) {
     siteCountOffUntil = Date.now() + 60_000;
-    console.error("start.gg site-wide count unavailable, using this server's own:", e instanceof Error ? e.message : e);
+    // A warning, not an error: the request goes ahead on this server's own count (round 1548).
+    console.warn("start.gg site-wide count unavailable, using this server's own:", e instanceof Error ? e.message : e);
     return null;
   }
 });
@@ -157,6 +158,11 @@ export type StartggOptions = {
   ignoreErrorAt?: (path: StartggPath) => boolean;
 };
 
+/** The name a query gives itself (`query PlayerSets(...)`), to say in error messages which request failed. */
+export function queryName(query: string): string {
+  return query.match(/^\s*query\s+(\w+)/)?.[1] ?? "unnamed query";
+}
+
 export async function startggQuery<T>(query: string, variables: Record<string, unknown>, options: StartggOptions = {}): Promise<T> {
   const token = process.env.STARTGG_API_TOKEN;
   if (!token) {
@@ -176,18 +182,20 @@ export async function startggQuery<T>(query: string, variables: Record<string, u
       });
       const json = await res.json().catch(() => ({}));
       const errors: { message?: string; path?: StartggPath }[] | undefined = Array.isArray(json.errors) ? json.errors : undefined;
-      const message: string = errors?.[0]?.message ?? json.message ?? res.statusText;
+      // start.gg answers over HTTP/2, where the status has no text: an empty message left the error log with
+      // just "start.gg request failed:" (5 times, Dec 2026). Fall back to the status number.
+      const message: string = errors?.[0]?.message || json.message || res.statusText || `HTTP ${res.status}`;
       if (res.status === 429 || /rate limit/i.test(message ?? "")) throw new RateLimited(message);
       const ignore = options.ignoreErrorAt;
       const onlyIgnored = !!ignore && json.data != null && !!errors?.length && errors.every((e) => Array.isArray(e.path) && ignore(e.path));
-      if (!res.ok || (json.errors && !onlyIgnored)) throw new Error(`start.gg request failed: ${message}`);
+      if (!res.ok || (json.errors && !onlyIgnored)) throw new Error(`start.gg request failed: ${message} (${queryName(query)})`);
       // A reply with neither data nor errors happens when start.gg is struggling: say so plainly.
-      if (json.data == null) throw new Error("start.gg request failed: no data in the reply");
+      if (json.data == null) throw new Error(`start.gg request failed: no data in the reply (${queryName(query)})`);
       return json.data as T;
     } catch (e) {
       // A bare "TimeoutError" in the error log didn't say which request was slow (round 641): name it.
       if (e instanceof Error && e.name === "TimeoutError") {
-        throw new Error(`start.gg didn't answer within 15 seconds (${query.match(/^\s*query\s+(\w+)/)?.[1] ?? "unnamed query"})`);
+        throw new Error(`start.gg didn't answer within 15 seconds (${queryName(query)})`);
       }
       if (!(e instanceof RateLimited) || attempt >= 2) {
         throw e instanceof RateLimited ? new Error(`start.gg is busy right now (rate limited): ${e.message}`) : e;

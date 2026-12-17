@@ -1,59 +1,87 @@
 <!doctype html>
-<!-- A store picture: a headline over Smashy's dark, flame-lit background, with a screenshot below that
-     runs off the bottom edge. Rendered by assets/store/source/render.py (Windows or Mac) or render.sh (Mac) with headless Chrome; the
-     address carries the screenshot, the words and the canvas size (?shot=&t1=&t2=&sub=&w=&h=). -->
+<!-- A store picture in the menu skin (2026-12 refresh; the oxblood version was rounds 642 and before): a slanted
+     heavy headline (second line gold) over the site's indigo sky and grid floor, with a screenshot below that runs
+     off the bottom edge. Rendered by assets/store/source/render.py with headless Chrome; the address carries the
+     screenshot, the words and the canvas size (?shot=&t1=&t2=&sub=&w=&h=&top=&tag=). -->
 <html>
 <head>
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Playfair+Display:wght@900&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600&family=Barlow+Condensed:ital,wght@1,800;1,900&display=block" rel="stylesheet">
 <style>
   :root { --w: 1320px; --h: 2868px; --u: 1px; }
   * { margin: 0; box-sizing: border-box; }
-  html, body { width: var(--w); height: var(--h); overflow: hidden; background: #160505; }
+  html, body { width: var(--w); height: var(--h); overflow: hidden; background: #0d0b2a; }
   body {
-    position: relative; color: #f4f1ee; font-family: Geist, Arial, sans-serif;
+    position: relative; color: #f4f3ff; font-family: Barlow, Arial, sans-serif;
     background:
-      radial-gradient(ellipse 85% 45% at 78% 78%, rgba(200, 16, 46, .55), transparent 70%),
-      radial-gradient(ellipse 70% 30% at 10% 8%, rgba(255, 100, 28, .18), transparent 70%),
-      linear-gradient(180deg, #2a0b0a 0%, #170505 45%, #240707 100%); /* oxblood, as the app since round 488 */
+      radial-gradient(70% 38% at 50% 0%, rgb(124 72 224 / .55), transparent 70%),
+      radial-gradient(60% 30% at 85% 85%, rgb(255 212 71 / .12), transparent 70%),
+      linear-gradient(180deg, #1c1260 0%, #0d0b2a 55%, #120e3a 100%);
   }
-  /* The link card's diagonal slashes */
-  .slash { position: absolute; top: -10%; width: calc(6 * var(--u)); height: 140%; background: rgba(255,255,255,.07); transform: rotate(24deg); }
-  .slash.a { left: 62%; } .slash.b { left: 66%; width: calc(3 * var(--u)); }
-  /* Flame stripe down the left edge, as on the link card */
-  .edge { position: absolute; left: 0; top: 0; bottom: 0; width: calc(18 * var(--u)); background: linear-gradient(180deg, #ff641c, #d91d15 45%, #860909); }
-  header { position: absolute; left: calc(110 * var(--u)); right: calc(110 * var(--u)); top: calc(150 * var(--u)); }
-  .logo { height: calc(78 * var(--u)); display: block; margin-bottom: calc(56 * var(--u)); }
+  /* The site's grid floor, in perspective at the bottom */
+  .floor {
+    position: absolute; left: -30%; right: -30%; bottom: 0; height: 48%;
+    background:
+      repeating-linear-gradient(0deg, rgb(150 160 255 / .22) 0 calc(3 * var(--u)), transparent calc(3 * var(--u)) calc(110 * var(--u))),
+      repeating-linear-gradient(90deg, rgb(150 160 255 / .22) 0 calc(3 * var(--u)), transparent calc(3 * var(--u)) calc(110 * var(--u)));
+    transform: perspective(calc(900 * var(--u))) rotateX(58deg); transform-origin: bottom;
+    -webkit-mask-image: linear-gradient(0deg, #000 30%, transparent); mask-image: linear-gradient(0deg, #000 30%, transparent);
+  }
+  .grid {
+    position: absolute; inset: 0;
+    background:
+      repeating-linear-gradient(0deg, rgb(150 160 255 / .06) 0 1px, transparent 1px calc(66 * var(--u))),
+      repeating-linear-gradient(90deg, rgb(150 160 255 / .06) 0 1px, transparent 1px calc(66 * var(--u)));
+  }
+  header { position: absolute; left: calc(100 * var(--u)); right: calc(100 * var(--u)); top: calc(130 * var(--u)); }
+  .row { display: flex; align-items: center; gap: calc(28 * var(--u)); margin-bottom: calc(46 * var(--u)); }
+  .logo { height: calc(70 * var(--u)); display: block; }
+  .tag {
+    font-family: "Barlow Condensed", sans-serif; font-style: italic; font-weight: 800; text-transform: uppercase;
+    font-size: calc(40 * var(--u)); letter-spacing: .06em; padding: calc(6 * var(--u)) calc(22 * var(--u));
+    background: #e8301f; color: #fff; transform: skewX(-10deg); box-shadow: 0 0 calc(24 * var(--u)) rgb(232 48 31 / .6);
+  }
+  .tag:empty { display: none; }
   h1 {
-    font-family: "Playfair Display", Georgia, serif; font-weight: 900;
-    font-size: calc(150 * var(--u)); line-height: 1.02; letter-spacing: -0.01em; text-wrap: balance;
+    font-family: "Barlow Condensed", sans-serif; font-style: italic; font-weight: 900; text-transform: uppercase;
+    font-size: calc(168 * var(--u)); line-height: .92; letter-spacing: .01em; text-wrap: balance;
+    text-shadow: 0 calc(8 * var(--u)) calc(30 * var(--u)) rgb(0 0 0 / .45);
   }
   h1 em {
-    font-style: normal; display: block;
-    background: linear-gradient(180deg, #ffb04a 0%, #ff641c 40%, #d91d15 100%);
+    font-style: italic; display: block;
+    background: linear-gradient(180deg, #fff2b0 0%, #ffd447 45%, #ffb21e 100%);
     -webkit-background-clip: text; background-clip: text; color: transparent;
-    filter: drop-shadow(0 calc(6 * var(--u)) calc(24 * var(--u)) rgba(217, 29, 21, .45));
+    filter: drop-shadow(0 0 calc(26 * var(--u)) rgb(255 212 71 / .35));
   }
-  p { margin-top: calc(40 * var(--u)); font-size: calc(54 * var(--u)); line-height: 1.3; color: #d7b9b3; font-weight: 400; max-width: 92%; text-wrap: balance; }
+  p { margin-top: calc(36 * var(--u)); font-size: calc(52 * var(--u)); line-height: 1.28; color: #c9cbef; font-weight: 500; max-width: 94%; text-wrap: balance; }
   .shot {
     position: absolute; left: 50%; transform: translateX(-50%) rotate(-2deg);
     width: calc(var(--shotw) * var(--u)); top: calc(var(--shott) * var(--u));
     border-radius: calc(var(--radius) * var(--u)); overflow: hidden;
-    border: calc(10 * var(--u)) solid #3a1614;
-    box-shadow: 0 0 0 calc(3 * var(--u)) rgba(255,255,255,.08), 0 calc(40 * var(--u)) calc(120 * var(--u)) rgba(0,0,0,.7), 0 0 calc(160 * var(--u)) rgba(217, 29, 21, .35);
+    border: calc(10 * var(--u)) solid #24206a;
+    box-shadow: 0 0 0 calc(3 * var(--u)) rgb(190 200 255 / .35), 0 calc(40 * var(--u)) calc(120 * var(--u)) rgb(0 0 0 / .7), 0 0 calc(160 * var(--u)) rgb(124 72 224 / .55);
   }
   .shot img { display: block; width: 100%; }
+  /* An enlarged close-up of the game, over the screenshot (zoom=) */
+  .zoom {
+    position: absolute; left: 50%; transform: translateX(-50%) rotate(1.5deg); width: calc(1180 * var(--u)); top: calc(var(--zoomt) * var(--u));
+    border: calc(8 * var(--u)) solid #ffd447; border-radius: calc(28 * var(--u)); overflow: hidden;
+    box-shadow: 0 calc(30 * var(--u)) calc(90 * var(--u)) rgb(0 0 0 / .75), 0 0 calc(80 * var(--u)) rgb(255 212 71 / .35);
+  }
+  .zoom img { display: block; width: 100%; }
+  .zoom:has(img:not([src])) { display: none; }
 </style>
 </head>
 <body>
-  <div class="slash a"></div><div class="slash b"></div><div class="edge"></div>
+  <div class="grid"></div><div class="floor"></div>
   <header>
-    <img class="logo" src="../../logo/wordmark.png" alt="">
+    <div class="row"><img class="logo" src="../../logo/wordmark.png" alt=""><span class="tag" id="tag"></span></div>
     <h1><span id="t1"></span><em id="t2"></em></h1>
     <p id="sub"></p>
   </header>
   <div class="shot"><img id="shot" alt=""></div>
+  <div class="zoom"><img id="zoom" alt=""></div>
 <script>
   const q = new URLSearchParams(location.search);
   const w = +q.get("w"), h = +q.get("h");
@@ -70,7 +98,10 @@
   document.getElementById("t1").textContent = q.get("t1");
   document.getElementById("t2").textContent = q.get("t2");
   document.getElementById("sub").textContent = q.get("sub");
+  document.getElementById("tag").textContent = q.get("tag") || "";
   document.getElementById("shot").src = "../raw/" + q.get("shot");
+  if (q.get("zoom")) document.getElementById("zoom").src = "../raw/" + q.get("zoom");
+  root.setProperty("--zoomt", +(q.get("zoomtop") || 1500) / u);
 </script>
 </body>
 </html>

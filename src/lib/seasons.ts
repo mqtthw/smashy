@@ -40,9 +40,11 @@ const toSeason = (r: Row): Season => ({
   points: r.points, bestOf: r.best_of, minEvents: r.min_events, visibility: r.visibility, removed: !!r.removed_at,
 });
 
-export async function getSeason(id: string): Promise<Season | null> {
+/** `strict`: a failed read throws instead of looking like "no such season" (for callers that must tell them apart). */
+export async function getSeason(id: string, { strict = false } = {}): Promise<Season | null> {
   if (!UUID.test(id)) return null;
-  const { data } = await createAdminClient().from("seasons").select(FIELDS).eq("id", id).maybeSingle();
+  const { data, error } = await createAdminClient().from("seasons").select(FIELDS).eq("id", id).maybeSingle();
+  if (error && strict) throw error;
   return data ? toSeason(data as Row) : null;
 }
 
@@ -110,13 +112,15 @@ export async function countOwnedSeasons(userId: string): Promise<number> {
   return count ?? 0;
 }
 
-export async function getSeasonEvents(seasonId: string): Promise<SeasonEvent[]> {
-  const { data } = await createAdminClient()
+/** `strict`: a failed read throws instead of looking like a season with no events yet. */
+export async function getSeasonEvents(seasonId: string, { strict = false } = {}): Promise<SeasonEvent[]> {
+  const { data, error } = await createAdminClient()
     .from("season_events")
     .select("id, source, ref, name, held_on, entrants, weight, results")
     .eq("season_id", seasonId)
     .order("held_on", { ascending: false })
     .limit(SEASON_LIMITS.eventsPerSeason + 10);
+  if (error && strict) throw error;
   return ((data ?? []) as { id: string; source: "smashy" | "startgg"; ref: string; name: string; held_on: string; entrants: number | null; weight: number; results: SeasonResult[] }[]).map((e) => ({
     id: e.id, source: e.source, ref: e.ref, name: e.name, heldOn: e.held_on, entrants: e.entrants, weight: Number(e.weight), results: e.results ?? [],
   }));

@@ -4,6 +4,7 @@
 import { after } from "next/server";
 import { answer, nextSetText, sendFollowup } from "@/lib/discordBot";
 import { commandOf, deferred, verifyDiscord, type Interaction } from "@/lib/discordInteractions";
+import { personaCommand, personaComponent } from "@/lib/personaInteractions";
 
 export async function POST(request: Request) {
   const body = await request.text();
@@ -26,7 +27,14 @@ export async function POST(request: Request) {
     console.log("discord interactions: ping answered"); // Discord checking the endpoint
     return Response.json({ type: 1 });
   }
+  // Smashy the assistant: buttons and the edit form on drafts in #smashy-drafts (lib/personaInteractions.ts).
+  if (i.type === 3 || i.type === 5) {
+    const out = await personaComponent(i);
+    return Response.json(out ?? { type: 4, data: { content: "…", flags: 64 } });
+  }
   if (i.type !== 2) return Response.json({ type: 4, data: { content: "…", flags: 64 } });
+  const assistant = await personaCommand(i);
+  if (assistant) return Response.json(assistant);
   if (commandOf(i).path[0] === "next") {
     after(async () => sendFollowup(i, await nextSetText(i)));
     return Response.json(deferred(true));

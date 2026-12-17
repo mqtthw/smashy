@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import PostCard from "@/components/feed/PostCard";
 import HighlightCard from "@/components/highlights/HighlightCard";
 import TypeTabs, { parseType } from "@/components/hub/TypeTabs";
-import { characterName } from "@/lib/characters";
+import { CHARACTERS, characterName } from "@/lib/characters";
 import { unixNow } from "@/lib/format";
 import { logError } from "@/lib/errorLog";
 import { GAMES, GAME_KEYS, type GameKey } from "@/lib/games";
@@ -19,7 +19,7 @@ import { getUserId } from "@/lib/supabase/server";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import CharacterIcon from "@/components/CharacterIcon";
 import { characterDiscord } from "@/lib/characterDiscords";
-import { CHARACTER_COURSES, CHARACTER_LIBRARIES, cookbookUrl, FRAME_DATA_SOURCE, frameDataLinks, libraryType, LIBRARY_SECTIONS, type CommunityLink } from "@/lib/essentials";
+import { CHARACTER_COURSES, CHARACTER_LIBRARIES, cookbookUrl, FRAME_DATA_SOURCE, frameDataLinks, libraryType, LIBRARY_SECTIONS, THIRD_CHAIR_CHAINGRAB_PLAYLIST, THIRD_CHAIR_PLAYLIST, isCounterFor, thirdChairVideo, ultimateGuides, youtubeAt, type CommunityLink } from "@/lib/essentials";
 import { characterOverview, inLang, writtenIn } from "@/lib/characterOverviews";
 import { traitName } from "@/lib/overviewNames";
 import { statLines } from "@/lib/characterStatLines";
@@ -29,6 +29,15 @@ import { getLang, getT } from "@/lib/i18n/server";
 import type { MessageKey, Values } from "@/lib/i18n/core";
 import type { HighlightType } from "@/lib/highlightTypes";
 import NewTab from "@/components/ui/NewTab";
+import Hint from "@/components/ui/Hint";
+import PageHeader from "@/components/ui/PageHeader";
+import Term from "@/components/ui/Term";
+import { findTerm } from "@/lib/glossary";
+import GuideChapters from "@/components/GuideChapters";
+import GuideNotes from "@/components/GuideNotes";
+import { guideNotes } from "@/lib/ultimateGuideNotes";
+import { GUIDE_VIDEO_YEARS } from "@/lib/guideVideoYears.data";
+import { withBuiltInCounts } from "@/lib/matchupSources";
 
 type TFn = (key: MessageKey, values?: Values) => string;
 
@@ -92,6 +101,11 @@ async function CharacterHub({ params, searchParams }: Pick<PageProps<"/games/[ga
   const stats = game === "ultimate" ? statLines(character) : game === "melee" ? statLines(character, MELEE_STATS) : [];
   const statsFrom = game === "melee" ? { name: "IKneeData", url: "https://ikneedata.com/calculator" } : { name: "KuroganeHammer", url: "https://kuroganehammer.com/Ultimate/Attributes" };
   const cookbook = cookbookUrl(game, character);
+  const techGuide = thirdChairVideo(game, character, "tech");
+  const chaingrabGuide = thirdChairVideo(game, character, "chaingrab");
+  const guideVideos = ultimateGuides(game, character);
+  // When every guide video is from one channel, the channel is named once above the grid.
+  const oneChannel = guideVideos.length > 1 && new Set(guideVideos.map((v) => v.channel)).size === 1 ? guideVideos[0].channel : null;
   const courses = CHARACTER_COURSES[game]?.[character] ?? [];
   const library = CHARACTER_LIBRARIES[game]?.[character] ?? null;
   // Library links sorted into the same types as the "Top resources" tabs.
@@ -104,46 +118,51 @@ async function CharacterHub({ params, searchParams }: Pick<PageProps<"/games/[ga
 
   return (
     <LangProvider lang={lang}>
-      <header className="flex flex-col gap-2 pt-2">
-        <Link href={`/games/${game}`} className="text-sm text-muted hover:text-foreground">← {GAMES[game].name}</Link>
-        <h1 className="flex items-center gap-2 text-2xl font-bold"><CharacterIcon game={game} character={character} size={36} />{name}</h1>
-        <p className="text-muted">
-          {t("media.char.intro", { game: GAMES[game].short, tag: `#${HASHTAG_PREFIX[game]}_${name.normalize("NFKD").replace(/[^A-Za-z0-9]/g, "")}`, name })}
-        </p>
-        {userId && (
-          <Link href={`/highlights/new?game=${game}&character=${character}`} className="self-start btn btn-md btn-primary">
+      {/* The shared page top (round 1315): the sentence that sat under the name is behind the "?". */}
+      <PageHeader
+        back={<Link href={`/games/${game}`} className="text-sm text-muted hover:text-foreground">← {GAMES[game].name}</Link>}
+        title={<span className="flex items-center gap-2"><CharacterIcon game={game} character={character} size={36} />{name}</span>}
+        hint={t("media.char.intro", { game: GAMES[game].short, tag: `#${HASHTAG_PREFIX[game]}_${name.normalize("NFKD").replace(/[^A-Za-z0-9]/g, "")}`, name })}
+        action={userId && (
+          <Link href={`/highlights/new?game=${game}&character=${character}`} className="btn btn-sm btn-primary">
             {t("media.char.add", { name })}
           </Link>
         )}
-      </header>
+      />
 
       {/* Playstyle and properties first (round 917): a short summary of one named community source, credited
           and linked; nothing here is Smashy's own advice (src/lib/characterOverviews.ts). */}
       {overview && (
         <section aria-labelledby="overview" className="card flex flex-col gap-4 p-4">
-          <div className="flex flex-col gap-2">
-            <h2 id="overview" className="font-bold">{t("media.char.ov.playstyle")}</h2>
-            <p>{inLang(overview.playstyle, lang)}</p>
-            {overview.stats && stats.length === 0 && (
-              <p className="flex flex-wrap gap-2 text-meta">
-                {overview.stats.weight !== undefined && <span className="badge border border-line">{t("media.char.ov.weight", { n: overview.stats.weight })}</span>}
-                {overview.stats.fallSpeed !== undefined && <span className="badge border border-line">{t("media.char.ov.fall", { n: overview.stats.fallSpeed })}</span>}
-              </p>
-            )}
-          </div>
-          {/* The short overviews made from a wiki page (round 938) have no traits list. */}
-          {overview.traits.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-bold">{t("media.char.ov.traits", { name })}</h3>
-            <dl className="flex flex-col divide-y divide-line">
-              {overview.traits.map((tr) => (
-                <div key={tr.name} className="py-2 first:pt-0 last:pb-0">
-                  <dt className="font-bold text-brand">{traitName(tr.name, lang)}</dt>
-                  <dd className="text-sm">{inLang(tr.text, lang)}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
+          {/* Round 1315 (Matthew's choice 4): what sets them apart first, as tiles; the playstyle paragraph is
+              folded shut under them. The short wiki overviews (round 938) have no traits, so theirs stays open. */}
+          {overview.traits.length > 0 ? (
+            <div className="flex flex-col gap-2">
+              <h2 id="overview" className="font-bold">{t("media.char.ov.traits", { name })}</h2>
+              <dl className="grid gap-2 sm:grid-cols-3">
+                {overview.traits.map((tr) => {
+                  // A trait that is a glossary word gets its meaning on hover (exact matches only).
+                  const termId = tr.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+                  return (
+                    <div key={tr.name} className="flex flex-col gap-1 border border-line bg-surface p-3">
+                      <dt className="font-bold text-brand">{findTerm(termId) ? <Term id={termId} t={t}>{traitName(tr.name, lang)}</Term> : traitName(tr.name, lang)}</dt>
+                      <dd className="text-sm">{inLang(tr.text, lang)}</dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <h2 id="overview" className="font-bold">{t("media.char.ov.playstyle")}</h2>
+              <p>{inLang(overview.playstyle, lang)}</p>
+            </div>
+          )}
+          {overview.stats && stats.length === 0 && (
+            <p className="flex flex-wrap gap-2 text-meta">
+              {overview.stats.weight !== undefined && <span className="badge border border-line">{t("media.char.ov.weight", { n: overview.stats.weight })}</span>}
+              {overview.stats.fallSpeed !== undefined && <span className="badge border border-line">{t("media.char.ov.fall", { n: overview.stats.fallSpeed })}</span>}
+            </p>
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             {/* A side the source says nothing about is left out, not filled in. */}
@@ -156,6 +175,12 @@ async function CharacterHub({ params, searchParams }: Pick<PageProps<"/games/[ga
               </div>
             ))}
           </div>
+          {overview.traits.length > 0 && (
+            <details className="text-sm">
+              <summary className="cursor-pointer font-semibold text-brand">{t("media.char.ov.playstyle")}</summary>
+              <p className="mt-2 text-body">{inLang(overview.playstyle, lang)}</p>
+            </details>
+          )}
           <p className="border-t border-line pt-3 text-meta text-muted">
             {t(overview.edited ? "media.char.ov.sourceEdited" : "media.char.ov.source", { title: overview.source.title, by: overview.source.by })}{" "}
             {/* Melee hasn't been patched (Matthew, round 933), so its guides get the date alone, without the
@@ -171,16 +196,14 @@ async function CharacterHub({ params, searchParams }: Pick<PageProps<"/games/[ga
       {stats.length > 0 && (
         <section aria-labelledby="properties" className="card flex flex-col gap-3 p-4">
           <h2 id="properties" className="font-bold">{t("media.char.st.title")}</h2>
-          <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {stats.map((st) => (
-              <div key={st.field} className="flex flex-col gap-1">
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-sm text-muted">{t(`media.char.st.${st.field}`)}</dt>
-                  <dd className="text-sm">
-                    <span className="text-base font-bold tabular-nums">{st.value}</span>{" "}
-                    <span className="text-meta text-muted">{t("media.char.st.rank", { n: st.rank, total: st.total })}</span>
-                  </dd>
-                </div>
+              <div key={st.field} className="flex flex-col gap-1 border border-line bg-surface p-3">
+                <dt className="text-meta text-muted">{t(`media.char.st.${st.field}`)}</dt>
+                <dd className="flex items-baseline justify-between gap-2">
+                  <span className="text-lg font-bold tabular-nums">{st.value}</span>
+                  <span className="text-meta text-muted">{t("media.char.st.rank", { n: st.rank, total: st.total })}</span>
+                </dd>
                 <span aria-hidden="true" className="block h-1.5 overflow-hidden rounded-full bg-surface-2">
                   <span className="block h-full rounded-full bg-brand" style={{ width: `${Math.max(4, Math.round(st.share * 100))}%` }} />
                 </span>
@@ -194,25 +217,123 @@ async function CharacterHub({ params, searchParams }: Pick<PageProps<"/games/[ga
         </section>
       )}
 
-      {discord && (
-        <section aria-labelledby="community-discord" className="card flex flex-col gap-2 p-4">
-          <h2 id="community-discord" className="font-bold">{t("media.char.discord", { name })}</h2>
-          <p className="text-sm text-muted">
-            {withBold(t("media.char.discordBody", { name }), "{server}", <b className="text-foreground">{discord.name}</b>)}
-          </p>
-          <a href={discord.invite} target="_blank" rel="noopener noreferrer" className="btn btn-md btn-primary self-start">
-            {t("media.char.joinDiscord", { name })}
-          <NewTab /></a>
+      {/* One card of plain buttons (round 1315): the Discord, the cookbook and frame data were three cards that each
+          explained a link before its button. Who made each is named under the buttons; the sentences are behind the "?". */}
+      {(discord || cookbook || frameData.length > 0) && (
+        <section aria-labelledby="links" className="card flex flex-col gap-3 p-4">
+          <h2 id="links" className="flex items-center gap-2 font-bold">
+            {t("media.char.links")}
+            <Hint>
+              {discord && <span>{withBold(t("media.char.discordBody", { name }), "{server}", <b>{discord.name}</b>)}</span>}
+              {cookbook && <span>{t("media.char.cookbookBody", { name })}</span>}
+              {frameData.length > 0 && <span>{t("media.char.frameDataBody", { source: FRAME_DATA_SOURCE[game] ?? "" })}</span>}
+            </Hint>
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {discord && (
+              <a href={discord.invite} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-primary">
+                {t("media.char.joinDiscord", { name })}
+              <NewTab /></a>
+            )}
+            {cookbook && (
+              <a href={cookbook} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline">
+                {t("media.char.openCookbook", { name })}
+              <NewTab /></a>
+            )}
+            {frameData.map((f) => (
+              <a key={f.url} href={f.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline">
+                {frameData.length > 1 ? t("media.char.frameDataOf", { label: f.label }) : t("media.char.frameData", { name })} ↗︎
+              <NewTab /></a>
+            ))}
+          </div>
+          <p className="text-meta text-muted">{[discord?.name, frameData.length > 0 ? FRAME_DATA_SOURCE[game] : null].filter(Boolean).join(" · ")}</p>
         </section>
       )}
 
-      {cookbook && (
-        <section aria-labelledby="cookbook" className="card flex flex-col gap-2 p-4">
-          <h2 id="cookbook" className="font-bold">{t("media.char.cookbook", { name })}</h2>
-          <p className="text-sm text-muted">{t("media.char.cookbookBody", { name })}</p>
-          <a href={cookbook} target="_blank" rel="noopener noreferrer" className="btn btn-md btn-primary self-start">
-            {t("media.char.openCookbook", { name })}
-          <NewTab /></a>
+      {techGuide && (
+        <section aria-labelledby="tech-guide" className="card flex flex-col gap-2 p-4">
+          <h2 id="tech-guide" className="flex items-center gap-2 font-bold">
+            {t("media.char.thirdChair", { name })}
+            <Hint>
+              <span>{t("media.char.thirdChairBody", { name })}</span>
+              {chaingrabGuide && <span>{t("media.char.chaingrabBody", { name })}</span>}
+            </Hint>
+          </h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <a href={youtubeAt(techGuide.id)} target="_blank" rel="noopener noreferrer" className="btn btn-md btn-primary">
+              {t("media.char.watchThirdChair")}
+            <NewTab /></a>
+            <a href={THIRD_CHAIR_PLAYLIST} target="_blank" rel="noopener noreferrer" className="link text-sm font-semibold">
+              {t("media.char.thirdChairAll")}
+            <NewTab /></a>
+          </div>
+          <GuideChapters video={techGuide} label={t("media.char.thirdChairChapters")} />
+          {chaingrabGuide && (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <a href={youtubeAt(chaingrabGuide.id)} target="_blank" rel="noopener noreferrer" className="btn btn-md">
+                  {t("media.char.watchChaingrab", { name })}
+                <NewTab /></a>
+                <a href={THIRD_CHAIR_CHAINGRAB_PLAYLIST} target="_blank" rel="noopener noreferrer" className="link text-sm font-semibold">
+                  {t("media.char.chaingrabAll")}
+                <NewTab /></a>
+              </div>
+              <GuideChapters video={chaingrabGuide} label={t("media.char.chaingrabChapters")} />
+            </>
+          )}
+        </section>
+      )}
+
+      {/* Guide channels' videos about this character (round 1204; Melee's SSBM Tutorials too), with what each covers where the creator
+          listed it, each part linking to its moment. */}
+      {guideVideos.length > 0 && (
+        <section aria-labelledby="guide-videos" className="card flex flex-col gap-3 p-4">
+          <h2 id="guide-videos" className="flex items-center gap-2 font-bold">
+            {t("media.char.guideVideos", { name })}
+            <Hint>{t("media.char.guideVideosBody")}</Hint>
+          </h2>
+          {/* A grid of thumbnails (round 1315). One channel made them all? It's named once, here, not on every video. */}
+          {oneChannel && <p className="-mt-2 text-meta text-muted">{t("media.char.videoBy", { channel: oneChannel })}</p>}
+          {(() => {
+            const card = (v: (typeof guideVideos)[number]) => {
+              // P+ (round 1239): one video covers the whole cast, so it opens at this character's part.
+              const href = youtubeAt(v.id, game === "pplus" ? v.items[0]?.[0] : undefined);
+              return (
+                <li key={v.id} className="flex min-w-0 flex-col gap-1">
+                  <a href={href} target="_blank" rel="noopener noreferrer" className="group flex flex-col gap-1.5">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- YouTube's own thumbnail, as the clip cards use */}
+                    <img src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`} alt="" loading="lazy" decoding="async" width={320} height={180} className="aspect-video w-full border border-line object-cover" />
+                    <span className="line-clamp-2 text-sm font-semibold group-hover:underline">{v.title}<NewTab /></span>
+                  </a>
+                  <span className="text-meta text-muted">
+                    {[
+                      t(isCounterFor(v, character) ? "media.char.videoCounter" : v.kind === "players" ? "media.char.videoPlayers" : "media.char.videoGuide", { name }),
+                      oneChannel ? null : t("media.char.videoBy", { channel: v.channel }),
+                      // The year it went up (round 1256), so old advice shows its age.
+                      GUIDE_VIDEO_YEARS[v.id] ?? null,
+                    ].filter(Boolean).join(" · ")}
+                  </span>
+                  {v.items.length > 0 && <GuideChapters video={v} label={t("media.char.videoChapters")} />}
+                  <GuideNotes id={v.id} notes={guideNotes(v)} label={t("media.char.videoNotes")} credit={t("media.char.videoNotesCredit", { channel: v.channel })} />
+                </li>
+              );
+            };
+            // The first few, then the rest behind "Show N more": Fox has 27.
+            const shown = guideVideos.length > VIDEO_PREVIEW + 2 ? guideVideos.slice(0, VIDEO_PREVIEW) : guideVideos;
+            const rest = guideVideos.slice(shown.length);
+            const grid = "grid grid-cols-2 items-start gap-x-3 gap-y-4";
+            return (
+              <>
+                <ul className={grid}>{shown.map(card)}</ul>
+                {rest.length > 0 && (
+                  <details className="group">
+                    <summary className="cursor-pointer text-sm font-semibold text-brand group-open:hidden">{t("common.showMore", { n: rest.length })}</summary>
+                    <ul className={`${grid} mt-1`}>{rest.map(card)}</ul>
+                  </details>
+                )}
+              </>
+            );
+          })()}
         </section>
       )}
 
@@ -230,21 +351,6 @@ async function CharacterHub({ params, searchParams }: Pick<PageProps<"/games/[ga
               </li>
             ))}
           </ul>
-        </section>
-      )}
-
-      {/* Frame data sits above the library (round 913, Matthew): it is one button, and the library is long. */}
-      {frameData.length > 0 && (
-        <section aria-labelledby="frame-data" className="card flex flex-col gap-2 p-4">
-          <h2 id="frame-data" className="font-bold">{t("media.char.frameData", { name })}</h2>
-          <p className="text-sm text-muted">{t("media.char.frameDataBody", { source: FRAME_DATA_SOURCE[game] ?? "" })}</p>
-          <div className="flex flex-wrap gap-2">
-            {frameData.map((f) => (
-              <a key={f.url} href={f.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline">
-                {frameData.length > 1 ? t("media.char.frameDataOf", { label: f.label }) : t("media.char.openFrameData")} ↗︎
-              <NewTab /></a>
-            ))}
-          </div>
         </section>
       )}
 
@@ -307,7 +413,7 @@ async function CharacterHub({ params, searchParams }: Pick<PageProps<"/games/[ga
         <CharacterYears game={game} character={character} name={name} t={t} majors={yearsData} />
       </Suspense>
 
-      <MatchupGrid game={game} character={character} name={name} counts={matchupCounts ?? new Map()} />
+      <MatchupGrid game={game} character={character} name={name} counts={withBuiltInCounts(game, character, matchupCounts ?? new Map(), CHARACTERS[game].map((c) => c.key))} />
 
       <section className="flex flex-col">
         <h2 className="mb-2 font-bold">{t("media.char.recentPosts", { name })}</h2>
@@ -327,6 +433,9 @@ async function CharacterHub({ params, searchParams }: Pick<PageProps<"/games/[ga
     </LangProvider>
   );
 }
+
+/** Guide videos shown before "Show N more" (round 1315). */
+const VIDEO_PREVIEW = 6;
 
 /** Long sections show the first few links, with the rest behind "Show N more" (no JavaScript needed). */
 const LIBRARY_PREVIEW = 8;

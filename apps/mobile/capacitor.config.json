@@ -2,6 +2,7 @@
   "appId": "gg.smashy.app",
   "appName": "Smashy",
   "webDir": "www",
+  "appendUserAgent": "SmashyApp",
   "server": {
     "url": "https://smashy.gg",
     "cleartext": false,

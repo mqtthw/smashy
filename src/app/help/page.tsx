@@ -1,6 +1,8 @@
 // "Help build Smashy" (round 653, Matthew): where the Reddit posts send people who want to help. Character
 // resources, missing locals, history fixes and feedback, in one form anyone can use (no account needed).
 // Site admins read them on Admin → Suggestions.
+import PageHeader from "@/components/ui/PageHeader";
+import Hint from "@/components/ui/Hint";
 import Link from "next/link";
 import { Suspense } from "react";
 import { LangProvider, T } from "@/lib/i18n/client";
@@ -32,8 +34,7 @@ async function Help({ searchParams }: { searchParams: PageProps<"/help">["search
       <ul className="grid gap-2 sm:grid-cols-2">
         {CARDS.map((c) => (
           <li key={c.kind} className="card flex flex-col gap-1 p-4">
-            <h2 className="flex items-center gap-2 font-bold">{t(c.title)}</h2>
-            <p className="text-sm text-muted">{t(c.body)}</p>
+            <h2 className="flex items-center gap-2 font-bold">{t(c.title)}<Hint>{t(c.body)}</Hint></h2>
             <Link href={`/help?kind=${c.kind}#send`} scroll={false} className="text-sm font-semibold text-brand">{t("ui.help.tell")}</Link>
           </li>
         ))}
@@ -46,7 +47,7 @@ async function Help({ searchParams }: { searchParams: PageProps<"/help">["search
           <Link href="/history/suggest" className="link">{t("ui.help.historyFormLink")}</Link>
         </p>
         <p className="text-meta text-muted">
-          {t("ui.help.email")} <a href="mailto:smashy.help@gmail.com" className="link">smashy.help@gmail.com</a>
+          <Link href="/faq" className="link">{t("ui.more.faq")}</Link>{" · "}{t("ui.help.email")} <a href="mailto:smashy.help@gmail.com" className="link">smashy.help@gmail.com</a>
         </p>
       </section>
     </LangProvider>
@@ -56,10 +57,7 @@ async function Help({ searchParams }: { searchParams: PageProps<"/help">["search
 export default function HelpPage(props: PageProps<"/help">) {
   return (
     <section className="mx-auto flex max-w-2xl flex-col gap-4 p-4">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold"><T k="ui.help.title" /></h1>
-        <p className="text-muted"><T k="ui.help.intro" /></p>
-      </header>
+      <PageHeader title={<T k="ui.help.title" />} hint={<T k="ui.help.intro" />} />
       <Suspense fallback={<PageSkeleton />}>
         <Help searchParams={props.searchParams} />
       </Suspense>

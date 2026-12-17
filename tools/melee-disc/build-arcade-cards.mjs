@@ -213,6 +213,22 @@ const SCENES = {
     fighters: [{ who: "captain-falcon", act: "SpecialN", frame: 58, x: 0, y: 0, dir: 1 }],
     under: async (px, py) => moveEffect("captain-falcon", 347, 58, [px(0), py(0)], 1, 16),
   },
+  // The short hop trainer (round 1380): Captain Falcon near the top of a short hop over Battlefield, and above him a
+  // dashed line at the height his full hop reaches (about 37 units; the short hop's top is about 14).
+  "short-hop": {
+    stage: "battlefield",
+    view: { cx: 0, cy: 20, ppu: 10 },
+    fighters: [{ who: "captain-falcon", act: "JumpF", frame: 9, x: 0, y: 13.9, dir: 1, turn: -25, tilt: 4 }],
+    extras: (px, py) => [svg(`<path d="M${px(-26)} ${py(37)}H${px(26)}" stroke="#ffffff" stroke-opacity="0.75" stroke-width="5" stroke-dasharray="18 12"/><path d="M${px(-26)} ${py(13.9)}H${px(-9)}M${px(9)} ${py(13.9)}H${px(26)}" stroke="#6fe3c1" stroke-width="5" stroke-dasharray="6 9"/>`)],
+  },
+  // The L-cancel trainer (round 1371): Marth's forward air a moment above the floor, and under it the trainer's own
+  // strip of frames, the seven before the landing lit.
+  "l-cancel": {
+    stage: "battlefield",
+    view: { cx: 2, cy: 8, ppu: 15 },
+    fighters: [{ who: "marth", act: "AttackAirF", frame: 6, x: 0, y: 5, dir: 1, turn: -20, tilt: 4 }],
+    extras: (px, py) => [svg(Array.from({ length: 12 }, (_, i) => `<rect x="${px(2) - 228 + i * 38}" y="${py(-3.2)}" width="34" height="22" rx="3" fill="${i >= 4 && i <= 10 ? "#ff9d5c" : "#ffffff"}" fill-opacity="${i >= 4 && i <= 10 ? 1 : 0.22}" stroke="#12102e" stroke-width="3"/>`).join("") + `<rect x="${px(2) - 228 + 10 * 38}" y="${py(-3.2) + 27}" width="34" height="5" fill="#ffffff"/>`)],
+  },
 };
 
 // Stage quiz: five stages' own pictures in slanted slices side by side, as the quiz shows a slice of one.

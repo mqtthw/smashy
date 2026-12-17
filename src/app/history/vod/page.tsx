@@ -25,7 +25,7 @@ async function AddVod({ searchParams }: { searchParams: PageProps<"/history/vod"
   const year = major ? new Date(major.startAt).getUTCFullYear() : Number.isInteger(asked) && asked >= HISTORY_FIRST_YEAR && asked <= thisYear ? asked : thisYear;
   if (!(await getUserId())) {
     const back = `/history/vod?${major ? `major=${encodeURIComponent(major.slug)}` : `year=${year}`}`;
-    return <Link href={`/signin?next=${encodeURIComponent(back)}`} className="btn btn-md btn-primary self-start">{t("history.vod.signIn")}</Link>;
+    return <Link prefetch={false} href={`/signin?next=${encodeURIComponent(back)}`} className="btn btn-md btn-primary self-start">{t("history.vod.signIn")}</Link>;
   }
   const majors: VodMajorOption[] = (await getPastMajors(year).catch(() => [])).map((m) => ({ slug: m.slug, name: m.name, games: m.games }));
   if (major && !majors.some((m) => m.slug === major.slug)) majors.unshift({ slug: major.slug, name: major.name, games: major.games });

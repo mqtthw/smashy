@@ -6,7 +6,7 @@ import { GAMES } from "@/lib/games";
 import { getBracket, isSource } from "@/lib/brackets";
 import { bracketStandings } from "@/lib/brackets/podium";
 import { getStartggTop8, type StartggTop8 } from "@/lib/brackets/startgg";
-import { BRAND, clip, fitSize, fitWidth, GAME_COLOR, MUTED, oneLine, renderOg } from "@/lib/ogCard";
+import { BRAND, clip, fitSize, fitWidth, GAME_COLOR, LINE, MUTED, oneLine, renderOg, SLANT } from "@/lib/ogCard";
 import { graphicRows, type GraphicRow } from "@/lib/top8";
 import { isLang, localeFor, translate, type Lang, type MessageKey, type Values } from "@/lib/i18n/core";
 import { ordinalFor } from "@/lib/i18n/ordinal";
@@ -61,8 +61,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ sour
   const big = columns.length === 1;
 
   const Row = ({ r }: { r: GraphicRow }) => (
-    <div style={{ display: "flex", alignItems: "center", gap: 20, height: big ? 76 : 68, borderBottom: "2px solid #2f3336" }}>
-      <div style={{ display: "flex", width: big ? 110 : 96, fontSize: big ? 40 : 34, color: r.place <= 3 ? accent : MUTED }}>{r.label}</div>
+    <div style={{ display: "flex", alignItems: "center", gap: 20, height: big ? 62 : 56, borderBottom: `2px solid ${LINE}` }}>
+      <div style={{ display: "flex", width: big ? 110 : 96, fontSize: big ? 36 : 32, fontWeight: 700, color: r.place <= 3 ? accent : MUTED }}>{r.label}</div>
       <div style={{ ...oneLine, flex: 1, minWidth: 0, fontSize: fitWidth(clip(r.tag, big ? 30 : 17), big ? 900 : 360, big ? 46 : 40, big ? 30 : 26), color: "#ffffff" }}>{clip(r.tag, big ? 30 : 17)}</div>
     </div>
   );
@@ -72,7 +72,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ sour
     accent,
     children: (
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <div style={{ display: "flex", fontSize: fitSize(title, [[28, 54], [44, 44], [999, 36]]), color: "#ffffff", lineHeight: 1.1 }}>{clip(title, 64)}</div>
+        <div style={{ ...SLANT, display: "flex", fontSize: fitSize(title, [[28, 50], [44, 42], [999, 34]]), color: "#ffffff", lineHeight: 1.1 }}>{clip(title, 64)}</div>
         <div style={{ display: "flex", fontSize: 26, color: MUTED }}>{[e.tournamentName ? clip(e.eventName, 40) : null, when || null, e.entrants ? tr(e.teams ? "event.pic.teams" : "event.pic.players", { n: e.entrants }) : null].filter(Boolean).join(" · ")}</div>
         <div style={{ display: "flex", gap: 56, marginTop: 6 }}>
           {columns.map((col, i) => (

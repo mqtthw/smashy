@@ -31,6 +31,7 @@ import type { MessageKey, Values } from "@/lib/i18n/core";
 import { localRound } from "@/lib/i18n/rounds";
 import { signInPath } from "@/lib/returnTo";
 import NewTab from "@/components/ui/NewTab";
+import { shouldLogLoadFailure } from "@/lib/pageLoadLog";
 
 type Tr = (key: MessageKey, values?: Values) => string;
 
@@ -44,8 +45,8 @@ function withNode(text: string, node: ReactNode) {
  *  copy is missing or start.gg is busy, the two used to ask twice and log the failure twice). */
 const setOnce = cache((source: BracketSource, id: string) =>
   getSet(source, id).catch((e) => {
-    // Next.js stopping a background page build isn't a real failure; don't log it as one.
-    if ((e as { digest?: string })?.digest !== "HANGING_PROMISE_REJECTION") console.error("Set load failed", e);
+    // Not logged again when it's already in the log or isn't a real failure (start.gg busy, round 1545).
+    if (shouldLogLoadFailure(e)) console.error("Set load failed", e);
     return undefined;
   }),
 );
@@ -219,7 +220,7 @@ async function SetContent(props: PageProps<"/sets/[source]/[id]">) {
         {userId ? (
           <TalkComposer action={postAboutSet} hidden={{ source, set_id: set.id }} placeholder={t("browse.set.placeholder")} thing="set" />
         ) : (
-          <p className="text-muted">{withNode(t("browse.set.joinToComment", { link: MARK }), <Link href={signInPath(`/sets/${source}/${(await props.params).id}`)} className="link">{t("browse.joinSmashy")}</Link>)}</p>
+          <p className="text-muted">{withNode(t("browse.set.joinToComment", { link: MARK }), <Link prefetch={false} href={signInPath(`/sets/${source}/${(await props.params).id}`)} className="link">{t("browse.joinSmashy")}</Link>)}</p>
         )}
       </section>
 

@@ -1,4 +1,5 @@
 import MainBadge from "@/components/MainBadge";
+import Hint from "@/components/ui/Hint";
 import { searchSeasons } from "@/lib/seasons";
 import WhoToFollow from "@/components/discovery/WhoToFollow";
 import { getTrendingTags, getWhoToFollow } from "@/lib/discovery";
@@ -324,6 +325,7 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
               {hits.map((h) => (
                 <li key={h.link.url} className="flex flex-col py-2">
                   <a href={h.link.url} target="_blank" rel="noopener noreferrer" className="link text-sm font-semibold">{h.link.title} ↗︎<NewTab /></a>
+                  {h.note && <span className="line-clamp-2 text-meta">{h.note}</span>}
                   <span className="text-meta text-muted">{h.section}{h.link.by ? ` · ${h.link.by}` : ""}</span>
                 </li>
               ))}
@@ -395,11 +397,12 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
         {/* An empty search page (round 842): the examples are buttons to tap, and the other ways in are
             cards, instead of a paragraph and three plain links on an empty page. */}
         <div className="flex flex-col gap-3 p-4">
-          <p className="text-sm text-muted">{t("people.search.try")}</p>
-          <div className="flex flex-wrap gap-2">
+          {/* Round 1324: the sentence listing what to try is behind the "?"; the examples say it. */}
+          <div className="flex flex-wrap items-center gap-2">
             {SEARCH_EXAMPLES.map((ex) => (
               <Link key={ex} href={`/search?q=${encodeURIComponent(ex)}`} className="chip">{ex}</Link>
             ))}
+            <Hint>{t("people.search.try")}</Hint>
           </div>
           <ul className="card mt-1 flex flex-col divide-y divide-line overflow-hidden">
             <li><Link href="/search?tab=players" className="flex items-center gap-3 px-4 py-3 font-semibold hover:bg-surface"><Icon name="trophy" className="text-lg text-brand" /> {t("people.search.lookUpAny")}</Link></li>
@@ -559,11 +562,12 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
               {library.map((h) => (
                 <li key={h.link.url} className="flex flex-col py-2">
                   <a href={h.link.url} target="_blank" rel="noopener noreferrer" className="link text-sm font-semibold">{h.link.title} ↗︎<NewTab /></a>
+                  {h.note && <span className="line-clamp-2 text-meta">{h.note}</span>}
                   <span className="text-meta text-muted">
                     {h.character ? (
-                      <Link href={`/games/${h.game}/${h.character}#library`} className="hover:underline">{h.name} ({GAMES[h.game].short})</Link>
+                      <Link href={`/games/${h.game}/${h.character}#${h.video ? (h.link.by === "Third Chair" ? "tech-guide" : "guide-videos") : "library"}`} className="hover:underline">{h.name} ({GAMES[h.game].short})</Link>
                     ) : (
-                      <Link href={`/games/${h.game}`} className="hover:underline">{GAMES[h.game].name}</Link>
+                      <Link href={`/games/${h.game}${h.video ? (h.link.by === "Third Chair" ? "#third-chair" : "#guide-lessons") : ""}`} className="hover:underline">{GAMES[h.game].name}</Link>
                     )}
                     {" · "}{h.section}{h.link.by ? ` · ${h.link.by}` : ""}
                   </span>

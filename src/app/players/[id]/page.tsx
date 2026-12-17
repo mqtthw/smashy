@@ -91,7 +91,7 @@ function GuestLimit({ gate, next, t }: { gate: Exclude<GuestLookup, "ok">; next:
     <div className="m-4 card flex flex-col gap-2 p-4">
       <h1 className="font-bold">{gate === "busy" ? t("people.player.busyTitle") : t("people.player.manyTitle")}</h1>
       <p className="text-sm text-muted">{gate === "busy" ? t("people.player.busy") : t("people.player.many")}</p>
-      <Link href={`/signin?next=${encodeURIComponent(next)}`} className="btn btn-md btn-primary self-start">
+      <Link prefetch={false} href={`/signin?next=${encodeURIComponent(next)}`} className="btn btn-md btn-primary self-start">
         {t("people.player.signInOrJoin")}
       </Link>
     </div>
@@ -236,7 +236,7 @@ async function PlayerContent({ params }: { params: PageProps<"/players/[id]">["p
           <div className="flex flex-wrap gap-2">
             {/* A plain link, so pressing it loads the page again and asks start.gg afresh. */}
             <a href={`/players/${id}`} className="btn btn-md btn-primary">{t("people.player.tryAgain")}</a>
-            <Link href={`/signin?next=${encodeURIComponent(`/players/${id}`)}`} className="btn btn-md btn-outline">{t("people.player.signInOrJoin")}</Link>
+            <Link prefetch={false} href={`/signin?next=${encodeURIComponent(`/players/${id}`)}`} className="btn btn-md btn-outline">{t("people.player.signInOrJoin")}</Link>
           </div>
         </div>
       ) : (
@@ -306,8 +306,7 @@ async function PlayerMainIcon({ playerId, tag, saved }: { playerId: string; tag:
  * if that can't be checked, no sets are shown.
  */
 async function SavedPlayerSets({ playerId, copy }: { playerId: string; copy: PlayerSnapshot }) {
-  const t = await getT();
-  const claim = await getClaim(playerId).catch(() => null);
+  const [t, claim] = await Promise.all([getT(), getClaim(playerId).catch(() => null)]);
   const claimed = claim?.showStats ? claim : null;
   const [sets, saved] = await Promise.all([hideHiddenOpponents(copy.sets).catch(() => null), claimed ? getSavedResults(claimed.userId).catch(() => []) : Promise.resolve([])]);
   const results = claimed ? mergeResults(saved, copy.results) : copy.results;
@@ -316,7 +315,7 @@ async function SavedPlayerSets({ playerId, copy }: { playerId: string; copy: Pla
     <section className="flex flex-col gap-3 p-4">
       <p role="status" className="text-meta text-muted">
         {t("people.player.savedCopy")} <TimeAgo at={copy.savedAt} serverNow={unixNow()} /> ·{" "}
-        <Link href={`/signin?next=${encodeURIComponent(`/players/${playerId}`)}`} className="link">{t("people.player.savedLive")}</Link>
+        <Link prefetch={false} href={`/signin?next=${encodeURIComponent(`/players/${playerId}`)}`} className="link">{t("people.player.savedLive")}</Link>
       </p>
       {stats && stats.sets > 0 && <PlayerStatsCard stats={stats} />}
       <PlayerResultsCard results={results} career={!!claimed && saved.length > 0} />
@@ -327,15 +326,22 @@ async function SavedPlayerSets({ playerId, copy }: { playerId: string; copy: Pla
 
 /** Their record, characters, most played opponents and sets, plus the viewer's own history against them. */
 async function PlayerSets({ playerId, tag, viewerId }: { playerId: string; tag: string; viewerId: string | null }) {
-  const t = await getT();
-  const viewer = viewerId ? await getLinkedPlayer(viewerId).catch(() => null) : null;
+  // Their sets and results don't depend on who's looking, so they start at once, alongside the viewer's
+  // linked player and the claim (these used to wait one after another: code review 2026-11-22, 4.8).
+  // Neither can reject (both end in a catch), so starting them before the first await is safe.
+  const setsAsked = recentSets(playerId);
+  const resultsAsked = getPlayerResults(playerId).catch(() => null);
+  const [t, viewer, claim] = await Promise.all([
+    getT(),
+    viewerId ? getLinkedPlayer(viewerId).catch(() => null) : Promise.resolve(null),
+    getClaim(playerId).catch(() => null),
+  ]);
   const isMe = viewer?.playerId === playerId;
-  const claim = await getClaim(playerId).catch(() => null);
   const claimed = claim?.showStats ? claim : null; // a hidden claimed player never reaches here (see PlayerContent)
   const [sets, mySets, freshOrNull, saved, imported] = await Promise.all([
-    recentSets(playerId),
+    setsAsked,
     viewer && !isMe ? getRecentSets(viewer.playerId).catch(() => null) : Promise.resolve(null),
-    getPlayerResults(playerId).catch(() => null),
+    resultsAsked,
     claimed ? getSavedResults(claimed.userId).catch(() => []) : Promise.resolve([]),
     claimed && isMe ? getImportState(claimed.userId).catch(() => null) : Promise.resolve(null),
   ]);
@@ -373,7 +379,7 @@ async function PlayerSets({ playerId, tag, viewerId }: { playerId: string; tag: 
             viewerId ? (
               <Link href="/link/startgg" className="link">{t("people.linkStartgg")}</Link>
             ) : (
-              <Link href={`/signin?next=${encodeURIComponent(`/players/${playerId}`)}`} className="link">{t("people.player.joinAndLink")}</Link>
+              <Link prefetch={false} href={`/signin?next=${encodeURIComponent(`/players/${playerId}`)}`} className="link">{t("people.player.joinAndLink")}</Link>
             ),
           )}
         </p>

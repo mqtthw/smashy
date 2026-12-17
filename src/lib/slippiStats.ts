@@ -2,6 +2,8 @@
 // are read in their browser (slippiRead.ts); this file only adds the games up, so it can be tested.
 // Personal stats only: nothing here ranks people.
 
+import type { TechMoves } from "./slippiTech";
+
 /** A count over a total, like openings over kills; added up across games by summing both sides. */
 export type Ratio = { count: number; total: number };
 
@@ -19,6 +21,12 @@ export type ReplayPlayer = {
   counterHits: Ratio;
   inputsPerMinute: Ratio;
   lCancels: { success: number; fail: number };
+  /** Knockdowns (round 1388): teched in, away or in place, or not teched. Missing for games not read from a replay file. */
+  techs?: { in: number; away: number; neutral: number; missed: number };
+  /** Wall and ceiling techs made and missed (round 1388). */
+  wallTechs?: { success: number; fail: number };
+  /** Wavedashes, ledgedashes, waveshines and multishines (round 1389, lib/slippiTech.ts). */
+  moves?: TechMoves;
 };
 
 /** One combo in a game (round 760): who landed it, with what, for how much. */

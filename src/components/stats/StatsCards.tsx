@@ -4,6 +4,7 @@ import Link from "next/link";
 import GameBadge from "@/components/GameBadge";
 import LocalTime from "@/components/ui/LocalTime";
 import { useT } from "@/lib/i18n/client";
+import Hint from "@/components/ui/Hint";
 import type { HeadToHead, PlayerSet, PlayerStats } from "@/lib/playerStats";
 
 const pct = (w: number, l: number) => (w + l ? Math.round((w / (w + l)) * 100) : 0);
@@ -25,7 +26,7 @@ export function PlayerStatsCard({ stats }: { stats: PlayerStats }) {
 
       {stats.characters.length > 0 && (
         <div className="flex flex-col gap-2">
-          <h3 className="text-meta font-semibold uppercase tracking-wide text-muted">{t("people.stats.characters")}</h3>
+          <h3 className="flex items-center gap-2 text-meta font-semibold uppercase tracking-wide text-muted">{t("people.stats.characters")}<Hint>{t("people.stats.charNote")}</Hint></h3>
           <ul className="flex flex-col gap-1.5">
             {stats.characters.map((c) => (
               <li key={`${c.game}-${c.name}`} className="flex items-center gap-2 text-body">
@@ -38,7 +39,6 @@ export function PlayerStatsCard({ stats }: { stats: PlayerStats }) {
               </li>
             ))}
           </ul>
-          <p className="text-meta text-muted">{t("people.stats.charNote")}</p>
         </div>
       )}
 

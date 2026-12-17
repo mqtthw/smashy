@@ -114,6 +114,20 @@ export function newScript(rand: () => number, victim: TechVictim = "fox", drill:
 }
 
 /**
+ * What the opponent did, as the end of a game counts it (Round 1357): the tech he chose, or after a missed tech the
+ * getup he chose. `tally` adds a round to the count: [punished, seen] for each.
+ */
+export type Situation = Exclude<TechOption, "missed"> | Getup;
+export const SITUATIONS: Situation[] = ["inPlace", "left", "right", "rollLeft", "rollRight", "stand", "attack"];
+export const situationOf = (s: Pick<Script, "option" | "getup">): Situation => (s.option === "missed" ? (s.getup ?? "stand") : s.option);
+export type Tally = Partial<Record<Situation, [number, number]>>;
+export function tally(list: Tally, s: Pick<Script, "option" | "getup">, punished: boolean): Tally {
+  const key = situationOf(s);
+  const [hit, seen] = list[key] ?? [0, 0];
+  return { ...list, [key]: [hit + (punished ? 1 : 0), seen + 1] };
+}
+
+/**
  * The frame the opponent's choice can first be seen (round 1031, for the reaction time): the landing for a tech, the
  * first frame of the getup after a missed tech (the bounce and the lying down don't give it away).
  */

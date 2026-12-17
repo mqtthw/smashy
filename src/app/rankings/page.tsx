@@ -3,6 +3,7 @@
 // Rating view (lib/majorRatings.ts): a Glicko-2 rating from every set at majors, a rough tier, the biggest climbers and
 // the biggest upsets. Majors only; players who hide their stats aren't listed (and the list doesn't show if that can't
 // be checked).
+import Hint from "@/components/ui/Hint";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -41,7 +42,6 @@ async function PointsView({ game, t, lang }: { game: GameKey; t: T; lang: string
   const rows = all && hidden ? all.filter((r) => !hidden.has(r.playerId)).slice(0, LIST) : null;
   return (
     <>
-      <p className="text-sm text-muted">{t("history.rank.intro", { days: WINDOW_DAYS, n: RESULTS_COUNTED })}</p>
       {!rows ? (
         <p className="card p-4 text-sm text-muted">{t("history.rank.failed")}</p>
       ) : !rows.length ? (
@@ -84,7 +84,6 @@ async function RatingView({ game, t, lang }: { game: GameKey; t: T; lang: string
   const date = new Intl.DateTimeFormat(lang, { month: "short", year: "numeric" });
   return (
     <>
-      <p className="text-sm text-muted">{t("history.rank.ratingIntro")}</p>
       {!rows.length ? (
         <p className="card p-4 text-sm text-muted">{t("history.rank.ratingNone")}</p>
       ) : (
@@ -155,7 +154,10 @@ async function Rankings({ searchParams }: { searchParams: PageProps<"/rankings">
   const [t, lang] = await Promise.all([getT(), getLang()]);
   return (
     <>
-      <h1 className="text-2xl font-bold">{t(view === "rating" ? "history.rank.ratingTitle" : "history.rank.title", { game: GAMES[game].short })}</h1>
+      <div className="flex items-center gap-2">
+        <h1 className="min-w-0 text-2xl font-bold">{t(view === "rating" ? "history.rank.ratingTitle" : "history.rank.title", { game: GAMES[game].short })}</h1>
+        <Hint>{view === "rating" ? t("history.rank.ratingIntro") : t("history.rank.intro", { days: WINDOW_DAYS, n: RESULTS_COUNTED })}</Hint>
+      </div>
       <nav aria-label={t("history.games")} className="flex flex-wrap gap-2">
         {SHOWN.map((k) => (
           <Link key={k} href={href(k, view)} aria-current={k === game ? "page" : undefined} className="chip py-1">{GAMES[k].short}</Link>

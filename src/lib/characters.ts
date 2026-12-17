@@ -64,6 +64,9 @@ export function characterKey(name: string): string {
 const toList = (names: string[]): Character[] =>
   names.map((name) => ({ key: characterKey(name), name })).sort((a, b) => a.name.localeCompare(b.name));
 
+/** Ultimate's fighters in the order of the game's own select screen (CHARACTERS sorts A to Z). */
+export const ULTIMATE_SELECT_ORDER: readonly string[] = ULTIMATE.map((n) => characterKey(n));
+
 export const CHARACTERS: Record<GameKey, Character[]> = {
   melee: toList(MELEE),
   ultimate: toList(ULTIMATE),
@@ -75,8 +78,12 @@ export const CHARACTERS: Record<GameKey, Character[]> = {
 
 export function characterName(game: GameKey, key: string | null | undefined): string | null {
   if (!key) return null;
-  return CHARACTERS[game].find((c) => c.key === key)?.name ?? null;
+  return CHARACTERS[game].find((c) => c.key === key)?.name ?? (game === "ultimate" ? SPLIT_FIGHTERS[key] : undefined) ?? null;
 }
+
+/** Round 1439: the Arcade's Ultimate trainers draw Pyra and Mythra as two fighters (the game's eflame and elight); the
+ *  roster has them as one character, pyra-and-mythra. */
+const SPLIT_FIGHTERS: Record<string, string> = { pyra: "Pyra", mythra: "Mythra" };
 
 
 /** `costume` (round 728): which costume's stock icon to show, 2 and up; left out for the default one. */

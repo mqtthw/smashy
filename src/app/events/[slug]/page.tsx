@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SeasonsCounting } from "@/components/seasons/SeasonParts";
 import Image from "next/image";
 import Link from "next/link";
+import Hint from "@/components/ui/Hint";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -95,7 +96,10 @@ function SavedMajor({ major, events, slug, tr, lang }: { major: Major; events: M
 // Link previews (Discord, X, iMessage) use this title and description.
 export async function generateMetadata({ params }: PageProps<"/events/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const t = await getTournament(slug).catch(() => null);
+  const t = await getTournament(slug).catch(() => undefined);
+  // start.gg couldn't be reached (round 1523): the site's usual title, not "Event not found", which a search
+  // engine reads as a page that's gone.
+  if (t === undefined) return {};
   if (!t) return { title: "Event not found" };
 
   const games = [...new Set(t.events.map((e) => GAMES[e.game].short))].join(", "); // each game once (a major has many brackets per game)
@@ -259,6 +263,20 @@ async function TournamentDetails({ params }: Pick<PageProps<"/events/[slug]">, "
                 return days ? `${start}, ${time} – ${formatEventDate(t.endAt!, t.timezone, lang, { year: otherYear(t.endAt!, nowSec) })}` : `${start} · ${time}`;
               })()}
             </p>
+            {/* Where, under when (round 1314): it was a card of its own, a screen down on a phone. The address opens the map. */}
+            <p className="text-muted">
+              <span className="sr-only">{tr("browse.event.where")}: </span>
+              {t.venueName ?? t.city ?? (t.events.every((e) => e.online) ? tr("event.online") : tr("browse.locationTba"))}
+              {t.venueAddress && mapsUrl && (
+                <>
+                  {" · "}
+                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">
+                    {t.venueAddress}
+                    <NewTab />
+                  </a>
+                </>
+              )}
+            </p>
           </div>
         </div>
 
@@ -314,19 +332,12 @@ async function TournamentDetails({ params }: Pick<PageProps<"/events/[slug]">, "
         </Suspense>
 
         <section className="card p-4">
-          <h2 className="mb-1 font-bold">{tr("browse.event.where")}</h2>
-          <p>{t.venueName ?? t.city ?? (t.events.every((e) => e.online) ? tr("event.online") : tr("browse.locationTba"))}</p>
-          {t.venueAddress && <p className="text-sm text-muted">{t.venueAddress}</p>}
-          {mapsUrl && (
-            <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm text-brand">
-              {tr("browse.openMaps")}
-            <NewTab /></a>
-          )}
-        </section>
-
-        <section className="card p-4">
-          <h2 className="font-bold">{tr("nav.events")}</h2>
-          <p className="mb-2 text-meta text-muted">{tr("browse.event.timesLocal", { zone: zoneLabel(t.startAt, t.timezone) })}</p>
+          {/* The zone beside the heading, its sentence behind the "?" (round 1314). */}
+          <h2 className="mb-2 flex items-center gap-2 font-bold">
+            {tr("nav.events")}
+            <span className="text-meta font-normal text-muted">{zoneLabel(t.startAt, t.timezone)}</span>
+            <Hint>{tr("browse.event.timesLocal", { zone: zoneLabel(t.startAt, t.timezone) })}</Hint>
+          </h2>
           <ul className="flex flex-col gap-2">
             {/* The game label sits under the name with the sign-ups (round 839): beside the name it squeezed names
                 into a narrow column ("Ultimate" over "Singles") on phones. */}
@@ -399,7 +410,6 @@ async function TournamentDetails({ params }: Pick<PageProps<"/events/[slug]">, "
           seriesId={seriesId}
           seriesName={seriesNameFor(t.name)}
           attached={rulesets}
-          finished={over}
         />
 
         {t.region && (

@@ -13,7 +13,7 @@ import { isLunarReplayId } from "@/lib/lunar";
 import { cleanPublicText } from "@/lib/wordFilter";
 
 /** Melee's character numbers as Slippi writes them (its "external" ids), to their names. */
-const MELEE_CHARACTERS = [
+export const MELEE_CHARACTERS = [
   "Captain Falcon", "Donkey Kong", "Fox", "Mr. Game & Watch", "Kirby", "Bowser", "Link", "Luigi", "Mario", "Marth",
   "Mewtwo", "Ness", "Peach", "Pikachu", "Ice Climbers", "Jigglypuff", "Samus", "Yoshi", "Zelda", "Sheik", "Falco",
   "Young Link", "Dr. Mario", "Roy", "Pichu", "Ganondorf",

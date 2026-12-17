@@ -3,6 +3,8 @@ import { profileSocials } from "@/lib/socials";
 import { meleeUnlockedChallengeUrl } from "@/lib/meleeUnlocked";
 import NewTab from "@/components/ui/NewTab";
 import ReplayStatsCard from "@/components/slippi/ReplayStatsCard";
+import LunarStatsCard from "@/components/slippi/LunarStatsCard";
+import { isConnectCode } from "@/lib/lunarBrowse";
 import { memberKey, startggKey } from "@/lib/seasonsMath";
 import { SeasonRanks } from "@/components/seasons/SeasonParts";
 import LocalTime from "@/components/ui/LocalTime";
@@ -123,7 +125,10 @@ async function ProfileView({ params, searchParams }: Pick<PageProps<"/u/[handle]
     createClient().then((c) => c.from("replay_stats").select("summary, shown").eq("user_id", profile.id).maybeSingle()).then((r) => r.data as { summary: unknown; shown: boolean } | null, () => null),
   ]);
   const startggVisible = !!linked && (linked.showStats || profile.id === userId);
-  const statsVisible = startggVisible || !!replay;
+  // Round 1525: their Slippi code (shown on the profile already) also brings their stats from Lunar Melee; on a
+  // private profile only they see them.
+  const slippiCode = profile.social_slippi && isConnectCode(profile.social_slippi) && (!profile.protected || profile.id === userId) ? profile.social_slippi : null;
+  const statsVisible = startggVisible || !!replay || !!slippiCode;
   const activeTab = wantedTab === "stats" && !statsVisible ? "posts" : wantedTab;
 
   const [{ entries, hasMore, cursor: nextCursor }, pinned, [highlights, followState, counts, relation]] = await Promise.all([
@@ -244,6 +249,11 @@ async function ProfileView({ params, searchParams }: Pick<PageProps<"/u/[handle]
           {replay && (
             <div className="p-4 pb-0">
               <ReplayStatsCard summary={replay.summary} shown={replay.shown} isMe={isMe} />
+            </div>
+          )}
+          {slippiCode && (
+            <div className="p-4 pb-0">
+              <LunarStatsCard code={slippiCode} quiet />
             </div>
           )}
           {startggVisible && linked && (

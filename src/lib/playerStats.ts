@@ -8,6 +8,7 @@ import { gameOfEvent, type GameKey } from "./games";
 import { hiddenPlayers, rememberPlayers } from "./playerIndex";
 import type { SeenPlayer } from "./playerSearch";
 import { isTooComplex, startggQuery } from "./startgg";
+import { orThrow, unreadable, type Unreadable } from "./savedRead";
 import { createAdminClient } from "./supabase/admin";
 import { big, bigs } from "@/lib/supabase/loose";
 
@@ -15,6 +16,8 @@ import { big, bigs } from "@/lib/supabase/loose";
 // ~50 objects, so 25 sets per page went over for players with long sets. 15 x 7 = the last ~105 sets.
 const PAGES = 7;
 const PER_PAGE = 15;
+// How long to wait before asking again for a page start.gg answered without its sets.
+const RETRY_WAIT_MS = 1_000;
 
 export type PlayerSet = {
   id: string;
@@ -50,22 +53,41 @@ const QUERY = `query PlayerSets($p: ID!, $page: Int!, $per: Int!) { player(id: $
   games { selections { entrant { id } character { name } } }
 } } } }`;
 
+/** start.gg answered a page of a player's sets twice without the sets (rounds 698, 1549). */
+class NoSetsInReply extends Error {}
+
 /** One player's most recent finished 1v1 sets (singles only), newest first. */
 export async function getRecentSets(playerId: string): Promise<PlayerSet[]> {
+  return orThrow(await keptRecentSets(playerId));
+}
+
+// The kept answer. start.gg answering twice without the sets used to throw in here, and Next.js logs every error
+// thrown inside a kept answer as an uncaught page error (about 20 a day, one per player, Dec 2026), though every
+// caller catches it. Now it returns round 1550's marker, kept for a few seconds only (one warning in the log), and
+// getRecentSets throws the same error outside, so callers behave as before. Other failures still throw (not kept).
+async function keptRecentSets(playerId: string): Promise<PlayerSet[] | Unreadable> {
   // Shared across server instances: one player's history is up to 7 start.gg requests, and a plain
   // "use cache" lives in one instance's memory, so each instance asked again (start.gg allows 80
   // requests a minute for the whole site).
   "use cache: remote";
-  cacheLife("hours");
-  if (!/^\d+$/.test(playerId)) return [];
+  // Exactly one cacheLife call may run per call, so each path sets its own.
+  if (!/^\d+$/.test(playerId)) {
+    cacheLife("hours");
+    return [];
+  }
   const out: PlayerSet[] = [];
   const seen: SeenPlayer[] = []; // both players of every set, for Smashy's saved list of players
-  const ask = async (page: number, per: number) => {
+  const ask = async (page: number, per: number, retried = false): Promise<RawPlayerSet[]> => {
     const data = await startggQuery<{ player: { sets: { nodes: RawPlayerSet[] | null } | null } | null }>(QUERY, { p: playerId, page, per });
     // A known player whose sets come back empty-handed is start.gg failing part of the answer (seen 15 times in a
     // week as "reading 'nodes' of null"). Fail the lookup rather than return no sets: an error isn't kept, an
-    // empty list would be kept for hours (round 698).
-    if (data.player && !data.player.sets) throw new Error("start.gg request failed: no sets in the reply (PlayerSets)");
+    // empty list would be kept for hours (round 698). It's a passing hiccup (45 players in two days, Dec 2026), so
+    // ask for that page once more first, after a second, rather than failing the whole player page.
+    if (data.player && !data.player.sets) {
+      if (retried) throw new NoSetsInReply(`start.gg request failed: no sets in the reply (PlayerSets, page ${page})`);
+      await new Promise((r) => setTimeout(r, RETRY_WAIT_MS));
+      return ask(page, per, true);
+    }
     return data.player?.sets?.nodes ?? [];
   };
   // A page of long sets (many games, each with characters) can pass start.gg's 1,000-object cap
@@ -77,8 +99,15 @@ export async function getRecentSets(playerId: string): Promise<PlayerSet[]> {
       return parts.flat();
     });
   // Page 1 first; if it's full, the other pages at once (one after another took ~3 s on set pages).
-  const first = await fetchPage(1);
-  const pages = first.length < PER_PAGE ? [first] : [first, ...(await Promise.all(Array.from({ length: PAGES - 1 }, (_, i) => fetchPage(i + 2))))];
+  let pages: RawPlayerSet[][];
+  try {
+    const first = await fetchPage(1);
+    pages = first.length < PER_PAGE ? [first] : [first, ...(await Promise.all(Array.from({ length: PAGES - 1 }, (_, i) => fetchPage(i + 2))))];
+  } catch (e) {
+    if (!(e instanceof NoSetsInReply)) throw e;
+    cacheLife("seconds");
+    return unreadable(e.message);
+  }
   for (const nodes of pages) {
     for (const s of nodes) {
       const slots = s.slots ?? [];
@@ -115,6 +144,7 @@ export async function getRecentSets(playerId: string): Promise<PlayerSet[]> {
     if (nodes.length < PER_PAGE) break;
   }
   await rememberPlayers(seen);
+  cacheLife("hours");
   return out;
 }
 

@@ -115,7 +115,7 @@ async function ClipContent(props: PageProps<"/reels/[clipId]">) {
         {userId ? (
           <TalkComposer action={postAboutReel} hidden={{ clip_id: reel.clipId }} placeholder={t("media.clip.whatDoYouThink")} thing="clip" />
         ) : (
-          <p className="text-muted"><Link href={signInPath(`/reels/${(await props.params).clipId}`)} className="link">{t("media.clip.join")}</Link> {t("media.clip.joinRest")}</p>
+          <p className="text-muted"><Link prefetch={false} href={signInPath(`/reels/${(await props.params).clipId}`)} className="link">{t("media.clip.join")}</Link> {t("media.clip.joinRest")}</p>
         )}
       </section>
 

@@ -5,7 +5,7 @@
 // is wide enough to show it.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { ArcadePromo } from "@/components/arcade/ArcadeCard";
 import GameBadge from "@/components/GameBadge";
 import { formatEventTime } from "@/lib/format";
@@ -13,6 +13,7 @@ import { useLang, useT } from "@/lib/i18n/client";
 import type { SideData } from "@/lib/sideColumn";
 
 const WIDE = "(min-width: 1280px)";
+const noop = () => () => {};
 
 export default function SideColumn() {
   const t = useT();
@@ -43,8 +44,13 @@ export default function SideColumn() {
   // the same two majors beside every page as a copy-pasted rail). The empty column keeps pages from shifting.
   // The home page and, since round 965, Play (Matthew: "we should include this right tab on the Play page as well").
   const home = pathname === "/" || pathname === "/play";
+  // Round 1562: nothing is drawn until the page runs in the browser. On Vercel the home page's prebuilt copy is made
+  // where the path doesn't read "/" (round 1420 found the same for the phones' bar), so the server left the column out
+  // and the browser put it in: React's "page didn't match" error (#418) on every load of smashy.gg, and React drew the
+  // column's part of the page again.
+  const inBrowser = useSyncExternalStore(noop, () => true, () => false);
   // Round 901: other pages get no column at all, so they sit centred; an empty column left a wide dark strip.
-  if (!home) return null;
+  if (!home || !inBrowser) return null;
   if (!data) return <div aria-hidden="true" className="hidden w-80 shrink-0 print:hidden xl:block" />;
 
   return (

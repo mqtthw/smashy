@@ -9,10 +9,13 @@ import { Suspense } from "react";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { scoreLine } from "@/lib/brackets/score";
 import { guestLookup } from "@/lib/guestLookup";
-import { combinedHeadToHead, sharedOpponents } from "@/lib/playerCompare";
+import { combinedHeadToHead, liveOrSaved, oldestSaved, sharedOpponents } from "@/lib/playerCompare";
 import MajorHeadToHead from "@/components/history/MajorHeadToHead";
-import { searchSavedPlayers } from "@/lib/playerIndex";
-import { computeStats, getVisibleRecentSets, playerOnSmashy, type PlayerStats } from "@/lib/playerStats";
+import { getSavedPlayer, searchSavedPlayers } from "@/lib/playerIndex";
+import { getPlayerSnapshot } from "@/lib/playerSnapshots";
+import { computeStats, getVisibleRecentSets, hideHiddenOpponents, playerOnSmashy, type PlayerSet, type PlayerStats } from "@/lib/playerStats";
+import TimeAgo from "@/components/ui/TimeAgo";
+import { unixNow } from "@/lib/format";
 import { getStartggPlayer, type StartggPlayer } from "@/lib/startggPlayers";
 import { getUserId } from "@/lib/supabase/server";
 import { LangProvider, T } from "@/lib/i18n/client";
@@ -41,14 +44,18 @@ function Limit({ busy, next, t }: { busy: boolean; next: string; t: Translate })
     <div className="card flex flex-col gap-2 p-4">
       <h1 className="font-bold">{busy ? t("people.player.busyTitle") : t("people.player.manyTitle")}</h1>
       <p className="text-sm text-muted">{busy ? t("people.player.busy") : t("people.player.many")}</p>
-      <Link href={`/signin?next=${encodeURIComponent(next)}`} className="btn btn-md btn-primary self-start">{t("people.player.signInOrJoin")}</Link>
+      <Link prefetch={false} href={`/signin?next=${encodeURIComponent(next)}`} className="btn btn-md btn-primary self-start">{t("people.player.signInOrJoin")}</Link>
     </div>
   );
 }
 
 /** The second player isn't picked yet: search the players Smashy has seen. */
 async function PickSecond({ a, q, t }: { a: string; q: string; t: Translate }) {
-  const first = await getStartggPlayer(a).catch(() => undefined);
+  // Round 1582: the title only needs the first player's tag, and Smashy's own list of players it has seen has it
+  // (one small database read). start.gg is asked only for a player not in that list. Before, every visit asked
+  // start.gg and saved the answer in Vercel's paid cache: a crawler following each player page's "Compare" link
+  // did that about 21,000 times a day.
+  const first = (await getSavedPlayer(a).catch(() => null)) ?? (await getStartggPlayer(a).catch(() => undefined));
   if (first === null) notFound();
   const found = q.trim().length >= 2 ? (await searchSavedPlayers(q).catch(() => [])).filter((p) => p.playerId !== a).slice(0, 20) : [];
   return (
@@ -118,9 +125,34 @@ async function Comparison({ a, b, t, lang }: { a: string; b: string; t: Translat
   const [pa, pb, okA, okB] = await Promise.all([getStartggPlayer(a).catch(() => undefined), getStartggPlayer(b).catch(() => undefined), playerOnSmashy(a), playerOnSmashy(b)]);
   if (!okA.allowed || !okB.allowed) return <p className="card p-4 text-sm text-muted">{t("people.compare.oneHidden")}</p>;
   if (pa === null || pb === null) notFound();
-  if (!pa || !pb) return <p className="card p-4 text-sm text-muted">{t("people.startggDown")}</p>;
-  const [sa, sb] = await Promise.all([getVisibleRecentSets(a).catch(() => null), getVisibleRecentSets(b).catch(() => null)]);
-  if (!sa || !sb) return <p className="card p-4 text-sm text-muted">{t("people.startggDown")}</p>;
+  // start.gg didn't answer (busy, or down): the tag Smashy saved and the saved copy of their last lookup, as
+  // the player page does (round 733 and step S2; code review 2026-11-22, section 3 item 1), instead of only an error.
+  const [pa2, pb2] = await Promise.all([pa ?? savedPlayer(a), pb ?? savedPlayer(b)]);
+  if (!pa2 || !pb2) return <p className="card p-4 text-sm text-muted">{t("people.startggDown")}</p>;
+  const [la, lb] = await Promise.all([getVisibleRecentSets(a).catch(() => null), getVisibleRecentSets(b).catch(() => null)]);
+  const [ca, cb] = await Promise.all([la ? null : savedSets(a), lb ? null : savedSets(b)]);
+  const [xa, xb] = [liveOrSaved(la, ca), liveOrSaved(lb, cb)];
+  if (!xa || !xb) return <p className="card p-4 text-sm text-muted">{t("people.startggDown")}</p>;
+  return <ComparisonView a={a} b={b} pa={pa2} pb={pb2} sa={xa.sets} sb={xb.sets} savedAt={oldestSaved(xa, xb)} t={t} lang={lang} />;
+}
+
+/** The tag Smashy saved the last time it saw this player, when start.gg can't be asked. */
+async function savedPlayer(id: string): Promise<StartggPlayer | undefined> {
+  const saved = await getSavedPlayer(id).catch(() => null);
+  return saved ? { ...saved, profileUrl: null } : undefined;
+}
+
+/** The saved copy of a player's sets, with opponents who hide their stats left out (none if that can't be checked). */
+async function savedSets(id: string) {
+  try {
+    const copy = await getPlayerSnapshot(id);
+    return copy ? { sets: await hideHiddenOpponents(copy.sets), savedAt: copy.savedAt } : null;
+  } catch {
+    return null;
+  }
+}
+
+function ComparisonView({ a, b, pa, pb, sa, sb, savedAt, t, lang }: { a: string; b: string; pa: StartggPlayer; pb: StartggPlayer; sa: PlayerSet[]; sb: PlayerSet[]; savedAt: string | null; t: Translate; lang: Lang }) {
   const h2h = combinedHeadToHead(sa, sb, a, b);
   const shared = sharedOpponents(sa, sb, a, b);
 
@@ -129,6 +161,11 @@ async function Comparison({ a, b, t, lang }: { a: string; b: string; t: Translat
       <h1 className="sr-only">
         {pa.tag} vs {pb.tag}
       </h1>
+      {savedAt && (
+        <p role="status" className="text-meta text-muted">
+          {t("people.player.savedCopy")} <TimeAgo at={savedAt} serverNow={unixNow()} />
+        </p>
+      )}
       <section className="card flex items-start gap-3 p-4" aria-label={t("people.compare.records")}>
         <Side p={pa} stats={computeStats(sa)} align="left" t={t} />
         <span className="pt-1 text-sm text-muted">vs</span>

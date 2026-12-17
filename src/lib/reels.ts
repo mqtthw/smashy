@@ -385,12 +385,12 @@ export async function getReels(opts: { myGames: readonly string[]; game?: GameKe
 }
 
 /**
- * A guest's first page of Reels (all games, or one): the same for every guest, so it's kept for a
- * minute and shared by every server (round 582) instead of ranked on each visit.
+ * A guest's first page of Reels (all games, or one): the same for every guest, so it's kept a few
+ * minutes and shared by every server (round 582) instead of ranked on each visit.
  */
 export async function getGuestReels(game: GameKey | null, limit: number): Promise<{ reels: Reel[]; hasMore: boolean }> {
   "use cache: remote";
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 });
+  cacheLife({ stale: 60, revalidate: 300, expire: 3600 }); // every 5 minutes, not every minute: each refresh is a paid cache save (round 1454)
   return getReels({ myGames: [], game, limit, userId: null });
 }
 

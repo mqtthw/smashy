@@ -1,5 +1,6 @@
 "use client";
 
+import Hint from "@/components/ui/Hint";
 import { useSyncExternalStore } from "react";
 import { useT } from "@/lib/i18n/client";
 
@@ -43,12 +44,13 @@ export default function MainIconsToggle() {
     window.dispatchEvent(new Event("smashy:mains-toggle"));
   };
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-4">
-      <span>
-        <span className="block font-semibold">{t("people.mainIcons.title")}</span>
-        <span className="block text-meta text-muted">{t("people.mainIcons.body")}</span>
+    <div className="flex items-center justify-between gap-4">
+      {/* Round 1325: what the switch does is behind the "?" (outside the label, so tapping it doesn't flip the switch). */}
+      <span className="flex items-center gap-2">
+        <label htmlFor="main-icons" className="cursor-pointer font-semibold">{t("people.mainIcons.title")}</label>
+        <Hint>{t("people.mainIcons.body")}</Hint>
       </span>
-      <input type="checkbox" role="switch" checked={on} onChange={(e) => set(e.target.checked)} className="h-5 w-5" />
-    </label>
+      <input id="main-icons" type="checkbox" role="switch" checked={on} onChange={(e) => set(e.target.checked)} className="h-5 w-5" />
+    </div>
   );
 }

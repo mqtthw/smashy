@@ -18,3 +18,8 @@ export const DISCORD_INVITE = "https://discord.gg/BYU7dudbg";
 // Android on Google Play (live 2026-11-17). Shown by components/GetTheApp on the website only.
 export const APP_STORE_URL = "https://apps.apple.com/app/smashy-locals-brackets/id6835023055";
 export const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=gg.smashy.app";
+
+// Smashy's Ko-fi page for donations (Matthew chose Ko-fi, 2026-12-12). Shown on /donate and in the More
+// menu, on the website only: never inside the store apps, whose rules limit payment links. Until it's
+// set (null), /donate says donations open soon and the menu leaves the link out. Made 2026-12-12 (round 1542).
+export const KOFI_URL: string | null = "https://ko-fi.com/smashygg";

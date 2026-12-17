@@ -18,6 +18,9 @@ import { getUserId } from "@/lib/supabase/server";
 import { LangProvider } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
 import NewTab from "@/components/ui/NewTab";
+import MatchupLibrary from "@/components/MatchupLibrary";
+import AddGoalButton from "@/components/practice/AddGoalButton";
+import { matchupSourceCount, matchupSources } from "@/lib/matchupSources";
 
 const isGame = (g: string): g is GameKey => GAME_KEYS.includes(g as GameKey);
 
@@ -56,6 +59,9 @@ async function Matchup({ params }: Pick<PageProps<"/games/[game]/[character]/vs/
     getT(),
     getLang(),
   ]);
+  // What Smashy's own guide library says about the pair (round 1261): no database, so guests get it too.
+  const builtIn = matchupSources(m.game, character, opponent);
+  const hasBuiltIn = matchupSourceCount(builtIn) > 0;
   const vods = resources.filter((h) => h.type === "vod");
   const guides = resources.filter((h) => h.type !== "vod");
   const now = unixNow();
@@ -77,6 +83,10 @@ async function Matchup({ params }: Pick<PageProps<"/games/[game]/[character]/vs/
           {t("media.mu.intro2", { game: GAMES[m.game].short })}{" "}
           <Link href={`/games/${game}/${opponent}/vs/${character}`} className="link">{t("media.mu.otherSide", { name: m.b })}</Link>
         </p>
+        {/* Into the practice tool as a goal (docs/practice-tool-plan.md). */}
+        <div>
+          <AddGoalButton k="practice.link.vsGoal" values={{ a: m.a, b: m.b }} link={`/games/${game}/${character}/vs/${opponent}`} className="btn btn-sm btn-ghost" />
+        </div>
         {userId && (
           <div className="flex flex-wrap gap-2">
             <Link href={`/highlights/new?game=${game}&character=${character}&vs=${opponent}&type=matchup`} className="btn btn-md btn-primary">{t("media.mu.addGuide")}</Link>
@@ -86,10 +96,12 @@ async function Matchup({ params }: Pick<PageProps<"/games/[game]/[character]/vs/
         )}
       </header>
 
+      {hasBuiltIn && <MatchupLibrary s={builtIn} a={m.a} b={m.b} t={t} />}
+
       <section className="flex flex-col gap-3" aria-labelledby="guides">
         <h2 id="guides" className="font-bold">{t("media.mu.guides")}</h2>
         {guides.length === 0 ? (
-          <p className="text-sm text-muted">{t("media.mu.noGuides", { a: m.a, b: m.b })}</p>
+          <p className="text-sm text-muted">{t(hasBuiltIn ? "media.mu.noMemberGuides" : "media.mu.noGuides", { a: m.a, b: m.b })}</p>
         ) : (
           guides.map((h) => <HighlightCard key={h.id} h={h} viewerId={userId} showAuthor />)
         )}

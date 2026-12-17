@@ -41,8 +41,8 @@ const playerGame: GameSource = async (seen) => {
 
 export default function NameThePlayer() {
   const t = useT();
-  const make = useCallback((w: Watch) => {
-    const q = nameQuestion(w, meleeCharacterName);
+  const make = useCallback((w: Watch, rand: () => number) => {
+    const q = nameQuestion(w, meleeCharacterName, rand);
     return q ? [q] : [];
   }, []);
   const ask = (q: NameQuestion): Asked<string> => ({

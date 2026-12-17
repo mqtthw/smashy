@@ -12,6 +12,7 @@ import { lunarWatchPath } from "@/lib/lunar";
 import {
   askLunar,
   gamesUrl,
+  isConnectCode,
   parseLunarGames,
   parseLunarPlayers,
   parseLunarTournaments,
@@ -88,10 +89,15 @@ export default function LunarBrowser() {
   const router = useRouter();
   const search = useSearchParams();
   const playing = search.get("lunar");
-  const [tab, setTab] = useState<Tab>("tournaments");
+  // ?player=MANG%230 (round 1525, from a player's Lunar stats): open with that player's games.
+  const [askedFor] = useState(() => {
+    const p = search.get("player");
+    return isConnectCode(p) ? p : null;
+  });
+  const [tab, setTab] = useState<Tab>(askedFor ? "players" : "tournaments");
   const [typed, setTyped] = useState("");
   const q = useSettled(typed.trim(), 450);
-  const [open, setOpen] = useState<Open>(null);
+  const [open, setOpen] = useState<Open>(askedFor ? { of: { player: askedFor }, title: askedFor } : null);
   // Nothing is asked of Lunar until the panel is near the screen.
   const spot = useRef<HTMLElement>(null);
   const [near, setNear] = useState(false);

@@ -212,7 +212,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "接近が苦手です。",
   "January 2019":
     "2019年1月",
-  "His projectile and a main pressure tool. It can be turned around in the air (B-reversed) and jump-cancelled, and he can follow it in.":
+  "His projectile and a main pressure tool. It can be turned around in the air (B-reversed) and jump-canceled, and he can follow it in.":
     "ミュウツーの飛び道具で、圧力をかける主力のワザです。空中で向きを反転させること（空ダ）やジャンプキャンセルができ、撃ったあとを追いかけて攻め込めます。",
   "His side special reflects projectiles, but with a delay, so it has to be used on prediction rather than on reaction.":
     "横必殺ワザは飛び道具を反射しますが、反射までに間があります。そのため、見てからではなく読みで使う必要があります。",
@@ -508,7 +508,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "接近がひどく苦手で、全体的に遅いです。",
   "A predictable recovery.":
     "復帰が読まれやすいです。",
-  "Only two of his aerials can be L-cancelled.":
+  "Only two of his aerials can be L-canceled.":
     "着地キャンセルできる空中攻撃が2つしかありません。",
   "November 2015":
     "2015年11月",
@@ -648,7 +648,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "攻撃のリーチが短いです。",
   "February 2015":
     "2015年2月",
-  "Missile cancelling lets her have several projectiles out at once.":
+  "Missile canceling lets her have several projectiles out at once.":
     "ミサイルキャンセルを使うと、同時に複数の飛び道具を出しておけます。",
   "The longest grab in the game, and it can latch onto the stage to recover, which makes her harder to edgeguard. As a grab it is slow and easy to punish.":
     "全キャラで最もリーチの長いつかみで、ステージに引っかけて復帰にも使えるので、復帰阻止されにくくなります。つかみとしては遅く、反撃されやすいです。",
@@ -684,7 +684,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "復帰がとても反撃されやすいです。",
   "Her weight makes her susceptible to many combos.":
     "体重のせいで多くのコンボを受けやすいです。",
-  "Much of her moveset can be crouch cancelled at early percents.":
+  "Much of her moveset can be crouch canceled at early percents.":
     "低％では、ワザの多くをしゃがみキャンセルされます。",
   "A short dash dance and wavedash.":
     "ステステと絶空が短いです。",
@@ -1004,7 +1004,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "リーチがわずかに長く、すべての空中攻撃の着地隙が小さく、ふっとばす角度も優れています（とくに上強）。空中攻撃は威力が低く、そのぶんコンボが長く続きます。ドクターマリオは一撃が強く、確定する締めのワザも多いです。どちらかが強いとしても、差はわずかです。",
   "Compared with Dr. Mario's pills, they contest campy opponents, help his own recovery and edgeguards, and are his only practical true jab reset.":
     "ドクターマリオのカプセルと比べると、待つ相手に対抗でき、自分の復帰と復帰阻止の助けになり、マリオにとって唯一の実用的な確定のジャブリセット（ダウン連）です。",
-  "A fast character with a plethora of options, who is great at putting on pressure, restricting what the opponent can do, and walling out certain opponents. Every new Falco starts from the same techniques: short hopping, fast falling, wavedashing and jump cancelling.":
+  "A fast character with a plethora of options, who is great at putting on pressure, restricting what the opponent can do, and walling out certain opponents. Every new Falco starts from the same techniques: short hopping, fast falling, wavedashing and jump canceling.":
     "豊富な選択肢を持つスピードキャラです。圧力をかけること、相手の行動を制限すること、一部の相手を寄せつけないことが得意です。ファルコを始める人は全員、同じテクニックから始めます。小ジャンプ、急降下、絶空、ジャンプキャンセルです。",
   "Arguably the best projectile in the game.":
     "ゲーム中で最高の飛び道具と言ってもよいワザです。",
@@ -1044,7 +1044,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "2段目のジャンプを使うテクニックで、よくDJCと書かれます。これにより、空中攻撃が揺さぶり、当てにくい角度への攻撃、台越しの攻撃に向いたものになります。",
   "A wicked brawler at close range whose ground game is mostly three things: down smash, dash attack and turnips. What sets her apart is her float, which she uses to hover at head height where most ground attacks miss her, and to attack on the way down.":
     "近距離ではものすごく強いファイターで、地上戦はほぼ3つ、下スマッシュ、ダッシュ攻撃、野菜です。ピーチならではの特徴は空中浮遊です。地上攻撃のほとんどが当たらない頭の高さに浮いたり、降りながら攻撃したりするのに使います。",
-  "An aerial started while floating has its landing lag cancelled when she drops, faster than L-cancelling. A first combo from it is a float-cancelled aerial into down smash.":
+  "An aerial started while floating has its landing lag canceled when she drops, faster than L-canceling. A first combo from it is a float-canceled aerial into down smash.":
     "浮遊中に出した空中攻撃は、降りたときの着地隙がキャンセルされ、着地キャンセルより早く動けます。ここからの最初のコンボは、浮遊キャンセルの空中攻撃から下スマッシュです。",
   "Pichu is fundamentally flawed, and can be played well anyway. The core idea is to keep self-damage down: use neutral air where forward air or down air would do, and save the electric moves for where they matter, such as Thunder Jolt for pressure and edgeguarding.":
     "ピチューには根本的な欠陥がありますが、それでもうまく戦えます。中心となる考えは、自分へのダメージを抑えることです。空前や空下で足りる場面では代わりに空Nを使い、電気のワザは、圧力や復帰阻止のためのでんげきのように、大事な場面に取っておきます。",
@@ -1052,7 +1052,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "唯一の飛び道具です。できるだけ空中で使いましょう。進むのが遅いので復帰阻止に効果的です。",
   "A floaty, hard-to-KO character with solid projectiles that make space and can KO at high percent, who moves well on the ground through wavedashing. She suits players who don't want to learn a huge amount of technique before being a threat.":
     "ふわふわしていて撃墜されにくく、場所を作り高％では撃墜もできるしっかりした飛び道具を持ち、絶空で地上をうまく動けるキャラです。脅威になるまでに大量のテクニックを覚えたくないプレイヤーに向いています。",
-  "Sheik's general strategy: rack up damage with needles and her strong grab game, then start a combo with her strong tilts that leads to a KO or an edgeguard. She also looks to gimp at early percents because of her offstage game. Early in a stock, when many of her moves can be crouch cancelled, her best punish is a grab.":
+  "Sheik's general strategy: rack up damage with needles and her strong grab game, then start a combo with her strong tilts that leads to a KO or an edgeguard. She also looks to gimp at early percents because of her offstage game. Early in a stock, when many of her moves can be crouch canceled, her best punish is a grab.":
     "シークの基本戦略は、針と強力なつかみからの展開でダメージを稼ぎ、強力な強攻撃からコンボを始めて、撃墜か復帰阻止につなげることです。ステージ外での強さを生かして、低％での復帰阻止による撃墜も狙います。ストックの序盤は多くのワザをしゃがみキャンセルされるので、最良の反撃はつかみです。",
   "Fast, powerful attacks; technical skill matters less for her than for most.":
     "速くて強力な攻撃があります。ほとんどのキャラほど技術が重要ではありません。",
@@ -1066,7 +1066,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "落下速度と、距離も選択肢も得られる優秀な絶空のおかげで速いキャラで、飛び道具には苦戦します。",
   "Excellent: good distance and good options out of it. His jump takes 5 frames to leave the ground, which is not terrible, just not the fastest.":
     "優秀です。距離が長く、そこからの選択肢も良いです。ジャンプは地面を離れるまでに5フレームかかり、ひどくはありませんが最速ではありません。",
-  "A heavy tank whose game is more defensive than offensive, with offense mixed in. His core habit is to shield an attack and answer with his up special, though it becomes predictable. He is destructive when used properly, and should be kept fast with wavedashing, L-cancelling and dash dancing.":
+  "A heavy tank whose game is more defensive than offensive, with offense mixed in. His core habit is to shield an attack and answer with his up special, though it becomes predictable. He is destructive when used properly, and should be kept fast with wavedashing, L-canceling and dash dancing.":
     "攻めよりも守りが中心で、そこに攻めを混ぜる重量級のタンクです。基本の習慣は、攻撃をシールドして上必殺ワザで返すことですが、それは読まれやすくなります。正しく使えば破壊的なキャラで、絶空、着地キャンセル、ステステですばやく動かし続けるべきです。",
   "A heavy character with strong throws and KO power. His game is built on grabs: back throw into another grab to rack up damage, down throw to set up a read, up throw to KO. Being heavy lets him survive to high percent while his power takes stocks early.":
     "投げと撃墜力が強い重量級キャラです。戦い方はつかみを軸に組み立てられています。後ろ投げからもう一度つかんでダメージを稼ぎ、下投げで読みの状況を作り、上投げで撃墜します。重いので高％まで生き残れ、パワーがあるので早くストックを奪えます。",
@@ -1098,7 +1098,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "常に攻撃的なキャラではありません。ミュウツーは守りながら戦って隙を見つけるか相手に近づかせ、懐に入ったとき、または相手の接近に弱点を見つけたときに攻めへ切り替える必要があります。",
   "With his high jumps it gives him a broken recovery: quick, hard to read and easy to land on the ledge with. He can still be read and punished.":
     "高いジャンプと合わせると、壊れた性能の復帰になります。速く、読まれにくく、崖に着きやすいです。それでも読まれて反撃されることはあります。",
-  "An aggressive character who has to get close. His real strength is the sweetspot on the middle and hilt of his blade, so although his range lets him control space, he needs to be in the opponent's face to hurt them. His movement is only average, so his game plan is to advance steadily and carefully with dash dancing, crouch cancelling and long-reaching attacks, pin the opponent down, and set up down tilts and grabs. Smash fundamentals are the pillars that hold Roy up.":
+  "An aggressive character who has to get close. His real strength is the sweetspot on the middle and hilt of his blade, so although his range lets him control space, he needs to be in the opponent's face to hurt them. His movement is only average, so his game plan is to advance steadily and carefully with dash dancing, crouch canceling and long-reaching attacks, pin the opponent down, and set up down tilts and grabs. Smash fundamentals are the pillars that hold Roy up.":
     "近づかなければならない攻撃的なキャラです。本当の強みは剣の中ほどと根元にあるスイートスポットなので、リーチで空間を支配できるものの、ダメージを与えるには相手の目の前まで寄る必要があります。動きは平均的でしかないため、ゲームプランは、ステステ、しゃがみキャンセル、リーチの長い攻撃で着実かつ慎重に前進し、相手を追い詰めて、下強とつかみの状況を作ることです。スマブラの基礎こそがロイを支える柱です。",
   "His crouch cancel game is great, and at the same time one of his biggest weaknesses.":
     "しゃがみキャンセルからの展開はすばらしいと同時に、最大の弱点のひとつでもあります。",
@@ -2092,7 +2092,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "ルカリオは、従来の格闘ゲームの仕組みを土台にした近距離コンボキャラです。マジックシリーズ（magic series）により、攻撃を決まった順番で後ろのワザへキャンセルでき、攻撃を当てると波導チャージがたまり、それを消費して必殺ワザを強化します。近づくことができれば、長いコンボで莫大なダメージを与えます。",
   "Attacks cancel into each other in a set chain, which suits extensive combos.":
     "攻撃は決まった順番で互いにキャンセルでき、長いコンボに向いています。",
-  "Aura charges power up Aura Sphere and Force Palm, or make ExtremeSpeed and Double Team cancellable.":
+  "Aura charges power up Aura Sphere and Force Palm, or make ExtremeSpeed and Double Team cancelable.":
     "波導チャージで、はどうだんとはっけいを強化したり、しんそくとかげぶんしんをキャンセル可能にしたりできます。",
   "Stored aura is kept even after losing a stock.":
     "ためた波導は、ストックを失っても残ります。",
@@ -2138,9 +2138,9 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "飛び道具も、持続の長い攻撃判定もありません。",
   "Struggles to KO on large stages such as Delfino Secret.":
     "Delfino Secretのような広いステージでは撃墜に苦労します。",
-  "Ness is a flexible character who suits both aggressive and zoning playstyles. His aerials lead into each other well, and double jump cancelling lets him use several in quick succession close to the ground, giving him a strong combo game once the opponent is in the air. PK Fire lets him control space and stop reckless approaches.":
+  "Ness is a flexible character who suits both aggressive and zoning playstyles. His aerials lead into each other well, and double jump canceling lets him use several in quick succession close to the ground, giving him a strong combo game once the opponent is in the air. PK Fire lets him control space and stop reckless approaches.":
     "ネスは柔軟なキャラで、攻撃的な戦い方にも牽制主体の戦い方にも向いています。空中攻撃は互いによくつながり、空中ジャンプキャンセルで地面の近くで立て続けに何度も出せるので、相手が空中にいれば強力なコンボができます。PKファイヤーで空間を支配し、無謀な接近を止められます。",
-  "Aerials lead into each other well, helped by double jump cancelling.":
+  "Aerials lead into each other well, helped by double jump canceling.":
     "空中攻撃は互いによくつながり、空中ジャンプキャンセルがそれを助けます。",
   "PK Fire controls space and prevents opponents from approaching recklessly.":
     "PKファイヤーは空間を支配し、相手が無謀に接近するのを防ぎます。",
@@ -3622,7 +3622,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "つかみは、ほかのリーチの長いつかみと比べて遅く、隙が大きく、短いです。",
   "His reliable approach options lack range.":
     "頼れる接近手段はリーチが足りません。",
-  "Banjo & Kazooie are a heavyweight duo who fit the heavyweight trapper type. Their game plan centres on keeping stage control with their projectiles, while they are also capable up close with a few strong finishers, most notably Wonderwing. They are versatile and can adapt to several playstyles, but they suit turtling or more methodical play best.":
+  "Banjo & Kazooie are a heavyweight duo who fit the heavyweight trapper type. Their game plan centers on keeping stage control with their projectiles, while they are also capable up close with a few strong finishers, most notably Wonderwing. They are versatile and can adapt to several playstyles, but they suit turtling or more methodical play best.":
     "バンジョー&カズーイは重量級のコンビで、相手を追い詰める重量級のタイプに当てはまります。作戦の中心は、飛び道具でステージの主導権を保つことです。近距離でも、ワンダーウイングを代表とするいくつかの強力なフィニッシュワザで戦えます。多彩でいくつもの戦い方に合わせられますが、守りを固める戦い方や、よりじっくりした戦い方が最も合います。",
   "Wonderwing is invincible, hits hard and beats nearly every other move.":
     "ワンダーウイングは無敵で、威力が高く、ほかのほぼすべてのワザに勝ちます。",
@@ -3846,7 +3846,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "投げは安定したコンボにつながらず、現実的な％では撃墜もできません。",
   "Their smash attacks start slowly and have awkward hitboxes.":
     "スマッシュ攻撃は発生が遅く、攻撃判定も扱いにくいです。",
-  "Falco is a lightweight with the highest jump in the game and mediocre horizontal movement. He pressures opponents defensively, then capitalises on their errors with strong combos, juggles and edgeguards. He can struggle against opponents who outmaneuver or outrange him, and he has trouble securing KOs.":
+  "Falco is a lightweight with the highest jump in the game and mediocre horizontal movement. He pressures opponents defensively, then capitalizes on their errors with strong combos, juggles and edgeguards. He can struggle against opponents who outmaneuver or outrange him, and he has trouble securing KOs.":
     "ファルコは軽量級で、ジャンプは全キャラ中で最も高く、横方向の動きは平凡です。守り寄りに相手へ圧力をかけ、相手のミスに強力なコンボ、お手玉、復帰阻止でつけ込みます。機動力やリーチで上回る相手には苦労することがあり、撃墜を決めるのにも苦労します。",
   "Strong combo, juggling and edgeguarding ability, led by his aerials.":
     "空中攻撃を中心に、コンボ、お手玉、復帰阻止の性能が高いです。",
@@ -3972,7 +3972,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "横方向の復帰が弱いです。空中横移動がとても遅く、デビルフィストは短くて隙が大きいです。",
   "Precise inputs and timings make him prone to misinputs and take a lot of practice.":
     "正確な入力とタイミングが必要なので入力ミスが起きやすく、多くの練習が必要です。",
-  "Ken is a combo-oriented heavyweight with fearsome offence. Tapped attacks start combos and held attacks finish them, and many of his moves can be cancelled into special moves such as Shoryuken for KOs. He has to play patiently and take advantage of any opening, and his command inputs take much practice to use reliably.":
+  "Ken is a combo-oriented heavyweight with fearsome offense. Tapped attacks start combos and held attacks finish them, and many of his moves can be canceled into special moves such as Shoryuken for KOs. He has to play patiently and take advantage of any opening, and his command inputs take much practice to use reliably.":
     "ケンはコンボ重視の重量級で、攻めがおそろしく強いです。ボタンを短く押す攻撃でコンボを始め、長く押す攻撃でコンボを締めます。多くのワザは昇龍拳などの必殺ワザでキャンセルでき、撃墜につながります。我慢強く戦ってどんな隙も逃さないことが必要で、コマンド入力を安定して使うには多くの練習が必要です。",
   "A very effective punish game: almost any hit leads to heavy damage or a KO.":
     "反撃性能がとても高く、ほぼどの攻撃が当たっても大ダメージか撃墜につながります。",
@@ -4292,7 +4292,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "待ちに少し弱く、エネルギー系ではない飛び道具が相手だととくにそうです。",
   "Characters with larger disjoints can stuff out his attacks.":
     "より大きな武器判定を持つキャラには、攻撃をつぶされることがあります。",
-  "Olimar is a small, floaty lightweight and a versatile zoner who fights in an unorthodox way. His stronger attacks come from up to three Pikmin, which act as disjointed attacks and projectiles, and each colour has different properties. He racks up damage mainly with Pikmin Throw and has to cycle and manage his Pikmin carefully, so he cannot afford to be reckless.":
+  "Olimar is a small, floaty lightweight and a versatile zoner who fights in an unorthodox way. His stronger attacks come from up to three Pikmin, which act as disjointed attacks and projectiles, and each color has different properties. He racks up damage mainly with Pikmin Throw and has to cycle and manage his Pikmin carefully, so he cannot afford to be reckless.":
     "オリマーは小さくてふわふわした軽量級で、型破りな戦い方をする多彩な待ちキャラです。強めの攻撃は最大3匹のピクミンによるもので、ピクミンは武器判定の攻撃や飛び道具として働き、色ごとに性質が違います。主にピクミン投げでダメージを稼ぎます。ピクミンを慎重に入れ替えて管理する必要があるので、無謀な戦い方はできません。",
   "Pikmin Throw has excellent utility and is his primary way to rack up damage.":
     "ピクミン投げは使い道がとても広く、ダメージを稼ぐ主な手段です。",

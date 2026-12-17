@@ -2,6 +2,7 @@
 // top 8s) and big majors (entrants), from Smash history's saved results.
 import ArcadeExit from "@/components/arcade/ArcadeExit";
 import type { Metadata } from "next";
+import { cardMeta } from "@/lib/siteMeta";
 import { ArcadeBanner, GAME_LOOK } from "@/components/arcade/ArcadeArt";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -11,11 +12,13 @@ import { GAME_KEYS, isGameKey } from "@/lib/games";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { hlMajorCards, hlStart } from "@/lib/arcade";
 import { arcadeHlPlayers, arcadeMajors } from "@/lib/arcadeData";
+import { majorHref } from "@/lib/handMajors";
+import { nameHref } from "@/lib/historyFirsts";
 import { T } from "@/lib/i18n/client";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getT())("history.arcade.hl.title"), description: "Super Smash Bros. players' major wins and top 8s, and majors' entrants: is the next one higher or lower? Keep your streak going." };
+  return cardMeta((await getT())("history.arcade.hl.title"), "Super Smash Bros. players' major wins and top 8s, and majors' entrants: is the next one higher or lower? Keep your streak going.", "higher-lower"); // round 1366: its own link picture
 }
 
 async function Game({ searchParams }: { searchParams: PageProps<"/arcade/higher-lower">["searchParams"] }) {
@@ -23,7 +26,11 @@ async function Game({ searchParams }: { searchParams: PageProps<"/arcade/higher-
   const game = isGameKey(sp.game) ? sp.game : null;
   await connection(); // a different first pair each visit
   const [majors, players] = await Promise.all([arcadeMajors().catch(() => null), arcadeHlPlayers(game ? [game] : GAME_KEYS).catch(() => null)]);
-  const pool = [...hlMajorCards((majors ?? []).filter((m) => !game || m.game === game)), ...(players ?? [])];
+  // round 1364: each card knows its page (the major, the player), for the links shown when a game ends.
+  const pool = [...hlMajorCards((majors ?? []).filter((m) => !game || m.game === game)), ...(players ?? [])].map((c) => {
+    const key = c.id.split(":").slice(2).join(":");
+    return { ...c, href: c.id.startsWith("m:") ? majorHref(key) : /^\d+$/.test(key) ? `/players/${key}` : nameHref(c.name) };
+  });
   const first = hlStart(pool, Math.random);
   return (
     <>

@@ -1,6 +1,6 @@
 // Comparing two players: their sets against each other (from both histories), and shared opponents.
 import { describe, expect, it } from "vitest";
-import { combinedHeadToHead, sharedOpponents } from "@/lib/playerCompare";
+import { combinedHeadToHead, liveOrSaved, oldestSaved, sharedOpponents } from "@/lib/playerCompare";
 import type { PlayerSet } from "@/lib/playerStats";
 
 const set = (id: string, opp: string, won: boolean, at: number, o: Partial<PlayerSet> = {}): PlayerSet => ({
@@ -59,5 +59,35 @@ describe("shared opponents", () => {
 
   it("leaves out DQs and each other", () => {
     expect(sharedOpponents([set("1", "C", true, 1, { dq: true }), set("2", "B", true, 2)], [set("3", "C", true, 1), set("4", "A", false, 2)], "A", "B")).toEqual([]);
+  });
+});
+
+describe("live sets or the saved copy (start.gg busy)", () => {
+  const live = [set("1", "B", true, 300)];
+  const saved = [set("2", "B", false, 200)];
+
+  it("uses the live answer when there is one, even with a copy", () => {
+    expect(liveOrSaved(live, { sets: saved, savedAt: "2026-12-01T00:00:00Z" })).toEqual({ sets: live, savedAt: null });
+    expect(liveOrSaved([], null)).toEqual({ sets: [], savedAt: null }); // a live answer with no sets is still an answer
+  });
+
+  it("falls back to the copy when start.gg didn't answer", () => {
+    expect(liveOrSaved(null, { sets: saved, savedAt: "2026-12-01T00:00:00Z" })).toEqual({ sets: saved, savedAt: "2026-12-01T00:00:00Z" });
+  });
+
+  it("gives up with no copy, or a copy with no sets", () => {
+    expect(liveOrSaved(null, null)).toBeNull();
+    expect(liveOrSaved(null, { sets: [], savedAt: "2026-12-01T00:00:00Z" })).toBeNull();
+  });
+
+  it("dates the comparison by the older copy", () => {
+    const l = { sets: live, savedAt: null };
+    const old = { sets: saved, savedAt: "2026-11-30T12:00:00Z" };
+    const newer = { sets: saved, savedAt: "2026-12-02T08:00:00Z" };
+    expect(oldestSaved(l, l)).toBeNull();
+    expect(oldestSaved(l, newer)).toBe(newer.savedAt);
+    expect(oldestSaved(old, l)).toBe(old.savedAt);
+    expect(oldestSaved(newer, old)).toBe(old.savedAt);
+    expect(oldestSaved(old, newer)).toBe(old.savedAt);
   });
 });

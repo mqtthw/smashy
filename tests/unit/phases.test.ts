@@ -69,3 +69,13 @@ describe("topCutGroupId", () => {
     expect(topCutGroupId([g("only", "Bracket")])).toBeNull();
   });
 });
+
+// The Contract (start.gg): one event run as three brackets, "Bracket" then "Selection" then "Top 8".
+describe("an event run as several brackets opens on the one being played", () => {
+  const contract = (a: number, b: number, c: number): PhaseInfo[] => [ph("Bracket", 1, ["br"], a), ph("Selection", 2, ["sel"], b), ph("Top 8", 3, ["t8"], c)];
+  it("the first while only it has started", () => expect(defaultGroupId(contract(2, 1, 1), false)).toBe("br"));
+  it("the middle one once it starts, though the first is done", () => expect(defaultGroupId(contract(3, 2, 1), false)).toBe("sel"));
+  it("the last one while it's played", () => expect(defaultGroupId(contract(3, 3, 2), false)).toBe("t8"));
+  it("the last one once the event is over", () => expect(defaultGroupId(contract(3, 3, 3), true)).toBe("t8"));
+  it("the first before anything starts", () => expect(defaultGroupId(contract(1, 1, 1), false)).toBe("br"));
+});

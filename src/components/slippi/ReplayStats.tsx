@@ -12,7 +12,12 @@ import { toSavedSummary } from "@/lib/replayProfile";
 import { REPLAY_BATCH, newestReplays, replaysInFolder, takeBatch, type DirHandle } from "@/lib/replayPick";
 import { SummaryView, TallyList, VersusView } from "./ReplayParts";
 import BestCombos from "./BestCombos";
+import { LunarLookup } from "./LunarStatsCard";
+import ReplayNext from "./ReplayNext";
+import { trend } from "@/lib/replayNext";
 import SaveReplayPanel, { type SavedState } from "./SaveReplayPanel";
+import ReplayToPractice from "@/components/practice/ReplayToPractice";
+import TechCheck from "@/components/practice/TechCheck";
 
 const MAX_BYTES = 30 * 1024 * 1024;
 
@@ -34,6 +39,7 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
   const me = chosen && people.some((p) => p.key === chosen) ? chosen : (people[0]?.key ?? null);
   const totals = useMemo(() => (me ? totalsFor(games, me) : null), [games, me]);
   const summary = useMemo(() => (totals ? toSavedSummary(totals) : null), [totals]);
+  const recent = useMemo(() => (me ? trend(games, me) : null), [games, me]);
   // Combos come from replay files only (a Slippipedia database has none).
   const combos = useMemo(() => (me && games.some((g) => g.combos) ? bestCombos(games, me) : null), [games, me]);
 
@@ -211,6 +217,9 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
         )}
       </section>
 
+      {/* Round 1525: no files to hand? A Slippi code's stats from Lunar Melee's archive. */}
+      {!busy && !totals && <LunarLookup />}
+
       {!busy && totals && (
         <section aria-labelledby="replay-stats-heading" className="card flex flex-col gap-4 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -239,6 +248,14 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
           </p>
         </section>
       )}
+
+      {/* Lessons, trainers, recent against earlier, and matchup pages (round 1264). */}
+      {!busy && totals && <ReplayNext totals={totals} recent={recent} />}
+
+      {/* The tech the replays count, and "Work on this" into a practice focus (round 1388). */}
+      {!busy && totals && me && <TechCheck games={games} me={me} />}
+
+      {!busy && totals && me && <ReplayToPractice games={games} me={me} />}
 
       {!busy && totals && combos && <BestCombos combos={combos} />}
 

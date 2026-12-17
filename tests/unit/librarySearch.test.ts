@@ -49,7 +49,8 @@ describe("library search", () => {
     expect(hits.length).toBeGreaterThan(0);
     expect(hits.every((h) => h.game === "melee" && h.character === "fox")).toBe(true);
     // Nothing fits → nothing shown (the page then points to the character's Discord instead).
-    expect(searchLibrary("edgeguard", 40, { game: "melee", character: "marth" })).toEqual([]);
+    // (Not "edgeguard" any more: since round 1203 Third Chair's Marth guide has a "Fat Marth" Edgeguard chapter.)
+    expect(searchLibrary("wobbling", 40, { game: "melee", character: "marth" })).toEqual([]);
   });
   it("needs every word to match, and ignores empty queries", () => {
     expect(searchLibrary("zzzzqq")).toEqual([]);

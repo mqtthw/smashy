@@ -6,6 +6,9 @@
 // colour; a grab's boxes are purple. Played at half speed on a loop, or one frame at a time with the slider. Several
 // moves (Which is faster?) play side by side on the same clock, from their frame 1, so the one whose hitbox shows up
 // first is the faster. Where the files aren't there (the public copy), nothing is shown.
+// Project+ moves too (round 1194, Matthew: "Move pictures"): `game: "pplus"` reads /outlines/pplus/moves/<who>.json,
+// made by tools/pplus/build-moveviews.mjs from the mod's own models, animations and scripts: an outline (no painted
+// picture) and each hitbox as a ball where it is on that frame.
 // `hitsOnly` (round 1162, Guess the move's "Hitboxes only", docs/arcade-games-plan.md game 7): the question itself,
 // so only the hitboxes play: no character, no floor (which would tell an aerial from a ground move) and no name.
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -14,6 +17,7 @@ import type { MoveData, MoveKey } from "@/lib/meleeMoves.data";
 import { gameFile } from "@/lib/gameFiles";
 import DetailSwitch from "@/components/arcade/DetailSwitch";
 import { fetchOutlines, outlinePath, paintFigure, type Outlines } from "@/lib/outlines";
+import { sharpen } from "@/lib/sharpCanvas";
 
 // The frame strip's colours, one a hit (FrameQuiz.tsx), so a hitbox here and its frames there match.
 const HIT_COLORS = ["#ff5a4f", "#ffd447", "#5ad1ff", "#7dff9a", "#c58bff", "#ffa040"];
@@ -24,12 +28,15 @@ export const MOVE_STATES: Record<MoveKey, string> = { jab: "Attack11", dashAttac
 // Each box: [x, y, radius, hit] and, from its second frame on, [..., x, y] where it was last frame (round 1035).
 export type MoveFile = Outlines & { hits: Partial<Record<MoveKey, [number, number[][]][]>> };
 const files = new Map<string, Promise<MoveFile | null>>();
-export function loadMoves(who: string): Promise<MoveFile | null> {
-  if (!files.has(who)) files.set(who, fetchOutlines(gameFile(`moves/${who}.json`)) as Promise<MoveFile | null>);
-  return files.get(who)!;
+export type ReplayGame = "melee" | "pplus";
+export function loadMoves(who: string, game: ReplayGame = "melee"): Promise<MoveFile | null> {
+  const key = `${game}:${who}`;
+  if (!files.has(key)) files.set(key, fetchOutlines(gameFile(`${game === "pplus" ? "pplus/" : ""}moves/${who}.json`)) as Promise<MoveFile | null>);
+  return files.get(key)!;
 }
 
-export type ReplayMove = { who: string; move: MoveKey; data: MoveData; label?: string };
+export type ReplayMove = { who: string; move: MoveKey; data: MoveData; label?: string; game?: ReplayGame };
+const cacheKey = (m: ReplayMove) => `moves:${m.game ?? "melee"}:${m.who}`;
 const W = 320;
 const H = 240;
 const PAD = 14;
@@ -71,7 +78,7 @@ function Picture({ m, file, frame, k, hitsOnly }: { m: ReplayMove; file: MoveFil
     if (!ctx) return;
     const ox = (W - (box.x1 - box.x0) * k) / 2 - box.x0 * k;
     const oy = (H + (box.y1 - box.y0) * k) / 2 + box.y0 * k; // where y = 0 (the feet) is drawn
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    sharpen(ctx, W, H);
     ctx.clearRect(0, 0, W, H);
     // The floor under a move done standing; an aerial is in the air.
     if (!hitsOnly && !MOVE_STATES[m.move].startsWith("AttackAir")) {
@@ -80,12 +87,12 @@ function Picture({ m, file, frame, k, hitsOnly }: { m: ReplayMove; file: MoveFil
     }
     const state = MOVE_STATES[m.move];
     const shown = Math.min(frame, file.states[state]?.length ?? 1);
-    const path = outlinePath(file, `moves:${m.who}`, state, shown, k / file.unit);
+    const path = outlinePath(file, cacheKey(m), state, shown, k / file.unit);
     if (path && !hitsOnly) {
       ctx.save();
       ctx.translate(ox, oy);
       // Round 1041: painted from the game; faded once the move is over.
-      paintFigure(ctx, file, `moves:${m.who}`, state, shown, k / file.unit, frame > m.data.total ? "rgba(232,236,255,0.55)" : "#e8ecff");
+      paintFigure(ctx, file, cacheKey(m), state, shown, k / file.unit, frame > m.data.total ? "rgba(232,236,255,0.55)" : "#e8ecff");
       ctx.restore();
     }
     const boxes = file.hits[m.move]?.find(([f]) => f === frame)?.[1] ?? [];
@@ -118,10 +125,11 @@ function Picture({ m, file, frame, k, hitsOnly }: { m: ReplayMove; file: MoveFil
 export default function MoveReplay({ moves, hitsOnly = false }: { moves: ReplayMove[]; hitsOnly?: boolean }) {
   const t = useT();
   const [files, setFiles] = useState<{ key: string; f: (MoveFile | null)[] } | null>(null);
-  const key = moves.map((m) => m.who).join("|");
+  const key = moves.map((m) => `${m.game ?? "melee"}:${m.who}`).join("|");
+  const pplus = moves.every((m) => m.game === "pplus");
   useEffect(() => {
     let live = true;
-    Promise.all(key.split("|").map(loadMoves)).then((f) => {
+    Promise.all(key.split("|").map((k) => loadMoves(k.slice(k.indexOf(":") + 1), k.startsWith("pplus:") ? "pplus" : "melee"))).then((f) => {
       if (live) setFiles({ key, f });
     });
     return () => {
@@ -148,7 +156,7 @@ export default function MoveReplay({ moves, hitsOnly = false }: { moves: ReplayM
         {moves.map((m, i) => {
           const out = m.data.hits.some(([a]) => a <= shown);
           return (
-            <div key={`${m.who}-${m.move}`} className="flex min-w-0 flex-col gap-1">
+            <div key={`${m.game ?? "melee"}-${m.who}-${m.move}`} className="flex min-w-0 flex-col gap-1">
               <div className="overflow-hidden rounded-[var(--radius-sm,0.5rem)] bg-[rgb(10_8_40/0.55)]">
                 <Picture m={m} file={files.f[i]!} frame={shown} k={k} hitsOnly={hitsOnly} />
               </div>
@@ -180,8 +188,8 @@ export default function MoveReplay({ moves, hitsOnly = false }: { moves: ReplayM
         />
         <span className="w-24 text-right text-meta tabular-nums">{t("history.arcade.fq.replay.frame", { n: shown, total })}</span>
       </div>
-      {!hitsOnly && <DetailSwitch />}
-      <figcaption className="text-meta text-muted">{t(hitsOnly ? "history.arcade.fq.replay.hitsCaption" : "history.arcade.fq.replay.caption")}</figcaption>
+      {!hitsOnly && !pplus && <DetailSwitch />}
+      <figcaption className="text-meta text-muted">{t(hitsOnly ? (pplus ? "history.arcade.fq.replay.hitsCaptionPplus" : "history.arcade.fq.replay.hitsCaption") : pplus ? "history.arcade.fq.replay.captionPplus" : "history.arcade.fq.replay.caption")}</figcaption>
     </figure>
   );
 }

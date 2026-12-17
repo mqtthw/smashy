@@ -147,6 +147,16 @@ export function missBefore(victim: Pick<Track, "state" | "hitlag">, attacker: Pi
   return { move, start, stop: Math.max(out, at - MISS_STOP) };
 }
 
+/** The frame a player went into the action they are in at frame `at` (where the move that hits then began). */
+export function moveBegan(t: Pick<Track, "state">, at: number): number {
+  let f = at;
+  while (f > 0 && t.state[f - 1] === t.state[at]) f--;
+  return f;
+}
+
+/** The frame before a move began, when it began after `floor` (else no limit: it was already going, nothing to hide). */
+const before = (began: number, floor: number) => (began > floor ? began - 1 : Infinity);
+
 /** The first later hit that is a new move (not the opener's own further hits), if it's one asked about. */
 function nextHit(hits: PunishHit[]): PunishHit | null {
   let prev = hits[0];
@@ -227,7 +237,8 @@ export function punishQuestions(w: Pick<Watch, "events" | "tracks" | "frames">, 
         all.push({
           from: Math.max(0, miss.stop - LEAD),
           to: Math.min(w.frames - 1, grabAt + TAIL),
-          stop: miss.stop,
+          // Round 1347: before the punishing move starts where there is room, so the frozen picture doesn't show it.
+          stop: Math.min(miss.stop, before(moveBegan(attacker, grabAt), miss.start + 6)),
           hitAt: grabAt,
           attacker: e.attacker,
           victim: e.victim,
@@ -241,7 +252,9 @@ export function punishQuestions(w: Pick<Watch, "events" | "tracks" | "frames">, 
       const next = nextHit(hits);
       if (!next || next.at - first.at > MAX_GAP) continue;
       // Stops once the opening hit's freeze is over, and always a few frames before the next hit comes out.
-      const stop = Math.min(first.at + Math.max(1, victim.hitlag[first.at] ?? 0) + 2, next.at - 6);
+      // Round 1347: and before the move that lands it has started, where it started after the opening hit (it stopped
+      // as late as 6 frames before the hit, with the answer already on screen in the frozen picture).
+      const stop = Math.min(first.at + Math.max(1, victim.hitlag[first.at] ?? 0) + 2, next.at - 6, before(moveBegan(attacker, next.at), first.at + 1));
       if (stop <= first.at) continue;
       const answer = punishMove(next.move)!;
       const afterGrab = hits.some((h) => h.move === PUMMEL && h.at < next.at) || THROWS.includes(answer);

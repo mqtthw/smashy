@@ -13,7 +13,7 @@ import type { Watch } from "@/lib/replayWatch";
 /** At most this many questions from one game. */
 const PER_GAME = 3;
 
-const MOVE_NAME: Record<PunishAnswer | MissMove, MessageKey> = {
+export const MOVE_NAME: Record<PunishAnswer | MissMove, MessageKey> = {
   grab: "history.arcade.mv.grab", dashGrab: "history.arcade.mv.dashGrab",
   jab: "history.arcade.mv.jab", dashAttack: "history.arcade.mv.dashAttack", ftilt: "history.arcade.mv.ftilt", utilt: "history.arcade.mv.utilt", dtilt: "history.arcade.mv.dtilt",
   fsmash: "history.arcade.mv.fsmash", usmash: "history.arcade.mv.usmash", dsmash: "history.arcade.mv.dsmash",
@@ -24,7 +24,7 @@ const MOVE_NAME: Record<PunishAnswer | MissMove, MessageKey> = {
 
 export default function CallThePunish() {
   const t = useT();
-  const make = useCallback((w: Watch) => punishQuestions(w, Math.random, PER_GAME), []);
+  const make = useCallback((w: Watch, rand: () => number) => punishQuestions(w, rand, PER_GAME), []);
   const ask = (q: PunishQuestion, clip: Watch): Asked<PunishAnswer> => {
     const who = { player: nameOf(clip, q.attacker), victim: nameOf(clip, q.victim) };
     return {

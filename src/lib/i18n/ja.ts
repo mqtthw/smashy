@@ -34,13 +34,15 @@ import { seasonJa } from "./sections/season.ja";
 import { leagueJa } from "./sections/league.ja";
 import { historyJa } from "./sections/history.ja";
 import { playnowJa } from "./sections/playnow.ja";
+import { practiceJa } from "./sections/practice.ja";
 import type { alertEn } from "./sections/alert.en";
 import type { seasonEn } from "./sections/season.en";
 import type { leagueEn } from "./sections/league.en";
 import type { historyEn } from "./sections/history.en";
 import type { playnowEn } from "./sections/playnow.en";
+import type { practiceEn } from "./sections/practice.en";
 
-type SectionKey = keyof typeof eventEn | keyof typeof enteringEn | keyof typeof setroomEn | keyof typeof hostsetupEn | keyof typeof hostrunEn | keyof typeof hostbracketEn | keyof typeof feedEn | keyof typeof peopleEn | keyof typeof playEn | keyof typeof browseEn | keyof typeof mediaEn | keyof typeof uiEn | keyof typeof alertEn | keyof typeof seasonEn | keyof typeof leagueEn | keyof typeof historyEn | keyof typeof playnowEn;
+type SectionKey = keyof typeof eventEn | keyof typeof enteringEn | keyof typeof setroomEn | keyof typeof hostsetupEn | keyof typeof hostrunEn | keyof typeof hostbracketEn | keyof typeof feedEn | keyof typeof peopleEn | keyof typeof playEn | keyof typeof browseEn | keyof typeof mediaEn | keyof typeof uiEn | keyof typeof alertEn | keyof typeof seasonEn | keyof typeof leagueEn | keyof typeof historyEn | keyof typeof playnowEn | keyof typeof practiceEn;
 
 const main: Record<Exclude<MessageKey, SectionKey>, string> = {
   // Language switch
@@ -62,6 +64,11 @@ const main: Record<Exclude<MessageKey, SectionKey>, string> = {
   "nav.play": "対戦",
   "nav.messages": "メッセージ",
   "nav.new": "初心者向け",
+  "nav.improve": "上達する",
+  "nav.practice": "練習",
+  "nav.learn": "学ぶ",
+  "nav.watch": "観る",
+  "nav.glossary": "用語集",
   "nav.profile": "プロフィール",
   "nav.skip": "本文へスキップ",
 
@@ -230,4 +237,5 @@ export const ja: Record<MessageKey, string> = {
   ...leagueJa,
   ...historyJa,
   ...playnowJa,
+  ...practiceJa,
 };

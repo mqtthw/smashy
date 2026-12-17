@@ -14,6 +14,9 @@ export type SeenPlayer = { playerId: string; tag: string; prefix: string | null 
  * Rows for the saved list: one per player, real ids only, tags and sponsors cut to what the table
  * allows. Pass players newest first: when one shows up twice (two tournaments, two sponsors) the
  * first is kept. `seenAt` is the time to store as "last seen".
+ * Rows come back in player id order (round 1483): two pages saving overlapping players at once then
+ * lock the same rows in the same order, instead of each waiting on the other ("deadlock detected",
+ * seen in the live logs).
  */
 export function playerRows(players: SeenPlayer[], seenAt: string): { player_id: number; tag: string; prefix: string | null; last_seen_at: string }[] {
   const rows = new Map<string, { player_id: number; tag: string; prefix: string | null; last_seen_at: string }>();
@@ -22,7 +25,7 @@ export function playerRows(players: SeenPlayer[], seenAt: string): { player_id: 
     if (!tag || !/^\d{1,12}$/.test(p.playerId) || rows.has(p.playerId)) continue;
     rows.set(p.playerId, { player_id: Number(p.playerId), tag, prefix: p.prefix?.trim().slice(0, 100) || null, last_seen_at: seenAt });
   }
-  return [...rows.values()];
+  return [...rows.values()].sort((a, b) => a.player_id - b.player_id);
 }
 
 /**

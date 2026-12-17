@@ -7,7 +7,8 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const DIRS = ["public/outlines/melee", "public/outlines/melee/kill", "public/outlines/melee/moves"];
+// Ultimate's played effects (round 1416, tools/ultimate-files/sparks.py) too, and moves' own (round 1423, movefx.py).
+const DIRS = ["public/outlines/melee", "public/outlines/melee/kill", "public/outlines/melee/moves", "public/outlines/melee/hop", "public/outlines/ultimate/fx", "public/outlines/ultimate/fx/moves"];
 
 const files = DIRS.filter((d) => existsSync(d)).flatMap((d) =>
   readdirSync(d)
@@ -67,8 +68,19 @@ const pick = (dir: string, ends: string[]) => (existsSync(ROOT + dir) ? readdirS
 describe("game data file fingerprints (round 1146)", () => {
   it("lib/gameFiles.data.ts", () => {
     if (!existsSync(ROOT)) return; // the public copy has none of the files
-    const paths = [...pick("", [".json"]), ...pick("kill", [".json"]), ...pick("moves", [".json"]), ...pick("css", [".png"]), ...pick("hud", [".png"]), ...pick("stages/live", [".json", ".bin"])].sort();
-    const table = Object.fromEntries(paths.map((p) => [p, fingerprint(ROOT + p)]));
+    const paths = [...pick("", [".json"]), ...pick("kill", [".json"]), ...pick("moves", [".json"]), ...pick("hop", [".json"]), ...pick("css", [".png"]), ...pick("hud", [".png"]), ...pick("stages/live", [".json", ".bin"])].sort();
+    // Project+'s move pictures (round 1194) sit beside Melee's folder, under "pplus/".
+    const PPLUS = "public/outlines/pplus/moves";
+    const pplus = existsSync(PPLUS) ? readdirSync(PPLUS).filter((f) => f.endsWith(".json")).map((f) => `pplus/moves/${f}`).sort() : [];
+    // Ultimate's (round 1381, the parry trainer's fighters; round 1385, the tech trainers'; round 1386, the ledge trainer's; round 1387, the getup and dodge trainers') likewise, under "ultimate/".
+    for (const set of ["parry", "tech", "ledge", "floor", "di", "kill", "fx", "fx/moves"]) {
+      const ULT = `public/outlines/ultimate/${set}`;
+      pplus.push(...(existsSync(ULT) ? readdirSync(ULT).filter((f) => f.endsWith(".json")).map((f) => `ultimate/${set}/${f}`).sort() : []));
+    }
+    // Each fighter standing (round 1553, build-poses.py): Guess the player's clue.
+    const POSES = "public/outlines/ultimate/poses";
+    pplus.push(...(existsSync(POSES) ? readdirSync(POSES).filter((f) => f.endsWith(".webp")).map((f) => `ultimate/poses/${f}`).sort() : []));
+    const table = Object.fromEntries([...paths.map((p) => [p, fingerprint(ROOT + p)]), ...pplus.map((p) => [p, fingerprint(`public/outlines/${p}`)])]);
     const text = `// Made by tests/unit/sheetHashes.test.ts (UPDATE_SHEET_HASHES=1): each game data file's fingerprint (lib/gameFiles.ts).\nexport const GAME_FILE_HASH: Record<string, string> = ${JSON.stringify(table, null, 2)};\n`;
     if (process.env.UPDATE_SHEET_HASHES && readFileSync(DATA, "utf8") !== text) return writeFileSync(DATA, text);
     expect(readFileSync(DATA, "utf8"), "a game file changed; run UPDATE_SHEET_HASHES=1 npx vitest run tests/unit/sheetHashes.test.ts").toBe(text);
@@ -82,5 +94,8 @@ describe("hasGameFile (round 1161)", () => {
     expect(hasGameFile("fox.json")).toBe(true);
     expect(hasGameFile("kill/pikachu.json")).toBe(true);
     expect(hasGameFile("pikachu.json")).toBe(false);
+    if (existsSync("public/outlines/pplus/moves")) expect(hasGameFile("pplus/moves/fox.json")).toBe(true);
+    if (existsSync("public/outlines/ultimate/parry")) expect(hasGameFile("ultimate/parry/mario.json")).toBe(true);
+    if (existsSync("public/outlines/ultimate/tech")) expect(hasGameFile("ultimate/tech/wolf.json")).toBe(true);
   });
 });

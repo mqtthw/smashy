@@ -8,7 +8,7 @@ import type { Main } from "./characters";
 export type NotificationType =
   | "follow" | "follow_request" | "follow_accepted" | "like" | "reply" | "repost" | "quote" | "vote"
   | "scene_approved" | "scene_rejected" | "admin_approved" | "admin_rejected" | "major_live" | "reaction"
-  | "clip_approved" | "clip_rejected" | "mention" | "message_request" | "event_reminder" | "weekly_digest" | "set_ready" | "event_result" | "event_update" | "ladder_match" | "play_ping" | "play_request" | "play_accepted" | "play_ping_main";
+  | "clip_approved" | "clip_rejected" | "mention" | "message_request" | "event_reminder" | "weekly_digest" | "set_ready" | "event_result" | "event_update" | "ladder_match" | "play_ping" | "play_request" | "play_accepted" | "play_ping_main" | "practice_reminder";
 
 export type NotificationItem = {
   id: string;

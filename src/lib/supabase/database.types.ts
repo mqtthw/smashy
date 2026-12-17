@@ -87,6 +87,42 @@ export type Database = {
         }
         Relationships: []
       }
+      arcade_scores: {
+        Row: {
+          created_at: string
+          day: number
+          game: string
+          score: number
+          total: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          day: number
+          game: string
+          score: number
+          total: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          day?: number
+          game?: string
+          score?: number
+          total?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "arcade_scores_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       blocks: {
         Row: {
           blocked_id: string
@@ -2741,6 +2777,192 @@ export type Database = {
           },
         ]
       }
+      persona_drafts: {
+        Row: {
+          body: string
+          category: string
+          created_at: string
+          decided_at: string | null
+          discord_message_id: string | null
+          error: string | null
+          id: string
+          inbox_id: string | null
+          meta: NonNullable<Json>
+          platforms: string[]
+          sent_at: string | null
+          status: string
+          subject: string | null
+          target: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          category: string
+          created_at?: string
+          decided_at?: string | null
+          discord_message_id?: string | null
+          error?: string | null
+          id?: string
+          inbox_id?: string | null
+          meta?: NonNullable<Json>
+          platforms?: string[]
+          sent_at?: string | null
+          status?: string
+          subject?: string | null
+          target: string
+        }
+        Update: {
+          body?: string
+          category?: string
+          created_at?: string
+          decided_at?: string | null
+          discord_message_id?: string | null
+          error?: string | null
+          id?: string
+          inbox_id?: string | null
+          meta?: NonNullable<Json>
+          platforms?: string[]
+          sent_at?: string | null
+          status?: string
+          subject?: string | null
+          target?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "persona_drafts_inbox_id_fkey"
+            columns: ["inbox_id"]
+            isOneToOne: false
+            referencedRelation: "persona_inbox"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      persona_inbox: {
+        Row: {
+          body: string
+          created_at: string
+          external_id: string
+          id: string
+          link: string | null
+          received_at: string
+          reply_to: NonNullable<Json>
+          sender: string | null
+          sender_name: string | null
+          source: string
+          status: string
+          subject: string | null
+          thread_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          created_at?: string
+          external_id: string
+          id?: string
+          link?: string | null
+          received_at?: string
+          reply_to?: NonNullable<Json>
+          sender?: string | null
+          sender_name?: string | null
+          source: string
+          status?: string
+          subject?: string | null
+          thread_id?: string | null
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          external_id?: string
+          id?: string
+          link?: string | null
+          received_at?: string
+          reply_to?: NonNullable<Json>
+          sender?: string | null
+          sender_name?: string | null
+          source?: string
+          status?: string
+          subject?: string | null
+          thread_id?: string | null
+        }
+        Relationships: []
+      }
+      persona_log: {
+        Row: {
+          action: string
+          at: string
+          detail: NonNullable<Json>
+          draft_id: string | null
+          id: number
+          inbox_id: string | null
+          summary: string
+          target: string | null
+          url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          at?: string
+          detail?: NonNullable<Json>
+          draft_id?: string | null
+          id?: never
+          inbox_id?: string | null
+          summary: string
+          target?: string | null
+          url?: string | null
+        }
+        Update: {
+          action?: string
+          at?: string
+          detail?: NonNullable<Json>
+          draft_id?: string | null
+          id?: never
+          inbox_id?: string | null
+          summary?: string
+          target?: string | null
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "persona_log_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "persona_drafts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "persona_log_inbox_id_fkey"
+            columns: ["inbox_id"]
+            isOneToOne: false
+            referencedRelation: "persona_inbox"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      persona_settings: {
+        Row: {
+          auto_send_from: string
+          id: number
+          paused: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          auto_send_from?: string
+          id?: number
+          paused?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          auto_send_from?: string
+          id?: number
+          paused?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       pickem_picks: {
         Row: {
           champion: string
@@ -3598,6 +3820,93 @@ export type Database = {
           },
           {
             foreignKeyName: "pr_names_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      practice_plans: {
+        Row: {
+          doc: NonNullable<Json>
+          focuses: string[]
+          game: string
+          remind_at: string
+          remind_days: number
+          reminded_on: string | null
+          timezone: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          doc?: NonNullable<Json>
+          focuses?: string[]
+          game?: string
+          remind_at?: string
+          remind_days?: number
+          reminded_on?: string | null
+          timezone?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          doc?: NonNullable<Json>
+          focuses?: string[]
+          game?: string
+          remind_at?: string
+          remind_days?: number
+          reminded_on?: string | null
+          timezone?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "practice_plans_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      practice_sessions: {
+        Row: {
+          blocks: NonNullable<Json>
+          created_at: string
+          id: string
+          minutes: number
+          note: string | null
+          routine: string | null
+          started_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocks?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          minutes: number
+          note?: string | null
+          routine?: string | null
+          started_at: string
+          user_id?: string
+        }
+        Update: {
+          blocks?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          minutes?: number
+          note?: string | null
+          routine?: string | null
+          started_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "practice_sessions_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -5039,6 +5348,21 @@ export type Database = {
           p_source: string
         }
         Returns: undefined
+      }
+      major_rivalries: {
+        Args: { p_game: string; p_limit?: number }
+        Returns: {
+          a_id: string
+          a_name: string
+          a_wins: number
+          b_id: string
+          b_name: string
+          b_wins: number
+          first_at: string
+          last_at: string
+          majors: number
+          sets: number
+        }[]
       }
       mark_conversation_read: { Args: { conv: string }; Returns: undefined }
       messageable_people: {

@@ -12,6 +12,8 @@ import { quakeOffset } from "./screenQuake";
 import { drawHitEffect, drawMoveEffect, moveTurn } from "./replayEffects";
 import { stadiumForms, stadiumScreen } from "./stadiumForms";
 import { drawDiscItem } from "./replayItems";
+import { fighterColour } from "./replayColour";
+import { drawRespawnPlatform, platformAge } from "./replayPlatform";
 import { BUTTONS, cameraBox, clockText, type Track, type Watch, type WatchItem } from "./replayWatch";
 import { STAGES } from "./diSurvival";
 import { drawStage, drawStageArt, movingPlatforms, stadiumPlain } from "./stageDraw";
@@ -210,7 +212,8 @@ export function drawReplay(
     const x = sx(tr.x[frame]) + (shaking ? (frame % 2 ? 1 : -1) * 1.1 * s : 0);
     const y = sy(tr.y[frame]);
     const who = REPLAY_CHARACTERS[kind] ?? "?";
-    if (REBIRTH.has(state)) drawHalo(ctx, x, y, s);
+    // The respawn platform (round 1195, lib/replayPlatform.ts), under the main fighter while they're on it.
+    if (REBIRTH.has(state) && !tr.follower) drawRespawnPlatform(ctx, x, y, s, platformAge(tr.state, tr.present, frame), kind);
     // How far they move this frame: to the next frame while the move goes on (its first frame has the speed it starts
     // with, not the last move's), else from the one before.
     const goesOn = frame + 1 < w.frames && tr.present[frame + 1] && tr.state[frame + 1] === state;
@@ -229,11 +232,12 @@ export function drawReplay(
         ctx.translate(-turn.pivot[0] * f.unit, turn.pivot[1] * f.unit);
       }
       // Painted from the game, rimmed in the port's colour (the outline, filled light, until its picture loads).
-      // Invincible (the hurtbox can't be hit: after respawning, for one), the game flashes them white.
-      const flash = tr.hurt[frame] === 1 && Math.floor(frame / 4) % 2 === 0;
+      // Can't be hit, on the respawn platform, or teching (round 1195, lib/replayColour.ts): the game's own colour
+      // laid over them, as it tints the fighter.
+      const tint = fighterColour(tr, frame);
       // The pose half way to the next frame (round 1140) once its picture is in, else the whole frame.
       const half = pick.half !== undefined && spriteReady(f, `${pick.anim}~`, pick.half + 1);
-      paintFigure(ctx, f, `r:${who}`, half ? `${pick.anim}~` : pick.anim, half ? pick.half! + 1 : pick.frame, 1, flash ? "#ffffff" : PORT_INK[col], PORT_FILL[col]);
+      paintFigure(ctx, f, `r:${who}`, half ? `${pick.anim}~` : pick.anim, half ? pick.half! + 1 : pick.frame, 1, PORT_INK[col], PORT_FILL[col], tint);
       ctx.restore();
       // The move's effect from the disc (round 1094: Fox's up-B fire and reflector), at its joint.
       drawMoveEffect(ctx, who, state, tr.counter[frame], { x, y, facing: tr.facing[frame], vx, vy, s });
@@ -644,23 +648,6 @@ function drawHitboxes(ctx: CanvasRenderingContext2D, all: Boxes[], sx: (x: numbe
 /** Being hit: the shared damage action states (DamageHi1 to DamageFlyRoll, 75-91). */
 const isDamage = (state: number) => state >= 75 && state <= 91;
 const hexRgb = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
-
-/** The platform a character respawns on: a glowing halo under their feet, as the game's. */
-function drawHalo(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, 11 * s);
-  g.addColorStop(0, "rgba(255,255,255,0.95)");
-  g.addColorStop(0.55, "rgba(200,225,255,0.6)");
-  g.addColorStop(1, "rgba(160,190,255,0)");
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.ellipse(x, y + 0.6 * s, 11 * s, 2.6 * s, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.9)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.ellipse(x, y + 0.6 * s, 8 * s, 1.6 * s, 0, 0, Math.PI * 2);
-  ctx.stroke();
-}
 
 /**
  * A hit: a white-and-gold burst at the body for the hit's hitlag (the freeze), from the frame it lands. How big

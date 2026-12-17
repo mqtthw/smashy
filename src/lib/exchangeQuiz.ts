@@ -6,6 +6,7 @@
 // Pure: questions from a replay already read for watching (lib/replayWatch.ts).
 
 import type { Watch } from "@/lib/replayWatch";
+import { missChoices, punishMove, type PunishMove } from "@/lib/punishQuiz";
 
 /** Neutral shown before the stop (3 seconds), and the hit's follow-through shown after it lands (1.25 seconds). */
 export const NEUTRAL = 180;
@@ -23,6 +24,11 @@ export type ExchangeQuestion = {
   /** The two players' ports, in port order, and the one who lands the hit. */
   ports: [number, number];
   winner: number;
+  /** round 1364: the move that won it (a throw counts as its grab; null when the game doesn't say), and what the whole punish took. */
+  move: PunishMove | "grab" | null;
+  damage: number;
+  /** round 1368: four moves to pick from for the second question (empty when the move isn't known). */
+  moveChoices: (PunishMove | "grab")[];
 };
 
 /**
@@ -46,7 +52,9 @@ export function exchangeQuestions(w: Pick<Watch, "events" | "tracks" | "frames">
     // Nothing else happening in the neutral shown (the punish before it over, no stock lost, both players in).
     if (busy.some(([a, b]) => b >= from && a < hitAt && !(a === e.start && b === e.end))) continue;
     if (players.some((t) => !t.present[from] || !t.present[hitAt] || t.stocks[from] !== t.stocks[hitAt])) continue;
-    all.push({ from, to: Math.min(w.frames - 1, hitAt + AFTER), stop, hitAt, ports, winner: e.attacker });
+    const first = e.hits?.[0] ? punishMove(e.hits[0].move) : null;
+    const move = first && /throw$/.test(first) ? "grab" : first;
+    all.push({ from, to: Math.min(w.frames - 1, hitAt + AFTER), stop, hitAt, ports, winner: e.attacker, move, damage: Math.round(e.damage), moveChoices: move ? missChoices(move, [], random) : [] });
   }
   for (let i = all.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));

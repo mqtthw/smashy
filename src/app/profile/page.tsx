@@ -1,4 +1,5 @@
 import MainBadge from "@/components/MainBadge";
+import Hint from "@/components/ui/Hint";
 import { badgeMain } from "@/lib/mainBadge";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -34,7 +35,6 @@ import { withFresh } from "@/lib/composerTemplates";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { signOut, unlinkStartgg } from "./actions";
 import Avatar from "@/components/ui/Avatar";
-import ThemeToggle from "@/components/ui/ThemeToggle";
 import LanguageSwitch from "@/components/LanguageSwitch";
 import { LangProvider, T } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
@@ -61,19 +61,13 @@ function GuestProfile() {
         <p className="mt-1 text-sm text-muted">
           <T k="profile.guestBody" />
         </p>
-        <Link href="/signin" className="mt-4 inline-block btn btn-lg btn-primary">
+        <Link prefetch={false} href="/signin" className="mt-4 inline-block btn btn-lg btn-primary">
           <T k="signin.pageTitle" />
         </Link>
       </div>
       <section className="card flex flex-col gap-2 p-4">
         <h2 className="text-meta font-semibold uppercase tracking-wide text-muted"><T k="lang.label" /></h2>
         <LanguageSwitch />
-      </section>
-      {/* Light or dark without an account (round 773): on a phone this is where a visitor finds it. Hidden
-          under the menu skin, which is one dark look (round 932). */}
-      <section className="skin-old card flex flex-col gap-2 p-4">
-        <h2 className="text-meta font-semibold uppercase tracking-wide text-muted"><T k="people.profile.theme" /></h2>
-        <ThemeToggle />
       </section>
       <DockSetting />
       {/* The top clips (round 837): the guest profile ended in half a screen of empty space. */}
@@ -293,15 +287,12 @@ async function ProfileContent({ searchParams }: { searchParams: PageProps<"/prof
       </Suspense>
 
       <section className="card flex flex-col gap-2 p-4">
-        <h2 className="text-meta font-semibold uppercase tracking-wide text-muted"><T k="lang.label" /></h2>
+        <h2 className="flex items-center gap-2 text-meta font-semibold uppercase tracking-wide text-muted"><T k="lang.label" /><Hint><T k="lang.note" /></Hint></h2>
         <LanguageSwitch />
-        <p className="text-meta text-muted"><T k="lang.note" /></p>
       </section>
 
       <section className="card flex flex-col gap-2 p-4">
         <h2 className="text-meta font-semibold uppercase tracking-wide text-muted">{t("people.profile.theme")}</h2>
-        {/* No Light/Dark choice under the menu skin (round 932): it did nothing there. */}
-        <div className="skin-old"><ThemeToggle /></div>
         <MainIconsToggle />
         <SpoilerModeToggle />
       </section>

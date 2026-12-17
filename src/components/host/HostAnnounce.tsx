@@ -1,6 +1,7 @@
 "use client";
 
 // Host: send a short message to everyone signed up (a notification, and a push if they allow them).
+import Hint from "@/components/ui/Hint";
 import { useState, useTransition } from "react";
 import { announceToPlayers } from "@/app/host/actions";
 import { useT } from "@/lib/i18n/client";
@@ -22,8 +23,7 @@ export default function HostAnnounce({ eventId, players }: { eventId: string; pl
     });
   return (
     <section className="card flex flex-col gap-2 p-4" aria-labelledby="announce">
-      <h2 id="announce" className="font-bold">{t("hostrun.announce.title")}</h2>
-      <p className="text-meta text-muted">{t("hostrun.announce.hint")}</p>
+      <h2 id="announce" className="flex items-center gap-2 font-bold">{t("hostrun.announce.title")}<Hint>{t("hostrun.announce.hint")}</Hint></h2>
       <form
         className="flex flex-col gap-2 sm:flex-row"
         onSubmit={(e) => {

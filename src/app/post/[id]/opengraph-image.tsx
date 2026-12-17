@@ -1,4 +1,7 @@
 // Link preview for a post: who wrote it and what they said.
+// Drawn in the menu-skin frame of lib/ogCard.tsx (round 1244). Next names the picture by a fingerprint of THIS file, so
+// after a look change in ogCard, edit this note too (CARD_LOOK below) or Discord keeps showing its old copy.
+// CARD_LOOK: 2
 // Read as a guest, so teen posts (signed-in only) and removed posts get the generic card instead,
 // the same card as a post that doesn't exist (a preview never reveals that a teen posted).
 import { GAMES, isGameKey } from "@/lib/games";

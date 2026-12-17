@@ -39,6 +39,16 @@ describe("runRefresh", () => {
     expect(calls.at(-1)).toEqual(["finish_refresh", { job: "reels", ok: false }]);
   });
 
+  it("logs start.gg being busy as a warning, other failures as errors (round 1548)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    await runRefresh("majors", 300, async () => { throw new Error("start.gg is busy right now (rate limited): too many requests waiting"); });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(error).not.toHaveBeenCalled();
+    await runRefresh("majors", 300, async () => { throw new Error("start.gg down"); });
+    expect(error).toHaveBeenCalledTimes(1);
+  });
+
   it("skips when another run holds the lock", async () => {
     claimed = false;
     const work = vi.fn(async () => {});

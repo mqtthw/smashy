@@ -12,6 +12,10 @@
 //    check as photos (Smashy has teen users); one frame becomes the still picture. The finished
 //    files go in the public "post-videos" bucket and the raw upload is deleted.
 // 3. The post is saved with the video's id and attachVideo puts it on the post.
+//
+// Round 1458: once Cloudflare R2 is set up (src/lib/r2.ts), the raw upload and the finished MP4 go
+// there instead (their saved paths start "r2:"), because sending videos out of R2 costs nothing. The
+// still picture stays on Supabase (small). Videos saved before keep working from Supabase.
 import "server-only";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -29,9 +33,11 @@ import {
   POST_VIDEO_UPLOADS_BUCKET as RAW,
   POST_VIDEOS_BUCKET as BUCKET,
   postVideoUrl,
+  R2_PREFIX,
   VIDEO_TYPES,
   type PostVideo,
 } from "./postVideoLinks";
+import { r2Delete, r2Get, r2Link, r2On, r2Put } from "./r2";
 import { createAdminClient } from "./supabase/admin";
 
 const run = promisify(execFile);
@@ -45,7 +51,7 @@ export type UploadedVideo = PostVideo & { id: string };
 type Fail = { error: MessageKey; values?: Record<string, number> };
 
 /** Step 1: a one-time link for the browser to upload the raw file to. */
-export async function startVideoUpload(userId: string, size: number, type: string): Promise<{ id: string; path: string; token: string } | Fail> {
+export async function startVideoUpload(userId: string, size: number, type: string): Promise<{ id: string; path: string; token: string; uploadUrl?: string } | Fail> {
   if (!hasImageSafetyKey() || !ffmpegPath) return { error: "feed.video.off" };
   if (!(VIDEO_TYPES as readonly string[]).includes(type)) return { error: "feed.video.type" };
   if (!Number.isFinite(size) || size <= 0) return { error: "feed.video.unreadable" };
@@ -59,11 +65,22 @@ export async function startVideoUpload(userId: string, size: number, type: strin
   ]);
   if ((hour ?? 0) >= VIDEOS_PER_HOUR || (day ?? 0) >= VIDEOS_PER_DAY) return { error: "feed.video.fast" };
 
-  const rawPath = `${userId}/${randomUUID()}.${EXT[type]}`;
+  const onR2 = r2On();
+  const rawPath = `${onR2 ? R2_PREFIX : ""}${userId}/${randomUUID()}.${EXT[type]}`;
   const { data: row, error } = await db.from("post_videos").insert({ user_id: userId, raw_path: rawPath }).select("id").single();
   if (error) {
     console.error("Video row failed", error.message);
     return { error: "feed.video.saveFailed" };
+  }
+  if (onR2) {
+    try {
+      // 15 minutes to send the file; the server checks its size when it reads it back.
+      return { id: row.id as string, path: rawPath, token: "", uploadUrl: await r2Link(rawPath.slice(R2_PREFIX.length), "PUT", 900) };
+    } catch (e) {
+      console.error("Video upload link failed (R2)", e instanceof Error ? e.message : e);
+      await db.from("post_videos").delete().eq("id", row.id);
+      return { error: "feed.video.saveFailed" };
+    }
   }
   const { data: link, error: linkError } = await db.storage.from(RAW).createSignedUploadUrl(rawPath);
   if (linkError || !link) {
@@ -112,11 +129,18 @@ export async function finishVideoUpload(userId: string, id: string): Promise<Upl
   const dir = await mkdtemp(join(tmpdir(), "smashy-video-"));
   const fail = async (error: MessageKey, values?: Record<string, number>): Promise<Fail> => ({ error, values });
   try {
-    const { data: raw, error: dlError } = await db.storage.from(RAW).download(rawPath);
-    if (dlError || !raw) return fail("feed.video.notUploaded");
-    if (raw.size > MAX_VIDEO_BYTES) return fail("feed.video.big", { mb: MAX_VIDEO_BYTES / 1024 / 1024 });
     const input = join(dir, "in");
-    await writeFile(input, Buffer.from(await raw.arrayBuffer()));
+    if (rawPath.startsWith(R2_PREFIX)) {
+      const raw = await r2Get(rawPath.slice(R2_PREFIX.length), MAX_VIDEO_BYTES).catch(() => null);
+      if (!raw) return fail("feed.video.notUploaded");
+      if (raw === "big") return fail("feed.video.big", { mb: MAX_VIDEO_BYTES / 1024 / 1024 });
+      await writeFile(input, raw);
+    } else {
+      const { data: raw, error: dlError } = await db.storage.from(RAW).download(rawPath);
+      if (dlError || !raw) return fail("feed.video.notUploaded");
+      if (raw.size > MAX_VIDEO_BYTES) return fail("feed.video.big", { mb: MAX_VIDEO_BYTES / 1024 / 1024 });
+      await writeFile(input, Buffer.from(await raw.arrayBuffer()));
+    }
 
     const info = await probe(input);
     if (!info) return fail("feed.video.unreadable");
@@ -170,16 +194,20 @@ export async function finishVideoUpload(userId: string, id: string): Promise<Upl
 
     const poster = await sharp(await frameAt(output, Math.min(1, done.ms / 2000))).webp({ quality: 80 }).toBuffer();
     const name = `${userId}/${randomUUID()}`;
-    const path = `${name}.mp4`;
+    const onR2 = rawPath.startsWith(R2_PREFIX);
+    const path = `${onR2 ? R2_PREFIX : ""}${name}.mp4`;
     const posterPath = `${name}.webp`;
     const store = db.storage.from(BUCKET);
+    const video = await readFile(output);
     const [up1, up2] = await Promise.all([
-      store.upload(path, await readFile(output), { contentType: "video/mp4", cacheControl: "31536000" }),
+      onR2
+        ? r2Put(`${name}.mp4`, video, "video/mp4").then(() => ({ error: null }), (e: Error) => ({ error: e }))
+        : store.upload(path, video, { contentType: "video/mp4", cacheControl: "31536000" }),
       store.upload(posterPath, poster, { contentType: "image/webp", cacheControl: "31536000" }),
     ]);
     if (up1.error || up2.error) {
       console.error("Video store failed", up1.error?.message ?? up2.error?.message);
-      await store.remove([path, posterPath]);
+      await removeVideoFiles([path, posterPath]).catch(() => {});
       return fail("feed.video.saveFailed");
     }
     const { error } = await db
@@ -188,13 +216,13 @@ export async function finishVideoUpload(userId: string, id: string): Promise<Upl
       .eq("id", id);
     if (error) {
       console.error("Video row update failed", error.message);
-      await store.remove([path, posterPath]);
+      await removeVideoFiles([path, posterPath]).catch(() => {});
       return fail("feed.video.saveFailed");
     }
     return { id, url: postVideoUrl(path), posterUrl: postVideoUrl(posterPath), width: done.width, height: done.height, durationMs: done.ms };
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => {});
-    await db.storage.from(RAW).remove([rawPath]).catch(() => {}); // the raw file is never kept
+    await removeRawFiles([rawPath]).catch(() => {}); // the raw file is never kept
   }
 }
 
@@ -224,6 +252,24 @@ export async function attachVideo(userId: string, postId: string, id: string, po
   return !error && !!data?.length;
 }
 
+/** Deletes finished videos and pictures, from R2 ("r2:" paths) or Supabase. */
+async function removeVideoFiles(paths: string[]) {
+  const onR2 = paths.filter((p) => p.startsWith(R2_PREFIX)).map((p) => p.slice(R2_PREFIX.length));
+  const rest = paths.filter((p) => !p.startsWith(R2_PREFIX));
+  if (onR2.length) await r2Delete(onR2);
+  if (rest.length) {
+    const { error } = await createAdminClient().storage.from(BUCKET).remove(rest);
+    if (error) throw error;
+  }
+}
+
+/** Deletes raw uploads, from R2 or Supabase. */
+async function removeRawFiles(paths: string[]) {
+  const onR2 = paths.filter((p) => p.startsWith(R2_PREFIX)).map((p) => p.slice(R2_PREFIX.length));
+  const rest = paths.filter((p) => !p.startsWith(R2_PREFIX));
+  await Promise.all([onR2.length ? r2Delete(onR2) : null, rest.length ? createAdminClient().storage.from(RAW).remove(rest) : null]);
+}
+
 const filesOf = (rows: { path: string | null; poster_path: string | null }[]) => rows.flatMap((r) => [r.path, r.poster_path]).filter((p): p is string => !!p);
 
 /**
@@ -241,11 +287,8 @@ export async function cleanupPostVideos() {
   const gone = [...(loose ?? []), ...(removed ?? [])] as { id: string; raw_path: string; path: string | null; poster_path: string | null }[];
   if (!gone.length) return 0;
   const files = filesOf(gone);
-  if (files.length) {
-    const { error } = await db.storage.from(BUCKET).remove(files);
-    if (error) throw error;
-  }
-  await db.storage.from(RAW).remove(gone.map((g) => g.raw_path)).catch(() => {});
+  if (files.length) await removeVideoFiles(files);
+  await removeRawFiles(gone.map((g) => g.raw_path)).catch(() => {});
   await db.from("post_videos").delete().in("id", gone.map((g) => g.id));
   return gone.length;
 }
@@ -256,9 +299,6 @@ export async function deletePostVideos(postId: string) {
   const { data } = await db.from("post_videos").select("id, path, poster_path").eq("post_id", postId);
   if (!data?.length) return;
   const files = filesOf(data);
-  if (files.length) {
-    const { error } = await db.storage.from(BUCKET).remove(files);
-    if (error) throw error;
-  }
+  if (files.length) await removeVideoFiles(files);
   await db.from("post_videos").delete().in("id", data.map((d) => d.id));
 }

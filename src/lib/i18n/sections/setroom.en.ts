@@ -35,7 +35,7 @@ export const setroomEn = {
   "setroom.pick": "{name}: pick the stage for game {game}",
   "setroom.waitingSuffix": " (waiting…)",
   "setroom.struckOrBanned": " (struck or banned)",
-  "setroom.dsrGreyed": "Stages you can't pick under the stage clause are greyed out.",
+  "setroom.dsrGreyed": "Stages you can't pick under the stage clause are grayed out.",
   "setroom.game": "Game {n}",
   "setroom.disputed": "You don't agree on who won game {game}. The host will settle it.",
   "setroom.disputedHost": "You don't agree on who won game {game}. The host will settle it below.",

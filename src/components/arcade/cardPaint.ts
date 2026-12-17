@@ -2,7 +2,7 @@
 // done"): the cards drew the fighters as flat shapes in two colours, from before the trainers painted them from the
 // game (round 1041) on the game's own stage pictures (round 1044). These are shared by the cards so they show what the
 // trainers show.
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { paintFigure, type Outlines } from "@/lib/outlines";
 
 /** The attacker's and your rims, as the trainers colour them. */
@@ -55,4 +55,54 @@ export function holdStill(draw: (t: number) => void, still: number): () => void 
     if (++n > 40) window.clearInterval(id);
   }, 200);
   return () => window.clearInterval(id);
+}
+
+/**
+ * Whether a card's moving picture should start downloading its fighters (round 1560): only once its card is close to the
+ * screen, and after the page itself has finished loading. Each picture needs two outlines files (0.5-1 MB each, about
+ * 130-300 KB as sent), and on a phone the Arcade's moving cards sit below the first screen, so a visit that never
+ * scrolls to them no longer downloads ~740 KB for them; on a trainer's page the banner waits until the game's own files
+ * are in. Render `<span ref={probe} hidden />` beside the plain picture: its parent (the card's picture box) is what's
+ * watched. `now`: start straight away (the link-preview pictures, tools/arcade-cards).
+ */
+export function useNearScreen(now = false): [RefObject<HTMLSpanElement | null>, boolean] {
+  const probe = useRef<HTMLSpanElement>(null);
+  const [near, setNear] = useState(now);
+  useEffect(() => {
+    if (near) return;
+    const box = probe.current?.parentElement;
+    let idle = 0;
+    let stopped = false;
+    const go = () => {
+      if (stopped) return;
+      // After the page's own load, when the browser has a quiet moment (Safari has no requestIdleCallback).
+      const later = () => {
+        if (stopped) return;
+        if (typeof window.requestIdleCallback === "function") idle = window.requestIdleCallback(() => setNear(true), { timeout: 2000 });
+        else idle = setTimeout(() => setNear(true), 300) as unknown as number;
+      };
+      if (document.readyState === "complete") later();
+      else window.addEventListener("load", later, { once: true });
+    };
+    if (!box || typeof IntersectionObserver === "undefined") {
+      go();
+      return () => {
+        stopped = true;
+      };
+    }
+    const watch = new IntersectionObserver((seen) => {
+      if (seen.some((e) => e.isIntersecting)) {
+        watch.disconnect();
+        go();
+      }
+    }, { rootMargin: "150px 0px" });
+    watch.observe(box);
+    return () => {
+      stopped = true;
+      watch.disconnect();
+      if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idle);
+      clearTimeout(idle);
+    };
+  }, [near]);
+  return [probe, near];
 }

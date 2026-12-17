@@ -19,6 +19,7 @@ import { pageMeta } from "@/lib/siteMeta";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { hasBirthday } from "@/lib/viewer";
 import AddBirthday from "@/components/AddBirthday";
+import PageHeader from "@/components/ui/PageHeader";
 
 export const metadata: Metadata = pageMeta("Ladder", "Ranked netplay on Smashy: find a match, play a best of 3, report it and climb your game's ladder this season.");
 
@@ -79,7 +80,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
         <h2 id="play-heading" className="font-bold">{t("play.ladder.playTitle")}</h2>
         {!userId ? (
           <p className="text-sm">
-            <Link href="/signin?next=/ladder" className="link">{t("play.ladder.joinLink")}</Link> {t("play.ladder.joinAfter")}
+            <Link prefetch={false} href="/signin?next=/ladder" className="link">{t("play.ladder.joinLink")}</Link> {t("play.ladder.joinAfter")}
           </p>
         ) : state?.activeMatchId ? (
           <p className="text-sm">
@@ -186,10 +187,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
 export default function LadderPage(props: PageProps<"/ladder">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <header>
-        <h1 className="text-2xl font-bold"><T k="play.ladder.title" /></h1>
-        <p className="text-sm text-muted"><T k="play.ladder.intro" /></p>
-      </header>
+      <PageHeader title={<T k="play.ladder.title" />} hint={<T k="play.ladder.intro" />} />
       <Suspense fallback={<CardListSkeleton count={4} />}>
         <Content searchParams={props.searchParams} />
       </Suspense>

@@ -6,6 +6,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { playerRows, type SeenPlayer } from "./playerSearch";
 import { createAdminClient } from "./supabase/admin";
 import { big } from "@/lib/supabase/loose";
+import { isDbTimeout } from "./pageLoadLog";
 
 const TABLE = "startgg_players";
 const QUICK = () => AbortSignal.timeout(4_000); // a slow database must not hold up the page that saw the players
@@ -13,6 +14,8 @@ const QUICK = () => AbortSignal.timeout(4_000); // a slow database must not hold
 // What this server saved lately (player id -> tag and sponsor, and when), so the same players
 // aren't written again on every load: a live set page re-reads start.gg every 30 seconds.
 const SAVED_FOR_MS = 6 * 3600_000;
+// How old a saved "last seen" may get before a sighting writes it again: search orders by it, and a day is plenty.
+const RESTAMP_MS = 24 * 3600_000;
 const savedLately = new Map<number, { what: string; at: number }>();
 
 /**
@@ -30,14 +33,28 @@ export async function rememberPlayers(players: SeenPlayer[]): Promise<void> {
   try {
     const db = createAdminClient();
     for (let i = 0; i < rows.length; i += 500) {
+      // Only players who are new, changed their tag or sponsor, or weren't seen for a day are written
+      // (round 1452): rewriting every unchanged player on every page load was over half of all the
+      // database's disk writes, and Supabase warned that the disk budget was running out.
+      const chunk = rows.slice(i, i + 500);
+      const { data: saved, error: readError } = await db.from(TABLE).select("player_id, tag, prefix, last_seen_at").in("player_id", chunk.map((r) => r.player_id)).abortSignal(QUICK());
+      if (readError) throw readError;
+      const had = new Map((saved ?? []).map((r) => [Number(r.player_id), r]));
+      const changed = chunk.filter((r) => {
+        const old = had.get(r.player_id);
+        return !old || old.tag !== r.tag || (old.prefix ?? null) !== r.prefix || now - Date.parse(old.last_seen_at) > RESTAMP_MS;
+      });
+      if (!changed.length) continue;
       // `hidden` and `first_seen_at` aren't sent, so they keep their values for players already saved.
-      const { error } = await db.from(TABLE).upsert(rows.slice(i, i + 500), { onConflict: "player_id" }).abortSignal(QUICK());
+      const { error } = await db.from(TABLE).upsert(changed, { onConflict: "player_id" }).abortSignal(QUICK());
       if (error) throw error;
     }
     if (savedLately.size > 20_000) savedLately.clear();
     for (const r of rows) savedLately.set(r.player_id, { what: what(r), at: now });
   } catch (e) {
-    console.error("Saving start.gg players failed", e);
+    // Hitting the 4-second limit is the plan working (round 1551: about 16 a day, all timeouts), so it's a warning and
+    // stays out of Vercel's error list; any other failure is still an error.
+    (isDbTimeout(e) ? console.warn : console.error)("Saving start.gg players failed", e);
   }
 }
 

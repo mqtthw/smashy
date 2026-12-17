@@ -18,6 +18,7 @@ import { seasonEn } from "./sections/season.en";
 import { leagueEn } from "./sections/league.en";
 import { historyEn } from "./sections/history.en";
 import { playnowEn } from "./sections/playnow.en";
+import { practiceEn } from "./sections/practice.en";
 export const en = {
   // Language switch
   "lang.label": "Language",
@@ -38,6 +39,11 @@ export const en = {
   "nav.play": "Play",
   "nav.messages": "Messages",
   "nav.new": "New players",
+  "nav.improve": "Get better",
+  "nav.practice": "Practice",
+  "nav.learn": "Learn",
+  "nav.watch": "Watch",
+  "nav.glossary": "Glossary",
   "nav.profile": "Profile",
   "nav.skip": "Skip to content",
 
@@ -203,6 +209,7 @@ export const en = {
   ...leagueEn,
   ...historyEn,
   ...playnowEn,
+  ...practiceEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

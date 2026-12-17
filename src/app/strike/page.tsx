@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import PageHeader from "@/components/ui/PageHeader";
+import Hint from "@/components/ui/Hint";
 import Link from "next/link";
 import { Fragment, Suspense, type ReactNode } from "react";
 import GameBadge from "@/components/GameBadge";
@@ -28,8 +30,11 @@ async function Picker({ searchParams }: { searchParams: PageProps<"/strike">["se
     return (
       <LangProvider lang={lang}>
         <Link href="/strike" className="text-sm text-muted hover:text-foreground">{t("setroom.strike.backToPicker")}</Link>
-        <h1 className="flex items-center gap-2 text-2xl font-bold">{t("setroom.strike.quickTitle")} <GameBadge game={quick} /></h1>
-        <p className="text-sm text-muted">{t("setroom.strike.quickIntro")}</p>
+        <div className="flex items-center gap-2">
+          <h1 className="min-w-0 text-2xl font-bold">{t("setroom.strike.quickTitle")}</h1>
+          <GameBadge game={quick} />
+          <Hint>{t("setroom.strike.quickIntro")}</Hint>
+        </div>
         <StageStriker
           rules={{ starters: STAGES[quick], counterpicks: [], pattern: null, bans: 2, dsr: "none", bestOf: 3 }}
           gentlemans
@@ -45,10 +50,7 @@ async function Picker({ searchParams }: { searchParams: PageProps<"/strike">["se
   const byGame = GAME_KEYS.map((game) => ({ game, list: rulesets.filter((r) => r.game === game) })).filter((x) => x.list.length);
   return (
     <LangProvider lang={lang}>
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">{t("setroom.strike.title")}</h1>
-        <p className="text-sm text-muted">{t("setroom.strike.intro")}</p>
-      </header>
+      <PageHeader title={t("setroom.strike.title")} hint={t("setroom.strike.intro")} />
       {byGame.map(({ game, list }) => (
         <section key={game} className="flex flex-col gap-2">
           <h2 className="flex items-center gap-2 font-bold">{withNode(t("setroom.strike.gameRulesets", { game: MARK }), <GameBadge game={game} />)}</h2>

@@ -7,6 +7,8 @@
 import "server-only";
 import { cacheLife } from "next/cache";
 import { runRefresh } from "./refreshJobs";
+import { logFailure } from "./pageLoadLog";
+import { orThrow, unreadable, type Unreadable } from "./savedRead";
 import { getRecentRegionTournaments, getRecentTexasTournaments, getRegionTournaments, getTexasTournaments, type SmashyTournament } from "./startgg";
 import { HOME_REGION, isRegion } from "./regions";
 import { createAdminClient } from "./supabase/admin";
@@ -18,6 +20,12 @@ type Snapshot = { tournaments: SmashyTournament[]; recent: SmashyTournament[] };
 
 export const EVENTS_REFRESH_MINUTES = 3 * 60;
 const MAX_SNAPSHOT_AGE_MS = 24 * 60 * 60 * 1000;
+/**
+ * How long a server keeps a saved list before reading it again (round 1263). The lists change every few hours
+ * (EVENTS_REFRESH_MINUTES), but were re-read every 2 minutes: Texas's is 400 KB and a region's about 75 KB, and those
+ * reads were a large part of the database's outgoing data, which went past the free plan's 5 GB a month.
+ */
+const SAVED_COPY_LIFE = { stale: 300, revalidate: 900, expire: 3600 };
 
 async function fetchFromStartgg(): Promise<Snapshot> {
   const [tournaments, recent] = await Promise.all([getTexasTournaments(), getRecentTexasTournaments()]);
@@ -39,18 +47,26 @@ export async function refreshEventsIfStale() {
 }
 
 export async function getTexasEvents(): Promise<TexasEvents> {
+  return orThrow(await keptTexasEvents());
+}
+
+async function keptTexasEvents(): Promise<TexasEvents | Unreadable> {
   "use cache: remote"; // shared by every server (round 563): a fresh server took 3-11 s on Events
   // Exactly one cacheLife call may run per call, so each path sets its own.
   const { data: row, error: readError } = await createAdminClient({ forPage: true }).from("events_sync").select("data, saved_at").eq("id", 1).maybeSingle();
   // A failed read (the database busy past the time limit) is a failure, not "no saved copy yet":
   // never fetch everything from start.gg and keep it for hours because of a slow moment (round 588).
-  if (readError) throw new Error(`Saved events unreadable: ${readError.message}`);
+  // Not thrown here (round 1550, lib/savedRead.ts): kept a few seconds, then read again.
+  if (readError) {
+    cacheLife("seconds");
+    return unreadable(`Saved events unreadable: ${readError.message}`);
+  }
   const savedAt = row?.saved_at ? Date.parse(row.saved_at) : 0;
   const now = Date.now();
 
   let snapshot: Snapshot;
   if (row?.data && now - savedAt < MAX_SNAPSHOT_AGE_MS) {
-    cacheLife({ stale: 60, revalidate: 120, expire: 600 }); // re-read the saved copy every couple of minutes
+    cacheLife(SAVED_COPY_LIFE); // re-read the saved copy every 15 minutes (round 1263)
     snapshot = row.data as Snapshot;
   } else {
     snapshot = await fetchFromStartgg();
@@ -82,15 +98,22 @@ export function dropFinished<T extends { startAt: number; endAt: number | null }
 }
 
 async function readRegionEvents(region: string): Promise<TexasEvents> {
+  return orThrow(await keptRegionEvents(region));
+}
+
+async function keptRegionEvents(region: string): Promise<TexasEvents | Unreadable> {
   "use cache: remote"; // shared by every server (round 563): a fresh server took 3-11 s on Events
   const db = createAdminClient({ forPage: true }); // reading for a page (round 588)
   const { data: row, error: readError } = await db.from("region_events").select("data, saved_at").eq("region", region).maybeSingle();
-  if (readError) throw new Error(`Saved region events unreadable: ${readError.message}`); // as above (round 588)
+  if (readError) { // as above (rounds 588, 1550)
+    cacheLife("seconds");
+    return unreadable(`Saved region events unreadable: ${readError.message}`);
+  }
   const savedAt = row?.saved_at ? Date.parse(row.saved_at) : 0;
   const now = Date.now();
   let snapshot: Snapshot;
   if (row?.data && now - savedAt < MAX_SNAPSHOT_AGE_MS) {
-    cacheLife({ stale: 60, revalidate: 120, expire: 600 });
+    cacheLife(SAVED_COPY_LIFE);
     snapshot = row.data as Snapshot;
   } else {
     // The saved list is old: ask start.gg now. If start.gg is slow or sends nothing back, show the old
@@ -99,7 +122,7 @@ async function readRegionEvents(region: string): Promise<TexasEvents> {
       snapshot = await syncRegionEvents(region);
       cacheLife("hours");
     } catch (e) {
-      console.error("Region events refresh failed", region, e instanceof Error ? e.message : e);
+      logFailure(e)("Region events refresh failed", region, e instanceof Error ? e.message : e);
       snapshot = (row?.data as Snapshot | undefined) ?? { tournaments: [], recent: [] };
       cacheLife({ stale: 60, revalidate: 120, expire: 600 });
     }
@@ -153,7 +176,7 @@ export async function refreshRegionIfStale(region: string) {
   } catch (e) {
     // The claim is left in place: it counts as stuck after 10 minutes, and only then do page views
     // try again (not on the very next view while start.gg is failing).
-    console.error("Region events refresh failed", region, e instanceof Error ? e.message : e);
+    logFailure(e)("Region events refresh failed", region, e instanceof Error ? e.message : e);
   }
 }
 
@@ -176,7 +199,7 @@ export async function syncActiveRegions(maxRegions = 20): Promise<number> {
     try {
       await syncRegionEvents(region);
     } catch (e) {
-      console.error("Region events refresh failed", region, e instanceof Error ? e.message : e);
+      logFailure(e)("Region events refresh failed", region, e instanceof Error ? e.message : e);
     }
   }
   return due.length;
@@ -192,26 +215,38 @@ export async function getExpectedWeekly(id: string): Promise<ExpectedWeekly | nu
 }
 
 /**
- * The same lookup in the other regions' saved lists. Kept for a couple of minutes like the saved
- * lists themselves (`readRegionEvents`): it reads the clock to work out the next date, and a page
- * can only be prepared ahead of a visit when the clock is read inside a kept answer. Before this,
- * every visit to a weekly outside the home region logged "Next.js encountered the unstable value
+ * The same lookup in the other regions' saved lists. The clock is read only inside kept answers
+ * (`weeklyRegionIndex`, `readRegionEvents`): a page can only be prepared ahead of a visit that way. Before round
+ * 564, every visit to a weekly outside the home region logged "Next.js encountered the unstable value
  * Date.now() while prerendering" (the page still loaded).
  */
 async function findWeeklyInOtherRegions(id: string): Promise<ExpectedWeekly | null> {
-  "use cache: remote"; // shared by every server (round 564)
-  cacheLife({ stale: 60, revalidate: 120, expire: 600 });
+  const region = (await weeklyRegionIndex())[id];
+  if (!region) return null;
+  return (await readRegionEvents(region)).expected.find((e) => e.id === id) ?? null;
+}
+
+/**
+ * Which region each expected weekly outside Texas belongs to (round 1263). Building it reads every region's saved
+ * list (about 6.5 MB), so it's kept 3 hours, shared by every server; the lookup above then reads only that one
+ * region. Before, each weekly page outside Texas read all of them every couple of minutes: about two-thirds of
+ * the database's outgoing data.
+ */
+async function weeklyRegionIndex(): Promise<Record<string, string>> {
+  "use cache: remote";
+  cacheLife({ stale: 300, revalidate: 3 * 3600, expire: 24 * 3600 });
   const now = Date.now();
   const since = new Date(now - MAX_SNAPSHOT_AGE_MS).toISOString();
-  const { data: rows, error } = await createAdminClient({ forPage: true }).from("region_events").select("data").not("data", "is", null).gt("saved_at", since).limit(200);
-  if (error) throw error; // a busy database isn't "no such weekly", kept for minutes (round 636)
+  const { data: rows, error } = await createAdminClient({ forPage: true }).from("region_events").select("region, data").not("data", "is", null).gt("saved_at", since).limit(200);
+  if (error) throw error; // a busy database isn't "no such weekly", kept for hours (round 636)
   const nowSec = Math.floor(now / 1000);
+  const index: Record<string, string> = {};
   for (const row of rows ?? []) {
+    if (row.region === HOME_REGION) continue;
     const snap = row.data as Snapshot;
-    const found = predictWeeklies(snap.recent ?? [], snap.tournaments ?? [], nowSec).find((e) => e.id === id);
-    if (found) return found;
+    for (const w of predictWeeklies(snap.recent ?? [], snap.tournaments ?? [], nowSec)) index[w.id] ??= row.region;
   }
-  return null;
+  return index;
 }
 
 /** A region's recent (finished) tournaments from the saved copy only: no start.gg request. Empty when none is saved. */
@@ -253,22 +288,30 @@ function finishedThisWeek(snapshot: Snapshot, nowSec: number): SmashyTournament[
  */
 export async function getSavedUpcomingTournaments(region: string): Promise<SmashyTournament[]> {
   if (!isRegion(region)) return [];
-  const list = region === HOME_REGION ? await readSavedTexasUpcoming() : await readSavedRegionUpcoming(region);
+  const list = orThrow(region === HOME_REGION ? await readSavedTexasUpcoming() : await readSavedRegionUpcoming(region));
   return dropFinished(list, Math.floor(Date.now() / 1000));
 }
 
-async function readSavedRegionUpcoming(region: string): Promise<SmashyTournament[]> {
+async function readSavedRegionUpcoming(region: string): Promise<SmashyTournament[] | Unreadable> {
   "use cache: remote";
-  cacheLife({ stale: 60, revalidate: 300, expire: 1800 });
-  const { data, error } = await createAdminClient({ forPage: true }).from("region_events").select("data").eq("region", region).maybeSingle();
-  if (error) throw new Error(`Saved region events unreadable: ${error.message}`);
-  return ((data?.data as Snapshot | null)?.tournaments ?? []) as SmashyTournament[];
+  // Only the upcoming part (round 1263): the whole saved list is about 8 times bigger.
+  const { data, error } = await createAdminClient({ forPage: true }).from("region_events").select("tournaments:data->tournaments").eq("region", region).maybeSingle();
+  if (error) { // round 1550
+    cacheLife("seconds");
+    return unreadable(`Saved region events unreadable: ${error.message}`);
+  }
+  cacheLife(SAVED_COPY_LIFE);
+  return ((data?.tournaments ?? []) as unknown) as SmashyTournament[];
 }
 
-async function readSavedTexasUpcoming(): Promise<SmashyTournament[]> {
+async function readSavedTexasUpcoming(): Promise<SmashyTournament[] | Unreadable> {
   "use cache: remote";
-  cacheLife({ stale: 60, revalidate: 300, expire: 1800 });
-  const { data, error } = await createAdminClient({ forPage: true }).from("events_sync").select("data").eq("id", 1).maybeSingle();
-  if (error) throw new Error(`Saved events unreadable: ${error.message}`);
-  return ((data?.data as Snapshot | null)?.tournaments ?? []) as SmashyTournament[];
+  // Only the upcoming part (round 1263): Texas's whole saved list is about 11 times bigger.
+  const { data, error } = await createAdminClient({ forPage: true }).from("events_sync").select("tournaments:data->tournaments").eq("id", 1).maybeSingle();
+  if (error) { // round 1550
+    cacheLife("seconds");
+    return unreadable(`Saved events unreadable: ${error.message}`);
+  }
+  cacheLife(SAVED_COPY_LIFE);
+  return ((data?.tournaments ?? []) as unknown) as SmashyTournament[];
 }

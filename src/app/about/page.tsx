@@ -1,6 +1,7 @@
 // "What is Smashy?": a short page for someone who has never seen the site, to share in a group chat
 // or link from the home page. Public and static (no data). It only says what the site does today,
 // and every card goes to the real thing, most of which works without an account.
+import Hint from "@/components/ui/Hint";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Scoreboard from "@/components/host/Scoreboard";
@@ -52,7 +53,7 @@ export default function AboutPage() {
           <Link href="/events" className="btn btn-md btn-primary btn-hero">
             <T k="ui.about.findEvents" />
           </Link>
-          <Link href="/signin" className="btn btn-md btn-outline">
+          <Link prefetch={false} href="/signin" className="btn btn-md btn-outline">
             <T k="ui.about.join" />
           </Link>
         </div>
@@ -77,10 +78,8 @@ export default function AboutPage() {
       </section>
 
       <section aria-labelledby="a-set" className="flex flex-col gap-2">
-        <h2 id="a-set" className="font-bold"><T k="ui.about.aSet" /></h2>
-        <p className="text-sm text-muted">
-          <T k="ui.about.aSetText" />
-        </p>
+        {/* Round 1329: the picture below says it; the paragraph is behind the "?". */}
+        <h2 id="a-set" className="flex items-center gap-2 font-bold"><T k="ui.about.aSet" /><Hint><T k="ui.about.aSetText" /></Hint></h2>
         {/* The same scoreboard the set pages use, with sample names. Not live: there's nothing to tap. */}
         <Scoreboard label={<T k="ui.about.sampleLabel" />} status="live" left={{ name: "Alice", score: 1 }} right={{ name: "Dan", score: 1 }}>
           <span className="text-sm text-muted"><T k="ui.about.samplePick" /></span>
@@ -101,22 +100,19 @@ export default function AboutPage() {
         </Link>
       </section>
 
-      <section aria-labelledby="with-account" className="flex flex-col gap-2">
-        <h2 id="with-account" className="font-bold"><T k="ui.about.withAccount" /></h2>
-        <ul className="card divide-y divide-line">
+      <details className="card p-4">
+        <summary className="cursor-pointer font-bold"><T k="ui.about.withAccount" /></summary>
+        <ul className="mt-2 divide-y divide-line">
           {WITH_ACCOUNT.map((w) => (
-            <li key={w.text} className="flex gap-3 px-4 py-3 text-sm">
+            <li key={w.text} className="flex gap-3 py-2 text-sm">
               <span><T k={w.text} /></span>
             </li>
           ))}
         </ul>
-      </section>
+      </details>
 
       <section aria-labelledby="for-tos" className="card flex flex-col gap-2 p-4">
-        <h2 id="for-tos" className="font-bold"><T k="ui.about.runLocal" /></h2>
-        <p className="text-sm text-muted">
-          <T k="ui.about.runLocalText" />
-        </p>
+        <h2 id="for-tos" className="flex items-center gap-2 font-bold"><T k="ui.about.runLocal" /><Hint><T k="ui.about.runLocalText" /></Hint></h2>
         <div className="flex flex-wrap gap-2">
           <Link href="/host/about" className="btn btn-md btn-outline">
             <T k="ui.about.hostingFor" />
@@ -149,6 +145,10 @@ export default function AboutPage() {
           {" · "}
           <Link href="/terms" className="link">
             <T k="ui.about.terms" />
+          </Link>
+          {" · "}
+          <Link href="/faq" className="link">
+            <T k="ui.more.faq" />
           </Link>
         </p>
       </footer>

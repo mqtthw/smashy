@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getSet, isSource } from "@/lib/brackets";
 import { playerName } from "@/lib/brackets/types";
 import { POST_MAX_LENGTH } from "@/lib/postConstants";
-import { postErrorMessage } from "@/lib/postErrors";
+import { isRuleRefusal, postErrorMessage } from "@/lib/postErrors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient, getVerifiedUserId } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n/server";
@@ -67,8 +67,8 @@ export async function postAboutSet(_prev: SetPostState, formData: FormData): Pro
     ...(mode === "feed" ? { quote_set_id: ref.id } : { set_ref_id: ref.id }),
   });
   if (error) {
-    console.error("postAboutSet failed", error.code, error.message);
-    return { error: postErrorMessage(error.message) };
+    if (!isRuleRefusal(error.code)) console.error("postAboutSet failed", error.code, error.message);
+    return { error: postErrorMessage(error.message, error.code) };
   }
   refresh();
   return { ok: Date.now(), mode };

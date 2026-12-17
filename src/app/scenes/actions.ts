@@ -212,9 +212,18 @@ export async function attachRuleset(rulesetId: string, targetType: "series" | "t
 }
 
 export async function detachRuleset(attachmentId: string) {
-  await requireUser();
-  const supabase = await createClient();
-  await supabase.from("event_rulesets").delete().eq("id", attachmentId);
+  const userId = await requireUser();
+  if (!/^[0-9a-f-]{36}$/i.test(attachmentId)) return;
+  // A site admin can remove any scene's ruleset from an event (code review 2026-11-22, section 2): one scene's admin
+  // could attach their ruleset to another scene's weekly, and that weekly's own organizers then couldn't replace it
+  // ("Another scene's ruleset is already attached"). The database lets only the ruleset's scene admins delete, so a
+  // site admin's removal goes through the server's key, after the check above. Everyone else: the database's rule.
+  if (await isSiteAdmin(userId).catch(() => false)) {
+    await createAdminClient().from("event_rulesets").delete().eq("id", attachmentId);
+  } else {
+    const supabase = await createClient();
+    await supabase.from("event_rulesets").delete().eq("id", attachmentId);
+  }
   refresh();
 }
 

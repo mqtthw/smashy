@@ -1,5 +1,6 @@
 // A player's placings at the majors in Smash history (docs/archive-plan.md, steps A5 and H3): facts from
 // the saved top 8s and full standings (top 64), one combined list newest first (Matthew, 2026-11-19). Shown on player pages only when the player may be shown at all.
+import Hint from "@/components/ui/Hint";
 import Link from "next/link";
 import GameBadge from "@/components/GameBadge";
 import { majorHref } from "@/lib/handMajors";
@@ -15,7 +16,8 @@ import { getMajorCharacters, tagOnly, type MajorCharacters } from "@/lib/majorSe
 import { rankingPlaces, type RankingPlace } from "@/lib/officialRankings";
 import { getNameLinks, linksForGame, nameKey } from "@/lib/playerLinks";
 
-const SHOWN = 25;
+// Round 1319: eight, not 25. The list pushed their stats and sets three screens down on a phone.
+const SHOWN = 8;
 
 export default async function PlayerMajors({ playerId }: { playerId: string }) {
   const [saved, t, links] = await Promise.all([
@@ -59,12 +61,23 @@ export default async function PlayerMajors({ playerId }: { playerId: string }) {
   const named = (name: string, iso: string) => (name.includes(year(iso)) ? name : `${name} (${year(iso)})`);
   return (
     <section aria-labelledby="player-majors" className="flex flex-col gap-2 px-4 pt-4">
-      <h2 id="player-majors" className="font-bold">{t("history.player.title")}</h2>
-      <p className="text-meta text-muted">
-        {t("history.player.majors", { n: rows.length })}
-        {top8s > 0 ? ` · ${t("history.player.summary", { n: top8s })}` : ""}
-        {wins > 0 ? ` · ${t("history.player.wins", { n: wins })}` : ""}
-      </p>
+      <h2 id="player-majors" className="flex items-center gap-2 font-bold">
+        {t("history.player.title")}
+        <Hint>{t("history.player.note")} <Link href="/history" className="link">{t("history.title")}</Link></Hint>
+      </h2>
+      {/* The three counts as tiles (round 1319): the number big, its word under it. */}
+      <ul className="grid grid-cols-3 gap-2">
+        {[
+          { n: rows.length, text: t("history.player.majors", { n: rows.length }) },
+          ...(top8s > 0 ? [{ n: top8s, text: t("history.player.summary", { n: top8s }) }] : []),
+          ...(wins > 0 ? [{ n: wins, text: t("history.player.wins", { n: wins }) }] : []),
+        ].map(({ n, text }) => (
+          <li key={text} className="flex flex-col rounded-xl border border-line px-3 py-2">
+            <span className="font-mono text-xl font-bold tabular-nums">{n}</span>
+            <span className="text-meta text-muted">{text.replace(String(n), "").trim()}</span>
+          </li>
+        ))}
+      </ul>
       {rows.length > 1 && (
         <p className="text-meta text-muted">
           {t("history.player.span", {
@@ -158,9 +171,6 @@ export default async function PlayerMajors({ playerId }: { playerId: string }) {
           </>
         );
       })()}
-      <p className="text-meta text-muted">
-        {t("history.player.note")} <Link href="/history" className="link">{t("history.title")}</Link>
-      </p>
     </section>
   );
 }

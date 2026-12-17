@@ -3,23 +3,41 @@
 // tiles know this browser's record (today's puzzle, the streak), and the page points to the community's own
 // Smash games too.
 import type { Metadata } from "next";
+import { cardMeta } from "@/lib/siteMeta";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import ArcadeHub from "@/components/arcade/ArcadeHub";
 import NewTab from "@/components/ui/NewTab";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
-import { dayNumber } from "@/lib/arcade";
+import { DAILY_GAMES, dayNumber, majorPuzzlePool, pickDaily } from "@/lib/arcade";
+import { arcadeMajors } from "@/lib/arcadeData";
+import { finalsDraft, finalsShown } from "@/lib/dailyFinals";
+import { playersHidingStats } from "@/lib/playerStats";
 import { unixNow } from "@/lib/format";
 import { T } from "@/lib/i18n/client";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getT())("history.arcade.title"), description: "Small free games made from Super Smash Bros. tournament history: guess the major from its top 8, guess the player, higher or lower, and who won this set." };
+  return cardMeta((await getT())("history.arcade.title"), "Free Super Smash Bros. games in your browser: daily puzzles, frame data and stage quizzes, and Melee trainers for DI, tech chasing, punishes and reactions.", "arcade"); // round 1366: its own link picture
 }
 
 async function Tiles() {
   await connection(); // today's puzzle number
-  return <ArcadeHub day={dayNumber(unixNow() * 1000)} />;
+  const day = dayNumber(unixNow() * 1000);
+  // Round 1179: the Guess the major card shows each daily game's grand finalists (the names are in the puzzle's top 8
+  // anyway), for players who don't hide their stats. One check for both games; without it the card keeps its picture.
+  const majors = await arcadeMajors().catch(() => null);
+  const drafts = await Promise.all(DAILY_GAMES.map(async (game) => {
+    const pick = majors ? pickDaily(majorPuzzlePool(majors, game), day) : null;
+    return pick ? finalsDraft(game, pick).catch(() => null) : null;
+  }));
+  const ids = drafts.flatMap((d) => d?.ids ?? []);
+  const hidden = ids.length ? await playersHidingStats(ids).catch(() => null) : new Set<string>();
+  const finals = Object.fromEntries(DAILY_GAMES.flatMap((game, i) => {
+    const shown = finalsShown(drafts[i], hidden);
+    return shown ? [[game, shown.sides.map((x) => ({ name: x.name, icon: x.icons[0] ?? null }))]] : [];
+  }));
+  return <ArcadeHub day={day} finals={finals} />;
 }
 
 // Each shown with its own site icon, kept in public/community/ (round 997, Matthew: "use the site's own icon"; Super
@@ -46,17 +64,20 @@ export default function ArcadePage() {
           community's work rather than copying it. */}
       <section aria-labelledby="arcade-other" className="flex flex-col gap-2">
         <h2 id="arcade-other" className="font-bold"><T k="history.arcade.other.title" /></h2>
-        {OTHER_GAMES.map((g) => (
-          <a key={g.href} href={g.href} target="_blank" rel="noopener noreferrer" className="arcade-tile card flex items-start gap-4 p-4" style={{ "--tile": g.color } as React.CSSProperties}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- the site's own small icon */}
-            <img src={g.icon} alt="" width={56} height={56} className={`h-14 w-14 shrink-0 rounded-xl object-contain ${g.plate ? "bg-[#f4f1ff] p-1" : ""}`} />
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="text-lg font-bold">{g.name} ↗︎<NewTab /></span>
-              <span className="text-sm text-muted"><T k={g.line} /></span>
-              <span className="text-meta text-muted"><T k="history.arcade.other.note" /></span>
-            </span>
-          </a>
-        ))}
+        {/* Round 1323: said once here, not on every card; the cards are two to a row and half as tall. */}
+        <p className="text-meta text-muted"><T k="history.arcade.other.notes" /></p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {OTHER_GAMES.map((g) => (
+            <a key={g.href} href={g.href} target="_blank" rel="noopener noreferrer" className="arcade-tile card flex items-center gap-3 p-3" style={{ "--tile": g.color } as React.CSSProperties}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- the site's own small icon */}
+              <img src={g.icon} alt="" width={44} height={44} className={`h-11 w-11 shrink-0 rounded-lg object-contain ${g.plate ? "bg-[#f4f1ff] p-1" : ""}`} />
+              <span className="flex min-w-0 flex-col">
+                <span className="font-bold">{g.name} ↗︎<NewTab /></span>
+                <span className="text-meta text-muted"><T k={g.line} /></span>
+              </span>
+            </a>
+          ))}
+        </div>
       </section>
     </section>
   );

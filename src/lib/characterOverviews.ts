@@ -561,7 +561,7 @@ export const CHARACTER_OVERVIEWS: Partial<Record<GameKey, Record<string, Charact
       traits: [
         {
           name: "Shadow Ball",
-          text: { en: "His projectile and a main pressure tool. It can be turned around in the air (B-reversed) and jump-cancelled, and he can follow it in." },
+          text: { en: "His projectile and a main pressure tool. It can be turned around in the air (B-reversed) and jump-canceled, and he can follow it in." },
         },
         {
           name: "Teleport",
@@ -1025,7 +1025,7 @@ export const CHARACTER_OVERVIEWS: Partial<Record<GameKey, Record<string, Charact
     falco: {
       source: { title: "EH | Saiblade's Comprehensive Guide to Falco", url: "https://smashboards.com/guides/eh-saiblades-comprehensive-guide-to-falco-wip.585/", by: "Saiblade (Smashboards)", written: "August 2015" },
       playstyle: {
-        en: "A fast character with a plethora of options, who is great at putting on pressure, restricting what the opponent can do, and walling out certain opponents. Every new Falco starts from the same techniques: short hopping, fast falling, wavedashing and jump cancelling.",
+        en: "A fast character with a plethora of options, who is great at putting on pressure, restricting what the opponent can do, and walling out certain opponents. Every new Falco starts from the same techniques: short hopping, fast falling, wavedashing and jump canceling.",
       },
       traits: [
         {
@@ -1164,7 +1164,7 @@ export const CHARACTER_OVERVIEWS: Partial<Record<GameKey, Record<string, Charact
         { en: "A bad defensive game: a bad shield, poor options out of shield, a bad roll and sidestep." },
         { en: "Awful to approach with, and slow overall." },
         { en: "A predictable recovery." },
-        { en: "Only two of his aerials can be L-cancelled." },
+        { en: "Only two of his aerials can be L-canceled." },
       ],
     },
     // Round 929 batch: the rest of the Melee guides Matthew copied out (his second document).
@@ -1349,7 +1349,7 @@ export const CHARACTER_OVERVIEWS: Partial<Record<GameKey, Record<string, Charact
         },
         {
           name: "Float cancel",
-          text: { en: "An aerial started while floating has its landing lag cancelled when she drops, faster than L-cancelling. A first combo from it is a float-cancelled aerial into down smash." },
+          text: { en: "An aerial started while floating has its landing lag canceled when she drops, faster than L-canceling. A first combo from it is a float-canceled aerial into down smash." },
         },
         {
           name: "Turnips",
@@ -1397,8 +1397,8 @@ export const CHARACTER_OVERVIEWS: Partial<Record<GameKey, Record<string, Charact
       },
       traits: [
         {
-          name: "Missiles and missile cancelling",
-          text: { en: "Missile cancelling lets her have several projectiles out at once." },
+          name: "Missiles and missile canceling",
+          text: { en: "Missile canceling lets her have several projectiles out at once." },
         },
         {
           name: "Grapple Beam",
@@ -1424,7 +1424,7 @@ export const CHARACTER_OVERVIEWS: Partial<Record<GameKey, Record<string, Charact
     sheik: {
       source: { title: "Ocarina' is like Steins;Gate", url: "https://smashboards.com/guides/ocarina-is-like-steins-gate.244/", by: "dude it's raining (Smashboards)", written: "February 2015" },
       playstyle: {
-        en: "Sheik's general strategy: rack up damage with needles and her strong grab game, then start a combo with her strong tilts that leads to a KO or an edgeguard. She also looks to gimp at early percents because of her offstage game. Early in a stock, when many of her moves can be crouch cancelled, her best punish is a grab.",
+        en: "Sheik's general strategy: rack up damage with needles and her strong grab game, then start a combo with her strong tilts that leads to a KO or an edgeguard. She also looks to gimp at early percents because of her offstage game. Early in a stock, when many of her moves can be crouch canceled, her best punish is a grab.",
       },
       traits: [
         {
@@ -1449,7 +1449,7 @@ export const CHARACTER_OVERVIEWS: Partial<Record<GameKey, Record<string, Charact
       weaknesses: [
         { en: "A very punishable recovery." },
         { en: "Her weight makes her susceptible to many combos." },
-        { en: "Much of her moveset can be crouch cancelled at early percents." },
+        { en: "Much of her moveset can be crouch canceled at early percents." },
         { en: "A short dash dance and wavedash." },
       ],
     },
@@ -1545,7 +1545,7 @@ export const CHARACTER_OVERVIEWS: Partial<Record<GameKey, Record<string, Charact
     bowser: {
       source: { title: "PM Bowser's Broken", url: "https://smashboards.com/guides/pm-bowsers-broken-a-guide-to-well-pm-bowser.16/", by: "WinterShorts (Smashboards)", written: "October 2014 for Project M, the mod P+ is built on" },
       playstyle: {
-        en: "A heavy tank whose game is more defensive than offensive, with offense mixed in. His core habit is to shield an attack and answer with his up special, though it becomes predictable. He is destructive when used properly, and should be kept fast with wavedashing, L-cancelling and dash dancing.",
+        en: "A heavy tank whose game is more defensive than offensive, with offense mixed in. His core habit is to shield an attack and answer with his up special, though it becomes predictable. He is destructive when used properly, and should be kept fast with wavedashing, L-canceling and dash dancing.",
       },
       traits: [
         {
@@ -1604,7 +1604,7 @@ export const CHARACTER_OVERVIEWS: Partial<Record<GameKey, Record<string, Charact
           text: { en: "Forward throw lifts the opponent onto his back so he can carry them, then throw them up into up airs or forward into neutral or forward airs." },
         },
         {
-          name: "Jump-cancelled grab",
+          name: "Jump-canceled grab",
           text: { en: "Pressing jump and then grab while running gives him a standing grab with running momentum; it is the first thing to learn." },
         },
         {
@@ -1801,7 +1801,7 @@ export const CHARACTER_OVERVIEWS: Partial<Record<GameKey, Record<string, Charact
     roy: {
       source: { title: "Playing with Ph1r3 - Gold Version", url: "https://smashboards.com/guides/playing-with-ph1r3-gold-version.62/", by: "Sethlon (Smashboards)", written: "October 2014, updated January 2016 for Project M, the mod P+ is built on" },
       playstyle: {
-        en: "An aggressive character who has to get close. His real strength is the sweetspot on the middle and hilt of his blade, so although his range lets him control space, he needs to be in the opponent's face to hurt them. His movement is only average, so his game plan is to advance steadily and carefully with dash dancing, crouch cancelling and long-reaching attacks, pin the opponent down, and set up down tilts and grabs. Smash fundamentals are the pillars that hold Roy up.",
+        en: "An aggressive character who has to get close. His real strength is the sweetspot on the middle and hilt of his blade, so although his range lets him control space, he needs to be in the opponent's face to hurt them. His movement is only average, so his game plan is to advance steadily and carefully with dash dancing, crouch canceling and long-reaching attacks, pin the opponent down, and set up down tilts and grabs. Smash fundamentals are the pillars that hold Roy up.",
       },
       traits: [
         {

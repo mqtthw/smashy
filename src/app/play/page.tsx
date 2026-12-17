@@ -25,6 +25,8 @@ import { LangProvider, T } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
 import { signInPath } from "@/lib/returnTo";
 import type { MessageKey } from "@/lib/i18n/core";
+import Hint from "@/components/ui/Hint";
+import PageHeader from "@/components/ui/PageHeader";
 
 const GUEST_POINTS: { text: MessageKey }[] = [
   { text: "play.guest.point1" },
@@ -60,19 +62,17 @@ async function PlayContent({ searchParams }: { searchParams: PageProps<"/play">[
       <LangProvider lang={lang}>
         {tabs}
         <div className="card mx-3 mt-3 p-5">
-          <p className="font-semibold">{t("play.guestTitle")}</p>
-          <p className="mt-1 text-sm text-muted">
-            {t("play.guestBody")}
-          </p>
+          {/* Round 1318: the "for members, joining is free" line is behind the "?". */}
+          <p className="flex items-center gap-2 font-semibold">{t("play.guestTitle")}<Hint>{t("play.guestBody")}</Hint></p>
           {/* What members get here (round 829): the guest page was one small card over an empty screen. */}
-          <ul className="list-disc pl-5 marker:text-brand mt-4 flex flex-col gap-2 text-sm">
+          <ul className="list-disc pl-5 marker:text-brand mt-3 flex flex-col gap-2 text-sm">
             {GUEST_POINTS.map((p) => (
               <li key={p.text} >
                 {t(p.text)}
               </li>
             ))}
           </ul>
-          <Link href={signInPath("/play")} className="mt-4 inline-block btn btn-md btn-primary">{t("play.join")}</Link>
+          <Link prefetch={false} href={signInPath("/play")} className="mt-4 inline-block btn btn-md btn-primary">{t("play.join")}</Link>
         </div>
         <OnlineLadders game={game} />
         {/* This game's top clips (round 837): the guest page ended in half a screen of empty space. */}
@@ -128,9 +128,9 @@ async function PlayContent({ searchParams }: { searchParams: PageProps<"/play">[
 export default function PlayPage(props: PageProps<"/play">) {
   return (
     <section>
-      <header className="px-4 pt-6 pb-2">
-        <h1 className="text-2xl font-bold"><T k="nav.play" /></h1>
-      </header>
+      <div className="px-4 pt-4 pb-2">
+        <PageHeader title={<T k="nav.play" />} />
+      </div>
       <Suspense fallback={<CardListSkeleton count={3} className="p-4" />}>
         <PlayContent searchParams={props.searchParams} />
       </Suspense>

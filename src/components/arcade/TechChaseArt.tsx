@@ -8,10 +8,11 @@
 // on Detailed, on Final Destination as the game draws it, as wide as its card and closer in.
 import { useEffect, useRef, useState } from "react";
 import { loadOutlines, type Outlines, loopFrame } from "@/lib/outlines";
-import { holdStill, paintAt, useCardWidth, type CardShot } from "./cardPaint";
+import { holdStill, paintAt, useCardWidth, type CardShot, useNearScreen } from "./cardPaint";
 import { drawStageArt } from "@/lib/stageDraw";
 import { TECH_DATA } from "@/lib/techChase.data";
 import { playFrames } from "@/lib/frameLoop";
+import { cardsFile, type CardFigure } from "@/lib/cardFigures";
 
 const H = 110;
 const GROUND = 96;
@@ -51,19 +52,26 @@ function at(t: number): { state: string; frame: number; x: number } {
   return { state: "Wait", frame: 1, x: 0 };
 }
 
+/** What this card plays (round 1567, lib/cardFigures.ts): the fighters' small files hold just these. */
+export function CARD_STATES(): CardFigure[] {
+  return [{ set: "trainers", who: "fox", states: [...new Set(LOOP.map(([state]) => state))] }, { set: "trainers", who: "marth", states: ["Wait"] }];
+}
+
 export default function TechChaseArt({ fallback, ratio = 2, still }: { fallback: React.ReactNode } & CardShot) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [figs, setFigs] = useState<{ fox: Outlines; marth: Outlines } | null>(null);
   const W = useCardWidth(canvas, H, !!figs);
+  const [probe, near] = useNearScreen(still !== undefined); // round 1560: only when its card is about to be seen
   useEffect(() => {
+    if (!near) return;
     let live = true;
-    Promise.all([loadOutlines("fox"), loadOutlines("marth")]).then(([f, m]) => {
+    Promise.all([loadOutlines(cardsFile("fox")), loadOutlines(cardsFile("marth"))]).then(([f, m]) => {
       if (live && f && m) setFigs({ fox: f, marth: m });
     });
     return () => {
       live = false;
     };
-  }, []);
+  }, [near]);
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
     if (!ctx || !figs) return;
@@ -92,6 +100,6 @@ export default function TechChaseArt({ fallback, ratio = 2, still }: { fallback:
     // Each game frame once, only while on screen (round 1060, lib/frameLoop.ts).
     return playFrames(ctx.canvas, drawAt);
   }, [figs, ratio, still, W]);
-  if (!figs) return <>{fallback}</>;
+  if (!figs) return <>{fallback}<span ref={probe} hidden /></>;
   return <canvas ref={canvas} width={W * ratio} height={H * ratio} aria-hidden="true" />;
 }

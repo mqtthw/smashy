@@ -83,6 +83,13 @@ export function newSlice(rand: () => number, stage: QuizStage): StageQuestion {
   return { kind: "slice", stage, cx, cy, options };
 }
 
+/** What a question asks, to keep one round from asking it twice (a slice of a stage counts once, wherever it is cut). */
+export function stageQuestionKey(q: StageQuestion): string {
+  if (q.kind === "slice") return `slice:${q.stage}`;
+  if (q.kind === "wider") return `wider:${[q.a, q.b].sort().join("|")}`;
+  return `higher:${[q.a, q.b].map((p) => `${p.stage}.${p.which}`).sort().join("|")}`;
+}
+
 /** One question: about half are slices, the rest platform heights and stage widths. Not the same kind of pair twice running. */
 export function newStageQuestion(rand: () => number, last?: StageQuestion | null): StageQuestion {
   const roll = rand();

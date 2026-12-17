@@ -83,7 +83,8 @@ display.forEach((name, i) => {
   const file = json(`Data/ulthitboxes/${hitboxFiles[i]}.json`);
   const mine = {};
   for (const m of file.moves ?? []) {
-    const id = NAMES[m.name];
+    // Round 1502: Robin's smashes are listed per sword; the Levin Sword (his default) is his normal smash. Round 1507: Ice Climbers' per climber; Popo's (he leads, Nana follows 6 frames later) is theirs.
+    const id = NAMES[m.name.replace(/ \((Levin|Popo)\)$/, "")];
     if (!id || mine[id]) continue;
     const total = Number(m.faf);
     if (!(total > 0)) continue;

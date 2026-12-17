@@ -18,9 +18,11 @@ import { getUserId } from "@/lib/supabase/server";
 import { getMyGames } from "@/lib/viewer";
 import { vodSetPath } from "@/lib/vods";
 import { LangProvider, T } from "@/lib/i18n/client";
-import type { MessageKey } from "@/lib/i18n/core";
 import { getLang, getT } from "@/lib/i18n/server";
 import NewTab from "@/components/ui/NewTab";
+import Term from "@/components/ui/Term";
+import Hint from "@/components/ui/Hint";
+import PageHeader from "@/components/ui/PageHeader";
 import EmbedPlayer from "@/components/highlights/EmbedPlayer";
 import { toEmbed } from "@/lib/embeds";
 import CharacterIcon from "@/components/CharacterIcon";
@@ -40,36 +42,25 @@ const MAIN_GAMES = GAME_KEYS.filter((g) => !GAMES[g].legacy);
 const LOBBY_GAMES: readonly GameKey[] = ["melee", "ultimate", "pplus"];
 
 // The menu skin (round 910) numbers the sections like a path to follow, and adds two of its own: what a
-// first local is like, and the words a newcomer will hear. `skinOnly` sections show only under the skin.
-function Section({ id, title, num, skinOnly, children }: { id: string; title: string; num?: number; skinOnly?: boolean; children: React.ReactNode }) {
+// first local is like, and the words a newcomer will hear. 
+// Round 1317: five steps instead of seven (the words sit with the first local, finding people with asking), and each
+// step's opening sentence is behind the "?" beside its title.
+function Section({ id, title, num, hint, children }: { id: string; title: string; num?: number; hint?: string; children: React.ReactNode }) {
   return (
-    <section aria-labelledby={id} className={`card flex scroll-mt-16 flex-col gap-3 p-4 ${skinOnly ? "skin-new" : ""}`}>
+    <section aria-labelledby={id} className="card flex scroll-mt-16 flex-col gap-3 p-4">
       <h2 id={id} className="flex items-center gap-3 font-bold">
-        {num !== undefined && <span aria-hidden="true" className="skin-new menu-bar-num">{num}</span>}
+        {num !== undefined && <span aria-hidden="true" className="menu-bar-num">{num}</span>}
         {title}
+        {hint && <Hint>{hint}</Hint>}
       </h2>
       {children}
     </section>
   );
 }
 
-// Words a newcomer hears at a tournament. The words themselves stay as players say them; only the
-// meanings are translated (people.new.w.*). Plain facts about how tournaments work, not advice.
-const WORDS: { term: string; key: string }[] = [
-  { term: "Local", key: "local" },
-  { term: "Major", key: "major" },
-  { term: "Bracket", key: "bracket" },
-  { term: "Double elimination", key: "double" },
-  { term: "Set", key: "set" },
-  { term: "Stock", key: "stock" },
-  { term: "Seed", key: "seed" },
-  { term: "Pools", key: "pools" },
-  { term: "Friendlies", key: "friendlies" },
-  { term: "Main", key: "main" },
-  { term: "TO", key: "to" },
-  { term: "DQ", key: "dq" },
-  { term: "Netplay", key: "netplay" },
-];
+// Words a newcomer hears at a tournament: each one explains itself when pointed at or tapped (round 1304,
+// <Term>), instead of thirteen meanings written out. The ids are the glossary's (src/lib/glossary.ts).
+const WORDS = ["local", "major", "bracket", "doubleelim", "set", "stock", "seed", "pools", "friendlies", "main", "to", "dq", "netplay"];
 const LOCAL_STEPS = ["people.new.local.s1", "people.new.local.s2", "people.new.local.s3", "people.new.local.s4", "people.new.local.s5"] as const;
 
 /** Beginners' questions: unanswered first (so helpers see them), then the newest answered ones. */
@@ -112,7 +103,7 @@ async function Lobbies({ game, userId }: { game: GameKey; userId: string | null 
   if (!userId) {
     return (
       <p className="text-sm text-muted">
-        {withNode(t("people.new.joinLobbies", { link: "\u0001" }), <Link href="/signin?next=/new" className="link">{t("people.new.join")}</Link>)}
+        {withNode(t("people.new.joinLobbies", { link: "\u0001" }), <Link prefetch={false} href="/signin?next=/new" className="link">{t("people.new.join")}</Link>)}
       </p>
     );
   }
@@ -164,7 +155,6 @@ async function Videos({ game }: { game: GameKey }) {
         </ul>
       )}
       <p className="text-sm text-muted">
-        {t("people.new.watchBody")}{" "}
         <Link href={`/vods?game=${game}`} className="link">{t("people.new.allVideos", { game: GAMES[game].short })}</Link>
         {" · "}
         <Link href={`/games/${game}`} className="link">{t("people.new.clips")}</Link>
@@ -216,8 +206,7 @@ async function Corner({ searchParams }: { searchParams: PageProps<"/new">["searc
           questions box under them says "No questions yet" until people start asking. */}
       {/* Step 1 is playing (round 914, Matthew: "players should play first and find a character that
           interests them"); the beginner videos moved down to "Watch and learn". */}
-      <Section id="play-first" num={++step} title={t("people.new.play.title")}>
-        <p className="text-sm text-muted">{t("people.new.play.body")}</p>
+      <Section id="play-first" num={++step} title={t("people.new.play.title")} hint={t("people.new.play.body")}>
         {fighters.length > 0 && (
           <Link href={`/games/${game}`} aria-hidden="true" tabIndex={-1} className="flex flex-wrap gap-1.5">
             {fighters.map((c) => <CharacterIcon key={c.key} game={game} character={c.key} size={28} />)}
@@ -227,17 +216,18 @@ async function Corner({ searchParams }: { searchParams: PageProps<"/new">["searc
       </Section>
 
       {essentials.length > 0 && (
-        <Section id="start" num={++step} title={t("people.new.start", { game: short })}>
-          <p className="text-sm text-muted">{t("people.new.startBody", { game: short })}</p>
+        <Section id="start" num={++step} title={t("people.new.start", { game: short })} hint={t("people.new.startBody", { game: short })}>
           {/* Rows between thin lines, the name as the link (round 891): a box per tool inside the section's box
               read as boxes inside boxes. */}
           <ul className="flex flex-col divide-y divide-line">
             {essentials.map((e) => (
-              <li key={e.url} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
-                <a href={e.url} target="_blank" rel="noopener noreferrer" className="self-start font-semibold text-brand hover:underline" title={e.cta}>
-                  {e.title} ↗︎
-                <NewTab /></a>
-                <span className="text-sm text-muted">{e.why}</span>
+              <li key={e.url} className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0">
+                <span className="flex items-center gap-2">
+                  <a href={e.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline" title={e.cta}>
+                    {e.title} ↗︎
+                  <NewTab /></a>
+                  <Hint>{e.why}</Hint>
+                </span>
                 {e.credit && <span className="text-meta text-muted">{e.credit}</span>}
               </li>
             ))}
@@ -246,8 +236,7 @@ async function Corner({ searchParams }: { searchParams: PageProps<"/new">["searc
         </Section>
       )}
 
-      <Section id="first-local" num={++step} skinOnly title={t("people.new.local.title")}>
-        <p className="text-sm text-muted">{t("people.new.local.body")}</p>
+      <Section id="first-local" num={++step} title={t("people.new.local.title")} hint={t("people.new.local.body")}>
         <ol className="flex flex-col gap-2 text-sm">
           {LOCAL_STEPS.map((k, i) => (
             <li key={k} className="flex gap-3">
@@ -257,46 +246,33 @@ async function Corner({ searchParams }: { searchParams: PageProps<"/new">["searc
           ))}
         </ol>
         <Link href="/events" className="btn btn-md btn-primary self-start">{t("people.new.local.find")}</Link>
-      </Section>
-
-      <Section id="words" num={++step} skinOnly title={t("people.new.w.title")}>
-        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-          {WORDS.map((w) => (
-            <div key={w.key}>
-              <dt className="font-bold text-brand">{w.term}</dt>
-              <dd className="text-muted">{t(`people.new.w.${w.key}` as MessageKey)}</dd>
-            </div>
+        <h3 id="words" className="mt-2 scroll-mt-16 text-meta font-semibold uppercase tracking-wide text-muted">{t("people.new.w.title")}</h3>
+        <ul className="flex flex-wrap gap-x-5 gap-y-2 font-bold text-brand">
+          {WORDS.map((id) => (
+            <li key={id}><Term id={id} t={t} /></li>
           ))}
-        </dl>
+        </ul>
         <Link href="/glossary" className="text-sm font-semibold text-brand">{t("people.gl.all")}</Link>
       </Section>
 
-      <Section id="ask" num={++step} title={t("people.new.ask")}>
-        <p className="text-sm text-muted">{t("people.new.askBody")}</p>
+      <Section id="ask" num={++step} title={t("people.new.ask")} hint={t("people.new.askBody")}>
         <Link href={`/discuss/new?game=${game}&flair=newplayer`} className="btn btn-md btn-primary self-start">{t("people.new.askButton", { game: short })}</Link>
         <Suspense fallback={<CardListSkeleton count={2} label={t("people.new.loadingQuestions")} />}>
           <Questions game={game} userId={userId} />
         </Suspense>
-      </Section>
-
-      <Section id="level" num={++step} title={t("people.new.level")}>
+        <h3 id="level" className="mt-2 flex scroll-mt-16 items-center gap-2 text-meta font-semibold uppercase tracking-wide text-muted">
+          {t("people.new.level")}
+          {LOBBY_GAMES.includes(game) && <Hint>{t("people.new.ladder", { link: t("people.new.ladderLink") })}</Hint>}
+        </h3>
         <Suspense fallback={<CardListSkeleton count={2} label={t("people.new.loadingLobbies")} />}>
           <Lobbies game={game} userId={userId} />
         </Suspense>
         {LOBBY_GAMES.includes(game) && (
-          <p className="text-sm text-muted">
-            {withNode(t("people.new.ladder", { link: "\u0001" }), <Link href={`/ladder?game=${game}`} className="link">{t("people.new.ladderLink")}</Link>)}
-            {game === "melee" && (
-              <>
-                {" "}
-                {withNode(t("people.new.slippi", { link: "\u0001" }), <Link href="/replays" className="link">{t("people.new.slippiLink")}</Link>)}
-              </>
-            )}
-          </p>
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/ladder?game=${game}`} className="btn btn-sm btn-outline">{t("people.new.ladderLink")}</Link>
+            {game === "melee" && <Link href="/replays" className="btn btn-sm btn-outline">{t("people.new.slippiLink")}</Link>}
+          </div>
         )}
-        <p className="text-sm text-muted">
-          {withNode(t("people.new.inPerson", { link: "\u0001" }), <Link href="/events" className="link">{t("people.new.findLocal")}</Link>)}
-        </p>
       </Section>
 
       {/* "Study and have fun" (round 967, Matthew: Watch and learn "should be either renovated or removed in place of
@@ -312,21 +288,12 @@ async function Corner({ searchParams }: { searchParams: PageProps<"/new">["searc
           <Videos game={game} />
         </Suspense>
         <h3 className="mt-2 text-meta font-semibold uppercase tracking-wide text-muted">{t("people.new.fun")}</h3>
-        <ul className="grid gap-3 sm:grid-cols-3">
-          {[
-            { href: "/arcade", title: t("people.new.fun.arcade"), text: t("people.new.fun.arcadeText") },
-            // Does it kill? is asked about Melee and Ultimate.
-            ...(game === "melee" || game === "ultimate" ? [{ href: "/arcade/kill", title: t("history.arcade.fq.kill.title"), text: t("people.new.fun.killText") }] : []),
-            { href: "/reels", title: t("people.new.fun.reels"), text: t("ui.guest.new.s.watchText") },
-          ].map((c) => (
-            <li key={c.href}>
-              <Link href={c.href} className="card flex h-full flex-col gap-1 p-3 hover:bg-surface">
-                <span className="font-bold">{c.title} →</span>
-                <span className="text-sm text-muted">{c.text}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/arcade" className="btn btn-sm btn-outline">{t("people.new.fun.arcade")} →</Link>
+          {/* Does it kill? is asked about Melee and Ultimate. */}
+          {(game === "melee" || game === "ultimate") && <Link href="/arcade/kill" className="btn btn-sm btn-outline">{t("history.arcade.fq.kill.title")} →</Link>}
+          <Link href="/reels" className="btn btn-sm btn-outline">{t("people.new.fun.reels")} →</Link>
+        </div>
       </Section>
     </LangProvider>
   );
@@ -335,12 +302,12 @@ async function Corner({ searchParams }: { searchParams: PageProps<"/new">["searc
 export default function NewPlayersPage(props: PageProps<"/new">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <header>
-        <h1 className="text-2xl font-bold"><T k="people.new.title" /></h1>
-        <p className="text-sm text-muted">
-          <T k="people.new.intro" />
-        </p>
-      </header>
+      <PageHeader
+        title={<T k="people.new.title" />}
+        hint={<T k="people.new.intro" />}
+        // Round 1259: the door for players past the basics.
+        action={<Link href="/improve" className="chip"><T k="media.improve.title" /> →</Link>}
+      />
       <Suspense fallback={<CardListSkeleton count={4} label="Loading…" />}>
         <Corner searchParams={props.searchParams} />
       </Suspense>

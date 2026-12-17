@@ -3,6 +3,7 @@ import Link from "next/link";
 import { GAMES, LEGACY_GAME_KEYS, MAIN_GAME_KEYS } from "@/lib/games";
 import { CHARACTERS } from "@/lib/characters";
 import { T } from "@/lib/i18n/client";
+import PageHeader from "@/components/ui/PageHeader";
 import CharacterIcon from "@/components/CharacterIcon";
 import { stockIconUrl } from "@/lib/mainBadge";
 import type { GameKey } from "@/lib/games";
@@ -30,12 +31,7 @@ export const metadata: Metadata = {
 export default function GamesHubPage() {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <header className="pt-2">
-        <h1 className="text-2xl font-bold"><T k="media.games.title" /></h1>
-        <p className="text-muted">
-          <T k="media.games.intro" />
-        </p>
-      </header>
+      <PageHeader title={<T k="media.games.title" />} hint={<T k="media.games.intro" />} />
       <div className="grid gap-3 sm:grid-cols-3">
         {MAIN_GAME_KEYS.map((g) => (
           <Link key={g} href={`/games/${g}`} className="card flex flex-col gap-2 p-4 hover:bg-surface">

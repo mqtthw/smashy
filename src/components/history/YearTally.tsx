@@ -63,6 +63,10 @@ export default async function YearTally({ year, game, byMajor, t }: { year: numb
               {t("history.grid.link", { year })}
             </Link>
           )}
+          {/* Round 1531: every year's most-played pairs at majors. */}
+          <Link href={`/history/rivalries?game=${game}`} className="self-start text-sm font-semibold text-brand">
+            {t("history.rivalry.link")}
+          </Link>
         </>
       )}
       {!game && <p className="text-meta text-muted">{t("history.tally.pickGame", { year })}</p>}

@@ -85,7 +85,7 @@ async function Pickem({ params, searchParams }: PageProps<"/pickem/[eventId]">) 
         ) : (
           <div className="card flex flex-col gap-2 p-4">
             <p className="text-sm">{t("play.pickem.guestPitch", { n: event.seeds.length })}</p>
-            <Link href={`/signin?next=${encodeURIComponent(`/pickem/${event.id}`)}`} className="btn btn-md btn-primary self-start">{t("play.pickem.signIn")}</Link>
+            <Link prefetch={false} href={`/signin?next=${encodeURIComponent(`/pickem/${event.id}`)}`} className="btn btn-md btn-primary self-start">{t("play.pickem.signIn")}</Link>
           </div>
         )}
       </LangProvider>

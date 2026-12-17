@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import Toolbar from "@/components/ui/Toolbar";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import GameBadge from "@/components/GameBadge";
 import EventTimes, { zoneLabel } from "@/components/events/EventTimes";
 import type { EventRow } from "@/lib/eventRows";
@@ -17,11 +18,22 @@ const ALL = "all";
 /** The city menu's "Near me" choice. */
 const NEAR = "@near";
 
+/** Wider than a phone: where the calendar starts open (the same width as Tailwind's `md`). */
+const WIDE = "(min-width: 768px)";
+function watchWide(callback: () => void) {
+  const media = window.matchMedia(WIDE);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
 export default function EventsBrowser({
   rows,
   region = "US-TX",
   regionLabel = "Texas",
+  picker,
 }: {
+  /** The region menu, shown at the left of the one row of controls (round 1312). */
+  picker?: React.ReactNode;
   rows: EventRow[]; // built on the server (src/lib/eventRows.ts), "Live" worked out there
   region?: string;
   regionLabel?: string;
@@ -79,7 +91,13 @@ export default function EventsBrowser({
   const away = (r: EventRow) => (nearPoint && typeof r.lat === "number" && typeof r.lng === "number" ? kmBetween(nearPoint, { lat: r.lat, lng: r.lng }) : null);
   // The calendar (round 729; open by default and smaller since round 855, Matthew): open or closed is remembered; the picked day isn't (it's for one look-up,
   // like "I'm in Texas that weekend, what's on?"). Days are each venue's own date.
-  const [calendar, setCalendar] = useStoredState("smashy.events.calendar", "on");
+  // Round 1313 (Matthew: "closed on phones"): until someone switches it themselves it starts open on bigger
+  // screens and closed on phones, where it filled the first screen above the list. Before the browser has
+  // said how wide it is, the page's styles decide (CAL_UNSET), so nothing jumps as the page loads.
+  const [calendarRaw, setCalendar] = useStoredState("smashy.events.calendar", "");
+  const wide = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches, () => false);
+  const unset = calendarRaw !== "on" && calendarRaw !== "off";
+  const calendar = unset ? (wide ? "on" : "off") : calendarRaw;
   const [picked, setPicked] = useState<string | null>(null);
   // (React's compiler keeps this between renders; a hand-written useMemo here clashed with it, round 1062.)
   const days = new Map<string, number>();
@@ -93,7 +111,20 @@ export default function EventsBrowser({
 
   return (
     <div>
-      <div className="sticky top-0 z-[5] flex flex-col gap-3 border-b border-line glass-sticky px-4 py-3">
+      {/* One row (round 1312): the region, "Filters" (games, city, how far) and the calendar switch. */}
+      <Toolbar
+        className="sticky top-0 z-[5] glass-sticky"
+        active={(shownGame === ALL ? 0 : 1) + (shownCity === ALL ? 0 : 1)}
+        end={
+          <>
+          {/* An ordinary button with an arrow (round 903): as a pressed chip it was a light button among dark ones. */}
+          <button type="button" onClick={() => setCalendar(calendar === "on" ? "off" : "on")} aria-expanded={calendar === "on"} className="btn btn-sm btn-outline shrink-0">
+            {t("browse.cal.toggle")} <span aria-hidden="true" className={`inline-block transition-transform ${unset ? "md:rotate-180" : calendar === "on" ? "rotate-180" : ""}`}>▾</span>
+          </button>
+          </>
+        }
+        filters={
+          <>
         <div className="scroll-fade flex gap-2 overflow-x-auto pr-6 sm:pr-0 sm:[mask-image:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible" role="group" aria-label={t("browse.list.filterGame")}>
           {gameKeys.map((key) => (
             <button
@@ -136,15 +167,19 @@ export default function EventsBrowser({
             </label>
           )}
           {locating === "busy" && <span role="status" className="animate-pulse text-meta text-muted">{t("browse.list.locating")}</span>}
-          {/* An ordinary button with an arrow (round 903): as a pressed chip it was a light button among dark ones. */}
-          <button type="button" onClick={() => setCalendar(calendar === "on" ? "off" : "on")} aria-expanded={calendar === "on"} className="btn btn-sm btn-outline ml-auto shrink-0">
-            {t("browse.cal.toggle")} <span aria-hidden="true" className={`inline-block transition-transform ${calendar === "on" ? "rotate-180" : ""}`}>▾</span>
-          </button>
         </div>
-      </div>
+          </>
+        }
+      >
+        {picker}
+      </Toolbar>
 
       {locating === "failed" && <p role="status" className="px-4 pt-3 text-sm text-muted">{t("browse.list.nearFailed")}</p>}
-      {calendar === "on" && days.size > 0 && <EventCalendar days={days} picked={day} onPick={setPicked} />}
+      {(unset || calendar === "on") && days.size > 0 && (
+        <div className={unset ? "hidden md:block" : undefined}>
+          <EventCalendar days={days} picked={day} onPick={setPicked} />
+        </div>
+      )}
       {day && (
         <p className="flex items-center gap-2 px-4 pt-3 text-sm">
           <span className="font-semibold">{dayDate(day).toLocaleDateString(lang, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}</span>

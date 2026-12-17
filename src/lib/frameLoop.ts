@@ -7,6 +7,16 @@
 export const frameAt = (ms: number) => Math.floor((ms * 60) / 1000);
 
 /**
+ * The game frame to DRAW `ms` after an animation started (round 1556, Matthew: "the animations are choppy"). An
+ * animation that starts on a screen paint is drawn again exactly 1, 2, 3... refreshes later, give or take a fraction
+ * of a millisecond, so on a 60 Hz phone the plain count sat right on the line between two frames: a paint that came a
+ * hair early showed the last frame again and the next one skipped a frame (measured on real paint times: such a hitch
+ * every few seconds). A quarter of a frame's nudge moves every paint clear of the line, on 60, 90, 120 and 144 Hz
+ * screens alike. For pictures only: a press is still timed with the plain count.
+ */
+export const drawFrameAt = (ms: number) => Math.floor((ms * 60) / 1000 + 0.25);
+
+/**
  * Calls `draw(frame)` with each new game frame since now (frame 0) while `el` is on screen. Returns how to stop.
  * Out of sight, the clock keeps running, so the picture is where it would have been when it comes back.
  */

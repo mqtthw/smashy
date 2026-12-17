@@ -35,7 +35,7 @@ export type BracketSet = {
   order: number;
   status: SetStatus;
   sides: [Side | null, Side | null];
-  /** The winner's entrant id once done. */
+  /** The winner's entrant id once done (none for a DQ). */
   winner: string | null;
   scores: [number | null, number | null];
   worth: 1 | 2 | 3;
@@ -93,6 +93,10 @@ export function toBracketSets(raw: RawBracketSet[], phases: Map<string, RawPhase
       const phase = phases.get(String(s.phaseGroup?.phase?.id ?? ""));
       const round = s.round ?? 0;
       const slots = s.slots ?? [];
+      const scores = [slots[0]?.standing?.stats?.score?.value ?? null, slots[1]?.standing?.stats?.score?.value ?? null] as [number | null, number | null];
+      // A DQ (a score below 0) wasn't played: start.gg still names the player who goes through, but picks of it
+      // score nothing either way (as Smash history leaves DQs out: toSavedSet in lib/majorSets.ts).
+      const dq = scores.some((v) => v != null && v < 0);
       return {
         id: String(s.id),
         round: s.fullRoundText ?? "",
@@ -100,8 +104,8 @@ export function toBracketSets(raw: RawBracketSet[], phases: Map<string, RawPhase
         order: (phase?.phaseOrder ?? 0) * 1000 + (GRAND.test(s.fullRoundText ?? "") ? 900 + Math.abs(round) : Math.abs(round) * 2 + (round < 0 ? 1 : 0)),
         status: setStatus(s),
         sides: [side(slots[0]), side(slots[1])] as [Side | null, Side | null],
-        winner: s.winnerId != null ? String(s.winnerId) : null,
-        scores: [slots[0]?.standing?.stats?.score?.value ?? null, slots[1]?.standing?.stats?.score?.value ?? null] as [number | null, number | null],
+        winner: s.winnerId != null && !dq ? String(s.winnerId) : null,
+        scores,
         worth: worth.get(String(s.id)) ?? 1,
       };
     })

@@ -62,7 +62,7 @@ export const LINK_DIRECTORY: Partial<Record<GameKey, DirGroup[]>> = {
         { title: "20XX Training Hack Pack", note: "An older practice pack full of training settings, from before Training Mode.", links: [go("Download thread", "https://smashboards.com/threads/the-20xx-melee-training-hack-pack-v4-07-7-04-17.351221/"), go("Tutorial", "https://www.youtube.com/watch?v=rdohfVWQLUc")] },
         { title: "TechChase", note: "A reaction trainer in your browser for reading tech options.", links: [go("Play", "https://shongsdu.github.io/TechChaseWeb/")] },
         { title: "Stick coordinate visualizer", note: "Diagrams of how Melee reads the control stick, for angles and controller nerds.", links: [go("Open", "https://marp-e3fcf.web.app/")] },
-        { title: "Replay tools", note: "Watch, search and get stats from your Slippi replays.", links: [go("Slippi Lab", "https://slippilab.com/"), go("Slippipedia", "https://github.com/cbartsch/Slippipedia/releases/latest"), go("Slippi Stats", "https://vince.id.au/slippi-stats/"), go("Slippi Wrapped", "https://slippi-wrapped.marah.dev/")] },
+        { title: "Replay tools", note: "Watch, search and get stats from your Slippi replays, or get a computer review of a game.", links: [go("Slippi Lab", "https://slippilab.com/"), go("NEO!", "https://neovod.com/"), go("Slippipedia", "https://github.com/cbartsch/Slippipedia/releases/latest"), go("Slippi Stats", "https://vince.id.au/slippi-stats/"), go("Slippi Wrapped", "https://slippi-wrapped.marah.dev/")] },
       ],
     },
     {

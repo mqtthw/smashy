@@ -1,5 +1,6 @@
 "use client";
 
+import Hint from "@/components/ui/Hint";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { addCohost, removeCohost } from "@/app/host/actions";
@@ -25,11 +26,7 @@ export default function Cohosts({ eventId, cohosts, mainHost, me }: { eventId: s
 
   return (
     <section className="card flex flex-col gap-2 p-4" aria-labelledby="cohosts">
-      <h2 id="cohosts" className="font-bold">{t("hostrun.cohosts.title")}</h2>
-      <p className="text-meta text-muted">
-        {t("hostrun.cohosts.hint")}
-        {mainHost ? t("hostrun.cohosts.onlyYou") : ""}
-      </p>
+      <h2 id="cohosts" className="flex items-center gap-2 font-bold">{t("hostrun.cohosts.title")}<Hint>{t("hostrun.cohosts.hint")}{mainHost ? t("hostrun.cohosts.onlyYou") : ""}</Hint></h2>
       {cohosts.length > 0 && (
         <ul className="flex flex-col divide-y divide-line rounded-xl border border-line">
           {cohosts.map((c) => (

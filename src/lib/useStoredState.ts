@@ -45,3 +45,12 @@ export function useStoredState(key: string, initial: string): [string, (value: s
 
   return [value, setValue];
 }
+
+/** The highest number saved under any of these keys in this browser (0 when none): one best score kept per mode. */
+export function useStoredMax(keys: readonly string[]): number {
+  return useSyncExternalStore(
+    subscribe,
+    () => Math.max(0, ...keys.map((k) => Number(read(k)) || 0)),
+    () => 0,
+  );
+}

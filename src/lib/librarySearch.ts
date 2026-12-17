@@ -2,12 +2,17 @@
 // essentials.ts), so search finds "armada peach", "fox combo" or "how do I ledge trap" even though
 // those links aren't in the database. Safe in the browser.
 import { characterName } from "./characters";
-import { CHARACTER_COURSES, CHARACTER_LIBRARIES, GAME_ESSENTIALS, LIBRARY_SECTIONS, libraryType, type CommunityLink, type Essential } from "./essentials";
+import { CHARACTER_COURSES, CHARACTER_LIBRARIES, clockTime, GAME_ESSENTIALS, guideVideoList, isCounterFor, LIBRARY_SECTIONS, libraryType, youtubeAt, type CommunityLink, type Essential } from "./essentials";
+import { THIRD_CHAIR_VIDEOS } from "./thirdChairTechs.data";
+import { guideNotes } from "./ultimateGuideNotes";
 import { GAMES, type GameKey } from "./games";
 import { matchCharacter } from "./hashtags";
 
-/** `character` is null for a game-wide resource (Melee essentials and general resources). */
-export type LibraryHit = { game: GameKey; character: string | null; name: string; section: string; link: CommunityLink };
+/**
+ * `character` is null for a game-wide resource (Melee essentials and general resources). `video`: from a guide
+ * video's card on the character page (rounds 1203–1204), not the character's library.
+ */
+export type LibraryHit = { game: GameKey; character: string | null; name: string; section: string; link: CommunityLink; video?: true; note?: string };
 
 const SECTION_LABEL = new Map(LIBRARY_SECTIONS);
 const words = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean);
@@ -50,7 +55,7 @@ export function charactersIn(q: string): { game: GameKey; character: string; nam
 }
 
 /** Every link a search can find: game essentials and general resources, character libraries, courses. */
-function* entries(): Generator<{ game: GameKey; character: string | null; link: CommunityLink; section: string; about?: string }> {
+function* entries(): Generator<{ game: GameKey; character: string | null; link: CommunityLink; section: string; about?: string; video?: true; note?: string }> {
   for (const [game, list] of Object.entries(GAME_ESSENTIALS) as [GameKey, Essential[]][]) {
     for (const e of list) {
       // The description only supports a match ("fox" in "tested on Marth and Fox" isn't a Fox resource).
@@ -60,6 +65,32 @@ function* entries(): Generator<{ game: GameKey; character: string | null; link: 
   for (const [game, libs] of Object.entries(CHARACTER_LIBRARIES) as [GameKey, NonNullable<(typeof CHARACTER_LIBRARIES)[GameKey]>][]) {
     for (const [character, lib] of Object.entries(libs)) {
       for (const link of lib.links) yield { game, character, link, section: SECTION_LABEL.get(libraryType(link)) ?? "" };
+    }
+  }
+  // Every chapter of Third Chair's Melee guide videos (round 1203): one entry per tech, linking to its moment.
+  for (const v of THIRD_CHAIR_VIDEOS) {
+    const section = v.kind === "chaingrab" ? "Chaingrab guide" : v.kind === "tech" ? "Tech guide" : "Third Chair guide";
+    for (const [at, name] of v.items) {
+      yield { game: "melee", character: v.character, link: { group: "Practice", title: `${name} (at ${clockTime(at)})`, url: youtubeAt(v.id, at), by: "Third Chair" }, section, about: v.title, video: true };
+    }
+  }
+  // Guide channels' videos (round 1204; Melee's SSBM Tutorials too): the video itself under each character it's
+  // about, and each chapter.
+  for (const game of ["ultimate", "melee", "pplus"] as const) for (const v of guideVideoList(game)) {
+    const section = v.kind === "guide" ? "Guide video" : v.kind === "players" ? "Player video" : "Matchup video";
+    // A game-wide lesson (round 1231) names no character: found once, for the game.
+    const lead = v.characters[0] ?? null;
+    if (!lead && !v.against?.length) yield { game, character: null, link: { group: "General Melee", title: v.title, url: youtubeAt(v.id), by: v.channel }, section: "Lesson video", video: true };
+    for (const character of [...v.characters, ...(v.against ?? [])]) {
+      yield { game, character, link: { group: "General Melee", title: v.title, url: youtubeAt(v.id), by: v.channel }, section: isCounterFor(v, character) ? "Matchup video" : v.kind === "players" ? "Player video" : "Guide video", video: true };
+    }
+    // Each part of a video's summary (rounds 1205–): found by what it teaches, linking to where that part starts.
+    // Before the chapters, so a chapter that has a summary shows it (search keeps the first of two equal links).
+    for (const n of guideNotes(v)) {
+      yield { game, character: lead, link: { group: "Practice", title: `${n.chapter} (at ${clockTime(n.at)})`, url: youtubeAt(v.id, n.at), by: v.channel }, section, about: v.title, video: true, note: n.text };
+    }
+    for (const [at, name] of v.items) {
+      yield { game, character: lead, link: { group: "Practice", title: `${name} (at ${clockTime(at)})`, url: youtubeAt(v.id, at), by: v.channel }, section, about: v.title, video: true };
     }
   }
   for (const [game, chars] of Object.entries(CHARACTER_COURSES) as [GameKey, NonNullable<(typeof CHARACTER_COURSES)[GameKey]>][]) {
@@ -84,7 +115,7 @@ export function searchLibrary(q: string, limit = 20, only?: { game: GameKey; cha
   const terms = all.filter((w) => !FILLER.has(w)).slice(0, 8);
   if (!terms.length) return [];
   const hits: { hit: LibraryHit; score: number }[] = [];
-  for (const { game, character, link, section, about } of entries()) {
+  for (const { game, character, link, section, about, video, note } of entries()) {
     if (only && (game !== only.game || character !== only.character)) continue;
     const name = character ? (characterName(game, character) ?? character) : GAMES[game].short;
     const charWords = character ? words(name) : [];
@@ -92,6 +123,7 @@ export function searchLibrary(q: string, limit = 20, only?: { game: GameKey; cha
     const title = words(link.title);
     const by = words(link.by ?? "");
     const sectionWords = words(`${section} ${about ?? ""}`);
+    const noteWords = note ? words(note) : [];
     let score = 0;
     let strong = false; // a title or author match
     let onlyCharacter = true;
@@ -103,9 +135,12 @@ export function searchLibrary(q: string, limit = 20, only?: { game: GameKey; cha
       onlyCharacter = false;
       if (has(title)) return (strong = true), (score += 3);
       if (has(by)) return (strong = true), (score += 2);
+      if (has(noteWords)) return (strong = true), (score += 1.5);
       if (has(sectionWords)) return (score += 1);
       // "ledgetrap" written as one word still finds "ledge trap"
       if (t.length > 6 && title.join("").includes(t)) return (strong = true), (score += 2);
+      // ...and a word run together in the title ("ShineGrab", "WallTechJump") still finds "grab", "tech"
+      if (t.length >= 4 && title.some((w) => w.length > t.length && w.includes(t))) return (strong = true), (score += 2);
       return false;
     });
     // Inside one character's library, naming the character alone ("marth" on Marth's page) shows everything.
@@ -115,7 +150,11 @@ export function searchLibrary(q: string, limit = 20, only?: { game: GameKey; cha
     const named = charWords.length && ` ${title.join(" ")} `.includes(` ${charWords.join(" ")} `) ? 0.5 : 0;
     // On a tie, the game-wide pick (e.g. Slippi itself) comes before a library link that mentions it.
     const gameWide = character ? 0 : 1;
-    hits.push({ hit: { game, character, name, section, link }, score: score + named + gameWide });
+    // A title that is just the search ("Shine Grab" for "shine grab") comes before one that only contains it
+    // ("Shine Up B Grab Ledge"). The part in brackets ("(at 3:20)", "(video)") doesn't count.
+    const bare = words(link.title.replace(/\s*\([^)]*\)\s*$/, "")).filter((w) => !FILLER.has(w));
+    const exact = bare.length > 0 && bare.length === terms.length && bare.every((w) => terms.includes(w)) ? 2 : 0;
+    hits.push({ hit: { game, character, name, section, link, ...(video ? { video } : {}), ...(note ? { note } : {}) }, score: score + named + gameWide + exact });
   }
   const seen = new Set<string>();
   return hits

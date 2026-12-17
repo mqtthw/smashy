@@ -32,7 +32,7 @@ async function Report({ searchParams }: { searchParams: PageProps<"/history/repo
   const back = `/history?year=${year}`;
   if (!userId) {
     return (
-      <Link href={`/signin?next=${encodeURIComponent(`/history/report?${major ? `major=${encodeURIComponent(major.slug)}${fillGame ? `&fill=${fillGame}` : ""}` : `year=${year}`}`)}`} className="btn btn-md btn-primary self-start">
+      <Link prefetch={false} href={`/signin?next=${encodeURIComponent(`/history/report?${major ? `major=${encodeURIComponent(major.slug)}${fillGame ? `&fill=${fillGame}` : ""}` : `year=${year}`}`)}`} className="btn btn-md btn-primary self-start">
         {t("history.report.signIn")}
       </Link>
     );

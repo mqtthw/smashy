@@ -36,7 +36,31 @@ const shown = (r: Row) => !r.event?.removed_at;
  * 1055: asked on every set page, about 10,000 times a day); adding or removing one clears it at once (vodsTag).
  */
 export const vodsTag = (source: VodSource, setId: string) => `vods:${source}:${setId}`;
+/** Cleared whenever a VOD is added or removed anywhere (the list of sets that have one). */
+export const VOD_SETS_TAG = "vods:sets";
+
+/**
+ * Which sets have a VOD at all ("source:setId"). Round 1454: the set page used to ask the database
+ * about its own set every time a page wasn't kept yet, about 500 times an hour (mostly crawlers), and
+ * each answer was also saved in Vercel's paid cache, when almost no set has a VOD. Now one short list,
+ * shared by every page, answers "none" without either.
+ */
+async function setsWithVods(): Promise<string[]> {
+  "use cache: remote";
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
+  cacheTag(VOD_SETS_TAG);
+  const { data, error } = await createGuestClient().from("set_vods").select("source, set_id").limit(20000);
+  if (error) throw error; // not kept: the next page asks again
+  return [...new Set((data ?? []).map((r) => `${r.source}:${r.set_id}`))];
+}
+
 export async function getSetVods(source: VodSource, setId: string): Promise<Vod[]> {
+  const listed = await setsWithVods().catch(() => null);
+  if (listed && !listed.includes(`${source}:${setId}`)) return [];
+  return setVodsKept(source, setId);
+}
+
+async function setVodsKept(source: VodSource, setId: string): Promise<Vod[]> {
   "use cache: remote";
   cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
   cacheTag(vodsTag(source, setId));
@@ -58,6 +82,11 @@ export async function vodsAddedBy(ids: string[], userId: string | null): Promise
  * tournament's name. `before` = the created time of the last one shown, for the next page.
  */
 export async function listVods(opts: { q?: string; game?: string | null; before?: string | null; limit?: number }): Promise<Vod[]> {
+  // Round 1581: while no set has a VOD (true so far), the shared list above answers "none" and the database isn't
+  // asked. A crawler opened /vods?q=<every player> about 17,000 times a day, three database questions each. Adding
+  // a VOD clears that list (VOD_SETS_TAG), so the first one shows at once. If the list can't be read, ask as before.
+  const any = await setsWithVods().catch(() => null);
+  if (any && any.length === 0) return [];
   const supabase = await createClient();
   const limit = opts.limit ?? 30;
   const pattern = opts.q ? vodSearchPattern(opts.q) : null;

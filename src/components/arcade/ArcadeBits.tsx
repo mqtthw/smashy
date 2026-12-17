@@ -120,6 +120,68 @@ export function Picker<K extends string>({ label, options, value, onPick, locked
 }
 
 /**
+ * A character select screen for a long cast (round 1522, Matthew: "Draft up better ui/ux" for Ultimate DI survival's
+ * wall of 82 named buttons; he picked the select-screen draft, "build it but use the icons"): the pick large on the
+ * left with its name and a Random button, and every fighter as a small stock icon in a grid on the right, the pick
+ * with the P1 coin, a search box over it, and the name of the face pointed at under it. The faces come in the order
+ * they're given (the game's own select screen order) or A to Z (Matthew: "order the fighters either by series like
+ * the ultimate css or alphabetically"). On a phone the grid folds away behind Change, so the game stays near the top.
+ */
+export function FighterSelect<K extends string>({ label, options, value, onPick, locked = false }: { label: string; options: { key: K; label: string; icon: string | null }[]; value: K; onPick: (k: K) => void; locked?: boolean }) {
+  const t = useT();
+  const [find, setFind] = useState("");
+  const [pointed, setPointed] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [abc, setAbc] = useState(false);
+  const picked = options.find((o) => o.key === value) ?? options[0];
+  const q = find.trim().toLowerCase();
+  const found = q ? options.filter((o) => o.label.toLowerCase().includes(q) || o.key.includes(q)) : options;
+  const shown = abc ? [...found].sort((a, b) => a.label.localeCompare(b.label)) : found;
+  const choose = (k: K) => {
+    onPick(k);
+    setOpen(false);
+  };
+  return (
+    <div className="fsel" role="group" aria-label={label} data-open={open || undefined}>
+      <div className="fsel-pick">
+        <span className="text-meta font-bold uppercase tracking-wide text-muted">{label}</span>
+        <span className="fsel-portrait">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a stock icon, drawn large */}
+          {picked.icon && <img src={picked.icon} alt="" width={64} height={64} />}
+        </span>
+        <span className="fsel-name">{picked.label}</span>
+        <span className="fsel-buttons">
+          <button type="button" className="arcade-pick" disabled={locked} onClick={() => choose(options[Math.floor(Math.random() * options.length)].key)}>
+            {t("history.arcade.fs.random")}
+          </button>
+          <button type="button" className="arcade-pick fsel-change" disabled={locked} aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? t("history.arcade.fs.close") : t("history.arcade.fs.change")}
+          </button>
+        </span>
+      </div>
+      <div className="fsel-all">
+        <span className="fsel-tools">
+          <input type="search" className="fsel-find" value={find} disabled={locked} onChange={(e) => setFind(e.target.value)} placeholder={t("history.arcade.fs.find")} aria-label={t("history.arcade.fs.find")} />
+          <span className="fsel-sort" role="group" aria-label={t("history.arcade.fs.sort")}>
+            <button type="button" aria-pressed={!abc} onClick={() => setAbc(false)}>{t("history.arcade.fs.gameOrder")}</button>
+            <button type="button" aria-pressed={abc} onClick={() => setAbc(true)}>{t("history.arcade.fs.abc")}</button>
+          </span>
+        </span>
+        <div className="fsel-grid" onPointerLeave={() => setPointed(null)}>
+          {shown.map((o) => (
+            <button key={o.key} type="button" disabled={locked} onClick={() => choose(o.key)} onPointerEnter={() => setPointed(o.label)} onFocus={() => setPointed(o.label)} aria-pressed={value === o.key} aria-label={o.label} title={o.label} className="fsel-face">
+              {/* eslint-disable-next-line @next/next/no-img-element -- a small stock icon */}
+              {o.icon ? <img src={o.icon} alt="" width={32} height={32} /> : <span>{o.label.slice(0, 2)}</span>}
+            </button>
+          ))}
+        </div>
+        <span className="fsel-pointed text-meta text-muted" aria-hidden="true">{pointed ?? "\u00a0"}</span>
+      </div>
+    </div>
+  );
+}
+
+/**
  * The tries left as stocks (round 1132, Matthew: "replace the small dots with small stock icons of the character the user
  * is playing as"): the character's stock icon once per try, the lost ones faded and grey, as the game's HUD greys a lost
  * stock. `label` says how many are left, for screen readers.
@@ -184,4 +246,57 @@ export function useLift() {
   const onBlur = () => window.setTimeout(() => setTyping(false), 250);
   const room = typing ? <div aria-hidden="true" className="h-[60vh] sm:hidden" /> : null;
   return { onFocus, onBlur, onInput, room };
+}
+
+/**
+ * Answers by key (round 1351): 1, 2, 3, 4 pick the first to fourth answer (and any keys in `also`, such as the arrows).
+ * Rendered only while a question is open; the Next button takes the focus once answered, so Enter moves on.
+ */
+export function AnswerKeys<K extends string>({ keys, pick, also }: { keys: readonly K[]; pick: (key: K) => void; also?: Record<string, K> }) {
+  const latest = useRef({ keys, pick, also });
+  useEffect(() => {
+    latest.current = { keys, pick, also };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
+      const now = latest.current;
+      const key = now.also?.[e.key] ?? (/^[1-9]$/.test(e.key) ? now.keys[Number(e.key) - 1] : undefined);
+      if (key === undefined) return;
+      e.preventDefault();
+      now.pick(key);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return null;
+}
+
+/** The key that picks an answer, shown small on it (not on a touch screen). */
+export function KeyNum({ n }: { n: number | string }) {
+  return <span aria-hidden="true" className="keys-only arcade-pad-key">{n}</span>;
+}
+
+/**
+ * "What you missed" on a game's end card (round 1366, first in the knowledge quizzes, round 1351): each question got
+ * wrong, what the answer was, and a link to read more where there is one. Open when it's short.
+ */
+export type MissedItem = { q: React.ReactNode; lines: React.ReactNode[]; href?: string; link?: React.ReactNode };
+export function Missed({ items }: { items: MissedItem[] }) {
+  const t = useT();
+  if (!items.length) return null;
+  return (
+    <details className="arcade-start-how" open={items.length <= 3}>
+      <summary>{t("history.arcade.fq.missed")}</summary>
+      <ul className="mt-2 flex flex-col gap-2 text-sm">
+        {items.map((m, i) => (
+          <li key={i}>
+            <p className="font-semibold">{m.q}</p>
+            {m.lines.map((l, j) => <p key={j} className="text-muted">{l}</p>)}
+            {m.href && <a href={m.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand">{m.link} ↗︎</a>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import PageHeader from "@/components/ui/PageHeader";
 import EmptyState from "@/components/ui/EmptyState";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -177,17 +178,23 @@ async function Threads({ searchParams }: { searchParams: PageProps<"/discuss">["
 export default function DiscussPage(props: PageProps<"/discuss">) {
   return (
     <section>
-      <header className="flex items-start justify-between gap-3 px-4 pt-6 pb-3">
-        <div>
-          <h1 className="text-2xl font-bold"><T k="feed.discuss.title" /></h1>
-          <p className="mt-1 text-sm">
-            <T k="feed.discuss.newToSmash" /> <Link href="/new" className="link"><T k="feed.discuss.startHere" /></Link>
-          </p>
-        </div>
-        <Suspense fallback={null}>
-          <NewThreadButton searchParams={props.searchParams} />
-        </Suspense>
-      </header>
+      {/* Round 1324: the two "start here" doors are behind the "?" (both are in the menu's Learn group too). */}
+      <div className="px-4 pt-4 pb-3">
+        <PageHeader
+          title={<T k="feed.discuss.title" />}
+          hint={
+            <>
+              <span><T k="feed.discuss.newToSmash" /> <Link href="/new" className="link"><T k="feed.discuss.startHere" /></Link></span>
+              <span><T k="media.improve.entry" /> <Link href="/improve" className="link"><T k="media.improve.title" /></Link></span>
+            </>
+          }
+          action={
+            <Suspense fallback={null}>
+              <NewThreadButton searchParams={props.searchParams} />
+            </Suspense>
+          }
+        />
+      </div>
       <Suspense fallback={<FeedSkeleton count={5} label="Loading discussions…" />}>
         <Threads searchParams={props.searchParams} />
       </Suspense>

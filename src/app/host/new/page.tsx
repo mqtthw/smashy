@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import PageHeader from "@/components/ui/PageHeader";
 import Link from "next/link";
 import { isSiteAdmin } from "@/lib/scenes";
 import { notFound, redirect } from "next/navigation";
@@ -39,10 +40,7 @@ async function Form({ searchParams }: { searchParams: PageProps<"/host/new">["se
     return (
       <LangProvider lang={lang}>
         <Link href={`/host/${main.id}`} className="text-sm text-muted hover:text-foreground">← {main.name}</Link>
-        <header>
-          <h1 className="text-2xl font-bold">{t("hostsetup.new.addBracket")}</h1>
-          <p className="text-sm text-muted">{t("hostsetup.new.addBracketIntro")}</p>
-        </header>
+        <PageHeader title={t("hostsetup.new.addBracket")} hint={t("hostsetup.new.addBracketIntro")} />
         <HostEventForm
           main={{ id: main.id, name: main.name, startsAt: main.startsAt }}
           defaultGame={main.game}
@@ -59,10 +57,12 @@ async function Form({ searchParams }: { searchParams: PageProps<"/host/new">["se
   return (
     <LangProvider lang={lang}>
       <Link href="/events" className="text-sm text-muted hover:text-foreground">{t("event.backToEvents")}</Link>
-      <header>
-        <h1 className="text-2xl font-bold">{t("hostsetup.new.title")}</h1>
-        <p className="text-sm text-muted">{t("hostsetup.new.intro")} <Link href="/host/about" className="link">{t("hostsetup.new.howItWorks")}</Link> · <Link href="/host/demo" className="link">{t("hostsetup.new.tryDemo")}</Link></p>
-      </header>
+      {/* Round 1327: the intro is behind the "?"; the two ways to look first stay as small buttons. */}
+      <PageHeader title={t("hostsetup.new.title")} hint={t("hostsetup.new.intro")} />
+      <div className="-mt-2 flex flex-wrap gap-2">
+        <Link href="/host/about" className="chip">{t("hostsetup.new.howItWorks")}</Link>
+        <Link href="/host/demo" className="chip">{t("hostsetup.new.tryDemo")}</Link>
+      </div>
       <HostEventForm defaultGame={first} template={last} rulesets={options} canHostOfficial={admin} />
     </LangProvider>
   );

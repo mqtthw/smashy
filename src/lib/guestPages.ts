@@ -133,6 +133,20 @@ export function crawlerName(userAgent: string | null): string | null {
   return (ua.match(/[\w.-]*(?:bot|crawler|spider|indexer|slurp|agent)[\w-]*/i)?.[0] ?? ua.match(/headlesschrome|scrapy|python-requests|go-http-client/i)?.[0] ?? "crawler").toLowerCase();
 }
 
+/**
+ * The big search engines (round 1523). They're never told "429, slow down": Google counts that as a server error,
+ * and from 23 November the pace above refused about 1 in 5 of its visits, so it stopped crawling and moved all of
+ * Smashy down its results (from about 10th place to about 42nd, read in Search Console on 11 December). Tournament
+ * pages are saved and shared for hours (`getTournament`), and search engines set their own pace from how fast the
+ * site answers, so they cost start.gg little. Someone only borrowing one of these names is stopped first by Vercel's
+ * Bot Protection, which lets through only the real, verified search engines.
+ */
+const SEARCH_ENGINES = new Set(["googlebot", "bingbot", "applebot", "duckduckbot"]);
+
+export function isSearchEngine(name: string | null): boolean {
+  return !!name && SEARCH_ENGINES.has(name);
+}
+
 /** Count one start.gg-backed page for this crawler. `ok` false = it's over the pace for now. */
 export function takeCrawlerPage(name: string, now: number): { ok: boolean } {
   const key = `crawler:${name}`;

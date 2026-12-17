@@ -1,6 +1,9 @@
 // Link preview images ("Open Graph" cards): what shows up when someone pastes a Smashy link into
-// iMessage, Discord, X, Instagram DMs… One shared frame (logo, label, accent bar) so every preview
-// looks like Smashy; each page fills in its own middle part.
+// iMessage, Discord, X, Instagram DMs… One shared frame so every preview looks like Smashy; each page
+// fills in its own middle part. Since round 1244 (Matthew picked "A: menu screen" of three drawn looks)
+// the frame is the site's menu skin: an indigo screen with a grid floor, a red plate naming what the
+// link is ("PLAYER", "MELEE · TOP 8"), the wordmark top right, a dark panel with lavender edges, and a
+// gold SMASHY.GG bar along the bottom.
 // Everything shown here must be guest-visible: build them with createGuestClient(), never the
 // viewer's own client (see lib/supabase/guest.ts).
 import { readFile } from "node:fs/promises";
@@ -8,7 +11,7 @@ import { join } from "node:path";
 import type { ReactNode } from "react";
 import { ImageResponse } from "next/og";
 import type { GameKey } from "./games";
-import { TILE, Wordmark, logoTile, logoWordmark, wordmarkFont } from "./iconArt";
+import { Wordmark, logoWordmark, wordmarkFont } from "./iconArt";
 import { clip } from "./siteMeta";
 
 export { clip };
@@ -16,17 +19,41 @@ export { clip };
 export const OG_SIZE = { width: 1200, height: 630 };
 export const OG_TYPE = "image/png";
 
-export const INK = "#fff1ee";
-export const MUTED = "#d9aaa2";
-export const BRAND = "#ff4b33";
-export const LINE = "#5a2a24";
-export const SURFACE = "#2a0c0c";
+// The menu skin's colours (globals.css, data-skin="melee").
+export const INK = "#f4f3ff";
+export const MUTED = "#b6b8de";
+/** Accents (places 1–3, letters, labels): the skin's gold. */
+export const BRAND = "#ffd447";
+export const LINE = "rgba(170,180,255,0.3)";
+export const SURFACE = "#17154a";
+const INDIGO = "#0d0b2a";
+const INDIGO_TOP = "#1c1260";
+const EDGE = "rgba(190,200,255,0.42)";
+const PLATE = "linear-gradient(180deg, #e93a2c, #b8160c)";
+const SKY = `radial-gradient(70% 60% at 50% 0%, rgba(124,72,224,0.55), rgba(124,72,224,0) 70%), linear-gradient(180deg, ${INDIGO_TOP} 0%, ${INDIGO} 65%)`;
 
-/** Dark-theme game colors (same as globals.css). */
+/** The grid floor at the bottom of the screen, in perspective (next/og has no 3D, so it's an SVG picture). */
+const FLOOR = (() => {
+  const w = 1200;
+  const h = 260;
+  let lines = "";
+  for (let i = -16; i <= 16; i++) lines += `<line x1="600" y1="0" x2="${600 + i * 130}" y2="${h}"/>`;
+  for (let k = 1; k <= 9; k++) {
+    const y = (h * Math.pow(k / 9, 2.2)).toFixed(1);
+    lines += `<line x1="0" y1="${y}" x2="${w}" y2="${y}"/>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="m"><rect width="${w}" height="${h}" fill="url(#f)"/></mask></defs><g mask="url(#m)" stroke="rgba(150,160,255,0.35)" stroke-width="1.5">${lines}</g></svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+})();
+
+/** Heavy slanted capitals, like a menu's screen name (the site's h1–h3): Source Sans 3 Black, leaned. */
+export const SLANT = { fontFamily: "Wordmark", fontWeight: 900, textTransform: "uppercase", transform: "skewX(-10deg)" } as const;
+
+/** Game colors (the menu skin's, globals.css). */
 export const GAME_COLOR: Record<GameKey, string> = {
   melee: "#fb923c",
-  ultimate: "#60a5fa",
-  pplus: "#a78bfa",
+  ultimate: "#7fb2ff",
+  pplus: "#b79bff",
   smash64: "#4ade80",
   brawl: "#22d3ee",
   smash4: "#f472b6",
@@ -35,10 +62,18 @@ export const GAME_COLOR: Record<GameKey, string> = {
 // The site's own text face (round 877; the cards used Geist, a different font from the pages).
 const bodyRegular = readFile(join(process.cwd(), "assets/fonts/SourceSans3-Regular.woff"));
 const bodyBold = readFile(join(process.cwd(), "assets/fonts/SourceSans3-Bold.woff"));
+// Symbols Source Sans 3 doesn't have (★ ☆ ▲ ✓ ≤ …, common in tags and tournament names). Without them,
+// next/og asks Google Fonts for the wrong file (Noto Sans Symbols instead of Symbols 2), gets a 400, and
+// draws an empty box (round 1180; 41 "Failed to load dynamic font" errors in two days on top8.png).
+// Small subsets, emoji left out so those still come as color emoji; see assets/fonts/README.md.
+const symbols = readFile(join(process.cwd(), "assets/fonts/NotoSansSymbols2-Subset.ttf"));
+const math = readFile(join(process.cwd(), "assets/fonts/NotoSansMath-Subset.ttf"));
 const bodyFonts = async () => [
   { name: "Body", data: await bodyRegular, weight: 400 as const, style: "normal" as const },
   { name: "Body", data: await bodyBold, weight: 700 as const, style: "normal" as const },
   await wordmarkFont(),
+  { name: "Symbols", data: await symbols, weight: 400 as const, style: "normal" as const },
+  { name: "Math", data: await math, weight: 400 as const, style: "normal" as const },
 ];
 
 /**
@@ -76,27 +111,29 @@ export function fitSize(text: string, sizes: [number, number][]): number {
   return sizes[sizes.length - 1][1];
 }
 
-/** A small rounded label, e.g. a game name. */
+/** A small square-cornered label in capitals, e.g. a game name. */
 export function Pill({ children, color }: { children: ReactNode; color: string }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", border: `2px solid ${color}`, color, borderRadius: 999, padding: "6px 20px", fontSize: 26 }}>
+    <div style={{ display: "flex", alignItems: "center", border: `2px solid ${color}`, color, borderRadius: 2, padding: "5px 18px", fontSize: 26, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1 }}>
       {children}
     </div>
   );
 }
 
-/** A round letter avatar, like the one on the site. */
+/** A letter avatar: a gold letter on a dark square with a gold edge. */
 export function LetterAvatar({ name, size }: { name: string; size: number }) {
   return (
     <div
       style={{
         width: size,
         height: size,
-        borderRadius: size,
+        borderRadius: 4,
         background: SURFACE,
-        border: `2px solid ${LINE}`,
+        border: `3px solid ${BRAND}`,
         color: BRAND,
-        fontSize: size * 0.5,
+        fontFamily: "Wordmark",
+        fontWeight: 900,
+        fontSize: size * 0.56,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -128,23 +165,43 @@ const CARD_CACHE = "public, max-age=600, s-maxage=3600, stale-while-revalidate=8
 export const SHORT_CARD = "public, max-age=300, s-maxage=300, stale-while-revalidate=600";
 export const NO_STORE = "no-store";
 
-/** Renders a full 1200×630 preview card. */
+/** The gold bar along the bottom of every card. */
+function GoldBar({ text, ticker }: { text: string; ticker?: boolean }) {
+  // ticker: the home card's strip, gold letters on dark under a gold line, like the site's rotating bar.
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: 0,
+        bottom: 0,
+        width: 1200,
+        height: ticker ? 58 : 44,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: ticker ? "center" : "flex-start",
+        padding: "0 56px",
+        background: ticker ? "rgba(13,11,42,0.88)" : BRAND,
+        borderTop: ticker ? `2px solid ${BRAND}` : "none",
+        color: ticker ? BRAND : "#1a1200",
+        fontFamily: "Wordmark",
+        fontWeight: 900,
+        fontSize: 24,
+        letterSpacing: 3,
+      }}
+    >
+      {text}
+    </div>
+  );
+}
+
+/** Renders a full 1200×630 preview card: the menu-skin frame around a page's own middle part. */
 export async function renderOg({ label, accent = BRAND, background, children, cacheControl = CARD_CACHE }: Frame) {
+  const plateText = label ? label.toUpperCase() : "";
+  // Labels run from "POST" to "ULTIMATE · IN PERSON · SIGN-UPS OPEN": the longer ones get smaller letters.
+  const plateSize = fitWidth(plateText, 820 - plateText.length * 3, 42, 22);
   return new ImageResponse(
     (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          position: "relative",
-          background: TILE,
-          color: INK,
-          fontFamily: "Body",
-          padding: "56px 72px 56px 88px",
-        }}
-      >
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", position: "relative", backgroundImage: SKY, color: INK, fontFamily: "Body" }}>
         {background && (
           // eslint-disable-next-line @next/next/no-img-element -- next/og draws plain <img>
           <img src={background} alt="" width={1200} height={630} style={{ position: "absolute", left: 0, top: 0, width: 1200, height: 630, objectFit: "cover" }} />
@@ -158,19 +215,44 @@ export async function renderOg({ label, accent = BRAND, background, children, ca
               width: 1200,
               height: 630,
               display: "flex",
-              backgroundImage: "linear-gradient(180deg, rgba(20,4,5,0.6) 0%, rgba(20,4,5,0.55) 35%, rgba(20,4,5,0.96) 100%)",
+              backgroundImage: "linear-gradient(180deg, rgba(13,11,42,0.7) 0%, rgba(13,11,42,0.6) 35%, rgba(13,11,42,0.95) 100%)",
             }}
           />
         )}
-        <div style={{ position: "absolute", left: 0, top: 0, width: 16, height: 630, background: accent, display: "flex" }} />
+        {/* eslint-disable-next-line @next/next/no-img-element -- next/og draws plain <img> */}
+        {!background && <img src={FLOOR} alt="" width={1200} height={260} style={{ position: "absolute", left: 0, bottom: 0, opacity: 0.6 }} />}
 
-        <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-          <Wordmark size={64} src={await logoWordmark()} />
+        {/* The header: a red plate saying what the link is, the wordmark on the right. */}
+        <div style={{ display: "flex", alignItems: "center", height: 92, paddingRight: 52, background: "rgba(13,11,42,0.72)", borderBottom: `2px solid ${EDGE}` }}>
+          {label ? (
+            <div style={{ display: "flex", alignItems: "center", height: 92, padding: "0 42px 0 56px", backgroundImage: PLATE, borderRight: `5px solid ${accent}` }}>
+              <div style={{ ...SLANT, display: "flex", fontSize: plateSize, color: "#ffffff", letterSpacing: 3, whiteSpace: "nowrap" }}>{plateText}</div>
+            </div>
+          ) : null}
           <div style={{ display: "flex", flex: 1 }} />
-          {label && <Pill color={accent}>{label}</Pill>}
+          <Wordmark size={64} src={await logoWordmark()} />
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center" }}>{children}</div>
+        {/* The page's own part, in a dark panel with lavender edges. */}
+        <div style={{ display: "flex", flex: 1, padding: "22px 48px 62px" }}>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
+              flex: 1,
+              padding: "18px 40px",
+              background: "rgba(22,20,68,0.84)",
+              border: `2px solid ${EDGE}`,
+              borderRadius: 3,
+              overflow: "hidden",
+            }}
+          >
+            {children}
+          </div>
+        </div>
+
+        <GoldBar text="SMASHY.GG" />
       </div>
     ),
     {
@@ -183,28 +265,26 @@ export async function renderOg({ label, accent = BRAND, background, children, ca
 
 /**
  * The generic card: the home page, and whenever a page's content isn't public (it's the one people see
- * when smashy.gg itself is shared). Plain since round 861: the wordmark, a short line and what's inside,
- * with the three main games in their colors (the fire glow, slash and big flame S went with the old logo).
+ * when smashy.gg itself is shared). Since round 1244 the menu screen: the wordmark over the grid floor, one
+ * slanted line, the three main games, and a gold strip of what's inside.
  */
 export async function siteCard(cacheControl = CARD_CACHE) {
   const games: [string, string][] = [["Melee", GAME_COLOR.melee], ["Ultimate", GAME_COLOR.ultimate], ["P+", GAME_COLOR.pplus]];
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: TILE, color: INK, fontFamily: "Body" }}>
-        <div style={{ position: "absolute", left: 0, top: 0, width: 16, height: 630, display: "flex", background: BRAND }} />
-        {/* The app icon on the right (round 886: with text only, the right half was empty); the flame S again since round 1002. */}
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", position: "relative", backgroundImage: SKY, color: INK, fontFamily: "Body" }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- next/og draws plain <img> */}
-        <img src={await logoTile()} alt="" width={300} height={300} style={{ position: "absolute", right: 90, top: 165, borderRadius: 66 }} />
-        <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 30, padding: "0 0 0 88px", width: 760 }}>
-          <Wordmark size={130} src={await logoWordmark()} />
-          <div style={{ display: "flex", fontSize: 52, lineHeight: 1.15, letterSpacing: -1, color: "#ffffff" }}>Smash brackets, results and history.</div>
-          <div style={{ display: "flex", fontSize: 30, color: MUTED, letterSpacing: -0.3 }}>Free, no ads · Locals · Players · Majors since 2003</div>
-          <div style={{ display: "flex", gap: 12 }}>
+        <img src={FLOOR} alt="" width={1200} height={260} style={{ position: "absolute", left: 0, bottom: 0 }} />
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flex: 1, gap: 28, paddingBottom: 44 }}>
+          <Wordmark size={190} src={await logoWordmark()} />
+          <div style={{ ...SLANT, display: "flex", fontSize: 52, color: "#ffffff", letterSpacing: 2 }}>Everything Smash, in one place</div>
+          <div style={{ display: "flex", gap: 14 }}>
             {games.map(([name, color]) => (
-              <div key={name} style={{ display: "flex", padding: "8px 20px", borderRadius: 9999, border: `2px solid ${color}`, color, fontSize: 26 }}>{name}</div>
+              <Pill key={name} color={color}>{name}</Pill>
             ))}
           </div>
         </div>
+        <GoldBar ticker text="LOCALS  ·  BRACKETS  ·  PLAYERS  ·  GUIDES  ·  SMASHY.GG" />
       </div>
     ),
     {

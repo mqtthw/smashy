@@ -1,4 +1,5 @@
 // Leagues (step L1): weeks of sets in divisions, then playoffs. The list, by game.
+import PageHeader from "@/components/ui/PageHeader";
 import type { Metadata } from "next";
 import EmptyState from "@/components/ui/EmptyState";
 import Link from "next/link";
@@ -54,11 +55,12 @@ async function LeagueList({ searchParams }: { searchParams: PageProps<"/leagues"
 export default function LeaguesPage(props: PageProps<"/leagues">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold"><T k="league.title" /></h1>
-        <p className="text-sm text-muted"><T k="league.intro" /></p>
-        <Link href="/leagues/new" className="btn btn-md btn-primary self-start"><T k="league.start" /></Link>
-      </header>
+      {/* Round 1328: the intro is behind the "?"; the start button sits on the title's row. */}
+      <PageHeader
+        title={<T k="league.title" />}
+        hint={<T k="league.intro" />}
+        action={<Link href="/leagues/new" className="btn btn-sm btn-primary"><T k="league.start" /></Link>}
+      />
       <Suspense fallback={<CardListSkeleton count={3} />}>
         <LeagueList searchParams={props.searchParams} />
       </Suspense>

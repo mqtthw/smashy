@@ -108,7 +108,7 @@ export async function pushNotification(id: string): Promise<number> {
     eventHref: n.event_href,
   }, trFor(isLang(me?.lang) ? me.lang : "en")); // in the recipient's language
   // "Wants to play now" is useless once it's stale: a phone that's off for 20 minutes never gets it.
-  const ttl = n.type === "play_ping" || n.type === "play_ping_main" || n.type === "play_request" || n.type === "play_accepted" ? 20 * 60 : undefined;
+  const ttl = n.type === "play_ping" || n.type === "play_ping_main" || n.type === "play_request" || n.type === "play_accepted" ? 20 * 60 : n.type === "practice_reminder" ? 3 * 60 * 60 : undefined;
   return payload ? sendToUsers([n.user_id], payload, ttl) : 0;
 }
 

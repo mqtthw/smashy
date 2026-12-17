@@ -6,21 +6,25 @@
 // vulnerable Fox; on the floor he has to be hit. After a missed tech he gets up with a roll or a getup attack,
 // which hits you if you're standing on him. Colours say what he is: flashing white = intangible, blue = open,
 // purple = on the floor (hit, don't grab), green = got away. Three lives; the best score is kept in the browser.
+import GameStage, { GameOptions } from "@/components/arcade/GameStage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
 import { Confetti, Picker, Stocks } from "@/components/arcade/ArcadeBits";
 import { showToast } from "@/components/ui/Toaster";
 import type { MessageKey } from "@/lib/i18n/base";
 import { useT } from "@/lib/i18n/client";
-import { CC_FREEZE, CC_LOCK, DRILLS, FALL_FRAMES, FPS, POINTS, START_LIVES, busy, ccMaxPercent, foxAt, framesAt, judgeFrame, moveFrame, moveSlot, newScript, openFrames, revealFrame, striking, type Action, type Drill, type Move, type Outcome, type PhaseName, type Script, type Slot, type Whiff } from "@/lib/techChase";
+import { SITUATIONS, tally, type Tally, CC_FREEZE, CC_LOCK, DRILLS, FALL_FRAMES, FPS, POINTS, START_LIVES, busy, ccMaxPercent, foxAt, framesAt, judgeFrame, moveFrame, moveSlot, newScript, openFrames, revealFrame, striking, type Action, type Drill, type Move, type Outcome, type PhaseName, type Script, type Slot, type Whiff } from "@/lib/techChase";
 import { CHASERS, CHASER_MOVES, TECH_VICTIMS, type Chaser, type TechVictim } from "@/lib/techChase.data";
 import { characterName } from "@/lib/characters";
 import { stockIconUrl } from "@/lib/mainBadge";
 import { cssTile } from "@/lib/cssTile";
-import { loadOutlines, outlinePath, paintFigure, type Outlines, loopFrame } from "@/lib/outlines";
+import { loadOutlines, outlinePath, paintFigure, type Outlines, lessMotion, loopFrame } from "@/lib/outlines";
 import { useStoredState } from "@/lib/useStoredState";
+import { padEdges } from "@/lib/gamepad";
+import { usePad } from "@/components/arcade/usePad";
 import DetailSwitch from "@/components/arcade/DetailSwitch";
 import { watchShown } from "@/lib/frameLoop";
+import { sharpen } from "@/lib/sharpCanvas";
 
 const W = 640;
 const H = 280;
@@ -62,8 +66,10 @@ type Game = {
   // Reaction time (round 1031): the frame of the first input after his choice could be seen, and each punish's.
   reactAt: number | null;
   reactions: number[];
+  // Round 1357: punished and seen, by what he did.
+  tally: Tally;
 };
-const fresh = (speed: number, victim: TechVictim = "fox", player: Chaser = "marth", drill: Drill = "all", hints = true): Game => ({ victim, player, drill, hints, reactAt: null, reactions: [], phase: "idle", script: null, landAt: 0, speed, slot: 0, px: slotX(0), action: null, done: 0, frozen: 0, resultAt: 0, outcome: null, whiff: null, points: 0, punishes: 0, lives: START_LIVES, crouch: false, percent: 0, used: -1, lockUntil: 0, freezeUntil: 0 });
+const fresh = (speed: number, victim: TechVictim = "fox", player: Chaser = "marth", drill: Drill = "all", hints = true): Game => ({ victim, player, drill, hints, reactAt: null, reactions: [], tally: {}, phase: "idle", script: null, landAt: 0, speed, slot: 0, px: slotX(0), action: null, done: 0, frozen: 0, resultAt: 0, outcome: null, whiff: null, points: 0, punishes: 0, lives: START_LIVES, crouch: false, percent: 0, used: -1, lockUntil: 0, freezeUntil: 0 });
 // The characters' outlines (round 973, Matthew: "the outline has to be accurate to the animation because the point
 // is to help players recognize the visual cues of each characters tech animations"): lib/outlines.ts since round 976.
 const figure = (o: Outlines | null | undefined, who: string, state: string, frame: number) => outlinePath(o, who, state, frame, FIG);
@@ -74,7 +80,7 @@ type Figures = { who: string; victim: Outlines | null; playerWho: string; player
 const HIT_NAME: Record<(typeof CHASER_MOVES)[Chaser]["move"], MessageKey> = { dtilt: "history.arcade.mv.dtilt", jab: "history.arcade.mv.jab", usmash: "history.arcade.mv.usmash", shine: "history.arcade.mv.shine" };
 
 type Note = { key: MessageKey; values?: Record<string, string | number>; good: boolean };
-type Hud = { phase: Game["phase"]; points: number; punishes: number; lives: number; percent: number; note: Note | null; newBest: boolean; reaction: number | null; average: number | null };
+type Hud = { phase: Game["phase"]; points: number; punishes: number; lives: number; percent: number; note: Note | null; newBest: boolean; reaction: number | null; average: number | null; tally: Tally };
 
 /**
  * On a narrow screen (a phone) the picture shows the middle of the stage, bigger (round 980): x from 70 to 570 and
@@ -84,9 +90,9 @@ let narrow = false;
 const NARROW = { x: 70, y: 25, k: W / 500 };
 
 function draw(ctx: CanvasRenderingContext2D, g: Game, now: number, figs: Figures) {
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const sharp = sharpen(ctx, W, H);
   ctx.clearRect(0, 0, W, H);
-  if (narrow) ctx.setTransform(NARROW.k, 0, 0, NARROW.k, -NARROW.x * NARROW.k, -NARROW.y * NARROW.k);
+  if (narrow) ctx.setTransform(sharp * NARROW.k, 0, 0, sharp * NARROW.k, -NARROW.x * NARROW.k * sharp, -NARROW.y * NARROW.k * sharp);
   ctx.fillStyle = "rgba(190,200,255,0.10)";
   ctx.fillRect(40, GROUND, W - 80, 10);
   ctx.fillStyle = "rgba(190,200,255,0.35)";
@@ -106,6 +112,7 @@ function draw(ctx: CanvasRenderingContext2D, g: Game, now: number, figs: Figures
   let lying = 0;
   let lift = 0;
   let color = "#ff6b5e";
+  let cue: "no" | "go" | "down" | null = null;
   let rolling = false;
   let hitting = false;
   // The game's own state and frame on this frame (round 973), for the outline.
@@ -139,7 +146,8 @@ function draw(ctx: CanvasRenderingContext2D, g: Game, now: number, figs: Figures
         if (p.name === "lying") sf = ((fox.frame - 1) % 40) + 1;
       }
       if (!fox.free) {
-        color = !fox.vulnerable ? (Math.floor(f / 2) % 2 ? "#ffffff" : "#ffd0c8") : fox.downed ? "#c58bff" : "#5ad1ff";
+        color = !fox.vulnerable ? (lessMotion() || Math.floor(f / 2) % 2 ? "#ffffff" : "#ffd0c8") : fox.downed ? "#c58bff" : "#5ad1ff";
+        cue = !fox.vulnerable ? "no" : fox.downed ? "down" : "go";
         if (name === "techRoll" || name === "getupRoll") {
           rolling = fox.progress < 0.75;
           const path = fox.phase!.path;
@@ -152,7 +160,7 @@ function draw(ctx: CanvasRenderingContext2D, g: Game, now: number, figs: Figures
         } else if (name === "lying") lying = 1;
         else if (name === "tech" || name === "getupAttack" || name === "getupStand") lying = Math.max(0, 1 - fox.progress * (name === "getupAttack" ? 3 : 1.6));
         hitting = fox.hitting;
-        if (name === "getupAttack" && !fox.vulnerable && !hitting) color = Math.floor(f / 2) % 2 ? "#ffffff" : "#ffb060";
+        if (name === "getupAttack" && !fox.vulnerable && !hitting) color = lessMotion() || Math.floor(f / 2) % 2 ? "#ffffff" : "#ffb060";
       }
     }
     if (g.phase !== "round" && g.outcome?.kind === "grab") {
@@ -177,6 +185,7 @@ function draw(ctx: CanvasRenderingContext2D, g: Game, now: number, figs: Figures
     color = "#ff6b5e";
     hitting = false;
   }
+  if (!g.hints || g.phase !== "round") cue = null;
   // Standing: his idle loop (round 1036).
   if (state === "Wait") sf = loopFrame(figs.victim, "Wait");
   const fig = figure(figs.victim, figs.who, state, sf);
@@ -211,6 +220,36 @@ function draw(ctx: CanvasRenderingContext2D, g: Game, now: number, figs: Figures
     ctx.fill();
   }
   ctx.restore();
+  // round 1368: the same hint as a shape over their head, for anyone who can't tell the colors apart: a barred ring
+  // while they can't be hit, a triangle pointing down at them when a grab works, a diamond when they must be hit.
+  if (cue) {
+    const cy = GROUND - 104;
+    ctx.save();
+    ctx.translate(dx, cy);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = ctx.fillStyle = cue === "no" ? "#ffffff" : cue === "down" ? "#c58bff" : "#5ad1ff";
+    ctx.beginPath();
+    if (cue === "no") {
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.moveTo(-5.5, 5.5);
+      ctx.lineTo(5.5, -5.5);
+      ctx.stroke();
+    } else if (cue === "go") {
+      ctx.moveTo(-9, -7);
+      ctx.lineTo(9, -7);
+      ctx.lineTo(0, 8);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.moveTo(0, -9);
+      ctx.lineTo(8, 0);
+      ctx.lineTo(0, 9);
+      ctx.lineTo(-8, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
   if (hitting) {
     // His getup attack: a sweep on both sides.
     ctx.strokeStyle = "#ff5a4f";
@@ -285,6 +324,7 @@ export default function TechChase() {
   const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [half, setHalf] = useState(false);
+  const [played, setPlayed] = useState(1);
   // Practice settings (round 1031), kept in the browser.
   const [drillStored, setDrill] = useStoredState("arcade.tech.drill", "all");
   const drill: Drill = (DRILLS as string[]).includes(drillStored) ? (drillStored as Drill) : "all";
@@ -308,13 +348,18 @@ export default function TechChase() {
       live = false;
     };
   }, [victim, player]);
-  const [bestStored, setBest] = useStoredState("arcade.tech.best", "0");
+  const [allBestStored, setAllBest] = useStoredState("arcade.tech.best", "0");
+  const allBestRef = useRef(0);
+  useEffect(() => {
+    allBestRef.current = Number(allBestStored) || 0;
+  }, [allBestStored]);
+  const [bestStored, setBest] = useStoredState(`arcade.tech.best.${player}`, "0");
   const best = Number(bestStored) || 0;
   const bestRef = useRef(best);
   useEffect(() => {
     bestRef.current = best;
   }, [best]);
-  const [hud, setHud] = useState<Hud>({ phase: "idle", points: 0, punishes: 0, lives: START_LIVES, percent: 0, note: null, newBest: false, reaction: null, average: null });
+  const [hud, setHud] = useState<Hud>({ phase: "idle", points: 0, punishes: 0, lives: START_LIVES, percent: 0, note: null, newBest: false, reaction: null, average: null, tally: {} });
 
   const nextRound = useCallback((now: number) => {
     const g = game.current;
@@ -342,7 +387,8 @@ export default function TechChase() {
     // On a phone, the picture and the buttons in view together (round 980).
     playArea.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     game.current = fresh(half ? 0.5 : 1, victim, player, drill, hints);
-    setHud({ phase: "round", points: 0, punishes: 0, lives: START_LIVES, percent: 0, note: null, newBest: false, reaction: null, average: null });
+    setPlayed(half ? 0.5 : 1);
+    setHud({ phase: "round", points: 0, punishes: 0, lives: START_LIVES, percent: 0, note: null, newBest: false, reaction: null, average: null, tally: {} });
     nextRound(performance.now());
   }, [half, nextRound, victim, player, drill, hints]);
 
@@ -371,6 +417,21 @@ export default function TechChase() {
     },
     [start],
   );
+
+  // A controller (round 1358): the stick steps left and right and crouches, A hits, any other button grabs; any button starts.
+  const padOn = usePad((now, was) => {
+    const e = padEdges(now, was);
+    const p = game.current.phase;
+    if (p === "idle" || p === "over") {
+      if (e.any) act("grab");
+      return;
+    }
+    if (e.left) act("left");
+    if (e.right) act("right");
+    if (e.down !== e.wasDown) crouch(e.down);
+    if (e.a) act("tilt");
+    if (e.other) act("grab");
+  });
 
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
@@ -427,6 +488,7 @@ export default function TechChase() {
             note = outcome.kind === "gotHit" ? (outcome.crouched ? { key: "history.arcade.tech.r.ccFailed", values: { p: hitAt }, good: false } : { key: "history.arcade.tech.r.gotHit", good: false }) : { key: "history.arcade.tech.r.escaped", values: { what: last.name, a: openFrames(last)[0], b: openFrames(last)[1], face: g.script.face ?? "" }, good: false };
           }
           const punished = outcome.kind === "grab" || outcome.kind === "hit";
+          g.tally = tally(g.tally, g.script, punished);
           const average = g.reactions.length ? Math.round(g.reactions.reduce((x, y) => x + y, 0) / g.reactions.length) : null;
           setHud((h) => ({ ...h, points: g.points, punishes: g.punishes, lives: g.lives, percent: g.percent, note, reaction: punished && g.reactAt !== null ? g.reactAt - revealFrame(g.script!) : null, average }));
         }
@@ -435,9 +497,11 @@ export default function TechChase() {
         else {
           g.phase = "over";
           // The best counts only full speed against everything (a drill is practice).
+          // Round 1357: a best for each character you chase as, and the highest of them for the Arcade page.
           const newBest = g.speed === 1 && g.drill === "all" && g.points > bestRef.current;
           if (newBest) setBest(String(g.points));
-          setHud((h) => ({ ...h, phase: "over", newBest }));
+          if (g.speed === 1 && g.drill === "all" && g.points > allBestRef.current) setAllBest(String(g.points));
+          setHud((h) => ({ ...h, phase: "over", newBest, tally: g.tally }));
         }
       }
       if (view.shown) draw(ctx, g, now, figs.current);
@@ -447,7 +511,7 @@ export default function TechChase() {
       cancelAnimationFrame(id);
       view.stop();
     };
-  }, [nextRound, setBest]);
+  }, [nextRound, setBest, setAllBest]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -469,6 +533,22 @@ export default function TechChase() {
       if (k === "s" || k === "arrowdown") crouch(false);
     };
     const away = () => crouch(false);
+    // Round 1349: the round waits while the tab is hidden (coming back used to run all the missed frames at once: he
+    // had got away and a life was gone).
+    let hiddenAt = 0;
+    const onHide = () => {
+      const g = game.current;
+      if (document.hidden) hiddenAt = performance.now();
+      else if (hiddenAt) {
+        const gone = performance.now() - hiddenAt;
+        hiddenAt = 0;
+        if (g.phase === "round") {
+          g.landAt += gone;
+          if (g.freezeUntil) g.freezeUntil += gone;
+        }
+      }
+    };
+    document.addEventListener("visibilitychange", onHide);
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", offKey);
     window.addEventListener("blur", away);
@@ -476,6 +556,7 @@ export default function TechChase() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", offKey);
       window.removeEventListener("blur", away);
+      document.removeEventListener("visibilitychange", onHide);
     };
   }, [act, crouch]);
 
@@ -517,7 +598,8 @@ export default function TechChase() {
     </button>
   );
   // A reaction in real milliseconds: game frames are twice as long at half speed.
-  const reactMs = (frames: number) => Math.round((frames * 1000) / FPS / (half ? 0.5 : 1));
+  // At the speed the game was played at (round 1349: it used the switch, which can be changed once a game is over).
+  const reactMs = (frames: number) => Math.round((frames * 1000) / FPS / played);
   // A phase's name inside a result line ("frame 23 of tech in place").
   const noteText = (n: Note) => {
     if (!n.values || !("what" in n.values)) return t(n.key, n.values);
@@ -534,13 +616,15 @@ export default function TechChase() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <Picker label={t("history.arcade.tech.player")} options={CHASERS.map((v) => ({ key: v, label: characterName("melee", v) ?? v, icon: stockIconUrl({ game: "melee", character: v }), tile: cssTile(v) }))} value={player} onPick={setPlayer} locked={playing} token="P1" />
         <Picker label={t("history.arcade.tech.victim")} options={TECH_VICTIMS.map((v) => ({ key: v, label: characterName("melee", v) ?? v, icon: stockIconUrl({ game: "melee", character: v }), tile: cssTile(v) }))} value={victim} onPick={setVictim} locked={playing} token="CPU" />
+      </div>
+      {/* Practice (round 1031): one situation at a time, and the colour hints on or off. On a phone they fold behind
+          Options (round 1534). */}
+      <GameOptions>
+      <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="arcade-toggle" aria-pressed={half} disabled={playing} onClick={() => setHalf(!half)} title={t("history.arcade.tech.half")}>
           <span aria-hidden="true" className="arcade-toggle-dot" />
           {t("history.arcade.tech.halfShort")}
         </button>
-      </div>
-      {/* Practice (round 1031): one situation at a time, and the colour hints on or off. */}
-      <div className="flex flex-wrap items-center gap-3">
         <div className="arcade-seg arcade-seg-4" role="group" aria-label={t("history.arcade.tech.drill")}>
           {DRILLS.map((d) => (
             <button key={d} type="button" disabled={playing} onClick={() => setDrill(d)} aria-pressed={drill === d}>
@@ -555,15 +639,18 @@ export default function TechChase() {
         <DetailSwitch />
       </div>
       {(drill !== "all" || !hints) && <p className="-mt-1 text-meta text-muted">{[drill !== "all" && t("history.arcade.tech.drillNote"), !hints && t("history.arcade.tech.hintsHow")].filter(Boolean).join(" ")}</p>}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
-        <span>{t("history.arcade.tech.points", { n: hud.points })}</span>
-        <Stocks icon={stockIconUrl({ game: "melee", character: player })} left={hud.lives} total={START_LIVES} label={t("history.arcade.tech.lives", { n: hud.lives })} />
-        <span className="tabular-nums">{t("history.arcade.tech.percent", { n: hud.percent })}</span>
-        <span className="text-muted">{t("history.arcade.hl.best", { n: best })}</span>
-      </div>
+      </GameOptions>
+      <GameStage ratio={W / H} playing={playing} pads bar={
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
+          <span>{t("history.arcade.tech.points", { n: hud.points })}</span>
+          <Stocks icon={stockIconUrl({ game: "melee", character: player })} left={hud.lives} total={START_LIVES} label={t("history.arcade.tech.lives", { n: hud.lives })} />
+          <span className="tabular-nums">{t("history.arcade.tech.percent", { n: hud.percent })}</span>
+          <span className="text-muted">{t("history.arcade.hl.best", { n: best })}</span>
+        </div>
+      }>
       <div ref={playArea} className="arcade-play-area flex flex-col gap-3" data-no-swipe>
       <p className="touch-only text-meta text-muted">{t("history.arcade.tech.touch", { move: hitName })}</p>
-      <div className="card relative overflow-hidden">
+      <div className="arcade-stage-screen card relative overflow-hidden">
         <canvas ref={canvas} width={W} height={H} onPointerDown={tapScreen} className="block h-auto w-full touch-none select-none" />
         <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center px-3" role="status">
           {hud.phase === "round" && hud.note && (
@@ -590,6 +677,22 @@ export default function TechChase() {
           </div>
         )}
       </div>
+      {hud.phase === "over" && SITUATIONS.some((k) => hud.tally[k]) && (
+        <div className="card arcade-pop p-3 text-sm">
+          <p className="font-bold">{t("history.arcade.tech.s.by")}</p>
+          <ul className="mt-1 grid grid-cols-1 gap-x-6 gap-y-0.5 sm:grid-cols-2">
+            {SITUATIONS.filter((k) => hud.tally[k]).map((k) => {
+              const [hit, seen] = hud.tally[k]!;
+              return (
+                <li key={k} className="flex justify-between gap-3">
+                  <span>{t(`history.arcade.tech.s.${k}`)}</span>
+                  <span className={`tabular-nums font-semibold ${hit === seen ? "text-success" : hit === 0 ? "text-danger" : ""}`}>{hit}/{seen}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
       {/* The controls, laid out like a controller (round 1018): moving under the left thumb, the two moves big under
           the right, Grab the biggest. */}
       <div className="arcade-pads" data-no-swipe>
@@ -627,11 +730,14 @@ export default function TechChase() {
         </div>
       </div>
       </div>
+      </GameStage>
       <p className="keys-only text-meta text-muted">{t("history.arcade.tech.keys", { move: hitName })}</p>
+      {padOn && <p className="text-meta text-muted">{t("history.arcade.pad.tech")} {t("history.arcade.pad.start")}</p>}
       <details className="arcade-start-how">
         <summary>{t("history.arcade.fq.howTo")}</summary>
         <ul className="mt-2 flex flex-col gap-1.5 text-sm">
           <li>{t("history.arcade.tech.how")}</li>
+          <li className="font-semibold">{t("history.arcade.tech.shapes")}</li>
           <li>{t("history.arcade.tech.colours")}</li>
           <li>{t("history.arcade.tech.cc", { max: ccMaxPercent(victim, player) })}</li>
           <li className="text-meta text-muted">{t("history.arcade.tech.frames")}</li>

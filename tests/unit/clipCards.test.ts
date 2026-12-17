@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clipCaption, hashtagPattern, pickClipCards } from "@/lib/clipCards";
 import { GLOSSARY, TERM_IDS } from "@/lib/glossary";
+import { TERM_VIDEOS } from "@/lib/glossaryVideos";
 
 describe("clip cards", () => {
   const admins = new Set(["admin"]);
@@ -40,6 +41,34 @@ describe("glossary", () => {
   it("has unique ids that work as hashtags", () => {
     expect(new Set(TERM_IDS).size).toBe(TERM_IDS.length);
     for (const id of TERM_IDS) expect(id).toMatch(/^[a-z][a-z0-9]{1,40}$/);
-    expect(GLOSSARY.map((g) => g.id)).toEqual(["tournament", "basics", "melee", "ultimate"]);
+    expect(GLOSSARY.map((g) => g.id)).toEqual(["tournament", "basics", "smash64", "melee", "meleemove", "meleedefence", "meleeledge", "meleepressure", "meleechars", "brawl", "smash4", "ultimate", "smashy"]);
+  });
+  it("has a well-formed video only for terms that exist", () => {
+    const videos = Object.entries(TERM_VIDEOS);
+    expect(videos.length).toBeGreaterThan(20);
+    for (const [term, v] of videos) {
+      expect(TERM_IDS, term).toContain(term);
+      if (v!.id) expect(v!.id).toMatch(/^[\w-]{11}$/);
+      else expect(v!.url).toMatch(/^https:\/\//);
+      expect(v!.title.length).toBeGreaterThan(3);
+      expect(v!.by.length).toBeGreaterThan(1);
+    }
+  });
+  it("links every Melee term to the SmashWiki page its meaning was read from", () => {
+    const melee = GLOSSARY.filter((g) => g.id.startsWith("melee")).flatMap((g) => g.terms);
+    expect(melee.length).toBeGreaterThan(60);
+    for (const term of melee) expect(term.wiki, term.id).toBeTruthy();
+  });
+  it("links every Smash 64, Brawl and Smash 4 term to its SmashWiki page", () => {
+    for (const id of ["smash64", "brawl", "smash4"]) {
+      const terms = GLOSSARY.find((g) => g.id === id)!.terms;
+      expect(terms.length).toBeGreaterThanOrEqual(8);
+      for (const term of terms) expect(term.wiki, term.id).toBeTruthy();
+    }
+  });
+  it("links the Ultimate terms too (all but ledge trap, which has no SmashWiki page)", () => {
+    const ultimate = GLOSSARY.find((g) => g.id === "ultimate")!.terms;
+    expect(ultimate.length).toBeGreaterThanOrEqual(20);
+    for (const term of ultimate) if (term.id !== "ledgetrap") expect(term.wiki, term.id).toBeTruthy();
   });
 });

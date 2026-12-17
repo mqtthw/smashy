@@ -48,7 +48,7 @@ export default async function NearbyEvents({ region, slug, signedIn, lang, t }: 
       {!signedIn && (
         <div className="flex items-center gap-3 border-t border-line bg-surface px-4 py-3">
           <p className="min-w-0 flex-1 text-sm text-muted">{t("browse.event.joinPitch")}</p>
-          <Link href={signInPath(`/events/${slug}`)} className="btn btn-sm btn-primary shrink-0">{t("browse.event.join")}</Link>
+          <Link prefetch={false} href={signInPath(`/events/${slug}`)} className="btn btn-sm btn-primary shrink-0">{t("browse.event.join")}</Link>
         </div>
       )}
     </section>

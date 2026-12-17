@@ -9,3 +9,12 @@ export function postErrorMessage(message: string, code?: string): string {
   if (code === "P0001" || code === "P0429") return message;
   return "Couldn't post that. Please try again.";
 }
+
+/**
+ * The database refused the post on purpose (one of its rules, codes P0001 and P0429): the person is told why,
+ * and it isn't a failure, so it's kept out of the error logs (3 "contact info" refusals showed up there
+ * as errors on 2026-12-11).
+ */
+export function isRuleRefusal(code?: string): boolean {
+  return code === "P0001" || code === "P0429";
+}

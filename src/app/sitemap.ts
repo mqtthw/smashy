@@ -40,10 +40,15 @@ async function entries(): Promise<MetadataRoute.Sitemap> {
     { url: url("/history/timeline"), changeFrequency: "weekly", priority: 0.5 },
     { url: url("/history/records"), changeFrequency: "weekly", priority: 0.5 },
     { url: url("/help"), changeFrequency: "monthly", priority: 0.4 },
+    { url: url("/faq"), changeFrequency: "monthly", priority: 0.5 }, // round 1540
+    { url: url("/donate"), changeFrequency: "yearly", priority: 0.2 },
     { url: url("/vods"), changeFrequency: "daily", priority: 0.6 },
     { url: url("/ladder"), changeFrequency: "daily", priority: 0.6 },
     { url: url("/pickem"), changeFrequency: "daily", priority: 0.6 },
     { url: url("/new"), changeFrequency: "daily", priority: 0.6 },
+    { url: url("/improve"), changeFrequency: "weekly", priority: 0.6 }, // round 1259
+    { url: url("/practice"), changeFrequency: "monthly", priority: 0.6 }, // the practice tool
+    { url: url("/controller"), changeFrequency: "monthly", priority: 0.4 }, // using a GameCube controller (round 1395)
     { url: url("/glossary"), changeFrequency: "weekly", priority: 0.6 },
     { url: url("/replays"), changeFrequency: "monthly", priority: 0.5 },
   ];

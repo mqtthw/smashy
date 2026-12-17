@@ -20,8 +20,9 @@ import { MELEE_STATS } from "@/lib/characterStats.melee";
 import { MELEE_MOVES } from "@/lib/meleeMoves.data";
 import { loadOutlines, type Outlines, loopFrame } from "@/lib/outlines";
 import { drawStageArt } from "@/lib/stageDraw";
-import { RIM, holdStill, paintAt, useCardWidth, type CardShot } from "./cardPaint";
+import { RIM, holdStill, paintAt, useCardWidth, type CardShot, useNearScreen } from "./cardPaint";
 import { playFrames } from "@/lib/frameLoop";
+import { cardsFile, type CardFigure } from "@/lib/cardFigures";
 
 const H = 110;
 const INK = "#12102e";
@@ -52,19 +53,27 @@ function solve() {
   return { scene, flight, percent };
 }
 
+/** What this card plays (round 1567, lib/cardFigures.ts): the fighters' small files hold just these. */
+export function CARD_STATES(): CardFigure[] {
+  const shot = solve();
+  return shot ? [{ set: "kill", who: "captain-falcon", states: ["Fall", shot.scene.state] }, { set: "kill", who: "fox", states: ["Wait", shot.scene.pose] }] : [];
+}
+
 export default function KillArt({ fallback, ratio = 2, still }: { fallback: React.ReactNode } & CardShot) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [figs, setFigs] = useState<{ falcon: Outlines; fox: Outlines } | null>(null);
   const W = useCardWidth(canvas, H, !!figs); // as wide as its card (round 1106: the stage's sky fills it)
+  const [probe, near] = useNearScreen(still !== undefined); // round 1560: only when its card is about to be seen
   useEffect(() => {
+    if (!near) return;
     let live = true;
-    Promise.all([loadOutlines("captain-falcon", "kill"), loadOutlines("fox", "kill")]).then(([c, f]) => {
+    Promise.all([loadOutlines(cardsFile("captain-falcon"), "kill"), loadOutlines(cardsFile("fox"), "kill")]).then(([c, f]) => {
       if (live && c && f) setFigs({ falcon: c, fox: f });
     });
     return () => {
       live = false;
     };
-  }, []);
+  }, [near]);
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
     const shot = solve();
@@ -162,6 +171,6 @@ export default function KillArt({ fallback, ratio = 2, still }: { fallback: Reac
     // Each game frame once, only while on screen (round 1060, lib/frameLoop.ts).
     return playFrames(ctx.canvas, drawAt);
   }, [figs, ratio, still, W]);
-  if (!figs) return <>{fallback}</>;
+  if (!figs) return <>{fallback}<span ref={probe} hidden /></>;
   return <canvas ref={canvas} width={W * ratio} height={H * ratio} aria-hidden="true" />;
 }

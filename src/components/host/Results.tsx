@@ -6,25 +6,37 @@ import PlaceMark from "@/components/ui/PlaceMark";
 
 // Which ending a place takes in English ("1st", "12th"); each language fills in its own.
 
-/** Final placements (elimination), pool standings (round robin) or the Swiss table. */
-export default async function Results({ results, players, limit }: { results: ResultsData; players: Map<string, PlayerInfo>; limit?: number }) {
+/** Final placements (elimination), pool standings (round robin) or the Swiss table. `fold`: placements past this many sit behind "All N places". */
+export default async function Results({ results, players, limit, fold }: { results: ResultsData; players: Map<string, PlayerInfo>; limit?: number; fold?: number }) {
   const t = await getT();
   const name = (id: string) => players.get(id);
   if (results.kind === "elimination") {
     const list = limit ? results.placements.slice(0, limit) : results.placements;
     if (!list.length) return null;
-    return (
-      <ol className="card divide-y divide-line">
-        {list.map((p) => (
-          <li key={p.id} className="flex items-center gap-3 px-4 py-2">
-            <span className="flex w-12 items-center gap-1.5 font-mono text-sm tabular-nums">{p.place <= 3 ? <PlaceMark place={p.place} size="sm" label={t(ordinalKey(p.place), { n: p.place })} /> : t(ordinalKey(p.place), { n: p.place })}</span>
-            <span className="min-w-0 flex-1 truncate font-semibold">
-              {name(p.id)?.handle ? <Link href={`/u/${name(p.id)!.handle}`} className="hover:underline">{name(p.id)!.tag}</Link> : (name(p.id)?.tag ?? t("event.results.player"))}
-            </span>
-          </li>
-        ))}
-      </ol>
+    const row = (p: (typeof list)[number]) => (
+      <li key={p.id} className="flex items-center gap-3 px-4 py-2">
+        <span className="flex w-12 items-center gap-1.5 font-mono text-sm tabular-nums">{p.place <= 3 ? <PlaceMark place={p.place} size="sm" label={t(ordinalKey(p.place), { n: p.place })} /> : t(ordinalKey(p.place), { n: p.place })}</span>
+        <span className="min-w-0 flex-1 truncate font-semibold">
+          {name(p.id)?.handle ? <Link href={`/u/${name(p.id)!.handle}`} className="hover:underline">{name(p.id)!.tag}</Link> : (name(p.id)?.tag ?? t("event.results.player"))}
+        </span>
+      </li>
     );
+    // Folded: the first places show, the rest open with a tap (the bracket page, so the bracket isn't a long scroll away).
+    if (fold && list.length > fold + 1) {
+      return (
+        <div className="card">
+          <ol className="divide-y divide-line">{list.slice(0, fold).map(row)}</ol>
+          <details className="group border-t border-line">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2 text-sm text-muted [&::-webkit-details-marker]:hidden">
+              {t("hostbracket.page.allPlaces", { n: list.length })}
+              <span aria-hidden className="transition-transform group-open:rotate-180">▾</span>
+            </summary>
+            <ol className="divide-y divide-line border-t border-line">{list.slice(fold).map(row)}</ol>
+          </details>
+        </div>
+      );
+    }
+    return <ol className="card divide-y divide-line">{list.map(row)}</ol>;
   }
   if (results.kind === "swiss") {
     const rows = limit ? results.standings.slice(0, limit) : results.standings;

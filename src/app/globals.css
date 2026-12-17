@@ -239,13 +239,21 @@
 
   --font-sans: var(--font-body-face), "Segoe UI", Arial, Helvetica, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-display: var(--font-display-face), var(--font-body-face), "Arial Narrow", "Segoe UI", Arial, sans-serif; /* titles: Barlow Condensed (round 1133) */
+  --font-display: var(--font-display-face), var(--font-body-face), "Segoe UI", Arial, sans-serif; /* titles: Chakra Petch (round 1554; Barlow Condensed from round 1133) */
 
-  /* Type scale (X-style: 15px body, 13px meta, 20px titles) */
+  /* Type scale: 15px for reading, 13px for small print, 20px titles. Round 1306 (docs/ui-ux-overhaul-plan.md)
+     made that two sizes in fact: Tailwind's text-sm (14px) and text-xs (12px) were used all over, side by
+     side with these, as a third and fourth "small". They now mean the same as body and meta. Lines also
+     sit a little further apart (22px and 18px, were 20px and 16px), which is what makes a paragraph easy to
+     follow. */
   --text-meta: 0.8125rem;
-  --text-meta--line-height: 1rem;
+  --text-meta--line-height: 1.125rem;
   --text-body: 0.9375rem;
-  --text-body--line-height: 1.25rem;
+  --text-body--line-height: 1.375rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
   --text-title: 1.25rem;
   --text-title--line-height: 1.5rem;
   --text-display: 1.9375rem;
@@ -392,13 +400,13 @@ body::before {
 }
 
 /* Headings: page titles (h1) and section titles (h2 at title size) are bold, slightly tight, in the
-   display face (Barlow Condensed since round 1133). Add "font-sans" to a heading to leave it at its own weight. */
+   display face (Chakra Petch since round 1554). Add "font-sans" to a heading to leave it at its own weight. */
 @layer base {
   h1:not(.font-sans),
   h2.text-title:not(.font-sans) {
     font-family: var(--font-display);
     font-weight: 700;
-    letter-spacing: 0.005em; /* condensed: a hair open (round 1133) */
+    letter-spacing: 0.01em;
     font-variant-numeric: lining-nums; /* full-height figures: event names are full of numbers ("#225") */
   }
 }
@@ -832,8 +840,8 @@ body::before {
 /* ---------- The "menu" skin (round 908; the default look since round 912) ----------
    Matthew, 2026-11-26: a design overhaul "heavily inspired by Melee's user interface", built whole
    before it goes live. Everything for it sits behind data-skin="melee" on <html>, which the layout's
-   layout puts on every page (round 912; until then only with ?skin=melee). ?skin=off shows the old look
-   in that browser while it still exists. The idea of that menu, drawn with Smashy's own shapes and no
+   layout puts on every page (round 912). The ?skin=off switch back to the old look went in round 1307; the old
+   colours above stay as the base the skin overrides. The idea of that menu, drawn with Smashy's own shapes and no
    Nintendo artwork: a deep indigo screen with a faint grid, dark panels with thin lavender edges, slanted
    bold-italic titles, red plates, and gold for whatever is selected. One dark look, day and night.
    docs/menu-skin-plan.md has the plan and what's left. */
@@ -892,15 +900,22 @@ body::before {
 @layer base {
   :root[data-skin="melee"] :is(h1, h2, h3):not(.font-sans) {
     font-style: italic;
+    font-family: var(--font-display);
     font-weight: 900;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.01em;
+  }
+  /* Slanted heavy labels written with utility classes (menu entries, counts, small caps labels) are titles too:
+     they take the title face (round 1554). Its heaviest weight is 700, so "900" shows as 700. */
+  :root[data-skin="melee"] :is(.italic, .uppercase):is(.font-black, .font-extrabold, .font-bold) {
+    font-family: var(--font-display);
   }
 }
 :root[data-skin="melee"] {
   & .btn {
     border-radius: 2px;
     font-style: italic;
+    font-family: var(--font-display);
     text-transform: uppercase;
     letter-spacing: 0.03em;
   }
@@ -947,15 +962,7 @@ body::before {
     --focus: #ffd447;
     border-radius: 3px;
   }
-  /* The front page shows its new top part; the old one hides (and the other way round without the skin). */
-  & .skin-old {
-    display: none;
-  }
 }
-:root:not([data-skin="melee"]) .skin-new {
-  display: none;
-}
-
 /* A menu entry (the front page's "start here" list): a dark slanted bar with a number tile, a title and
    one line saying what's behind it. Gold when pointed at or focused, like the entry a menu cursor is on. */
 @utility menu-bar {
@@ -996,6 +1003,7 @@ body::before {
   color: #ffffff;
   font-weight: 900;
   font-style: italic;
+  font-family: var(--font-display);
   font-size: 1.125rem;
   transform: skewX(-10deg);
 }
@@ -1054,8 +1062,13 @@ body::before {
     mask-image: linear-gradient(180deg, transparent 0%, black 45%);
     animation: skin-floor 2.6s linear infinite;
   }
-  /* The reading column sits on a calm pane, so the moving floor shows around it and faintly through it. */
+  /* The reading column sits on a nearly solid pane (round 1306: it was two-thirds solid, and the moving lines
+     ran behind every sentence). The floor and the wireframe still show around the column. Menu-like pages,
+     where there is little to read, keep the see-through pane: the guests' front page and the Arcade. */
   & main#main {
+    background: rgb(13 11 42 / 0.93);
+  }
+  & main#main:has([aria-labelledby="guest-welcome"], .ah-hero) {
     background: rgb(13 11 42 / 0.66);
   }
 
@@ -1073,8 +1086,20 @@ body::before {
     animation: skin-bar 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 
+  /* The selected tab's breathing glow. The glow sits on its own layer and only its opacity moves (round 1435): animating
+     the glow itself redrew the tab every frame, which kept a phone's processor 85% busy on the Feed and pushed its first
+     words back by about 2 s. */
   & .plate-on {
-    animation: skin-pulse 1.8s ease-in-out infinite;
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      box-shadow: 0 0 14px rgb(255 212 71 / 0.6);
+      opacity: 0;
+      animation: skin-pulse 1.8s ease-in-out infinite;
+    }
   }
   & a.card {
     transition: border-color 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
@@ -1183,15 +1208,17 @@ body::before {
   to { transform: skewX(-24deg) scaleX(1); }
 }
 @keyframes skin-pulse {
-  0%, 100% { box-shadow: 0 0 0 rgb(255 212 71 / 0); }
-  50% { box-shadow: 0 0 14px rgb(255 212 71 / 0.6); }
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
 }
 @keyframes skin-shine {
   0%, 60% { transform: translateX(-120%); }
   100% { transform: translateX(120%); }
 }
+/* Starts a third visible, not invisible (round 1527): on a slow phone the fade only finishes once the page's scripts
+   let go, so the front page's menu text stayed hidden until about 3 s; now it reads from the moment it's drawn. */
 @keyframes skin-in {
-  from { opacity: 0; translate: -28px 0; }
+  from { opacity: 0.3; translate: -28px 0; }
   to { opacity: 1; translate: 0 0; }
 }
 @keyframes skin-nudge {
@@ -1208,7 +1235,12 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   :root[data-skin="melee"]::before,
   :root[data-skin="melee"]::after,
-  :root[data-skin="melee"] :is(.plate-on, .btn-hero::after, .menu-list > li, .menu-list > li::before, .menu-icons > img, h1::after) {
+  /* :is() can't hold ::before/::after, so those are listed on their own (round 1435). */
+  :root[data-skin="melee"] :is(.menu-list > li, .menu-icons > img),
+  :root[data-skin="melee"] .plate-on::after,
+  :root[data-skin="melee"] .btn-hero::after,
+  :root[data-skin="melee"] .menu-list > li::before,
+  :root[data-skin="melee"] h1::after {
     animation: none !important;
   }
   :root[data-skin="melee"] .ticker {
@@ -1288,6 +1320,7 @@ body::before {
   padding: 0.15rem 0.7rem;
   font-weight: 900;
   font-style: italic;
+  font-family: var(--font-display);
   letter-spacing: 0.04em;
   color: #1a1200;
   background: linear-gradient(180deg, #ffe680, #ffb400);
@@ -1358,6 +1391,7 @@ body::before {
   font-size: 1.35rem;
   font-weight: 900;
   font-style: italic;
+  font-family: var(--font-display);
   color: #12102e;
   background: var(--tile, var(--brand));
   transform: skewX(-10deg);
@@ -1452,6 +1486,7 @@ body::before {
   line-height: 1;
   font-weight: 900;
   font-style: italic;
+  font-family: var(--font-display);
   text-transform: uppercase;
   letter-spacing: 0.02em;
   text-shadow: 3px 3px 0 rgb(0 0 0 / 0.35);
@@ -1461,6 +1496,7 @@ body::before {
   padding: 0.45rem 1rem;
   font-weight: 900;
   font-style: italic;
+  font-family: var(--font-display);
   text-transform: uppercase;
   color: #1a1200;
   background: linear-gradient(180deg, #ffe680, #ffb400);
@@ -1535,6 +1571,7 @@ body::before {
     font-size: 1.15rem;
     font-weight: 900;
     font-style: italic;
+    font-family: var(--font-display);
   }
 }
 .arcade-game {
@@ -1581,6 +1618,7 @@ body::before {
   line-height: 1.2;
   font-weight: 900;
   font-style: italic;
+  font-family: var(--font-display);
   text-transform: uppercase;
 }
 .arcade-game-big .arcade-game-title {
@@ -1592,6 +1630,7 @@ body::before {
   font-size: 0.8rem;
   font-weight: 900;
   font-style: italic;
+  font-family: var(--font-display);
   text-transform: uppercase;
   border: 1px solid var(--tile);
   color: var(--tile);
@@ -1621,6 +1660,14 @@ body::before {
 .arcade-bob {
   animation: skin-bob 1.2s ease-in-out infinite;
 }
+/* Round 1440: an effect strip from Ultimate's files played frame by frame (FrameQuiz's hit burst): the strip slides
+   one frame at a time and ends past its last frame, so nothing is left showing. */
+.arcade-fx-strip {
+  animation: arcade-fx-strip var(--fx-dur) steps(var(--fx-frames), end) forwards;
+}
+@keyframes arcade-fx-strip {
+  to { transform: translateX(var(--fx-end)); }
+}
 @keyframes arcade-draw {
   to { stroke-dashoffset: 0; }
 }
@@ -1640,6 +1687,10 @@ body::before {
   .arcade-bob {
     animation: none;
   }
+  .arcade-fx-strip {
+    animation: none;
+    visibility: hidden;
+  }
 }
 
 /* The Arcade card's quick links (round 965): small slanted plates inside the card's "today" panel. */
@@ -1648,6 +1699,7 @@ body::before {
   font-size: 0.78rem;
   font-weight: 800;
   font-style: italic;
+  font-family: var(--font-display);
   color: #fff;
   border: 1px solid rgb(255 255 255 / 0.55);
   background: rgb(255 255 255 / 0.08);
@@ -1704,6 +1756,7 @@ body::before {
   line-height: 1;
   font-weight: 900;
   font-style: italic;
+  font-family: var(--font-display);
   text-transform: uppercase;
   color: #fff;
   text-shadow: 0 3px 0 #12102e, 0 0 22px rgb(18 16 46 / 0.7);
@@ -1737,6 +1790,7 @@ body::before {
     padding: 0.5rem 1.3rem;
     font-weight: 900;
     font-style: italic;
+    font-family: var(--font-display);
     text-transform: uppercase;
     color: var(--muted);
     transition: background 0.15s ease, color 0.15s ease;
@@ -1763,6 +1817,7 @@ body::before {
 .detail-label {
   font-weight: 900;
   font-style: italic;
+  font-family: var(--font-display);
   text-transform: uppercase;
   color: #ffd447;
 }
@@ -1803,6 +1858,7 @@ body::before {
   padding: 0.5rem 0.9rem;
   font-weight: 900;
   font-style: italic;
+  font-family: var(--font-display);
   text-transform: uppercase;
   border: 1px solid rgb(255 255 255 / 0.25);
   color: var(--muted);
@@ -1919,6 +1975,7 @@ body::before {
   line-height: 1;
   font-weight: 900;
   font-style: italic;
+  font-family: var(--font-display);
   text-transform: uppercase;
   color: #fff;
   text-shadow: 0 3px 0 #12102e, 0 0 22px rgb(18 16 46 / 0.7);
@@ -1960,6 +2017,14 @@ body::before {
 /* Over a trainer's screen before and after a round: dimmed, with the Play button. */
 .arcade-screen-over {
   background: radial-gradient(circle at center, rgb(18 16 46 / 0.55), rgb(18 16 46 / 0.85));
+}
+/* On a phone the survival games' picture starts low on the page, so Play in its middle fell under the bottom bar
+   (round 1538): at the top of the picture instead. In full screen the whole picture shows, so it stays centered. */
+@media (max-width: 639px) {
+  .arcade-stage:not([data-full]) .arcade-screen-over {
+    justify-content: flex-start;
+    padding-top: 1.25rem;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .arcade-banner-art > svg {
@@ -2098,6 +2163,170 @@ input.arcade-reveal[type="search"]::-webkit-search-decoration {
   }
 }
 
+/* The stage a game is played on (round 1523, components/arcade/GameStage.tsx): its score bar with the full-screen
+   button, then the game. Full screen it takes the whole window above the site's bars, with only the game on it. */
+.arcade-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.arcade-stage-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  & > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+}
+.arcade-stage-toggle {
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 4px;
+  background: rgb(10 8 40 / 0.35);
+  color: var(--muted);
+  transition: color 0.15s ease, border-color 0.15s ease;
+  &:hover,
+  &:focus-visible {
+    color: var(--foreground);
+    border-color: var(--tile, var(--gold));
+  }
+}
+html:has(.arcade-stage[data-full]) {
+  overflow: hidden;
+}
+.arcade-stage[data-full] {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  gap: 0.6rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: max(0.5rem, env(safe-area-inset-top)) max(0.6rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.6rem, env(safe-area-inset-left));
+  background: radial-gradient(ellipse at 50% 35%, #1f1a55, #07061a 78%);
+  color: #fff;
+  /* The room the picture leaves for the rest, top to bottom, when the window is short. */
+  --stage-room: 13rem;
+  & .arcade-stage-bar {
+    min-height: 2.1rem;
+  }
+  & .arcade-stage-toggle {
+    color: #fff;
+    background: rgb(255 255 255 / 0.08);
+  }
+  /* Notes, hints and settings stay on the page. */
+  & > p.text-meta,
+  & .arcade-play-area > p.text-meta,
+  & .arcade-stage-bar .arcade-toggle,
+  & .detail-bar {
+    display: none;
+  }
+  /* The picture in the middle of the space, the buttons at the bottom under the thumbs. */
+  justify-content: flex-start;
+  & .arcade-play-area {
+    flex: 1;
+    gap: 0.6rem;
+  }
+  /* What a finished game adds (tech chase's count by situation) goes under the buttons, which never move. */
+  & .arcade-play-area > .arcade-pads {
+    order: 1;
+  }
+  & .arcade-play-area > .arcade-pop {
+    order: 2;
+  }
+  & .arcade-stage-screen {
+    width: min(100%, calc((100dvh - var(--stage-room)) * var(--stage-ratio)));
+    margin: auto;
+    align-self: center;
+  }
+}
+/* Sideways on a phone: the picture as tall as the window. The games with a controller's buttons have them at the
+   picture's sides under the thumbs; the others have their answer buttons in a column beside it. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .arcade-stage[data-full] {
+    --stage-room: 3.6rem;
+    gap: 0.4rem;
+  }
+  .arcade-stage[data-full]:not([data-pads]) {
+    --stage-room: 3.4rem;
+    --stage-w: min(calc((100dvh - var(--stage-room)) * var(--stage-ratio)), calc(100vw - 2rem));
+    display: grid;
+    grid-template-columns: var(--stage-w) minmax(0, 17rem);
+    grid-template-rows: auto repeat(6, min-content) 1fr;
+    justify-content: center;
+    align-content: start;
+    column-gap: 0.75rem;
+    & > * {
+      grid-column: 2;
+    }
+    & > .arcade-stage-bar {
+      grid-column: 1 / -1;
+    }
+    & > .arcade-play-area,
+    & > .arcade-stage-screen {
+      grid-column: 1;
+      grid-row: 2 / -1;
+      width: var(--stage-w);
+      align-self: start;
+    }
+    & .arcade-stage-screen {
+      margin: 0;
+    }
+    /* The answer buttons one under another, beside the picture. */
+    & > .grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .arcade-stage[data-full]:not([data-pads]):not(:has(> :nth-child(3))) {
+    grid-template-columns: var(--stage-w);
+  }
+  /* A short row of buttons under the picture: moving at the left end, the moves at the right, the picture sized to
+     the room above them so nothing covers the stage. */
+  .arcade-stage[data-full][data-pads] {
+    --stage-room: 7.6rem;
+    & .arcade-pads {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      & > * {
+        width: min(13rem, 40%);
+      }
+    }
+    & .arcade-pad {
+      height: 3.3rem;
+    }
+  }
+}
+
+/* A game's settings (round 1534, GameOptions): out on a bigger screen, folded behind Options on a phone. */
+.game-options-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.game-options-toggle {
+  display: none;
+}
+@media (max-width: 639px) {
+  .game-options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .game-options-toggle {
+    display: inline-flex;
+    align-self: flex-start;
+  }
+  .game-options:not([data-open]) .game-options-body {
+    display: none;
+  }
+}
+
 /* DI Survival's touch stick (round 985; round 988: it appears under the thumb on the picture): an octagonal gate like
    a GameCube controller's, and a knob that follows the thumb. Gold while it's held outside the deadzone. */
 .arcade-stick {
@@ -2209,6 +2438,7 @@ input.arcade-reveal[type="search"]::-webkit-search-decoration {
 .arcade-pad-grab {
   border-radius: 9999px;
   font-style: italic;
+  font-family: var(--font-display);
   text-transform: uppercase;
   font-size: 0.9rem;
 }
@@ -2228,6 +2458,216 @@ input.arcade-reveal[type="search"]::-webkit-search-decoration {
   font-weight: 600;
   font-style: normal;
   opacity: 0.7;
+}
+
+/* A character select screen for a long cast (round 1522, components/arcade/ArcadeBits.tsx FighterSelect): the pick
+   large on the left, every fighter as a small stock icon on the right, framed as the select slots below are. */
+.fsel {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  border: 2px solid #0b0d1a;
+  background: #0b0d1a;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.45);
+  overflow: hidden;
+}
+/* The P1 panel under Ultimate's select screen: red with lighter slanted bands, the name on a pale plate. */
+.fsel-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.75rem 0.6rem;
+  background: linear-gradient(115deg, #b80f24 0 38%, #e0303a 38% 62%, #c4172b 62% 100%);
+  color: #fff;
+  & > :first-child {
+    color: #fff;
+    text-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
+  }
+}
+.fsel-portrait {
+  width: 6rem;
+  height: 6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+  background: radial-gradient(circle at 50% 38%, #6a7cc4, #232a55 75%);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35);
+  & img {
+    width: 4.5rem;
+    height: 4.5rem;
+    object-fit: contain;
+    filter: drop-shadow(0 3px 0 rgb(0 0 0 / 0.5));
+  }
+}
+.fsel-name {
+  max-width: 100%;
+  padding: 0.15rem 0.6rem;
+  background: #f6c9cc;
+  border: 2px solid #7a0a16;
+  color: #1a0306;
+  font-weight: 900;
+  font-size: 0.85rem;
+  line-height: 1.15;
+  text-align: center;
+  text-transform: uppercase;
+}
+.fsel-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  & .arcade-pick {
+    padding: 0.25rem 0.6rem;
+    font-size: 0.78rem;
+    color: #fff;
+    border-color: rgb(255 255 255 / 0.6);
+    background: rgb(60 0 8 / 0.45);
+  }
+}
+.fsel-change {
+  display: none;
+}
+.fsel-all {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.5rem;
+}
+.fsel-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.fsel-find {
+  flex: 1 1 10rem;
+  max-width: 16rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 2px;
+  background: #1a1e33;
+  color: #fff;
+  font-size: 0.85rem;
+  &::placeholder {
+    color: rgb(255 255 255 / 0.55);
+  }
+}
+/* The yellow bar of the select screen's top, as a two-way switch. */
+.fsel-sort {
+  display: inline-flex;
+  border: 2px solid #f5c400;
+  & button {
+    padding: 0.15rem 0.55rem;
+    background: #1a1e33;
+    color: #f5c400;
+    font-size: 0.75rem;
+    font-weight: 900;
+    text-transform: uppercase;
+  }
+  & button[aria-pressed="true"] {
+    background: #f5c400;
+    color: #1a1400;
+  }
+}
+/* The select screen's wall: square tiles edge to edge on black. */
+.fsel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 2.4rem);
+  gap: 2px;
+}
+.fsel-face {
+  position: relative;
+  width: 2.4rem;
+  height: 2.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(160deg, #4b6fb0, #1f2f5e 70%);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  & img {
+    width: 1.9rem;
+    height: 1.9rem;
+    object-fit: contain;
+    filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.5));
+  }
+  &:not(:disabled):hover,
+  &:focus-visible {
+    outline: 2px solid #f5c400;
+    outline-offset: -2px;
+    z-index: 1;
+  }
+  &[aria-pressed="true"] {
+    outline: 3px solid #e8322f;
+    outline-offset: -3px;
+    background: linear-gradient(160deg, #e86a6a, #8e1010 75%);
+    z-index: 1;
+  }
+  &[aria-pressed="true"]::after {
+    content: "P1";
+    position: absolute;
+    right: -2px;
+    top: -2px;
+    padding: 0 3px;
+    background: #e8322f;
+    border: 1.5px solid #fff;
+    border-radius: 3px;
+    color: #fff;
+    font-size: 0.5rem;
+    font-weight: 900;
+    line-height: 1.2;
+  }
+  &:disabled:not([aria-pressed="true"]) {
+    opacity: 0.45;
+  }
+}
+.fsel-pointed {
+  min-height: 1.2em;
+  color: #fff;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+/* Phones: the pick on one line, and the grid folded away until Change. */
+@media (max-width: 639px) {
+  .fsel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fsel-pick {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "label label label" "portrait name buttons";
+    align-items: center;
+    justify-items: start;
+    & > :first-child {
+      grid-area: label;
+    }
+  }
+  .fsel-portrait {
+    grid-area: portrait;
+    width: 3.5rem;
+    height: 3.5rem;
+    & img {
+      width: 2.7rem;
+      height: 2.7rem;
+    }
+  }
+  .fsel-name {
+    grid-area: name;
+    text-align: left;
+  }
+  .fsel-buttons {
+    grid-area: buttons;
+  }
+  .fsel-change {
+    display: inline-flex;
+  }
+  .fsel:not([data-open]) .fsel-all {
+    display: none;
+  }
 }
 
 /* The character pickers as slots on a character select screen (round 993): a bevelled grey-blue frame, the stock
@@ -2305,6 +2745,7 @@ input.arcade-reveal[type="search"]::-webkit-search-decoration {
     font-size: 0.55rem;
     font-weight: 900;
     font-style: italic;
+    font-family: var(--font-display);
     text-shadow: 0 1px 0 rgb(0 0 0 / 0.6);
     box-shadow: 0 2px 4px rgb(0 0 0 / 0.5);
   }
@@ -2367,4 +2808,208 @@ input.arcade-reveal[type="search"]::-webkit-search-decoration {
   height: 2.5rem;
   image-rendering: pixelated;
   filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.5));
+}
+
+/* A Smash word that explains itself (round 1304, components/ui/Term.tsx): a dotted underline, and a small
+   card with the glossary's one line when you point at it, tab to it or tap it. The card (components/ui/Pop.tsx)
+   is shared with the "?" hint (round 1305, components/ui/Hint.tsx). */
+.pop {
+  position: relative;
+  display: inline-block;
+}
+.term {
+  font: inherit;
+  color: inherit;
+  cursor: help;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 0.2em;
+}
+.term:hover,
+.term[aria-expanded="true"] {
+  text-decoration-color: var(--brand);
+}
+.hint {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 9999px;
+  color: var(--muted);
+  cursor: help;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: middle;
+}
+/* A bigger target for fingers than the circle that's drawn. */
+.hint::before {
+  content: "";
+  position: absolute;
+  inset: -0.625rem;
+}
+.hint:hover,
+.hint[aria-expanded="true"] {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.pop-card {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  width: max-content;
+  max-width: min(18rem, calc(100vw - 16px));
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.375rem;
+  background: var(--panel, var(--background));
+  box-shadow: var(--glass-shadow, 0 8px 22px rgb(0 0 0 / 0.4));
+  color: var(--foreground);
+  font-size: var(--text-meta);
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.25rem;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+}
+.pop-card-above {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.pop-more {
+  align-self: flex-start;
+  color: var(--brand);
+  font-weight: 600;
+}
+.pop-more:hover {
+  text-decoration: underline;
+}
+
+/* A page's "More" menu (round 1312): links, one per line, in the shared pop card. */
+.pop-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+  margin: -0.25rem -0.375rem;
+}
+.pop-menu a {
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.25rem;
+  font-weight: 600;
+}
+.pop-menu a:hover,
+.pop-menu a:focus-visible {
+  background: var(--surface);
+}
+
+/* ---------- Using the site with a controller (round 1395, components/pad/PadNav.tsx) ---------- */
+/* The focus is always shown while a controller is in use (the browser only shows it after keys otherwise). */
+html[data-pad] :focus {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+html[data-pad] main:focus {
+  outline: none;
+}
+.pad-menu-note {
+  position: fixed;
+  left: 50%;
+  bottom: calc(5.75rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 60;
+  max-width: calc(100vw - 2rem);
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  font-size: 0.875rem;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
+}
+@media (min-width: 768px) {
+  .pad-menu-note {
+    bottom: 1.25rem;
+  }
+}
+.pad-help {
+  position: fixed;
+  inset: auto 1rem calc(6rem + env(safe-area-inset-bottom)) auto;
+  z-index: 70;
+  width: min(22rem, calc(100vw - 2rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--panel);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.4);
+}
+@media (min-width: 768px) {
+  .pad-help {
+    bottom: 1.5rem;
+  }
+}
+.pad-help dl {
+  display: grid;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+}
+.pad-help dl > div {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  gap: 0.5rem;
+}
+.pad-help dt {
+  font-weight: 700;
+  color: var(--brand);
+}
+.pad-kb {
+  position: fixed;
+  left: 50%;
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 80;
+  width: min(36rem, calc(100vw - 1rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.625rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--panel);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+}
+.pad-kb-row {
+  display: flex;
+  gap: 0.25rem;
+}
+.pad-kb-row button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0.5rem 0;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  font-size: 0.9375rem;
+}
+.pad-kb-row button.wide {
+  flex-grow: 3;
+}
+.pad-kb-row button.on {
+  border-color: var(--focus);
+  background: color-mix(in srgb, var(--focus) 25%, transparent);
+  outline: 2px solid var(--focus);
+}
+
+/* The phones' bar above every page (components/PhoneBrandBar.tsx) on a page with its own header, the Feed (round 1420). */
+main:has([data-own-phone-header]) .phone-brand-bar {
+  display: none;
 }

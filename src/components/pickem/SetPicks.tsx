@@ -65,7 +65,7 @@ export default function SetPicks({ eventId, sets, mine: saved, crowd, signedIn }
     const mineHere = mine[s.id];
     const split = crowd[s.id];
     const total = split ? split[0] + split[1] : 0;
-    const right = s.status === "done" && mineHere ? s.winner === mineHere : null;
+    const right = s.status === "done" && mineHere && s.winner ? s.winner === mineHere : null; // a DQ (no winner): neither
     return (
       <li key={s.id} className="card flex flex-col gap-2 p-3">
         <p className="flex items-center justify-between gap-2 text-meta text-muted">
@@ -114,7 +114,7 @@ export default function SetPicks({ eventId, sets, mine: saved, crowd, signedIn }
   return (
     <div className="flex flex-col gap-4">
       {!signedIn && (
-        <Link href={`/signin?next=${encodeURIComponent(`/pickem/${eventId}`)}`} className="btn btn-md btn-primary self-start">
+        <Link prefetch={false} href={`/signin?next=${encodeURIComponent(`/pickem/${eventId}`)}`} className="btn btn-md btn-primary self-start">
           {t("play.pickem.sets.signIn")}
         </Link>
       )}

@@ -10,6 +10,7 @@ import { subscribeAsUser } from "@/lib/supabase/realtime";
 import LiveReportButton from "./LiveReportButton";
 import PlayerName from "./PlayerName";
 import PingToggle from "./PingToggle";
+import Hint from "@/components/ui/Hint";
 import { isPlayGame } from "@/lib/playGames";
 import { useT } from "@/lib/i18n/client";
 import { chatBodyParts, tagOfKey, tagSuggestions } from "@/lib/characterTags";
@@ -85,9 +86,9 @@ export default function ChatRoom({ room, initial, viewerId, pingOn = false }: { 
   return (
     <div className="flex flex-col">
       {game && (
-        <div className="flex flex-wrap items-center gap-2 px-4 pt-2 text-xs text-muted">
+        <div className="flex items-center gap-2 px-4 pt-2">
           <PingToggle game={game} on={pingOn} />
-          <span className="min-w-0 flex-1">{t("playnow.ping.hint")}</span>
+          <Hint>{t("playnow.ping.hint")}</Hint>
         </div>
       )}
       <div

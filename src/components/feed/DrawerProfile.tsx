@@ -17,7 +17,7 @@ const SHOWN = 2;
 export default async function DrawerProfile() {
   const [userId, t] = await Promise.all([getUserId(), getT()]);
   if (!userId) {
-    return <Link href={signInPath("/")} className="btn btn-md btn-primary w-full">{t("people.search.signIn")}</Link>;
+    return <Link prefetch={false} href={signInPath("/")} className="btn btn-md btn-primary w-full">{t("people.search.signIn")}</Link>;
   }
   const supabase = await createClient();
   const [{ data: me }, counts, saved] = await Promise.all([

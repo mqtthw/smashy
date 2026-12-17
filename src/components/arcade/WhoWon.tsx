@@ -6,18 +6,19 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
-import { Confetti, Pips, Reveal } from "@/components/arcade/ArcadeBits";
+import { AnswerKeys, Confetti, KeyNum, Pips, Reveal, Missed } from "@/components/arcade/ArcadeBits";
 import NewTab from "@/components/ui/NewTab";
 import { showToast } from "@/components/ui/Toaster";
 import { setsRank, setsShare, type ArcadeSet, type SetSide, type SetsRank } from "@/lib/arcade";
-import { GAMES } from "@/lib/games";
+import { challengeCode } from "@/lib/arcadeChallenge";
+import { GAMES, type GameKey } from "@/lib/games";
 import type { MessageKey } from "@/lib/i18n/base";
 import { useT } from "@/lib/i18n/client";
 import { useStoredState } from "@/lib/useStoredState";
 
 const RANK: Record<SetsRank, MessageKey> = { perfect: "history.arcade.sets.rank.perfect", top8: "history.arcade.sets.rank.top8", pools: "history.arcade.sets.rank.pools", out: "history.arcade.sets.rank.out" };
 
-export default function WhoWon({ sets }: { sets: ArcadeSet[] }) {
+export default function WhoWon({ sets, seed, game, toBeat }: { sets: ArcadeSet[]; /** round 1369: what this round was dealt from, and a friend's score on it when it came from their link. */ seed: number; game: GameKey | null; toBeat: number | null }) {
   const t = useT();
   const router = useRouter();
   const [answers, setAnswers] = useState<boolean[]>([]);
@@ -43,10 +44,20 @@ export default function WhoWon({ sets }: { sets: ArcadeSet[] }) {
       showToast(t("ui.shareFailed"));
     }
   };
+  const challenge = async () => {
+    try {
+      const code = challengeCode({ game: "melee", hard: false, hits: false, seed, score });
+      await navigator.clipboard.writeText(`${t("history.arcade.ch.text", { title: t("history.arcade.sets.title"), n: score, total: sets.length })}\nhttps://smashy.gg/arcade/sets?${game ? `game=${game}&` : ""}c=${code}`);
+      showToast(t("history.arcade.ch.copied"));
+    } catch {
+      showToast(t("ui.shareFailed"));
+    }
+  };
   const again = () => {
     setAnswers([]);
     setPicked(null);
-    router.refresh(); // ten new sets
+    if (toBeat !== null) router.push(`/arcade/sets${game ? `?game=${game}` : ""}`); // off the friend's link
+    else router.refresh(); // ten new sets
   };
   if (finished) {
     const rank = setsRank(score, answers.length);
@@ -65,7 +76,13 @@ export default function WhoWon({ sets }: { sets: ArcadeSet[] }) {
           <button type="button" onClick={again} autoFocus className="arcade-promo-btn arcade-start-play">{t("history.arcade.hl.again")} →</button>
           <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: Math.max(best, score), total: answers.length })}</span>
           <button type="button" onClick={share} className="btn btn-md btn-outline">{t("history.arcade.share")}</button>
+          <button type="button" onClick={challenge} className="btn btn-md btn-outline">{t("history.arcade.ch.send")}</button>
         </div>
+        {toBeat !== null && <p className="text-sm font-semibold">{t(score > toBeat ? "history.arcade.ch.won" : score === toBeat ? "history.arcade.ch.tied" : "history.arcade.ch.lost", { n: toBeat, total: sets.length })}</p>}
+        {/* round 1366: the sets got wrong, their scores, and their brackets. */}
+        <Missed
+          items={sets.flatMap((s, i) => (answers[i] === false ? [{ q: `${s.major}${s.major.includes(String(s.year)) ? "" : ` (${s.year})`} · ${s.round}`, lines: [`${s.a.name} ${s.a.score} – ${s.b.score} ${s.b.name}`], href: s.href, link: t("history.arcade.sets.bracket") }] : []))}
+        />
       </div>
     );
   }
@@ -82,6 +99,7 @@ export default function WhoWon({ sets }: { sets: ArcadeSet[] }) {
         <span className="break-words text-base font-bold leading-tight sm:text-lg">{picked && key === set.winner && <span className="text-success">✓ </span>}{s.name}</span>
         {s.characters.length > 0 && <span className="text-meta text-muted">{s.characters.join(", ")}</span>}
         {picked && <span className="arcade-bump text-3xl font-black italic tabular-nums">{s.score}</span>}
+        {!picked && <KeyNum n={key === "a" ? 1 : 2} />}
       </button>
     );
   };
@@ -91,11 +109,13 @@ export default function WhoWon({ sets }: { sets: ArcadeSet[] }) {
         <p className="text-meta font-semibold text-muted">{t("history.arcade.sets.progress", { n: at + 1, total: sets.length })}</p>
         <Pips results={answers} total={sets.length} />
       </div>
+      {toBeat !== null && answers.length === 0 && <p className="text-sm font-semibold">{t("history.arcade.ch.intro", { n: toBeat, total: sets.length })}</p>}
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-bold">{set.major}{!set.major.includes(String(set.year)) && ` (${set.year})`}</h2>
         <p className="text-sm text-muted">{GAMES[set.game].short} · {set.round}</p>
       </div>
       <div key={set.id} className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-1.5 sm:gap-3">
+        {!picked && <AnswerKeys keys={["a", "b"] as const} pick={pick} />}
         {side("a", set.a)}
         <span aria-hidden="true" className="arcade-vs">VS</span>
         {side("b", set.b)}

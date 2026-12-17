@@ -480,6 +480,21 @@ export function firstCharacterWins(wins: CharacterWin[]): Map<string, CharacterW
   return firsts;
 }
 
+/**
+ * Each major's first and second place as arcadePlayers keys players (round 1176: Guess the major's picture finds the
+ * finalists' mains by it, whatever spelling of their name that major's results use). Shared and refreshed like it.
+ */
+export async function arcadeTopTwo(game: GameKey): Promise<Record<string, string[]>> {
+  "use cache: remote";
+  cacheLife("hours");
+  cacheTag(MAJORS_TAG);
+  const { brackets, links } = await characterSources(game);
+  const who = winnerOf(brackets, links);
+  const out: Record<string, string[]> = {};
+  for (const b of mainBrackets(brackets, game)) out[b.majorSlug] = b.top8.filter((r) => r.place <= 8 && !r.name.includes(" / ")).slice(0, 2).map((r) => who(b, r).key);
+  return out;
+}
+
 /** A player as the Arcade's Guess the player knows them: their major results in one game. */
 export type ArcadePlayerRow = { key: string; playerId: string | null; name: string; wins: number; top8s: number; firstYear: number; lastYear: number; main: string | null };
 

@@ -2,6 +2,7 @@
 // memorable moments, and more"): most major wins, most top 8s, the longest runs of wins at one series, and the longest
 // gaps between major wins. Worked out from the records (src/lib/historyFirsts.ts), facts only; players who
 // asked not to be listed are left out, and the lists don't show if that can't be checked.
+import Hint from "@/components/ui/Hint";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -71,13 +72,15 @@ async function Records({ searchParams }: { searchParams: PageProps<"/history/rec
   return (
     <>
       <Link href={`/history?game=${game}`} className="text-sm text-muted hover:text-foreground">← {t("history.title")}</Link>
-      <h1 className="text-2xl font-bold">{t("history.records.title", { game: g })}</h1>
+      <div className="flex items-center gap-2">
+        <h1 className="min-w-0 text-2xl font-bold">{t("history.records.title", { game: g })}</h1>
+        <Hint>{t("history.records.intro", { game: g })}</Hint>
+      </div>
       <nav aria-label={t("history.games")} className="flex flex-wrap gap-2">
         {GAME_KEYS.map((k) => (
           <Link key={k} href={`/history/records?game=${k}`} aria-current={k === game ? "page" : undefined} className="chip py-1">{GAMES[k].short}</Link>
         ))}
       </nav>
-      <p className="text-sm text-muted">{t("history.records.intro", { game: g })}</p>
       {!records || !hidden ? (
         <p className="card p-4 text-sm text-muted">{t("history.records.none")}</p>
       ) : (

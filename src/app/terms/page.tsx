@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Terms", description: "The rules for 
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms" updated="November 14, 2026">
+    <LegalPage title="Terms" updated="December 4, 2026">
       <p>By using Smashy (the website or its apps) you agree to these rules. They&apos;re short on purpose.</p>
       <OperatorLine />
 
@@ -26,6 +26,7 @@ export default function TermsPage() {
         <li>Other people&apos;s private information, or contact details meant to move teens off Smashy.</li>
         <li>Spam, scams, cheating services, or anything illegal.</li>
         <li>Content you don&apos;t have the right to share.</li>
+        <li>Pirated games: no ISOs, ROMs, or links to download them.</li>
       </ul>
       <p>
         Moderators can remove content that breaks these rules, and delete accounts that keep breaking them. Use the

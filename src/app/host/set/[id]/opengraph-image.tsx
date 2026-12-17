@@ -1,11 +1,14 @@
 // Link preview for a set in a bracket hosted on Smashy: a scoreboard (both players, the score, who
+// Drawn in the menu-skin frame of lib/ogCard.tsx (round 1244). Next names the picture by a fingerprint of THIS file, so
+// after a look change in ogCard, edit this note too (CARD_LOOK below) or Discord keeps showing its old copy.
+// CARD_LOOK: 2
 // won), the round and the event. A link-preview bot isn't signed in, so names come from the same
 // guest-safe read as the page (players hidden from guests show as "Player"). Removed events and
 // unknown sets get the generic card.
 import { GAMES } from "@/lib/games";
 import { bracketPlayers, loadEngineSets, toBracket } from "@/lib/hostedBracket";
 import { getHostedEvent } from "@/lib/hostedEvents";
-import { BRAND, clip, GAME_COLOR, LINE, MUTED, OG_SIZE, OG_TYPE, renderOg, siteCard, SURFACE } from "@/lib/ogCard";
+import { BRAND, clip, GAME_COLOR, LINE, MUTED, NO_STORE, OG_SIZE, OG_TYPE, renderOg, siteCard, SURFACE } from "@/lib/ogCard";
 import { isUuid } from "@/lib/siteMeta";
 import { scoreText } from "@/lib/brackets/score";
 import { liveScore, type LiveState } from "@/lib/liveSet";
@@ -24,12 +27,16 @@ function Row({ name, score, won, dim }: { name: string; score: string | null; wo
   );
 }
 
-/** Everything the card shows, or null for the generic card. Loading errors fall back too. */
+/**
+ * Everything the card shows, null for the generic card, or "failed" when a read failed (round 1257): then the
+ * generic card isn't kept, so a slow database moment doesn't leave the link without its scoreboard for an hour.
+ */
 async function load(id: string) {
   try {
     // Always read as a guest, whoever asks: this image is cached and shown outside Smashy.
     const guest = createGuestClient();
-    const { data: row } = await guest.from("hosted_sets").select("event_id, live").eq("id", id).maybeSingle();
+    const { data: row, error } = await guest.from("hosted_sets").select("event_id, live").eq("id", id).maybeSingle();
+    if (error) return "failed" as const;
     const event = row ? await getHostedEvent(row.event_id as string, guest) : null;
     if (!event || event.removed) return null;
     const [sets, players] = await Promise.all([loadEngineSets(event.id, guest), bracketPlayers(event.id, guest)]);
@@ -54,13 +61,14 @@ async function load(id: string) {
       bestOf: set.bestOf,
     };
   } catch {
-    return null;
+    return "failed" as const;
   }
 }
 
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const card = isUuid(id) && hasSupabase() ? await load(id) : null;
+  if (card === "failed") return siteCard(NO_STORE);
   if (!card) return siteCard();
   return renderOg({
     label: card.label,

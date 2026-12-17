@@ -212,7 +212,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "Mauvais en approche.",
   "January 2019":
     "janvier 2019",
-  "His projectile and a main pressure tool. It can be turned around in the air (B-reversed) and jump-cancelled, and he can follow it in.":
+  "His projectile and a main pressure tool. It can be turned around in the air (B-reversed) and jump-canceled, and he can follow it in.":
     "Son projectile et l’un de ses principaux outils de pression. Il peut être retourné en l’air (B-reverse) et annulé par un saut, et Mewtwo peut avancer derrière.",
   "His side special reflects projectiles, but with a delay, so it has to be used on prediction rather than on reaction.":
     "Son spécial côté renvoie les projectiles, mais avec un délai, donc il faut l’utiliser en anticipant plutôt qu’en réaction.",
@@ -508,7 +508,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "Très mauvais pour approcher, et lent dans l’ensemble.",
   "A predictable recovery.":
     "Une recovery prévisible.",
-  "Only two of his aerials can be L-cancelled.":
+  "Only two of his aerials can be L-canceled.":
     "Seuls deux de ses aériens peuvent être L-cancel.",
   "November 2015":
     "novembre 2015",
@@ -648,7 +648,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "Faible portée d’attaque.",
   "February 2015":
     "février 2015",
-  "Missile cancelling lets her have several projectiles out at once.":
+  "Missile canceling lets her have several projectiles out at once.":
     "Le missile cancel lui permet d’avoir plusieurs projectiles sortis à la fois.",
   "The longest grab in the game, and it can latch onto the stage to recover, which makes her harder to edgeguard. As a grab it is slow and easy to punish.":
     "Le plus long grab du jeu, et il peut s’accrocher au terrain pour revenir, ce qui la rend plus difficile à edgeguard. En tant que grab, il est lent et facile à punir.",
@@ -684,7 +684,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "Une recovery très punissable.",
   "Her weight makes her susceptible to many combos.":
     "Son poids la rend sensible à de nombreux combos.",
-  "Much of her moveset can be crouch cancelled at early percents.":
+  "Much of her moveset can be crouch canceled at early percents.":
     "Une grande partie de son moveset peut être crouch cancel à bas pourcentage.",
   "A short dash dance and wavedash.":
     "Un dash dance et un wavedash courts.",
@@ -1004,7 +1004,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "Une portée légèrement meilleure, moins de lag d’atterrissage sur chaque aérien, et de meilleurs angles d’éjection (surtout le tilt haut). Ses aériens sont plus faibles, ce qui permet aux combos de durer plus longtemps. Dr. Mario a des coups plus forts et plus de finishers garantis ; si l’un des deux est plus fort, c’est de peu.",
   "Compared with Dr. Mario's pills, they contest campy opponents, help his own recovery and edgeguards, and are his only practical true jab reset.":
     "Comparées aux gélules de Dr. Mario, elles contestent les adversaires qui campent, aident sa propre recovery et ses edgeguards, et sont son seul vrai jab reset utilisable en pratique.",
-  "A fast character with a plethora of options, who is great at putting on pressure, restricting what the opponent can do, and walling out certain opponents. Every new Falco starts from the same techniques: short hopping, fast falling, wavedashing and jump cancelling.":
+  "A fast character with a plethora of options, who is great at putting on pressure, restricting what the opponent can do, and walling out certain opponents. Every new Falco starts from the same techniques: short hopping, fast falling, wavedashing and jump canceling.":
     "Un personnage rapide avec une pléthore d’options, excellent pour mettre la pression, restreindre ce que l’adversaire peut faire et tenir certains adversaires à distance. Tout nouveau Falco part des mêmes techniques : short hop, fast fall, wavedash et jump cancel.",
   "Arguably the best projectile in the game.":
     "Sans doute le meilleur projectile du jeu.",
@@ -1044,7 +1044,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "Une technique avec son deuxième saut, souvent écrite DJC. Elle rend ses aériens bons pour les mix-ups, pour toucher des angles difficiles et pour poke à travers les plateformes.",
   "A wicked brawler at close range whose ground game is mostly three things: down smash, dash attack and turnips. What sets her apart is her float, which she uses to hover at head height where most ground attacks miss her, and to attack on the way down.":
     "Une redoutable bagarreuse de près dont le jeu au sol se résume surtout à trois choses : le smash bas, la dash attack et les navets. Ce qui la distingue, c’est son flottement, qu’elle utilise pour planer à hauteur de tête, là où la plupart des attaques au sol la ratent, et pour attaquer en redescendant.",
-  "An aerial started while floating has its landing lag cancelled when she drops, faster than L-cancelling. A first combo from it is a float-cancelled aerial into down smash.":
+  "An aerial started while floating has its landing lag canceled when she drops, faster than L-canceling. A first combo from it is a float-canceled aerial into down smash.":
     "Un aérien lancé pendant le flottement voit son lag d’atterrissage annulé quand elle se laisse tomber, plus vite qu’avec un L-cancel. Un premier combo à partir de là est un aérien en float cancel vers smash bas.",
   "Pichu is fundamentally flawed, and can be played well anyway. The core idea is to keep self-damage down: use neutral air where forward air or down air would do, and save the electric moves for where they matter, such as Thunder Jolt for pressure and edgeguarding.":
     "Pichu est fondamentalement défectueux, et peut quand même être bien joué. L’idée centrale est de limiter les dégâts qu’il s’inflige : utiliser l’aérien neutre là où l’aérien avant ou l’aérien bas feraient l’affaire, et garder les coups électriques pour les moments où ils comptent, comme Thunder Jolt pour la pression et l’edgeguard.",
@@ -1052,7 +1052,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "Son seul projectile. Utilise-le en l’air quand c’est possible ; sa lenteur de déplacement en fait un edgeguard efficace.",
   "A floaty, hard-to-KO character with solid projectiles that make space and can KO at high percent, who moves well on the ground through wavedashing. She suits players who don't want to learn a huge amount of technique before being a threat.":
     "Un personnage flottant, difficile à mettre KO, avec des projectiles solides qui créent de l’espace et peuvent mettre KO à haut pourcentage, et qui se déplace bien au sol grâce au wavedash. Elle convient aux joueurs qui ne veulent pas apprendre une énorme quantité de technique avant d’être une menace.",
-  "Sheik's general strategy: rack up damage with needles and her strong grab game, then start a combo with her strong tilts that leads to a KO or an edgeguard. She also looks to gimp at early percents because of her offstage game. Early in a stock, when many of her moves can be crouch cancelled, her best punish is a grab.":
+  "Sheik's general strategy: rack up damage with needles and her strong grab game, then start a combo with her strong tilts that leads to a KO or an edgeguard. She also looks to gimp at early percents because of her offstage game. Early in a stock, when many of her moves can be crouch canceled, her best punish is a grab.":
     "La stratégie générale de Sheik : accumuler des dégâts avec les aiguilles et son fort jeu de grab, puis lancer avec ses tilts forts un combo qui mène à un KO ou à un edgeguard. Elle cherche aussi le gimp à bas pourcentage grâce à son jeu hors du terrain. En début de vie, quand beaucoup de ses coups peuvent être crouch cancel, sa meilleure punition est un grab.",
   "Fast, powerful attacks; technical skill matters less for her than for most.":
     "Des attaques rapides et puissantes ; le niveau technique compte moins pour elle que pour la plupart.",
@@ -1066,7 +1066,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "Un personnage rapide, grâce à sa vitesse de chute et à un excellent wavedash qui donne à la fois de la distance et des options, mais qui a du mal contre les projectiles.",
   "Excellent: good distance and good options out of it. His jump takes 5 frames to leave the ground, which is not terrible, just not the fastest.":
     "Excellent : bonne distance et bonnes options ensuite. Son saut met 5 frames à quitter le sol, ce qui n’est pas mauvais, juste pas le plus rapide.",
-  "A heavy tank whose game is more defensive than offensive, with offense mixed in. His core habit is to shield an attack and answer with his up special, though it becomes predictable. He is destructive when used properly, and should be kept fast with wavedashing, L-cancelling and dash dancing.":
+  "A heavy tank whose game is more defensive than offensive, with offense mixed in. His core habit is to shield an attack and answer with his up special, though it becomes predictable. He is destructive when used properly, and should be kept fast with wavedashing, L-canceling and dash dancing.":
     "Un tank lourd dont le jeu est plus défensif qu’offensif, avec de l’offensif mêlé dedans. Son réflexe de base est de prendre une attaque au bouclier et de répondre avec son spécial haut, même si ça devient prévisible. Il est destructeur quand il est bien utilisé, et il faut le garder rapide avec le wavedash, le L-cancel et le dash dance.",
   "A heavy character with strong throws and KO power. His game is built on grabs: back throw into another grab to rack up damage, down throw to set up a read, up throw to KO. Being heavy lets him survive to high percent while his power takes stocks early.":
     "Un personnage lourd avec des projections fortes et de la puissance de KO. Son jeu est construit sur les grabs : projection arrière vers un autre grab pour accumuler des dégâts, projection bas pour préparer un read, projection haut pour le KO. Son poids lui permet de survivre jusqu’à de hauts pourcentages pendant que sa puissance prend des vies tôt.",
@@ -1098,7 +1098,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "Pas un personnage agressif en permanence. Mewtwo doit se jouer défensivement pour trouver une ouverture ou forcer l’adversaire à approcher, puis devenir agressif une fois qu’il est entré ou qu’il a trouvé une faiblesse dans son approche.",
   "With his high jumps it gives him a broken recovery: quick, hard to read and easy to land on the ledge with. He can still be read and punished.":
     "Avec ses sauts hauts, ça lui donne une recovery pétée : rapide, difficile à lire et facile à poser sur le rebord. Il peut quand même être lu et puni.",
-  "An aggressive character who has to get close. His real strength is the sweetspot on the middle and hilt of his blade, so although his range lets him control space, he needs to be in the opponent's face to hurt them. His movement is only average, so his game plan is to advance steadily and carefully with dash dancing, crouch cancelling and long-reaching attacks, pin the opponent down, and set up down tilts and grabs. Smash fundamentals are the pillars that hold Roy up.":
+  "An aggressive character who has to get close. His real strength is the sweetspot on the middle and hilt of his blade, so although his range lets him control space, he needs to be in the opponent's face to hurt them. His movement is only average, so his game plan is to advance steadily and carefully with dash dancing, crouch canceling and long-reaching attacks, pin the opponent down, and set up down tilts and grabs. Smash fundamentals are the pillars that hold Roy up.":
     "Un personnage agressif qui doit se rapprocher. Sa vraie force est le sweetspot au milieu et à la garde de sa lame, donc même si sa portée lui permet de contrôler l’espace, il doit être collé à l’adversaire pour lui faire mal. Son déplacement est tout juste moyen, donc son plan de jeu est d’avancer régulièrement et prudemment avec le dash dance, le crouch cancel et des attaques à longue portée, de coincer l’adversaire, et de préparer des tilts bas et des grabs. Les fondamentaux de Smash sont les piliers qui tiennent Roy debout.",
   "His crouch cancel game is great, and at the same time one of his biggest weaknesses.":
     "Son jeu de crouch cancel est excellent, et en même temps l’une de ses plus grandes faiblesses.",
@@ -2092,7 +2092,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "Lucario est un personnage de combo de près, construit sur des mécaniques de jeux de combat traditionnels. Sa magic series lui permet de cancel ses attaques en d’autres plus loin dans un ordre fixe, et placer des coups accumule des charges d’aura qu’il dépense pour renforcer ses coups spéciaux. S’il arrive à s’approcher, il inflige des dégâts massifs sur de longs combos.",
   "Attacks cancel into each other in a set chain, which suits extensive combos.":
     "Les attaques se cancel les unes dans les autres selon une chaîne fixe, ce qui convient aux longs combos.",
-  "Aura charges power up Aura Sphere and Force Palm, or make ExtremeSpeed and Double Team cancellable.":
+  "Aura charges power up Aura Sphere and Force Palm, or make ExtremeSpeed and Double Team cancelable.":
     "Les charges d’aura renforcent Aura Sphere et Force Palm, ou rendent ExtremeSpeed et Double Team cancellables.",
   "Stored aura is kept even after losing a stock.":
     "L’aura stockée est conservée même après la perte d’une vie.",
@@ -2138,9 +2138,9 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "Pas de projectile ni de hitbox persistantes.",
   "Struggles to KO on large stages such as Delfino Secret.":
     "A du mal à mettre KO sur les grands terrains comme Delfino Secret.",
-  "Ness is a flexible character who suits both aggressive and zoning playstyles. His aerials lead into each other well, and double jump cancelling lets him use several in quick succession close to the ground, giving him a strong combo game once the opponent is in the air. PK Fire lets him control space and stop reckless approaches.":
+  "Ness is a flexible character who suits both aggressive and zoning playstyles. His aerials lead into each other well, and double jump canceling lets him use several in quick succession close to the ground, giving him a strong combo game once the opponent is in the air. PK Fire lets him control space and stop reckless approaches.":
     "Ness est un personnage flexible qui convient aussi bien à un style agressif qu’à un style de zoning. Ses aériens s’enchaînent bien les uns dans les autres, et le double jump cancel lui permet d’en utiliser plusieurs coup sur coup près du sol, ce qui lui donne un fort jeu de combo une fois l’adversaire en l’air. PK Fire lui permet de contrôler l’espace et de stopper les approches imprudentes.",
-  "Aerials lead into each other well, helped by double jump cancelling.":
+  "Aerials lead into each other well, helped by double jump canceling.":
     "Les aériens s’enchaînent bien les uns dans les autres, aidés par le double jump cancel.",
   "PK Fire controls space and prevents opponents from approaching recklessly.":
     "PK Fire contrôle l’espace et empêche l’adversaire d’approcher imprudemment.",
@@ -3622,7 +3622,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "Son grab est lent, plein de lag et court comparé aux autres grabs à distance.",
   "His reliable approach options lack range.":
     "Ses options d’approche fiables manquent de portée.",
-  "Banjo & Kazooie are a heavyweight duo who fit the heavyweight trapper type. Their game plan centres on keeping stage control with their projectiles, while they are also capable up close with a few strong finishers, most notably Wonderwing. They are versatile and can adapt to several playstyles, but they suit turtling or more methodical play best.":
+  "Banjo & Kazooie are a heavyweight duo who fit the heavyweight trapper type. Their game plan centers on keeping stage control with their projectiles, while they are also capable up close with a few strong finishers, most notably Wonderwing. They are versatile and can adapt to several playstyles, but they suit turtling or more methodical play best.":
     "Banjo & Kazooie sont un duo de poids lourds qui correspond au type du poids lourd piégeur. Leur plan de jeu consiste à garder le contrôle du terrain avec leurs projectiles, et ils sont aussi capables de près avec quelques finishers puissants, Wonderwing en premier. Ils sont polyvalents et peuvent s’adapter à plusieurs styles de jeu, mais c’est un jeu très défensif ou plus méthodique qui leur convient le mieux.",
   "Wonderwing is invincible, hits hard and beats nearly every other move.":
     "Wonderwing est invincible, frappe fort et bat presque tous les autres coups.",
@@ -3846,7 +3846,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "Leurs projections ne mènent pas à des combos réguliers et ne mettent pas KO à des pourcentages raisonnables.",
   "Their smash attacks start slowly and have awkward hitboxes.":
     "Leurs attaques smash démarrent lentement et ont des hitbox peu pratiques.",
-  "Falco is a lightweight with the highest jump in the game and mediocre horizontal movement. He pressures opponents defensively, then capitalises on their errors with strong combos, juggles and edgeguards. He can struggle against opponents who outmaneuver or outrange him, and he has trouble securing KOs.":
+  "Falco is a lightweight with the highest jump in the game and mediocre horizontal movement. He pressures opponents defensively, then capitalizes on their errors with strong combos, juggles and edgeguards. He can struggle against opponents who outmaneuver or outrange him, and he has trouble securing KOs.":
     "Falco est un poids léger avec le saut le plus haut du jeu et un déplacement horizontal médiocre. Il met la pression défensivement, puis profite des erreurs adverses avec de forts combos, juggles et edgeguards. Il peut avoir du mal contre les adversaires qui le surpassent en mobilité ou en portée, et il a du mal à assurer ses KO.",
   "Strong combo, juggling and edgeguarding ability, led by his aerials.":
     "De fortes capacités de combo, de juggle et d’edgeguard, menées par ses aériens.",
@@ -3972,7 +3972,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "Une mauvaise recovery horizontale : une vitesse aérienne très lente et un Devil Fist court et plein de lag.",
   "Precise inputs and timings make him prone to misinputs and take a lot of practice.":
     "Des inputs et des timings précis l’exposent aux erreurs d’input et demandent beaucoup d’entraînement.",
-  "Ken is a combo-oriented heavyweight with fearsome offence. Tapped attacks start combos and held attacks finish them, and many of his moves can be cancelled into special moves such as Shoryuken for KOs. He has to play patiently and take advantage of any opening, and his command inputs take much practice to use reliably.":
+  "Ken is a combo-oriented heavyweight with fearsome offense. Tapped attacks start combos and held attacks finish them, and many of his moves can be canceled into special moves such as Shoryuken for KOs. He has to play patiently and take advantage of any opening, and his command inputs take much practice to use reliably.":
     "Ken est un poids lourd axé sur les combos, avec une attaque redoutable. Les attaques tapées lancent les combos et les attaques maintenues les terminent, et beaucoup de ses coups peuvent être cancel en coups spéciaux comme Shoryuken pour des KO. Il doit jouer patiemment et profiter de la moindre ouverture, et ses commandes spéciales demandent beaucoup d’entraînement pour être utilisées de façon fiable.",
   "A very effective punish game: almost any hit leads to heavy damage or a KO.":
     "Un jeu de punition très efficace : presque n’importe quel coup mène à de lourds dégâts ou à un KO.",
@@ -4292,7 +4292,7 @@ export const OVERVIEW_TEXT: Record<string, string> = {
     "Légèrement vulnérable au camping, surtout face aux projectiles qui ne sont pas d’énergie.",
   "Characters with larger disjoints can stuff out his attacks.":
     "Les personnages aux disjoints plus grands peuvent stopper net ses attaques.",
-  "Olimar is a small, floaty lightweight and a versatile zoner who fights in an unorthodox way. His stronger attacks come from up to three Pikmin, which act as disjointed attacks and projectiles, and each colour has different properties. He racks up damage mainly with Pikmin Throw and has to cycle and manage his Pikmin carefully, so he cannot afford to be reckless.":
+  "Olimar is a small, floaty lightweight and a versatile zoner who fights in an unorthodox way. His stronger attacks come from up to three Pikmin, which act as disjointed attacks and projectiles, and each color has different properties. He racks up damage mainly with Pikmin Throw and has to cycle and manage his Pikmin carefully, so he cannot afford to be reckless.":
     "Olimar est un poids léger petit et flottant, et un zoner polyvalent qui se bat d’une façon peu orthodoxe. Ses attaques les plus fortes viennent de ses Pikmin, jusqu’à trois, qui servent d’attaques disjointes et de projectiles, et chaque couleur a des propriétés différentes. Il accumule des dégâts surtout avec Pikmin Throw et doit faire tourner et gérer ses Pikmin avec soin, donc il ne peut pas se permettre d’être imprudent.",
   "Pikmin Throw has excellent utility and is his primary way to rack up damage.":
     "Pikmin Throw est d’une excellente utilité et c’est son principal moyen d’accumuler des dégâts.",

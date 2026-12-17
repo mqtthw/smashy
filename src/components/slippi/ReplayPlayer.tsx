@@ -21,6 +21,7 @@ import { onCostumes } from "@/lib/costume";
 import { onLiveStage } from "@/lib/liveStage";
 import { onReplayEffects } from "@/lib/replayEffects";
 import { onReplayItems } from "@/lib/replayItems";
+import { onReplayPlatform } from "@/lib/replayPlatform";
 import LunarLoader from "./LunarLoader";
 import { onStageArt } from "@/lib/stageDraw";
 import { colourOf, encodeClip, MAX_CLIP_FRAMES, sliceWatch } from "@/lib/replayClip";
@@ -34,6 +35,7 @@ import { useStoredState } from "@/lib/useStoredState";
 import { SPEEDS, ViewSwitches, speedLabel } from "./ClipPlayer";
 import { PostClipForm } from "./ClipTools";
 import ReplayTimeline from "./ReplayTimeline";
+import MoveLanes from "./MoveLanes";
 import { useFigures, usePlayback } from "./replayHooks";
 
 export default function ReplayPlayer() {
@@ -191,6 +193,7 @@ export default function ReplayPlayer() {
     const stopLive = onLiveStage(draw); // a live stage's files arriving (round 1060)
     const stopEffects = onReplayEffects(draw); // a character's move effects arriving (round 1094)
     const stopItems = onReplayItems(draw); // the projectiles' pictures arriving (round 1102)
+    const stopPlatform = onReplayPlatform(draw); // the respawn platform's picture (round 1195)
     const stopCostumes = onCostumes(draw); // and the costume colours
     document.addEventListener("fullscreenchange", draw);
     return () => {
@@ -199,6 +202,7 @@ export default function ReplayPlayer() {
       stopLive();
       stopEffects();
       stopItems();
+      stopPlatform();
       stopCostumes();
       document.removeEventListener("fullscreenchange", draw);
     };
@@ -311,6 +315,8 @@ export default function ReplayPlayer() {
             </div>
 
             <ReplayTimeline watch={watch} frame={frame} onSeek={seek} range={range} notes={notes} label={t("play.watch.timeline")} />
+            {/* Round 1530: what each player did around now (NEO!-inspired, facts only). */}
+            <MoveLanes watch={watch} people={people} figures={figures} frame={frame} onSeek={seek} label={t("play.watch.lanes")} />
             <input type="range" min={0} max={watch.frames - 1} value={frame} onChange={(e) => seek(Number(e.target.value))} aria-label={t("play.watch.position")} className="w-full" />
 
             <div className="flex flex-wrap items-center gap-1.5">

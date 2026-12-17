@@ -66,6 +66,22 @@ describe("call the punish", () => {
     expect(qs).toEqual([]);
   });
 
+  it("stops before the punishing move has started, so the frozen picture doesn't show it (round 1347)", () => {
+    // The up air (67) that hits at 440 began at 432: the clip used to stop at 434 at the latest, two frames into it.
+    const hits: [number, number][] = [[400, 21], [440, 16]];
+    const late = track(1, false, [[420, 432, 14], [432, 445, 67]]);
+    const slow = track(2);
+    slow.hitlag.fill(60); // a long freeze, so the old stop would be the 6 frames before the hit
+    expect(punishQuestions(watch([punish(1, hits)], [late, slow]), seq())[0].stop).toBe(431);
+    // A move that began well after the freeze changes nothing.
+    expect(punishQuestions(watch([punish(1, hits)], [late, track(2)]), seq())[0].stop).toBe(407);
+    // A miss question: the down tilt (57) that punishes the missed grab began at 505.
+    const victim = track(2, false, [[480, 530, 212]]);
+    victim.hitlag.fill(0, 480, 530);
+    const qs = punishQuestions(watch([punish(1, [[530, 9], [560, 16]])], [track(1, false, [[505, 535, 57]]), victim]), seq());
+    expect(qs.find((q) => q.missed)!.stop).toBe(504);
+  });
+
   it("doesn't ask about a hit that came after the other player got out and did something (round 1173)", () => {
     // Back air at 400; the other player lands, stands (14) and misses a grab (212) at 480; down tilt at 530, up air at 560.
     const hits: [number, number][] = [[400, 15], [530, 9], [560, 16]];

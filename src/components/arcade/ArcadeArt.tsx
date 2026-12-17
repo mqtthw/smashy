@@ -217,11 +217,191 @@ export const QUIZ_LOOK: Record<"frames" | "move" | "kill" | "shield", QuizLook> 
   shield: { title: "history.arcade.fq.shield.title", line: "history.arcade.fq.shield.line", color: "#4fe3c1", art: ART.shield },
 };
 
-export const GAME_LOOK: Record<"hl" | "sets" | "tech" | "di" | "punish" | "exchange" | "name" | "react" | "stage", QuizLook> = {
+/** The daily gauntlet (round 1362): five answer squares, the last still to come. */
+export const GAUNTLET_LOOK: QuizLook = {
+  title: "history.arcade.gauntlet.title",
+  line: "history.arcade.gauntlet.line",
+  color: "#ffd447",
+  art: (
+    <svg viewBox="0 0 200 110" aria-hidden="true">
+      {[0, 1, 2, 3, 4].map((i) => <rect key={i} x={18 + i * 34} y={40} width={28} height={28} rx={5} fill={i === 2 ? "#ff5a4f" : i === 4 ? ink : "#fff"} opacity={0.9} />)}
+      <text x={162} y={63} fontSize="22" fontWeight="900" fontStyle="italic" fill="#fff">?</text>
+    </svg>
+  ),
+};
+
+export const GAME_LOOK: Record<"getup" | "dodge" | "ledge" | "utech" | "techread" | "parry" | "shorthop" | "lcancel" | "hl" | "sets" | "tech" | "di" | "punish" | "exchange" | "name" | "react" | "stage" | "ultdi", QuizLook> = {
+  // Read the getup and Read the dodge (round 1387): Captain Falcon lying on the floor with his two getup rolls faint
+  // either side, and Fox shielding with his two rolls faint either side (tools/ultimate-files/build-floor-card.py, from
+  // the trainers' outlines); the plain figures show where those pictures aren't there.
+  getup: {
+    title: "history.arcade.gu.title",
+    line: "history.arcade.gu.line",
+    color: "#f2c14e",
+    art: (
+      <GamePhoto
+        name="getup"
+        fallback={
+          <svg viewBox="0 0 200 110" aria-hidden="true">
+            <rect x={20} y={92} width={160} height={5} fill={ink} />
+            <path d="M70 86h60" stroke={ink} strokeWidth={10} strokeLinecap="round" />
+            <circle cx={140} cy={84} r={8} fill={ink} />
+            <path d="M58 70H34M42 62l-8 8 8 8M150 60h26M168 52l8 8-8 8" fill="none" stroke={ink} strokeWidth={5} strokeLinecap="round" opacity={0.7} />
+          </svg>
+        }
+      />
+    ),
+  },
+  dodge: {
+    title: "history.arcade.dg.title",
+    line: "history.arcade.dg.line",
+    color: "#7fd1ff",
+    art: (
+      <GamePhoto
+        name="dodge"
+        fallback={
+          <svg viewBox="0 0 200 110" aria-hidden="true">
+            <rect x={20} y={92} width={160} height={5} fill={ink} />
+            <circle cx={100} cy={60} r={28} fill="none" stroke={ink} strokeWidth={5} opacity={0.7} />
+            <circle cx={100} cy={52} r={8} fill={ink} />
+            <path d="M100 60v14M100 74l-7 17M100 74l7 17M58 60H34M42 52l-8 8 8 8M142 60h24M158 52l8 8-8 8" fill="none" stroke={ink} strokeWidth={5} strokeLinecap="round" />
+          </svg>
+        }
+      />
+    ),
+  },
+  // Read the ledge (round 1386): Fox hanging on the ledge, his roll and ledge attack faint over the stage
+  // (tools/ultimate-files/build-ledge-card.py, from the trainer's outlines); the plain figure shows where that picture isn't there.
+  ledge: {
+    title: "history.arcade.lg.title",
+    line: "history.arcade.lg.line",
+    color: "#59e0d0",
+    art: (
+      <GamePhoto
+        name="ledge"
+        fallback={
+          <svg viewBox="0 0 200 110" aria-hidden="true">
+            <path d="M70 50h120M70 50v50" fill="none" stroke={ink} strokeWidth={5} />
+            <circle cx={60} cy={58} r={9} fill={ink} />
+            <path d="M60 50l8 0M60 67v18M60 85l-6 14M60 85l6 14" fill="none" stroke={ink} strokeWidth={6} strokeLinecap="round" />
+            <text x={120} y={40} fontSize="26" fontWeight="900" fontStyle="italic" fill={ink}>?</text>
+          </svg>
+        }
+      />
+    ),
+  },
+  // The Ultimate tech trainers (round 1385): the tech trainer's picture is Wolf falling in tumble toward the floor over
+  // the trainer's frame strip; read the tech's, Fox's tech roll in three poses (tools/ultimate-files/build-tech-card.py,
+  // from the trainers' outlines). The plain figures show where those pictures aren't there.
+  utech: {
+    title: "history.arcade.ut.title",
+    line: "history.arcade.ut.line",
+    color: "#c58bff",
+    art: (
+      <GamePhoto
+        name="tech"
+        fallback={
+          <svg viewBox="0 0 200 110" aria-hidden="true">
+            <rect x={20} y={92} width={160} height={5} fill={ink} />
+            <circle cx={92} cy={30} r={9} fill={ink} />
+            <path d="M92 39l14 14M92 39l-16 8M106 53l18-4M106 53l4 18" fill="none" stroke={ink} strokeWidth={6} strokeLinecap="round" />
+            <path d="M150 20v40M142 52l8 10 8-10" fill="none" stroke={ink} strokeWidth={4} strokeLinecap="round" opacity={0.7} />
+          </svg>
+        }
+      />
+    ),
+  },
+  techread: {
+    title: "history.arcade.tr.title",
+    line: "history.arcade.tr.line",
+    color: "#ff9f6b",
+    art: (
+      <GamePhoto
+        name="tech-read"
+        fallback={
+          <svg viewBox="0 0 200 110" aria-hidden="true">
+            <rect x={20} y={92} width={160} height={5} fill={ink} />
+            <circle cx={100} cy={70} r={14} fill={ink} />
+            <path d="M70 70H40M48 62l-8 8 8 8M130 70h30M152 62l8 8-8 8" fill="none" stroke={ink} strokeWidth={5} strokeLinecap="round" />
+            <text x={93} y={40} fontSize="26" fontWeight="900" fontStyle="italic" fill={ink}>?</text>
+          </svg>
+        }
+      />
+    ),
+  },
+  // The parry trainer (round 1381), Ultimate's first: Captain Falcon's forward smash meeting Mario's shield, drawn from
+  // the outlines traced from Ultimate's models (tools/ultimate-files/build-parry-card.py); the plain figure shows where
+  // that picture isn't there.
+  parry: {
+    title: "history.arcade.pa.title",
+    line: "history.arcade.pa.line",
+    color: "#5ab8ff",
+    art: (
+      <GamePhoto
+        name="parry"
+        fallback={
+          <svg viewBox="0 0 200 110" aria-hidden="true">
+            <rect x={20} y={92} width={160} height={5} fill={ink} />
+            <circle cx={70} cy={44} r={9} fill={ink} />
+            <path d="M70 53v18M70 58l26-4M70 71l-10 18M70 71l10 18" fill="none" stroke={ink} strokeWidth={6} strokeLinecap="round" />
+            <circle cx={128} cy={58} r={26} fill="none" stroke={ink} strokeWidth={5} opacity={0.7} />
+            <circle cx={128} cy={50} r={8} fill={ink} />
+            <path d="M128 58v14M128 72l-7 17M128 72l7 17" fill="none" stroke={ink} strokeWidth={6} strokeLinecap="round" />
+          </svg>
+        }
+      />
+    ),
+  },
+  // The short hop trainer (round 1380): Captain Falcon near the top of a short hop, the full hop's height marked above him (painted
+  // from the disc); the plain figure shows where that picture isn't there.
+  shorthop: {
+    title: "history.arcade.sh.title",
+    line: "history.arcade.sh.line",
+    color: "#6fe3c1",
+    art: (
+      <GamePhoto
+        name="short-hop"
+        fallback={
+          <svg viewBox="0 0 200 110" aria-hidden="true">
+            <rect x={24} y={92} width={152} height={5} fill={ink} />
+            <path d="M40 22h120" stroke="#fff" strokeWidth={3} strokeDasharray="8 6" opacity={0.6} />
+            <path d="M40 46h120" stroke={ink} strokeWidth={3} strokeDasharray="3 5" />
+            <circle cx={100} cy={52} r={9} fill={ink} />
+            <path d="M100 61v16M100 66l-13 6M100 66l13 6M100 77l-9 9M100 77l9 9" fill="none" stroke={ink} strokeWidth={6} strokeLinecap="round" />
+          </svg>
+        }
+      />
+    ),
+  },
+  // The L-cancel trainer (round 1371): Marth's forward air just above the floor, the seven frames that count lit under
+  // it (painted from the disc); the plain figure shows where that picture isn't there.
+  lcancel: {
+    title: "history.arcade.lc.title",
+    line: "history.arcade.lc.line",
+    color: "#ff9d5c",
+    art: (
+      <GamePhoto
+        name="l-cancel"
+        fallback={
+          <svg viewBox="0 0 200 110" aria-hidden="true">
+            <rect x={24} y={78} width={152} height={5} fill={ink} />
+            <circle cx={100} cy={30} r={9} fill={ink} />
+            <path d="M100 39v20M100 46l-14-8M100 46l14-8M100 59l-10 14M100 59l10 14" fill="none" stroke={ink} strokeWidth={6} strokeLinecap="round" />
+            <path d="M70 18v22M130 18v22" fill="none" stroke="#fff" strokeWidth={3} strokeDasharray="4 5" opacity={0.8} />
+            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => <rect key={i} x={28 + i * 12.2} y={91} width={10} height={9} fill={i >= 4 && i <= 10 ? "#fff" : ink} opacity={i >= 4 && i <= 10 ? 0.95 : 0.5} />)}
+          </svg>
+        }
+      />
+    ),
+  },
   hl: { title: "history.arcade.hl.title", line: "history.arcade.hl.line", color: "#5ad1ff", art: ART.hl },
   sets: { title: "history.arcade.sets.title", line: "history.arcade.sets.line", color: "#7dff9a", art: ART.sets },
   tech: { title: "history.arcade.tech.title", line: "history.arcade.tech.line", color: "#ffa040", art: ART.tech },
   di: { title: "history.arcade.di.title", line: "history.arcade.di.line", color: "#c58bff", art: ART.di },
+  // Ultimate DI survival (round 1540, Matthew: "make an accurate ultimate visual for ultimate's DI Survival"): Final
+  // Destination as the game draws it, Captain Falcon's forward smash launching Fox, and the path with and without DI
+  // (tools/ultimate-files/build-ult-di-card.py); the plain DI picture shows where it isn't there.
+  ultdi: { title: "history.arcade.di.title", line: "history.arcade.di.line", color: "#c58bff", art: <GamePhoto name="ult-di" fallback={<svg viewBox="0 0 200 110" aria-hidden="true"><rect x={60} y={90} width={80} height={6} fill={ink} /><path d="M100 86C112 40 150 22 190 18" fill="none" stroke="#fff" strokeWidth={3} strokeDasharray="6 5" /><path d="M100 86C96 44 116 14 150 4" fill="none" stroke={ink} strokeWidth={5} /><circle cx={100} cy={82} r={9} fill={ink} /></svg>} /> },
   punish: { title: "history.arcade.punish.title", line: "history.arcade.punish.line", color: "#ff8a5c", art: ART.punish },
   exchange: { title: "history.arcade.exchange.title", line: "history.arcade.exchange.line", color: "#5ad1ff", art: ART.exchange },
   name: { title: "history.arcade.name.title", line: "history.arcade.name.line", color: "#ffd447", art: ART.name },

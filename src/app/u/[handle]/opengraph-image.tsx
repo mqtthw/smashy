@@ -1,8 +1,11 @@
 // Link preview for a profile: tag, @handle, city, games and bio.
+// Drawn in the menu-skin frame of lib/ogCard.tsx (round 1244). Next names the picture by a fingerprint of THIS file, so
+// after a look change in ogCard, edit this note too (CARD_LOOK below) or Discord keeps showing its old copy.
+// CARD_LOOK: 2
 // Read as a guest: teen profiles (hidden from guests) get the generic card, same as a missing one.
 import { GAMES, isGameKey } from "@/lib/games";
 import { avatarForCard } from "@/lib/avatars";
-import { clip, GAME_COLOR, LetterAvatar, MUTED, OG_SIZE, OG_TYPE, Pill, NO_STORE, renderOg, SHORT_CARD, siteCard } from "@/lib/ogCard";
+import { clip, GAME_COLOR, INK, LetterAvatar, MUTED, OG_SIZE, OG_TYPE, Pill, NO_STORE, renderOg, SHORT_CARD, siteCard, SLANT } from "@/lib/ogCard";
 import { createGuestClient, hasSupabase } from "@/lib/supabase/guest";
 
 export const alt = "A player on Smashy";
@@ -32,12 +35,12 @@ export default async function Image({ params }: { params: Promise<{ handle: stri
         <div style={{ display: "flex", alignItems: "center", gap: 32 }}>
           {picture ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={picture} alt="" width={150} height={150} style={{ width: 150, height: 150, borderRadius: 150, objectFit: "cover" }} />
+            <img src={picture} alt="" width={150} height={150} style={{ width: 150, height: 150, borderRadius: 4, border: "3px solid #ffd447", objectFit: "cover" }} />
           ) : (
             <LetterAvatar name={p.tag} size={150} />
           )}
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ display: "flex", fontSize: p.tag.length > 16 ? 60 : 76, color: "#ffffff", letterSpacing: -1 }}>{clip(p.tag, 30)}</div>
+            <div style={{ ...SLANT, display: "flex", fontSize: p.tag.length > 16 ? 60 : 84, color: "#ffffff", letterSpacing: 1, lineHeight: 1.05 }}>{clip(p.tag, 30)}</div>
             <div style={{ display: "flex", fontSize: 32, color: MUTED }}>{sub}</div>
           </div>
         </div>
@@ -48,7 +51,7 @@ export default async function Image({ params }: { params: Promise<{ handle: stri
             ))}
           </div>
         )}
-        {p.bio && <div style={{ display: "flex", fontSize: 32, lineHeight: 1.35, color: "#d6d9dc" }}>{clip(p.bio, 150)}</div>}
+        {p.bio && <div style={{ display: "flex", fontSize: 32, lineHeight: 1.35, color: INK }}>{clip(p.bio, 150)}</div>}
       </div>
     ),
   });

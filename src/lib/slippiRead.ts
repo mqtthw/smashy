@@ -2,6 +2,7 @@
 // small summary slippiStats.ts adds up. Only singles games between two people (no teams, no computer
 // players) of 30 seconds or more are kept; anything else comes back with the reason it was skipped.
 import { keepCombos, type ReplayGame, type ReplayPlayer } from "./slippiStats";
+import { countTechMoves, SHINE_CHARACTERS } from "./slippiTech";
 
 /** Why a replay was left out (the page shows it in the visitor's language). */
 export type SkipReason = "notSlippi" | "notOneOnOne" | "computer" | "tooShort" | "tooBig" | "unreadable";
@@ -33,6 +34,20 @@ export async function readReplay(file: string, bytes: ArrayBuffer): Promise<Read
     if (out.length === 1) winner = present.find((p) => p !== out[0])!.playerIndex;
   }
 
+  // Each player's action state and hurtbox state frame by frame, for the tech moves (round 1389).
+  const frames = game.getFrames();
+  const last = game.getLatestFrame()?.frame ?? 0;
+  const track = (index: number) => {
+    const states: number[] = [];
+    const hurt: (number | null)[] = [];
+    for (let f = -123; f <= last; f++) {
+      const post = frames[f]?.players[index]?.post;
+      states.push(post?.actionStateId ?? -1);
+      hurt.push(post?.hurtboxCollisionState ?? null);
+    }
+    return { states, hurt };
+  };
+
   const player = (p: (typeof present)[number]): ReplayPlayer => {
     const overall = stats.overall.find((o) => o.playerIndex === p.playerIndex);
     const actions = stats.actionCounts.find((a) => a.playerIndex === p.playerIndex);
@@ -52,6 +67,12 @@ export async function readReplay(file: string, bytes: ArrayBuffer): Promise<Read
       counterHits: r(overall?.counterHitRatio),
       inputsPerMinute: r(overall?.inputsPerMinute),
       lCancels: { success: actions?.lCancelCount.success ?? 0, fail: actions?.lCancelCount.fail ?? 0 },
+      techs: { in: actions?.groundTechCount.in ?? 0, away: actions?.groundTechCount.away ?? 0, neutral: actions?.groundTechCount.neutral ?? 0, missed: actions?.groundTechCount.fail ?? 0 },
+      wallTechs: { success: actions?.wallTechCount.success ?? 0, fail: actions?.wallTechCount.fail ?? 0 },
+      moves: (() => {
+        const { states, hurt } = track(p.playerIndex);
+        return countTechMoves(states, hurt, SHINE_CHARACTERS.has(p.characterId!), actions?.wavedashCount ?? 0, actions?.wavelandCount ?? 0);
+      })(),
     };
   };
 

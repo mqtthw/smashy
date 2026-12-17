@@ -44,6 +44,14 @@ let onMissing: ((key: string) => void) | null = null;
 export function setMissingPhraseHandler(fn: (key: string) => void) {
   onMissing = fn;
 }
+/**
+ * Adds an area's English to the browser's (round 1419): phrases only one part of the site shows (the host tools,
+ * the Arcade, Practice…) come with that part's pages (src/lib/i18n/areas/, made by tests/unit/enClient.test.ts),
+ * not with every first visit. On the server `en` is all of English already, so this changes nothing there.
+ */
+export function addEnglish(phrases: Record<string, string>) {
+  Object.assign(en as Record<string, string>, phrases);
+}
 /** The full English, once the browser has fetched it. */
 export function setFullEnglish(dict: Partial<Dict>) {
   fullEnglish = dict;

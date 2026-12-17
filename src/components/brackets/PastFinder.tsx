@@ -4,6 +4,7 @@
 // tournaments that ran Project M and had 100+ entrants"). start.gg can't sort or filter by size, so the
 // newest few hundred matches are read (lib/startgg.ts searchPastTournaments) and filtered here; guests'
 // searches count toward the same limit as player lookups.
+import Hint from "@/components/ui/Hint";
 import Link from "next/link";
 import { connection } from "next/server";
 import { formatEventDate } from "@/lib/format";
@@ -47,8 +48,7 @@ export default async function PastFinder({ searchParams }: { searchParams: Promi
 
   return (
     <section aria-labelledby="past-tournaments" className="flex flex-col gap-4">
-      <h2 id="past-tournaments" className="font-bold">{t("browse.past.title")}</h2>
-      <p className="-mt-2 text-sm text-muted">{t("browse.past.intro")}</p>
+      <h2 id="past-tournaments" className="flex items-center gap-2 font-bold">{t("browse.past.title")}<Hint>{t("browse.past.intro")}</Hint></h2>
 
       <form method="get" action="/brackets#past-tournaments" className="card grid grid-cols-1 gap-3 p-4 text-sm sm:grid-cols-2">
         <label className="flex flex-col gap-1 sm:col-span-2">
@@ -101,7 +101,7 @@ export default async function PastFinder({ searchParams }: { searchParams: Promi
       {problem === "needs" && <p className="card p-4 text-sm text-muted">{t("browse.past.needs")}</p>}
       {problem === "limit" && (
         <p className="card p-4 text-sm text-muted">
-          {t("browse.past.limit")} <Link href={`/signin?next=${encodeURIComponent("/brackets")}`} className="link">{t("browse.past.signIn")}</Link>
+          {t("browse.past.limit")} <Link prefetch={false} href={`/signin?next=${encodeURIComponent("/brackets")}`} className="link">{t("browse.past.signIn")}</Link>
         </p>
       )}
       {problem === "failed" && <p className="card p-4 text-sm text-muted">{t("browse.past.failed")}</p>}

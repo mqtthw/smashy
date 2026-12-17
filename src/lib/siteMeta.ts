@@ -43,7 +43,8 @@ export function oldAddressRedirect(host: string | null, method: string, pathname
  * the layout's, picture included, so it names this one again. Careful: a picture named here also
  * beats the route's own opengraph-image file, so routes with one use ownPictureMeta.
  */
-export const SITE_IMAGE = { url: "/opengraph-image", width: 1200, height: 630, alt: "Smashy" };
+// ?v=: sites like Discord keep a picture per address; raise it when the card's look changes (2: round 1244, the menu skin).
+export const SITE_IMAGE = { url: "/opengraph-image?v=2", width: 1200, height: 630, alt: "Smashy" };
 
 /**
  * Title + description for a page and its link preview, with the site's preview picture (for a
@@ -67,8 +68,8 @@ export function pageMeta(title: string, description: string, extra: Metadata = {
  * link's picture for a long time: raise CARD_PICTURES_VERSION when the files are made again.
  */
 // Round 1170: the Arcade games that show the game (their cards painted from it, tools/melee-disc/build-arcade-cards.mjs).
-export type CardPicture = "di" | "kill" | "tech-chase" | "replay" | "major" | "punish" | "exchange" | "name" | "react" | "stage";
-export const CARD_PICTURES_VERSION = 3; // 2: round 1135, the replay player's new picture; 3: round 1171
+export type CardPicture = "di" | "kill" | "tech-chase" | "replay" | "major" | "punish" | "exchange" | "name" | "react" | "stage" | "frames" | "move" | "shield" | "higher-lower" | "sets" | "player" | "gauntlet" | "arcade" | "l-cancel" | "short-hop" | "parry" | "tech" | "tech-read" | "ledge" | "getup" | "dodge";
+export const CARD_PICTURES_VERSION = 4; // 2: round 1135, the replay player's new picture; 3: round 1171; 4: round 1366, every Arcade page has one
 export function cardPicture(name: CardPicture, alt: string): { url: string; width: number; height: number; alt: string } {
   return process.env.ARCADE_CARD_PICTURES ? { url: `/outlines/melee/cards/${name}.jpg?v=${CARD_PICTURES_VERSION}`, width: 1200, height: 630, alt } : SITE_IMAGE;
 }

@@ -7,7 +7,7 @@ import { characterFromText } from "@/lib/hashtags";
 import { FEED_GAMES, POST_MAX_LENGTH, sceneEmojiUrl, type FeedGame } from "@/lib/posts";
 import { isFlair, POLL_LENGTHS, THREAD_MAX_LENGTH, THREAD_TITLE_MAX, THREAD_TITLE_MIN } from "@/lib/postConstants";
 import { actionError, GENERIC_ACTION_ERROR, GONE_ERROR, type ActionResult } from "@/lib/actionErrors";
-import { postErrorMessage } from "@/lib/postErrors";
+import { isRuleRefusal, postErrorMessage } from "@/lib/postErrors";
 import { searchPeople } from "@/lib/search";
 import { after } from "next/server";
 import { attachImages, checkImagesUsable, cleanupPostImages, uploadPostImage, type UploadedImage } from "@/lib/postImages";
@@ -117,7 +117,7 @@ export async function createPost(_prev: ComposeState, formData: FormData): Promi
     .select("id")
     .single();
   if (error) {
-    console.error("createPost failed", error.code, error.message);
+    if (!isRuleRefusal(error.code)) console.error("createPost failed", error.code, error.message);
     return { error: friendlyError(error) };
   }
   if (images.length && !(await attachImages(userId, post.id, images))) {
@@ -192,7 +192,7 @@ export async function votePoll(postId: string, choice: number): Promise<ActionRe
  * Starts a video upload for the post being written: a one-time link the browser sends the file to.
  * The server then checks and prepares it (POST /api/post-videos/finish).
  */
-export async function startVideo(size: number, type: string): Promise<{ id: string; path: string; token: string } | { error: string }> {
+export async function startVideo(size: number, type: string): Promise<{ id: string; path: string; token: string; uploadUrl?: string } | { error: string }> {
   const userId = await requireUser();
   const res = await startVideoUpload(userId, Number(size), String(type));
   if ("error" in res) return { error: (await getT())(res.error, res.values) };
@@ -267,7 +267,7 @@ export async function createTemplatePost(_prev: ComposeState, formData: FormData
       num_entrants: entry.numEntrants && entry.numEntrants > 0 ? entry.numEntrants : null,
     });
   if (error) {
-    console.error("createTemplatePost failed", error.code, error.message);
+    if (!isRuleRefusal(error.code)) console.error("createTemplatePost failed", error.code, error.message);
     return { error: friendlyError(error) };
   }
   refresh();

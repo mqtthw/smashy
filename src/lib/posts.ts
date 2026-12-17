@@ -8,7 +8,8 @@ import { spreadAuthors } from "./feedRank";
 import type { ReactionSummary } from "./reactions";
 import { FEED_PAGE_SIZE, type FeedGame, type Flair } from "./postConstants";
 import { postImageUrl, type PostImage } from "./postImageLinks";
-import { postVideoUrl, type PostVideo } from "./postVideoLinks";
+import { MAX_VIDEO_SECONDS, postVideoUrl, type PostVideo } from "./postVideoLinks";
+
 import type { PostMediaItem } from "./postMedia";
 import { avatarUrl } from "./avatarLinks";
 import { regionName } from "./regions";
@@ -21,6 +22,9 @@ import { createGuestClient } from "./supabase/guest";
 import { cacheLife } from "next/cache";
 import { cache } from "react";
 import { orNull } from "@/lib/supabase/loose";
+
+/** The longest post video Reels shows: every length the feed accepts (the server lets a video run half a second over). */
+const REEL_MAX_MS = (MAX_VIDEO_SECONDS + 1) * 1000;
 
 /**
  * The database connection for a viewer: theirs when signed in, the plain guest one otherwise. The
@@ -616,11 +620,11 @@ export async function getForYouFeed(opts: { game?: FeedGame; page: number; asOf?
 
 /**
  * A guest's first page of For You (one game, or all, in their region): the same for every guest there,
- * so it's kept for a minute and shared by every server (round 567) instead of built on each visit.
+ * so it's kept a few minutes and shared by every server (round 567) instead of built on each visit.
  */
 export async function getGuestForYouFeed(game: FeedGame | undefined, region: string | null) {
   "use cache: remote";
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 });
+  cacheLife({ stale: 60, revalidate: 300, expire: 3600 }); // every 5 minutes, not every minute: each refresh is a paid cache save (round 1454)
   return getForYouFeed({ game, page: 0, userId: null, region });
 }
 
@@ -708,19 +712,19 @@ export async function getReelPostVideos(games: readonly string[], userId: string
   // per visit, as the viewer: the table's rules still decide who sees what.
   const posts = await getPostsByIds(await reelPostVideoIds([...games].sort()), userId);
   // Checked again on the fresh rows: the shared list can be a minute old.
-  return withoutMuted(posts.filter((p) => p.video && p.video.durationMs <= 60_000 && !p.spoiler && !p.removedReason), userId);
+  return withoutMuted(posts.filter((p) => p.video && p.video.durationMs <= REEL_MAX_MS && !p.spoiler && !p.removedReason), userId);
 }
 
 /**
  * Ids of the posts whose video could go in Reels for these games, newest 60. The same for every viewer, so
- * it's kept for a minute and shared by every server (round 724): signed in, Reels used to wait for this
+ * it's kept a few minutes and shared by every server (round 724): signed in, Reels used to wait for this
  * lookup and then for the posts, one after the other, on every visit. Read with the admin connection so a
  * signed-in teen's posts are candidates too; nothing but ids leaves here, and getPostsByIds reads each post
  * as the viewer.
  */
 async function reelPostVideoIds(games: string[]): Promise<string[]> {
   "use cache: remote";
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 });
+  cacheLife({ stale: 60, revalidate: 300, expire: 3600 }); // every 5 minutes, not every minute: each refresh is a paid cache save (round 1454)
   const { createAdminClient } = await import("./supabase/admin");
   const since = new Date(Date.now() - 30 * 86400e3).toISOString();
   const { data, error } = await createAdminClient({ forPage: true })
@@ -730,7 +734,7 @@ async function reelPostVideoIds(games: string[]): Promise<string[]> {
     .is("removed_at", null)
     .eq("spoiler", false)
     .in("game", games)
-    .lte("videos.duration_ms", 60_000)
+    .lte("videos.duration_ms", REEL_MAX_MS)
     .gt("created_at", since)
     .order("created_at", { ascending: false })
     .limit(60);

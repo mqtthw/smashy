@@ -1,0 +1,16 @@
+{
+ "mario": "mario", "luigi": "luigi", "peach": "peach", "koopa": "bowser", "yoshi": "yoshi", "rosetta": "rosalina-and-luma",
+ "koopajr": "bowser-jr", "wario": "wario", "donkey": "donkey-kong", "diddy": "diddy-kong", "gamewatch": "mr-game-and-watch",
+ "littlemac": "little-mac", "link": "link", "zelda": "zelda", "sheik": "sheik", "ganon": "ganondorf", "toonlink": "toon-link",
+ "samus": "samus", "szerosuit": "zero-suit-samus", "pit": "pit", "palutena": "palutena", "marth": "marth", "ike": "ike",
+ "reflet": "robin", "duckhunt": "duck-hunt", "kirby": "kirby", "dedede": "king-dedede", "metaknight": "meta-knight",
+ "fox": "fox", "falco": "falco", "pikachu": "pikachu", "lucario": "lucario", "purin": "jigglypuff", "gekkouga": "greninja",
+ "robot": "rob", "ness": "ness", "captain": "captain-falcon", "murabito": "villager", "pikmin": "olimar", "wiifit": "wii-fit-trainer",
+ "shulk": "shulk", "mariod": "dr-mario", "pitb": "dark-pit", "lucina": "lucina", "pacman": "pac-man", "rockman": "mega-man",
+ "sonic": "sonic", "mewtwo": "mewtwo", "lucas": "lucas", "roy": "roy", "ryu": "ryu", "cloud": "cloud", "kamui": "corrin",
+ "bayonetta": "bayonetta", "popo": "ice-climbers", "pichu": "pichu", "younglink": "young-link", "snake": "snake", "wolf": "wolf",
+ "inkling": "inkling", "daisy": "daisy", "ridley": "ridley", "chrom": "chrom", "samusd": "dark-samus", "simon": "simon",
+ "richter": "richter", "krool": "king-k-rool", "shizue": "isabelle", "ken": "ken", "gaogaen": "incineroar", "packun": "piranha-plant",
+ "jack": "joker", "brave": "hero", "buddy": "banjo-and-kazooie", "dolly": "terry", "master": "byleth", "tantan": "min-min",
+ "pickel": "steve", "edge": "sephiroth", "demon": "kazuya", "trail": "sora", "eflame": "pyra", "elight": "mythra"
+}

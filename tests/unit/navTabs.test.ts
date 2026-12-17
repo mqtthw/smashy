@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOCK_CHOICES, DOCK_DEFAULT, DOCK_MAX, NAV_TABS, readDock, toggleDock } from "@/lib/navTabs";
+import { DOCK_CHOICES, DOCK_DEFAULT, DOCK_MAX, NAV_TABS, SIDE_MENU, SIDE_TOP, isGroup, readDock, toggleDock } from "@/lib/navTabs";
 
 describe("the phone's bottom bar (round 1039)", () => {
   it("starts with Feed, Events, Reels, Play and Arcade, and Profile is never a choice", () => {
@@ -24,5 +24,19 @@ describe("the phone's bottom bar (round 1039)", () => {
     expect(toggleDock(["/"], "/")).toEqual(["/"]);
     expect(toggleDock(DOCK_DEFAULT, "/history")).toEqual(DOCK_DEFAULT);
     expect(toggleDock(DOCK_DEFAULT, "/profile")).toEqual(DOCK_DEFAULT);
+  });
+});
+
+describe("the side bar on bigger screens (round 1311)", () => {
+  const flat = SIDE_MENU.flatMap((e) => (isGroup(e) ? e.children : [e]));
+  it("is a short list: five pages and the two groups, Learn and Watch", () => {
+    expect(SIDE_MENU.map((e) => (isGroup(e) ? e.label : e.href))).toEqual(["/", "/discuss", "/events", "/play", "nav.learn", "nav.watch", "/history"]);
+    expect(SIDE_TOP.map((t) => t.href)).toEqual(["/search", "/messages", "/profile"]);
+  });
+
+  it("still reaches every tab the phone's bar can hold, each once", () => {
+    const hrefs = [...SIDE_TOP, ...flat].map((t) => t.href);
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+    for (const tab of NAV_TABS) expect(hrefs).toContain(tab.href);
   });
 });

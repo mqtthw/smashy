@@ -6,7 +6,7 @@ import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/actionErrors";
 import { isSiteAdmin } from "@/lib/scenes";
-import { describeSet, vodsTag } from "@/lib/setVods";
+import { describeSet, VOD_SETS_TAG, vodsTag } from "@/lib/setVods";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getVerifiedUserId } from "@/lib/supabase/server";
 import { readVodLink, VOD_SOURCES, VODS_PER_DAY, VODS_PER_SET, type VodSource } from "@/lib/vods";
@@ -58,6 +58,7 @@ export async function addVod(source: VodSource, setId: string, link: string): Pr
   });
   if (error) return { error: t(error.code === "23505" ? "media.vods.err.already" : "media.vods.err.add") };
   updateTag(vodsTag(source, setId)); // round 1058: the set page's kept list of VODs
+  updateTag(VOD_SETS_TAG);
   refresh();
   return {};
 }
@@ -73,6 +74,7 @@ export async function removeVod(id: string): Promise<ActionResult> {
   const { error } = await db.from("set_vods").delete().eq("id", id);
   if (error) return { error: (await getT())("media.vods.err.remove") };
   updateTag(vodsTag(vod.source as VodSource, vod.set_id));
+  updateTag(VOD_SETS_TAG);
   refresh();
   return {};
 }

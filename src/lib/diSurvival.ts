@@ -105,12 +105,15 @@ export function launchAngle(move: Pick<DiMove, "angle">, facing: 1 | -1): number
   return facing === 1 ? a : 180 - a;
 }
 
+/** How a fighter falls. Round 1191: a flight can be flown for these directly (Project+'s fighters, lib/pplusKill.ts). */
+export type Faller = { gravity: number; fallSpeed: number };
+
 export type Flight = { points: [number, number][]; ko: "top" | "side" | "bottom" | null; frames: number; landed: boolean };
 
 /** Flies a launch from (x, y0) until it is KO'd, lands back on the stage, or the knockback has run out. `y0` (round
  *  1005): how high the victim was hit (Does it kill?'s up airs can hit someone in the air); 0 for standing. */
-export function fly(kb: number, angleDeg: number, victim: Victim, x0: number, stage: Stage = STAGE, y0 = 0): Flight {
-  const { gravity, fallSpeed } = MELEE_STATS[victim];
+export function fly(kb: number, angleDeg: number, victim: Victim | Faller, x0: number, stage: Stage = STAGE, y0 = 0): Flight {
+  const { gravity, fallSpeed } = typeof victim === "string" ? MELEE_STATS[victim] : victim;
   const cos = Math.cos(rad(angleDeg));
   const sin = Math.sin(rad(angleDeg));
   const stun = hitstun(kb);
@@ -291,7 +294,7 @@ export type AnalogDi = { turn: number; stickAngle: number | null; flight: Flight
  * between "none" and "straight across"), so they are tried half a degree apart and the one that ends furthest
  * from the blast lines wins. `stickAngle`: where to hold the stick for it (null: holding nothing is best).
  */
-export function bestAnalogDi(kb: number, angle: number, victim: Victim, x0: number, stage: Stage = STAGE, y0 = 0): AnalogDi {
+export function bestAnalogDi(kb: number, angle: number, victim: Victim | Faller, x0: number, stage: Stage = STAGE, y0 = 0): AnalogDi {
   const range = analogDiRange(angle);
   let best: AnalogDi = { turn: 0, stickAngle: null, flight: fly(kb, angle, victim, x0, stage, y0) };
   let bestMargin = margin(best.flight, stage);

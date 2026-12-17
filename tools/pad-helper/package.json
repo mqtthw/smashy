@@ -1,0 +1,13 @@
+{
+  "name": "smashy-pad-helper",
+  "private": true,
+  "description": "Lets smashy.gg read a GameCube adapter that has the WinUSB driver (set up for Slippi/Dolphin), which browsers can't open.",
+  "type": "module",
+  "scripts": {
+    "start": "node helper.mjs"
+  },
+  "dependencies": {
+    "usb": "^2.19.2",
+    "ws": "^8.23.2"
+  }
+}

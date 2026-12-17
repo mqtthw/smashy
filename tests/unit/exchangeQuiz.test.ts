@@ -56,3 +56,17 @@ describe("who won the exchange", () => {
     expect(exchangeQuestions(watch(many, [track(1), track(1, true), track(4)])).length).toBeGreaterThan(0);
   });
 });
+
+// round 1368.
+describe("the exchange's second question", () => {
+  it("offers four moves with the winning one among them, and none when the game doesn't say", () => {
+    const [q] = exchangeQuestions(watch([punish(4, 1000, 1100)]), zero);
+    expect(q.move).not.toBeNull();
+    expect(q.moveChoices).toHaveLength(4);
+    expect(q.moveChoices).toContain(q.move);
+    expect(new Set(q.moveChoices).size).toBe(4);
+    const [plain] = exchangeQuestions(watch([{ ...punish(4, 1000, 1100), hits: undefined } as ReplayEvent]), zero);
+    expect(plain.move).toBeNull();
+    expect(plain.moveChoices).toEqual([]);
+  });
+});

@@ -176,7 +176,7 @@ async function StartggSets() {
   if (!userId) {
     return (
       <p className="p-6 text-muted">
-        <Link href={signInPath("/my-sets")} className="link">{t("entering.mysets.signIn")}</Link> {t("entering.mysets.signInAfter")}
+        <Link prefetch={false} href={signInPath("/my-sets")} className="link">{t("entering.mysets.signIn")}</Link> {t("entering.mysets.signInAfter")}
       </p>
     );
   }

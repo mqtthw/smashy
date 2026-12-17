@@ -20,7 +20,7 @@ export const feedEs: Record<keyof typeof feedEn, string> = {
   "feed.caughtUp": "Ya viste todo",
   "feed.noRecent": "Aún no hay publicaciones de los últimos 30 días",
   "feed.forYouNote": "Para ti muestra las mejores publicaciones de los últimos 30 días.",
-  "feed.seeAllNewest": "Ver todas las publicaciones, de la más nueva a la más vieja",
+  "feed.seeAllNewest": "Ver todo, lo más nuevo primero",
   "feed.showMore": "Ver más",
   "feed.olderPosts": "Publicaciones anteriores",
   "feed.signedInOnly": "Algunas publicaciones solo se ven cuando inicias sesión.",

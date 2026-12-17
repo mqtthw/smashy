@@ -1,5 +1,6 @@
 // The VOD library: every video members have added to a set, newest first, searchable by player and
 // tournament, and by game. Each one opens its set's page, where it plays.
+import PageHeader from "@/components/ui/PageHeader";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -89,12 +90,7 @@ async function List({ searchParams }: { searchParams: PageProps<"/vods">["search
 export default function VodsPage(props: PageProps<"/vods">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <header>
-        <h1 className="text-2xl font-bold"><T k="media.vods.title" /></h1>
-        <p className="text-sm text-muted">
-          <T k="media.vods.intro" />
-        </p>
-      </header>
+      <PageHeader title={<T k="media.vods.title" />} hint={<T k="media.vods.intro" />} />
       <Suspense fallback={<CardListSkeleton count={4} label="Loading videos…" />}>
         <List searchParams={props.searchParams} />
       </Suspense>

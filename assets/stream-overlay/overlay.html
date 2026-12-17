@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Smashy stream overlay</title>
+<!--
+  Smashy stream overlay for OBS (1920 x 1080). Add this file as a Browser source; see README.md.
+
+  Options go on the end of the address, e.g. overlay.html?name=Matthew&code=MATT%23123
+    scene=game (default) | starting | brb | ending
+    name=   your tag, shown under the camera
+    code=   your Slippi connect code (write # as %23)
+    guide=1 shows where the game, camera, chat and alerts go (for lining things up; turn off to stream)
+-->
+<style>
+  :root {
+    --bg: #0d0b2a;
+    --panel: #17154a;
+    --line: rgb(190 200 255 / 0.42);
+    --line-soft: rgb(170 180 255 / 0.18);
+    --muted: #b6b8de;
+    --gold: #ffd447;
+    --red: #e8301f;
+    --title: "Segoe UI Black", "Arial Black", "Helvetica Neue", Arial, sans-serif;
+    --text: "Segoe UI", system-ui, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; color: #f4f3ff; font-family: var(--text); }
+  .abs { position: absolute; }
+  .title { font-family: var(--title); font-style: italic; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; }
+
+  /* The indigo backdrop with the menu's moving grid. */
+  .backdrop {
+    background:
+      linear-gradient(180deg, rgb(13 11 42 / 0) 0%, rgb(13 11 42 / 0.88) 78%),
+      repeating-linear-gradient(0deg, rgb(150 160 255 / 0.11) 0 1px, transparent 1px 48px),
+      repeating-linear-gradient(90deg, rgb(150 160 255 / 0.11) 0 1px, transparent 1px 48px),
+      radial-gradient(90% 55% at 50% 0%, rgb(124 72 224 / 0.55), transparent 70%),
+      linear-gradient(180deg, #1c1260 0%, #0d0b2a 60%);
+    background-size: auto, 48px 48px, 48px 48px, auto, auto;
+    animation: grid 6s linear infinite;
+  }
+  @keyframes grid { to { background-position: 0 0, 0 48px, 48px 0, 0 0, 0 0; } }
+
+  .panel { background: rgb(22 20 68 / 0.78); border: 2px solid var(--line); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 8px 22px rgb(0 0 0 / 0.4); }
+  .label { height: 30px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; font-size: 15px; background: linear-gradient(90deg, rgb(190 200 255 / 0.24), rgb(190 200 255 / 0.04)); border-bottom: 2px solid var(--line-soft); }
+  .label b { color: var(--gold); font-weight: 900; }
+  .dot { width: 9px; height: 9px; background: var(--red); box-shadow: 0 0 10px var(--red); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+
+  /* ---------- Game scene ---------- */
+  #game { display: none; }
+  body[data-scene="game"] #game { display: block; }
+  /* Sidebar: 480 wide; the camera window is cut out of it so the camera shows through. */
+  #side-bg { left: 0; top: 0; width: 480px; height: 1080px; clip-path: path(evenodd, "M0 0H480V1080H0Z M16 136H464V388H16Z"); }
+  #divider { left: 476px; top: 0; width: 4px; height: 1080px; background: linear-gradient(180deg, var(--gold), var(--red) 55%, #7c48e0); box-shadow: 0 0 14px rgb(232 48 31 / 0.5); }
+
+  #head { left: 0; top: 0; width: 476px; height: 132px; text-align: center; }
+  #head img { margin-top: -2px; width: 360px; height: 114px; object-fit: contain; filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.55)); }
+  #tagline { left: 0; top: 104px; width: 476px; text-align: center; font-size: 17px; color: var(--muted); transition: opacity 0.5s; }
+  #tagline b { color: var(--gold); font-weight: 700; }
+
+  #cam { left: 16px; top: 136px; width: 448px; height: 252px; border: 2px solid var(--line); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.6), 0 0 18px rgb(124 72 224 / 0.45); }
+  #cam i { position: absolute; width: 18px; height: 18px; border: 3px solid var(--gold); }
+  #cam i:nth-child(1) { left: -4px; top: -4px; border-right: 0; border-bottom: 0; }
+  #cam i:nth-child(2) { right: -4px; top: -4px; border-left: 0; border-bottom: 0; }
+  #cam i:nth-child(3) { left: -4px; bottom: -4px; border-right: 0; border-top: 0; }
+  #cam i:nth-child(4) { right: -4px; bottom: -4px; border-left: 0; border-top: 0; }
+
+  #plate { left: 16px; top: 388px; width: 448px; height: 34px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; background: linear-gradient(90deg, #b3180b, var(--red) 40%, #8f1408); border: 2px solid var(--line); border-top: 0; font-size: 17px; text-shadow: 0 2px 0 rgb(0 0 0 / 0.45); }
+  #plate .code { font-family: var(--text); font-style: normal; font-weight: 700; letter-spacing: 0.02em; color: #fff3c4; text-transform: none; }
+
+  #chat { left: 16px; top: 434px; width: 448px; height: 388px; }
+  #alerts { left: 16px; top: 834px; width: 448px; height: 204px; }
+  #alerts .idle { position: absolute; inset: 30px 0 0; display: grid; place-items: center; }
+  #alerts .wire { width: 92px; height: 92px; border: 2px solid rgb(190 200 255 / 0.22); transform-style: preserve-3d; animation: turn 9s linear infinite; }
+  #alerts .wire::before, #alerts .wire::after { content: ""; position: absolute; inset: -2px; border: 2px solid rgb(190 200 255 / 0.22); }
+  #alerts .wire::before { transform: rotateY(60deg); }
+  #alerts .wire::after { transform: rotateY(120deg); }
+  @keyframes turn { from { transform: rotateX(18deg) rotateY(0) rotateZ(45deg); } to { transform: rotateX(18deg) rotateY(360deg) rotateZ(45deg); } }
+
+  #ticker { left: 0; top: 1046px; width: 476px; height: 34px; overflow: hidden; background: rgb(6 5 24 / 0.85); border-top: 2px solid var(--line); white-space: nowrap; }
+  #ticker div { display: inline-block; line-height: 32px; font-size: 16px; animation: slide 36s linear infinite; }
+  #ticker span { margin: 0 18px; }
+  #ticker em { font-style: normal; color: var(--gold); margin: 0 2px; }
+  @keyframes slide { to { transform: translateX(-50%); } }
+
+  /* ---------- Full-screen scenes: starting soon, be right back, ending ---------- */
+  #full { display: none; inset: 0; }
+  body:not([data-scene="game"]) #full { display: block; }
+  #full .stage { left: 0; top: 0; width: 1400px; height: 1080px; perspective: 1600px; text-align: center; }
+  #full .spin { margin: 200px auto 0; width: 980px; animation: bigspin 7s cubic-bezier(0.6, 0, 0.4, 1) infinite; filter: drop-shadow(0 14px 30px rgb(0 0 0 / 0.6)); }
+  #full .spin img { width: 100%; display: block; }
+  @keyframes bigspin { 0%, 55% { transform: rotateY(0); } 100% { transform: rotateY(360deg); } }
+  #full h1 { margin-top: 70px; font-size: 104px; line-height: 1; text-shadow: 0 6px 0 rgb(0 0 0 / 0.5), 0 0 34px rgb(124 72 224 / 0.8); }
+  #full h1 span { color: var(--gold); }
+  #full p { margin-top: 26px; font-size: 34px; color: var(--muted); }
+  #full p b { color: var(--gold); }
+  #full .bar { margin: 44px auto 0; width: 520px; height: 10px; border: 2px solid var(--line); overflow: hidden; }
+  #full .bar::after { content: ""; display: block; width: 30%; height: 100%; background: var(--gold); animation: bar 2.4s ease-in-out infinite alternate; }
+  @keyframes bar { to { transform: translateX(235%); } }
+  #full-chat { left: 1420px; top: 120px; width: 460px; height: 620px; }
+  #full-alerts { left: 1420px; top: 760px; width: 460px; height: 240px; }
+
+  /* ---------- Guide: shows where each OBS source goes ---------- */
+  .guide { display: none; position: absolute; place-items: center; align-content: center; gap: 6px; text-align: center; font: 700 22px/1.35 var(--text); color: #fff; background: repeating-linear-gradient(45deg, rgb(255 212 71 / 0.16) 0 14px, rgb(255 212 71 / 0.06) 14px 28px); outline: 2px dashed var(--gold); outline-offset: -2px; }
+  .guide small { display: block; font-weight: 400; font-size: 16px; color: #fff3c4; }
+  body[data-guide] .guide { display: grid; }
+  body[data-guide="game"] #full, body[data-guide="game"] .guide.f { display: none; }
+  body[data-guide="full"] .guide.g { display: none; }
+</style>
+</head>
+<body data-scene="game">
+
+<!-- Game scene: Melee on the right (1440 x 1080), sidebar on the left (480 wide). -->
+<div id="game">
+  <div id="side-bg" class="abs backdrop"></div>
+  <div id="divider" class="abs"></div>
+
+  <div id="head" class="abs"><img src="logo-spin.webp" alt="SMASHY.gg"></div>
+  <div id="tagline" class="abs"></div>
+
+  <div id="cam" class="abs"><i></i><i></i><i></i><i></i></div>
+  <div id="plate" class="abs title"><span id="name">Live on Smashy.gg</span><span id="code" class="code"></span></div>
+
+  <div id="chat" class="abs panel"><div class="label title"><span>Chat</span><span class="dot"></span></div></div>
+
+  <div id="alerts" class="abs panel">
+    <div class="label title"><span>Follow to see your name here</span><b>★</b></div>
+    <div class="idle"><div class="wire"></div></div>
+  </div>
+
+  <div id="ticker" class="abs title"><div id="ticker-run"></div></div>
+</div>
+
+<!-- Starting soon / be right back / ending. -->
+<div id="full" class="abs backdrop">
+  <div class="stage abs">
+    <div class="spin"><img src="logo-big.png" alt="SMASHY.gg"></div>
+    <h1 class="title" id="full-title"></h1>
+    <p id="full-line"></p>
+    <div class="bar" id="full-bar"></div>
+  </div>
+  <div id="full-chat" class="abs panel"><div class="label title"><span>Chat</span><span class="dot"></span></div></div>
+  <div id="full-alerts" class="abs panel"><div class="label title"><span>Follow to see your name here</span><b>★</b></div></div>
+</div>
+
+<!-- Guide boxes (only with ?guide=1). -->
+<div class="guide g" style="left:480px;top:0;width:1440px;height:1080px">MELEE GOES HERE<small>Game capture · position 480, 0 · size 1440 × 1080 · under the overlay</small></div>
+<div class="guide g" style="left:16px;top:136px;width:448px;height:252px">CAMERA<small>16, 136 · 448 × 252 · under the overlay</small></div>
+<div class="guide g" style="left:24px;top:468px;width:432px;height:346px">CHAT BOX<small>24, 468 · 432 × 346 · above the overlay</small></div>
+<div class="guide g" style="left:24px;top:868px;width:432px;height:164px">ALERT BOX<small>24, 868 · 432 × 164 · above the overlay</small></div>
+<div class="guide f" style="left:1428px;top:154px;width:444px;height:578px">CHAT BOX<small>1428, 154 · 444 × 578</small></div>
+<div class="guide f" style="left:1428px;top:794px;width:444px;height:198px">ALERT BOX<small>1428, 794 · 444 × 198</small></div>
+
+<script>
+  var q = new URLSearchParams(location.search);
+  var scene = { starting: 1, brb: 1, ending: 1 }[q.get("scene")] ? q.get("scene") : "game";
+  document.body.dataset.scene = scene;
+  if (q.get("guide")) document.body.dataset.guide = scene === "game" ? "game" : "full";
+
+  // Name plate under the camera.
+  if (q.get("name")) document.getElementById("name").textContent = q.get("name");
+  if (q.get("code")) document.getElementById("code").textContent = q.get("code").toUpperCase();
+
+  // One line under the logo, changing every few seconds. Each is something smashy.gg does today.
+  var LINES = [
+    "The free home for the Smash community",
+    "Find a tournament near you at <b>smashy.gg</b>",
+    "Look up any player's sets and results",
+    "New to Smash? Terms and tech, explained",
+    "Every game: Melee, Ultimate, P+, 64, Brawl",
+    "No account needed to look around"
+  ];
+  var tag = document.getElementById("tagline"), n = 0;
+  function nextLine() {
+    tag.style.opacity = 0;
+    setTimeout(function () { tag.innerHTML = LINES[n++ % LINES.length]; tag.style.opacity = 1; }, 500);
+  }
+  nextLine(); setInterval(nextLine, 7000);
+
+  // The running bar along the bottom of the sidebar (written twice so it loops without a gap).
+  var TICK = ["smashy.gg", "Find locals", "Player lookup", "Brackets and results", "Smash terms & tech", "Character pages", "Free, no account needed"];
+  var run = TICK.map(function (s) { return "<span>" + s + "</span><em>◆</em>"; }).join("");
+  document.getElementById("ticker-run").innerHTML = run + run;
+
+  // Full-screen scenes.
+  var FULL = {
+    starting: ["Starting <span>soon</span>", "Grab a controller. Meanwhile: <b>smashy.gg</b>"],
+    brb: ["Be right <span>back</span>", "Find your next tournament at <b>smashy.gg</b>"],
+    ending: ["Thanks for <span>watching</span>", "See you on <b>smashy.gg</b>"]
+  };
+  if (FULL[scene]) {
+    document.getElementById("full-title").innerHTML = FULL[scene][0];
+    document.getElementById("full-line").innerHTML = FULL[scene][1];
+    if (scene === "ending") document.getElementById("full-bar").style.display = "none";
+  }
+</script>
+</body>
+</html>

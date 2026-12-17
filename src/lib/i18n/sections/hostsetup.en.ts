@@ -255,7 +255,7 @@ export const hostsetupEn = {
   "hostsetup.demo.ban": "won game {game}: ban 1 stage|won game {game}: ban {n} stages",
   "hostsetup.demo.pick": "pick the stage for game {n}",
   "hostsetup.demo.waiting": " (waiting…)",
-  "hostsetup.demo.greyed": "Greyed-out stages can't be picked: they were banned, or you already won on them.",
+  "hostsetup.demo.greyed": "Grayed-out stages can't be picked: they were banned, or you already won on them.",
   "hostsetup.demo.game": "Game {n}",
   "hostsetup.demo.playThen": "Play the game, then say who won.",
   "hostsetup.demo.iWon": "I won",

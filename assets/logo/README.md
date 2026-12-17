@@ -50,7 +50,7 @@ as above (`--window-size=2820,644`).
 with an ember glow. X crops the top and bottom a little on some screens and puts the profile picture over
 the bottom left, so the logo stays in the middle.
 
-## Animated SMASHY.gg (not used yet)
+## Animated SMASHY.gg (used by the stream overlay since round 1254)
 
 `animated/smashy-gg-spin-a.gif` and `animated/smashy-gg-spin-b.gif` (2026-11-27, Matthew; made with 3dgifmaker): the
 SMASHY.gg flame wordmark turning around in 3D, 440 × 440, 150 frames of 20 ms (a 3-second loop). Kept for later

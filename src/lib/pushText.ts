@@ -62,6 +62,8 @@ export function notificationPush(n: PushNotificationInput, t: Tr = english): Pus
     case "follow_accepted": return { title: t("alert.followAccepted", { who }), body: "", url: n.actor ? `/u/${n.actor.handle}` : "/notifications" };
     case "message_request": return { title: t("alert.messageRequest", { who }), body: "", url: n.conversationId ? `/messages/${n.conversationId}` : "/messages?tab=requests" };
     case "major_live": return { title: t("alert.majorLive", { name: n.majorName ?? t("alert.aMajor") }), body: t("alert.tapToWatch"), url: n.majorSlug ? `/events/${n.majorSlug}#watch` : "/events", tag: `major-${n.majorSlug ?? ""}` };
+    // The daily practice reminder (docs/practice-tool-plan.md): the player's own cue, as they wrote it.
+    case "practice_reminder": return { title: `🎮 ${t("practice.alert.title")}`, body: n.eventName ?? t("practice.alert.body"), url: "/practice", tag: "practice-reminder" };
     case "event_update": return { title: `📣 ${eventName ?? t("alert.eventChanged")}`, body: t("alert.tapToSeeEvent"), url: n.eventHref ?? "/notifications" };
     case "event_result": return { title: eventName ? t("alert.placed", { event: eventName }) : t("alert.placedSomewhere"), body: t("alert.tapToSeeResults"), url: n.eventHref ?? "/notifications" };
     case "ladder_match": return { title: `⚔️ ${eventName ?? t("alert.ladderMatch")}`, body: n.actor ? t("alert.vsTapToOpen", { tag: n.actor.tag }) : t("alert.tapToOpen"), url: n.eventHref ?? "/ladder" };

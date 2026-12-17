@@ -20,7 +20,7 @@ async function List() {
     return (
       <div className="card flex flex-col items-start gap-2 p-4">
         <p className="text-sm"><T k="play.clip.signInList" /></p>
-        <Link href={signInPath("/replays/clips")} className="btn btn-md btn-primary"><T k="signin.pageTitle" /></Link>
+        <Link prefetch={false} href={signInPath("/replays/clips")} className="btn btn-md btn-primary"><T k="signin.pageTitle" /></Link>
       </div>
     );
   }

@@ -9,6 +9,7 @@ import { onCostumes } from "@/lib/costume";
 import { onLiveStage } from "@/lib/liveStage";
 import { onReplayEffects } from "@/lib/replayEffects";
 import { onReplayItems } from "@/lib/replayItems";
+import { onReplayPlatform } from "@/lib/replayPlatform";
 import { onStageArt } from "@/lib/stageDraw";
 import DetailSwitch from "@/components/arcade/DetailSwitch";
 import { DEFAULT_DRAW, drawReplay, type Cam, type DrawOptions } from "@/lib/replayDraw";
@@ -86,6 +87,7 @@ export default function ClipPlayer({ watch, title, autoPlay = true, compact = fa
     const stopLive = onLiveStage(draw); // a live stage's files arriving (round 1060)
     const stopEffects = onReplayEffects(draw); // a character's move effects arriving (round 1094)
     const stopItems = onReplayItems(draw); // the projectiles' pictures arriving (round 1102)
+    const stopPlatform = onReplayPlatform(draw); // the respawn platform's picture (round 1195)
     const stopCostumes = onCostumes(draw); // and the costume colours
     return () => {
       window.removeEventListener("resize", draw);
@@ -93,6 +95,7 @@ export default function ClipPlayer({ watch, title, autoPlay = true, compact = fa
       stopLive();
       stopEffects();
       stopItems();
+      stopPlatform();
       stopCostumes();
     };
   }, [draw]);

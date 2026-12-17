@@ -1,6 +1,6 @@
 "use server";
 
-import { vodsTag } from "@/lib/setVods";
+import { VOD_SETS_TAG, vodsTag } from "@/lib/setVods";
 import type { VodSource } from "@/lib/vods";
 import { randomUUID } from "node:crypto";
 import { refresh, updateTag } from "next/cache";
@@ -90,7 +90,10 @@ export async function actOnLive(kind: "chat" | "lobby" | "highlight" | "reel" | 
     else if (kind === "vod") {
       const { data: vod } = await db.from("set_vods").select("source, set_id").eq("id", targetId).maybeSingle();
       await db.from("set_vods").delete().eq("id", targetId);
-      if (vod) updateTag(vodsTag(vod.source as VodSource, vod.set_id)); // round 1058: the set page's kept list
+      if (vod) {
+        updateTag(vodsTag(vod.source as VodSource, vod.set_id)); // round 1058: the set page's kept list
+        updateTag(VOD_SETS_TAG);
+      }
     }
     else if (kind === "event") {
       // An event's extra brackets (Redemption, a second game) go with it.

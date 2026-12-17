@@ -63,9 +63,10 @@ export default function GoingButton({ kind, eventRef, total, interested, mine, f
           <Icon name="calendar" /> {t("event.addToCalendar")}
         </a>
       </div>
-      <p className="text-sm text-muted">
+      {/* With nobody going or interested yet there is nothing to say (round 1314): the buttons are enough. */}
+      {(state.total > 0 || state.interested > 0 || state.mine) && <p className="text-sm text-muted">
         {state.total === 0
-          ? t("browse.going.nobody")
+          ? null
           : going
             ? others === 0
               ? t("browse.going.youFirst")
@@ -73,7 +74,7 @@ export default function GoingButton({ kind, eventRef, total, interested, mine, f
             : t("browse.going.count", { n: state.total })}
         {state.interested > 0 && ` ${t("browse.going.interestedCount", { n: state.interested })}`}
         {state.mine && t("browse.going.remind")}
-      </p>
+      </p>}
       {friends.length > 0 && (
         <ul className="flex flex-wrap items-center gap-2 text-sm" aria-label={t("browse.going.friends")}>
           {friends.map((f) => (

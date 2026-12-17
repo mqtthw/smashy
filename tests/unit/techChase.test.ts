@@ -193,3 +193,17 @@ describe("the reaction time's starting point (round 1031)", async () => {
     expect(revealFrame(newScript(fixed([0.99, 0, 0.99, 0.1]), "fox"))).toBe(37);
   });
 });
+
+// Round 1357.
+import { SITUATIONS, situationOf, tally } from "@/lib/techChase";
+describe("the end-of-game count by what he did", () => {
+  it("counts a tech by its direction and a missed tech by its getup", () => {
+    expect(situationOf({ option: "left", getup: null })).toBe("left");
+    expect(situationOf({ option: "missed", getup: "attack" })).toBe("attack");
+    let list = tally({}, { option: "inPlace", getup: null }, true);
+    list = tally(list, { option: "inPlace", getup: null }, false);
+    list = tally(list, { option: "missed", getup: "rollLeft" }, false);
+    expect(list).toEqual({ inPlace: [1, 2], rollLeft: [0, 1] });
+    expect(SITUATIONS).toHaveLength(7);
+  });
+});

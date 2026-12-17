@@ -6,6 +6,8 @@ import Link from "next/link";
 import { T } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n/core";
 import { pageMeta } from "@/lib/siteMeta";
+import Hint from "@/components/ui/Hint";
+import Icon, { type IconName } from "@/components/ui/Icon";
 
 export const metadata: Metadata = pageMeta(
   "Run your weekly on Smashy",
@@ -13,17 +15,17 @@ export const metadata: Metadata = pageMeta(
 );
 
 // The phrases are in src/lib/i18n/sections/hostsetup.*.ts.
-const FEATURES: { title: MessageKey; text: MessageKey; href?: string }[] = [
-  { title: "hostsetup.about.signups.title", text: "hostsetup.about.signups.text" },
-  { title: "hostsetup.about.brackets.title", text: "hostsetup.about.brackets.text" },
-  { title: "hostsetup.about.phones.title", text: "hostsetup.about.phones.text" },
-  { title: "hostsetup.about.stream.title", text: "hostsetup.about.stream.text" },
-  { title: "hostsetup.about.online.title", text: "hostsetup.about.online.text" },
-  { title: "hostsetup.about.help.title", text: "hostsetup.about.help.text" },
-  { title: "hostsetup.about.over.title", text: "hostsetup.about.over.text" },
-  { title: "hostsetup.about.startgg.title", text: "hostsetup.about.startgg.text" },
-  { title: "hostsetup.about.seasons.title", text: "hostsetup.about.seasons.text", href: "/seasons" },
-  { title: "hostsetup.about.discord.title", text: "hostsetup.about.discord.text", href: "/host/discord" },
+const FEATURES: { title: MessageKey; text: MessageKey; icon: IconName; href?: string }[] = [
+  { title: "hostsetup.about.signups.title", text: "hostsetup.about.signups.text", icon: "clipboard" },
+  { title: "hostsetup.about.brackets.title", text: "hostsetup.about.brackets.text", icon: "trophy" },
+  { title: "hostsetup.about.phones.title", text: "hostsetup.about.phones.text", icon: "phone" },
+  { title: "hostsetup.about.stream.title", text: "hostsetup.about.stream.text", icon: "video" },
+  { title: "hostsetup.about.online.title", text: "hostsetup.about.online.text", icon: "globe" },
+  { title: "hostsetup.about.help.title", text: "hostsetup.about.help.text", icon: "users" },
+  { title: "hostsetup.about.over.title", text: "hostsetup.about.over.text", icon: "megaphone" },
+  { title: "hostsetup.about.startgg.title", text: "hostsetup.about.startgg.text", icon: "repeat" },
+  { title: "hostsetup.about.seasons.title", text: "hostsetup.about.seasons.text", icon: "chart", href: "/seasons" },
+  { title: "hostsetup.about.discord.title", text: "hostsetup.about.discord.text", icon: "chat", href: "/host/discord" },
 ];
 
 const NIGHT: MessageKey[] = [
@@ -67,31 +69,28 @@ export default function HostAboutPage() {
         <h2 id="what-you-get" className="font-bold"><T k="hostsetup.about.whatYouGet" /></h2>
         <ul className="grid gap-2 sm:grid-cols-2">
           {FEATURES.map((f) => (
-            <li key={f.title}>
-              {(() => {
-                const inner = (
-                  <>
-                    <span className="min-w-0">
-                      <span className="block font-semibold"><T k={f.title} /></span>
-                      <span className="block text-sm text-muted"><T k={f.text} /></span>
-                    </span>
-                  </>
-                );
-                return f.href ? <Link href={f.href} className="card flex h-full gap-3 p-3 hover:bg-surface">{inner}</Link> : <div className="card flex h-full gap-3 p-3">{inner}</div>;
-              })()}
+            // Round 1326: a picture and a name; what each one does is behind its "?".
+            <li key={f.title} className="card flex items-center gap-3 p-3">
+              <Icon name={f.icon} className="shrink-0 text-xl text-brand" />
+              {f.href ? (
+                <Link href={f.href} className="min-w-0 flex-1 font-semibold hover:underline"><T k={f.title} /></Link>
+              ) : (
+                <span className="min-w-0 flex-1 font-semibold"><T k={f.title} /></span>
+              )}
+              <Hint><T k={f.text} /></Hint>
             </li>
           ))}
         </ul>
       </section>
 
-      <section aria-labelledby="how-a-night-goes" className="flex flex-col gap-2">
-        <h2 id="how-a-night-goes" className="font-bold"><T k="hostsetup.about.night" /></h2>
-        <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
+      <details className="card p-4">
+        <summary className="cursor-pointer font-bold"><T k="hostsetup.about.night" /></summary>
+        <ol className="mt-2 flex list-decimal flex-col gap-1 pl-5 text-sm">
           {NIGHT.map((k) => (
             <li key={k}><T k={k} /></li>
           ))}
         </ol>
-      </section>
+      </details>
 
       <section aria-labelledby="when-startgg" className="card flex flex-col gap-2 p-4">
         <h2 id="when-startgg" className="font-bold"><T k="hostsetup.about.startggBetter" /></h2>

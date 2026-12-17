@@ -1,7 +1,8 @@
 import KeyboardShortcuts from "@/components/KeyboardShortcuts";
+import PadNav from "@/components/pad/PadNav";
 import JoinDialogMount from "@/components/accounts/JoinDialogMount";
 import type { Metadata, Viewport } from "next";
-import { Barlow, Barlow_Condensed, Geist_Mono } from "next/font/google";
+import { Barlow, Chakra_Petch, Geist_Mono } from "next/font/google";
 import AppNav from "@/components/AppNav";
 import SideAccounts from "@/components/accounts/SideAccounts";
 import { PageCounter } from "@/components/ui/BackLink";
@@ -23,31 +24,45 @@ import RateAppPrompt from "@/components/RateAppPrompt";
 import NativeAppBridge from "@/components/NativeAppBridge";
 import ScrollIndicator from "@/components/ScrollIndicator";
 import ServiceWorker from "@/components/push/ServiceWorker";
-import SpeedInsightsFiltered, { AnalyticsFiltered } from "@/components/SpeedInsightsFiltered";
+import SpeedInsightsFiltered from "@/components/SpeedInsightsFiltered";
 import { siteUrl } from "@/lib/siteMeta";
 import { T } from "@/lib/i18n/client";
 import "./globals.css";
 
-// Text (round 1133, Matthew chose it from six on 2026-12-02: "I like Barlow Condensed + Barlow"): Barlow, a sporty
-// grotesque, with Barlow Condensed for titles and the menu skin's slanted headings, the tournament-broadcast look.
-// Neither is a variable font, so the weights the site uses are listed (and italics, which the menu skin slants).
+// Text: Barlow, a sporty grotesque (round 1133, Matthew chose it on 2026-12-02). Titles, buttons and the menu skin's
+// slanted headings: Chakra Petch (round 1554; Matthew, 2026-12-15, found the heavy Barlow titles ugly and picked it
+// from five shown on real pages: squared-off and lighter, closer to a game menu). Titles were Barlow Condensed and
+// Barlow 900 italic before. Neither is a variable font, so the weights the site uses are listed (and italics).
 const bodyFont = Barlow({
   variable: "--font-body-face",
   subsets: ["latin", "latin-ext"],
   weight: ["400", "500", "600", "700", "800", "900"],
   style: ["normal", "italic"],
+  // Round 1237: not preloaded. Preloading made every visit fetch all 24 files (6 weights, italics, two alphabets),
+  // about 400 KB ahead of the page itself on a phone; now the browser fetches only the few the page uses.
+  preload: false,
 });
-const displayFont = Barlow_Condensed({
+const displayFont = Chakra_Petch({
   variable: "--font-display-face",
   subsets: ["latin", "latin-ext"],
-  weight: ["600", "700", "800", "900"],
+  weight: ["600", "700"], // 700 is its heaviest
   style: ["normal", "italic"],
   preload: false, // only titles use it; the text face loads first
 });
 
+// Round 1491: the two faces the Feed's first screen leans on (plain text, and the slanted heavy headings such as
+// "New to Smash?", its largest text) are preloaded on their own, so a phone starts them with the page instead of
+// after the stylesheet (they were arriving at about 3 s on a slow phone). Same family and files as bodyFont above,
+// so the browser reuses these downloads; nothing uses these two objects directly.
+const preloadBodyText = Barlow({ weight: "400", style: "normal", subsets: ["latin"], preload: true });
+const preloadHeadings = Chakra_Petch({ weight: "700", style: "italic", subsets: ["latin"], preload: true }); // was Barlow 900 italic
+void preloadBodyText;
+void preloadHeadings;
+
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  preload: false, // code text only; it was the first file every visit downloaded (round 1491)
 });
 
 
@@ -78,10 +93,8 @@ export const viewport: Viewport = {
 };
 
 // Applies a saved Light/Dark choice before the page paints, so it never flashes the wrong theme.
-// Its first line turns on the menu skin preview (round 908): the menu skin is the default since round 912
-// (data-skin on <html> below); ?skin=off shows the old look in that browser, ?skin=on brings the skin back.
-const themeScript = `try{var q=new URLSearchParams(location.search).get("skin");if(q==="off")localStorage.setItem("smashy-skin","off");else if(q)localStorage.removeItem("smashy-skin");if(localStorage.getItem("smashy-skin")==="off")document.documentElement.removeAttribute("data-skin")}catch(e){}
-try{var t=localStorage.getItem("smashy-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);if(localStorage.getItem("smashy-hide-mains")==="1")document.documentElement.setAttribute("data-hide-mains","");if(localStorage.getItem("smashy-spoiler-mode")==="1")document.documentElement.setAttribute("data-spoiler-mode","")}catch(e){}
+// The menu skin is the one look (data-skin on <html> below); its ?skin=off switch went in round 1307.
+const themeScript = `try{var t=localStorage.getItem("smashy-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);if(localStorage.getItem("smashy-hide-mains")==="1")document.documentElement.setAttribute("data-hide-mains","");if(localStorage.getItem("smashy-spoiler-mode")==="1")document.documentElement.setAttribute("data-spoiler-mode","")}catch(e){}
 try{var m=document.cookie.match(/(?:^|; )lang=(en|es|ja|fr)(?:;|$)/),l=m?m[1]:"en";if(!m){var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||"en"];for(var i=0;i<ls.length;i++){var c=String(ls[i]).slice(0,2).toLowerCase();if(c==="en"||c==="es"||c==="ja"||c==="fr"){l=c;break}}document.cookie="lang="+l+"; path=/; max-age=31536000; samesite=lax"}document.documentElement.lang=l}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -145,13 +158,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <ServiceWorker />
         <KeyboardShortcuts />
+        {/* A controller moves around every page (round 1395). */}
+        <Suspense fallback={null}>
+          <PadNav />
+        </Suspense>
         {/* "Join Smashy" links open a small window instead of the sign-in page (round 1107). */}
         <Suspense fallback={null}>
           <JoinDialogMount />
         </Suspense>
-        {/* Visit counts (Vercel Web Analytics, round 520): no cookies, no ads; see /privacy. The scraper's
-            visits aren't counted (round 823). */}
-        <AnalyticsFiltered />
+        {/* Vercel Web Analytics (round 520) was switched off in Vercel on 2026-12-05 to save money, so its
+            script is gone too (round 1237): one less download and request on every page. */}
         {/* Real visitors' page speed (Vercel Speed Insights, round 523). Player pages aren't measured (round 804). */}
         <SpeedInsightsFiltered />
       </body>

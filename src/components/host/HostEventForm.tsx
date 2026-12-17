@@ -1,5 +1,6 @@
 "use client";
 
+import Hint from "@/components/ui/Hint";
 import { useActionState, useEffect, useState } from "react";
 import { saveHostedEvent, type HostFormState } from "@/app/host/actions";
 import GameOptions from "@/components/GameOptions";
@@ -120,9 +121,9 @@ export default function HostEventForm({
 
       {main ? (
         <label className="flex flex-col gap-1">
-          <span className="font-semibold">{t("hostsetup.form.bracketName")}</span>
+          {/* Round 1327: the small notes under fields are behind a "?" beside the field's name. */}
+          <span className="flex items-center gap-2 font-semibold">{t("hostsetup.form.bracketName")}<Hint>{t("hostsetup.form.bracketNameHint", { name: main.name })}</Hint></span>
           <input name="bracket_name" defaultValue={event?.bracketName ?? ""} required minLength={2} maxLength={30} className="field" placeholder={t("hostsetup.form.bracketNamePlaceholder")} />
-          <span className="text-meta text-muted">{t("hostsetup.form.bracketNameHint", { name: main.name })}</span>
         </label>
       ) : (
         <label className="flex flex-col gap-1">
@@ -148,16 +149,12 @@ export default function HostEventForm({
       </div>
 
       <label className="flex flex-col gap-1">
-        <span className="font-semibold">{t("hostsetup.form.entries")}</span>
+        <span className="flex items-center gap-2 font-semibold">{t("hostsetup.form.entries")}{!event && teamSize === 2 && <Hint>{t("hostsetup.form.doublesHint")}</Hint>}</span>
         <select name="team_size" value={String(teamSize)} onChange={(e) => setTeamSize(Number(e.target.value))} className="field" disabled={!!event}>
           <option value="1">{t("hostsetup.form.singles")}</option>
           <option value="2">{t("hostsetup.form.doubles")}</option>
         </select>
-        {event ? (
-          <span className="text-meta text-muted">{t("hostsetup.form.entriesFixed")}</span>
-        ) : teamSize === 2 ? (
-          <span className="text-meta text-muted">{t("hostsetup.form.doublesHint")}</span>
-        ) : null}
+        {event && <span className="text-meta text-muted">{t("hostsetup.form.entriesFixed")}</span>}
       </label>
 
       <fieldset className="flex flex-col gap-2" hidden={!!main}>
@@ -222,9 +219,8 @@ export default function HostEventForm({
           </label>
           {finalFormat && (
             <label className="flex flex-col gap-1">
-              <span className="font-semibold">{t("hostsetup.form.goThrough")}</span>
+              <span className="flex items-center gap-2 font-semibold">{t("hostsetup.form.goThrough")}<Hint>{t(format === "swiss" ? "hostsetup.form.goThroughSwiss" : "hostsetup.form.goThroughPools")}</Hint></span>
               <input type="number" name="final_size" min={2} max={64} defaultValue={base?.finalSize ?? 8} className="field" />
-              <span className="text-meta text-muted">{t(format === "swiss" ? "hostsetup.form.goThroughSwiss" : "hostsetup.form.goThroughPools")}</span>
             </label>
           )}
         </div>
@@ -259,7 +255,7 @@ export default function HostEventForm({
       </div>
 
       <fieldset className={social ? "hidden" : "flex flex-col gap-2"}>
-        <legend className="mb-1 font-semibold">{t("hostsetup.form.runningNight")} <span className="font-normal text-muted">{t("hostsetup.form.optional")}</span></legend>
+        <legend className="mb-1 flex items-center gap-2 font-semibold">{t("hostsetup.form.runningNight")} <span className="font-normal text-muted">{t("hostsetup.form.optional")}</span><Hint>{t("hostsetup.form.runningHint")}</Hint></legend>
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1">
             <span className="text-sm font-semibold">{t("hostsetup.form.setups")}</span>
@@ -270,9 +266,6 @@ export default function HostEventForm({
             <input type="number" name="no_show_minutes" min={3} max={60} defaultValue={base?.noShowMinutes ?? ""} placeholder={t("hostsetup.form.off")} className="field" />
           </label>
         </div>
-        <p className="text-meta text-muted">
-          {t("hostsetup.form.runningHint")}
-        </p>
       </fieldset>
 
       <label className="flex flex-col gap-1">

@@ -59,7 +59,7 @@ export default function PrivacyPage() {
         When you add a photo to a post, we make a smaller copy and remove the hidden information inside the file
         (like camera details and the GPS location phone photos often include). The copy is checked by Google Cloud
         Vision&apos;s SafeSearch to block adult, suggestive or gory images; Google processes the image for that check.
-        Videos on posts (up to 60 seconds) are re-saved the same way, which drops hidden details like where a phone
+        Videos on posts (up to 2 minutes) are re-saved the same way, which drops hidden details like where a phone
         video was filmed, and four still frames from each go through the same check.
         Photos in messages are kept private: only people in that chat get a link, and it expires after an hour.
         Post photos are stored with a long random file name. Like any image on the web, someone who has a photo&apos;s

@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- Google Play's feature graphic (1024 x 500) in the menu skin: logo and headline on the left, a game close-up on the
+     right. Rendered by assets/store/source/render.py (?shot= a picture in raw/). -->
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600&family=Barlow+Condensed:ital,wght@1,900&display=block" rel="stylesheet">
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  html, body { width: 1024px; height: 500px; overflow: hidden; }
+  body {
+    position: relative; color: #f4f3ff; font-family: Barlow, Arial, sans-serif;
+    background:
+      repeating-linear-gradient(0deg, rgb(150 160 255 / .07) 0 1px, transparent 1px 32px),
+      repeating-linear-gradient(90deg, rgb(150 160 255 / .07) 0 1px, transparent 1px 32px),
+      radial-gradient(60% 80% at 20% 0%, rgb(124 72 224 / .55), transparent 70%),
+      linear-gradient(180deg, #1c1260 0%, #0d0b2a 100%);
+  }
+  .left { position: absolute; left: 56px; top: 70px; width: 470px; }
+  .logo { height: 44px; display: block; margin-bottom: 26px; }
+  h1 { font-family: "Barlow Condensed", sans-serif; font-style: italic; font-weight: 900; text-transform: uppercase; font-size: 92px; line-height: .92; }
+  h1 em { display: block; font-style: italic; background: linear-gradient(180deg, #fff2b0, #ffd447 45%, #ffb21e); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  p { margin-top: 20px; font-size: 24px; color: #c9cbef; font-weight: 500; }
+  .shot {
+    position: absolute; right: 40px; top: 70px; width: 430px; transform: rotate(2deg);
+    border: 6px solid #ffd447; border-radius: 18px; overflow: hidden;
+    box-shadow: 0 20px 60px rgb(0 0 0 / .7), 0 0 50px rgb(255 212 71 / .3);
+  }
+  .shot img { display: block; width: 100%; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <img class="logo" src="../../logo/wordmark.png" alt="">
+    <h1>Practice<em>on the go.</em></h1>
+    <p>Melee and Ultimate trainers, brackets and locals.</p>
+  </div>
+  <div class="shot"><img id="shot" alt=""></div>
+<script>document.getElementById("shot").src = "../raw/" + new URLSearchParams(location.search).get("shot");</script>
+</body>
+</html>

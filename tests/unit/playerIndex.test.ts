@@ -52,6 +52,10 @@ describe("playerRows", () => {
     expect(rows[1].prefix).toBeNull();
     expect([rows[2].tag.length, rows[2].prefix?.length]).toEqual([100, 100]);
   });
+  it("comes back in player id order, so overlapping saves lock rows in the same order", () => {
+    const seen = ["900", "12", "3000000000", "45"].map((playerId) => ({ playerId, tag: "T", prefix: null }));
+    expect(playerRows(seen, "2026-12-11T00:00:00.000Z").map((r) => r.player_id)).toEqual([12, 45, 900, 3000000000]);
+  });
 });
 
 describe("mergePlayerHits", () => {
@@ -80,7 +84,7 @@ describe("rememberPlayers", () => {
     expect(upserts()).toHaveLength(1);
     expect(upserts()[0].map((r) => r.player_id)).toEqual([7, 8]);
     expect(upserts()[0][0]).not.toHaveProperty("hidden");
-    expect(op(queries[0], "upsert")![2]).toEqual({ onConflict: "player_id" });
+    expect(op(queries.find((q) => op(q, "upsert"))!, "upsert")![2]).toEqual({ onConflict: "player_id" });
   });
 
   it("doesn't write the same players again a moment later, but does when a tag or sponsor changes", async () => {
@@ -99,7 +103,24 @@ describe("rememberPlayers", () => {
     await expect(rememberPlayers([leo])).resolves.toBeUndefined();
     respond = () => ({ data: [], error: null });
     await rememberPlayers([leo]);
-    expect(upserts()).toHaveLength(2);
+    expect(upserts()).toHaveLength(1); // the failed try stopped at reading what was saved
+  });
+
+  it("doesn't rewrite players the database already has unchanged and seen today, but does once a day has passed", async () => {
+    const { rememberPlayers } = await import("@/lib/playerIndex");
+    const hourAgo = new Date(Date.now() - 3600_000).toISOString();
+    const twoDaysAgo = new Date(Date.now() - 48 * 3600_000).toISOString();
+    respond = (q) => (op(q, "select") ? { data: [{ player_id: 7, tag: "MkLeo", prefix: "LG", last_seen_at: hourAgo }, { player_id: 8, tag: "Zain", prefix: null, last_seen_at: twoDaysAgo }], error: null } : { data: null, error: null });
+    await rememberPlayers([leo, zain, { playerId: "9", tag: "acola", prefix: null }]);
+    expect(upserts()).toHaveLength(1);
+    expect(upserts()[0].map((r) => r.player_id)).toEqual([8, 9]);
+  });
+
+  it("writes nothing when every player is already saved as they are", async () => {
+    const { rememberPlayers } = await import("@/lib/playerIndex");
+    respond = (q) => (op(q, "select") ? { data: [{ player_id: "7", tag: "MkLeo", prefix: "LG", last_seen_at: new Date().toISOString() }], error: null } : { data: null, error: null });
+    await rememberPlayers([leo]);
+    expect(upserts()).toHaveLength(0);
   });
 
   it("asks the database nothing when there's nobody to save", async () => {

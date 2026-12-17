@@ -73,7 +73,7 @@ async function LeagueContent({ params }: { params: PageProps<"/leagues/[id]">["p
           {userId ? (
             !isHost && <JoinLeagueButton id={league.id} joined={joined} />
           ) : (
-            <Link href={`/signin?next=${encodeURIComponent(`/leagues/${league.id}`)}`} className="btn btn-md btn-primary self-start">{t("league.signInToJoin")}</Link>
+            <Link prefetch={false} href={`/signin?next=${encodeURIComponent(`/leagues/${league.id}`)}`} className="btn btn-md btn-primary self-start">{t("league.signInToJoin")}</Link>
           )}
           <p className="text-meta text-muted">{t("league.howItWorks")}</p>
           {isHost && (

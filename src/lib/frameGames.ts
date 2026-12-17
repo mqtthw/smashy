@@ -25,6 +25,18 @@ const isGrab = (m: MoveKey) => GRABS.includes(m);
 export const allMoves = (): MoveRef[] => MOVE_CHARS.flatMap((char) => MOVE_KEYS.flatMap((move) => (MELEE_MOVES[char][move] ? [{ char, move, data: MELEE_MOVES[char][move]! }] : [])));
 const pick = <T>(list: readonly T[], rand: () => number): T => list[Math.min(list.length - 1, Math.floor(rand() * list.length))];
 /** The list in a random order. */
+/**
+ * Whether a question was already asked this round, noting it when not (round 1350: every question was a fresh draw, so
+ * ten could hold the same one twice). The caller draws again a few times on true, then takes what it has.
+ */
+export function askedBefore(asked: Set<string>, key: string): boolean {
+  if (asked.has(key)) return true;
+  asked.add(key);
+  return false;
+}
+/** How many fresh draws to try for a question not asked yet. */
+export const REDRAWS = 8;
+
 export function shuffled<T>(list: readonly T[], rand: () => number): T[] {
   const left = [...list];
   const out: T[] = [];

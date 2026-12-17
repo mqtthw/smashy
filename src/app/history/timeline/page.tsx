@@ -1,5 +1,6 @@
 // The Smash timeline (docs/archive-plan.md, step A6): every approved moment, oldest first, by year, each
 // linking to its VOD or source. Filter by game; moments without a game always show.
+import Hint from "@/components/ui/Hint";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -50,8 +51,11 @@ export default function TimelinePage(props: PageProps<"/history/timeline">) {
     <section className="flex flex-col gap-4 p-4">
       <Link href="/history" className="text-sm text-muted hover:text-foreground"><T k="history.major.back" /></Link>
       <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold"><T k="history.timeline.title" /></h1>
-        <p className="text-sm text-muted"><T k="history.timeline.intro" /></p>
+        {/* Round 1321: each History page's intro line is behind the "?" beside its title. */}
+        <div className="flex items-center gap-2">
+        <h1 className="min-w-0 text-2xl font-bold"><T k="history.timeline.title" /></h1>
+        <Hint><T k="history.timeline.intro" /></Hint>
+      </div>
         <Link href="/history/suggest?kind=moment" className="self-start text-sm font-semibold text-brand"><T k="history.timeline.suggest" /></Link>
       </header>
       <Suspense fallback={<CardListSkeleton count={4} />}>

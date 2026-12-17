@@ -14,7 +14,7 @@ export default function FollowPlayerButton({ playerId, tag, following, signedIn 
 
   if (!signedIn) {
     return (
-      <Link href={`/signin?next=${encodeURIComponent(`/players/${playerId}`)}`} className="btn btn-md btn-outline">
+      <Link prefetch={false} href={`/signin?next=${encodeURIComponent(`/players/${playerId}`)}`} className="btn btn-md btn-outline">
         {t("people.follow.button")}
       </Link>
     );

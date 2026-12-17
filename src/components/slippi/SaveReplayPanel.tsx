@@ -19,7 +19,7 @@ export default function SaveReplayPanel({ summary, signedIn, saved: initial, han
   if (!signedIn) {
     return summary ? (
       <p className="text-sm text-muted">
-        <Link href="/signin?next=/replays" className="link">{t("play.replays.save.signIn")}</Link>
+        <Link prefetch={false} href="/signin?next=/replays" className="link">{t("play.replays.save.signIn")}</Link>
       </p>
     ) : null;
   }

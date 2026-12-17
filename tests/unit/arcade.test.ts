@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARCADE_FIRST_DAY, dayNumber, HL_STATS, HL_TOPIC_LEN, hlIsHigher, hlMajorCards, hlNext, hlStart, hlStats, hlTopic, hlValue, majorHint, majorOptions, majorPuzzlePool, matchOptions, pickDaily, shareSquares, type ArcadeMajor, type HlCard, type HlStat } from "@/lib/arcade";
+import { ARCADE_FIRST_DAY, DAILY_RUN, dayNumber, HL_STATS, HL_TOPIC_LEN, hlIsHigher, hlMajorCards, hlNext, hlStart, hlStats, hlTopic, hlValue, majorHint, majorOptions, majorPuzzlePool, matchOptions, pickDaily, shareSquares, type ArcadeMajor, type HlCard, type HlStat } from "@/lib/arcade";
 
 const major = (over: Partial<ArcadeMajor>): ArcadeMajor => ({ slug: "tournament/a", name: "A", game: "melee", date: "2016-01-15T00:00:00Z", entrants: 100, top8: ["1", "2", "3", "4", "5", "6", "7", "8"], ...over });
 const list = [
@@ -19,10 +19,36 @@ describe("the Arcade", () => {
   });
 
   it("gives everyone the same pick on a day, and moves on the next days", () => {
-    const items = Array.from({ length: 50 }, (_, i) => i);
+    const items = Array.from({ length: 80 }, (_, i) => ({ slug: `s${i}` }));
     expect(pickDaily(items, 3)).toBe(pickDaily(items, 3));
-    expect(new Set(Array.from({ length: 30 }, (_, d) => pickDaily(items, d + 1))).size).toBeGreaterThan(15);
     expect(pickDaily([], 1)).toBeNull();
+    expect(pickDaily(items, 3, 1)).not.toBe(pickDaily(items, 3, 0));
+  });
+
+  // Round 1345.
+  it("never repeats an answer within a run of days, and starts over when the choices run out", () => {
+    const items = Array.from({ length: 80 }, (_, i) => ({ slug: `s${i}` }));
+    const run = Array.from({ length: DAILY_RUN }, (_, d) => pickDaily(items, DAILY_RUN * 2 + d)!.slug);
+    expect(new Set(run).size).toBe(DAILY_RUN);
+    const few = items.slice(0, 7);
+    const picks = Array.from({ length: 14 }, (_, d) => pickDaily(few, DAILY_RUN + d)!.slug);
+    expect(new Set(picks.slice(0, 7)).size).toBe(7);
+    expect(new Set(picks.slice(7)).size).toBe(7);
+  });
+
+  it("keeps the day's answer when other choices come and go", () => {
+    const items = Array.from({ length: 200 }, (_, i) => ({ slug: `s${i}` }));
+    let moved = 0;
+    for (let day = 1; day <= 120; day++) {
+      const before = pickDaily(items, day)!;
+      // One new choice in the middle of the list (the old pick was a place in the list: this moved about half of them).
+      const after = pickDaily([...items.slice(0, 50), { slug: `new${day}` }, ...items.slice(50)], day)!;
+      if (after.slug !== before.slug) moved++;
+      // A choice that isn't the answer or an earlier answer of the run going away changes nothing.
+      const gone = items.find((x) => x.slug !== before.slug && !Array.from({ length: day % DAILY_RUN }, (_, k) => pickDaily(items, day - k - 1)!.slug).includes(x.slug))!;
+      expect(pickDaily(items.filter((x) => x !== gone), day)!.slug).toBe(before.slug);
+    }
+    expect(moved).toBeLessThan(6);
   });
 
   it("makes each game's puzzle from its own majors with a full top 8 and a known size", () => {
@@ -114,7 +140,7 @@ describe("the Arcade", () => {
   });
 });
 
-import { carryStats, dailyGame, dailyKeys, pickSome, playerHint, playerPuzzlePool, setsShare, DAILY_GAMES, type DailyStats, type PlayerOption } from "@/lib/arcade";
+import { carryStats, knownRange, knownText, playerKnown, shortCountry, dailyGame, dailyKeys, pickSome, playerHint, playerPuzzlePool, setsShare, DAILY_GAMES, type DailyStats, type PlayerOption } from "@/lib/arcade";
 
 const player = (over: Partial<PlayerOption>): PlayerOption => ({ slug: "1", name: "A", wins: 0, top8s: 3, firstYear: 2015, lastYear: 2019, main: "fox", mainName: "Fox", ...over });
 
@@ -221,5 +247,32 @@ describe("Guess the player's region hint", () => {
     expect(all.every((r) => r.country && r.games.length > 0)).toBe(true);
     expect(all.some((r) => /^(usa|united states of america|the netherlands)$/i.test(r.country) || r.country === "united states")).toBe(false);
     expect(PLAYER_REGIONS.mang0).toMatchObject({ country: "United States", place: "California" });
+  });
+});
+
+describe("guess the player: what the guesses pin down (round 1553)", () => {
+  it("narrows each number from both sides and stops at a match", () => {
+    expect(knownText(knownRange([]))).toBe("?");
+    expect(knownText(knownRange([{ value: 3, hint: "higher" }]))).toBe("≥ 4");
+    expect(knownText(knownRange([{ value: 3, hint: "higher" }, { value: 9, hint: "lower" }]))).toBe("4–8");
+    expect(knownText(knownRange([{ value: 3, hint: "higher" }, { value: 5, hint: "lower" }]))).toBe("4");
+    expect(knownRange([{ value: 9, hint: "lower" }, { value: 6, hint: "same" }])).toEqual({ lo: 6, hi: 6, exact: true });
+    expect(knownText(knownRange([{ value: 1, hint: "lower" }], 0))).toBe("0");
+    expect(knownText(knownRange([{ value: 5, hint: "lower" }], 0))).toBe("≤ 4");
+  });
+  it("shortens countries for the tiles", () => {
+    expect(shortCountry("United States")).toBe("US");
+    expect(shortCountry("United Kingdom")).toBe("UK");
+    expect(shortCountry("Japan")).toBe("Japan");
+    expect(shortCountry("Netherlands")).toBe("Net.");
+    expect(shortCountry("Canada")).toBe("Can.");
+  });
+  it("knows the main and where they're from once a guess shares them", () => {
+    const p = (slug: string, main: string, country: string, place: string | null) => ({ slug, name: slug, wins: 1, top8s: 6, firstYear: 2010, lastYear: 2020, main, mainName: main, country, place });
+    const answer = p("a", "fox", "USA", "Texas");
+    const k = playerKnown([p("b", "falco", "Japan", null), p("c", "fox", "USA", "Texas")], answer);
+    expect(k.main).toBe(true);
+    expect(k.from).toBe("USA · Texas");
+    expect(playerKnown([p("b", "falco", "USA", "Ohio")], answer)).toMatchObject({ main: false, from: "USA" });
   });
 });

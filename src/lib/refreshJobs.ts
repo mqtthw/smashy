@@ -5,6 +5,7 @@
 // visit into another slow failing request); a run started by hand (everyMinutes = 0) can be retried at once.
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
+import { logFailure } from "./pageLoadLog";
 
 export type RefreshJob = "majors" | "reels" | "events";
 export type RefreshResult = "ran" | "skipped" | "failed";
@@ -48,7 +49,7 @@ export async function runRefresh(
     await db.rpc("finish_refresh", { job, ok: true });
     return "ran";
   } catch (e) {
-    console.error(`The ${job} refresh failed:`, e);
+    logFailure(e)(`The ${job} refresh failed:`, e);
     if (everyMinutes === 0) await db.rpc("finish_refresh", { job, ok: false });
     return "failed";
   }

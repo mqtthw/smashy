@@ -101,7 +101,7 @@ async function Thread({ params, searchParams }: PageProps<"/post/[id]">) {
         <PostComposer parentId={thread.post.id} placeholder={t("feed.post.replyTo", { name: thread.post.author.tag })} />
       ) : (
         <div className="border-b border-line px-4 py-3 text-sm text-muted">
-          <Link href={signInPath(`/post/${id}`)} className="text-brand">{t("signin.pageTitle")}</Link> {t("feed.post.toReply")}
+          <Link prefetch={false} href={signInPath(`/post/${id}`)} className="text-brand">{t("signin.pageTitle")}</Link> {t("feed.post.toReply")}
         </div>
       )}
       {thread.replies.length > 1 && (

@@ -2,6 +2,7 @@
 // Small wrappers so server parts that can't read the visitor's language (post cards, built ahead of
 // time on some pages) still get translated labels and tooltips: the phrase is picked in the browser.
 import Link from "next/link";
+import IntentLink from "@/components/ui/IntentLink";
 import type { ComponentProps } from "react";
 import ShareButton from "@/components/ui/ShareButton";
 import Spoiler from "@/components/ui/Spoiler";
@@ -19,6 +20,12 @@ export function TOrdinal({ n }: { n: number }) {
 export function TLink({ labelKey, titleKey, values, ...props }: ComponentProps<typeof Link> & { labelKey?: MessageKey; titleKey?: MessageKey; values?: Values }) {
   const t = useT();
   return <Link {...props} aria-label={labelKey ? t(labelKey, values) : props["aria-label"]} title={titleKey ? t(titleKey, values) : props.title} />;
+}
+
+/** TLink that preloads only when touched, pointed at or focused (round 1564: the home page's header buttons). */
+export function TIntentLink({ labelKey, titleKey, values, ...props }: ComponentProps<typeof IntentLink> & { labelKey?: MessageKey; titleKey?: MessageKey; values?: Values }) {
+  const t = useT();
+  return <IntentLink {...props} aria-label={labelKey ? t(labelKey, values) : props["aria-label"]} title={titleKey ? t(titleKey, values) : props.title} />;
 }
 
 /** A phrase whose placeholders are themselves phrases (e.g. a removal reason inside a sentence). */

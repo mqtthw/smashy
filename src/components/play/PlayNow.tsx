@@ -14,6 +14,7 @@ import { useT } from "@/lib/i18n/client";
 import AskToPlayButton from "./AskToPlayButton";
 import OpenSlippi from "./OpenSlippi";
 import { useNow } from "./useNow";
+import Hint from "@/components/ui/Hint";
 
 /**
  * The top of the Play tab for "I want to play now": play requests (live), your "Looking to play"
@@ -193,11 +194,14 @@ function LookingSwitch({ game, settings }: { game: PlayGame; settings: MyPlaySet
         <button type="button" disabled={pending} onClick={() => run(game, minutes)} className="btn btn-sm btn-primary">
           {t("playnow.looking.start", { game: GAMES[game].short })}
         </button>
+        <span className="flex items-center gap-2">
         <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} aria-label={t("playnow.looking.for")} className="rounded-full border border-line bg-field px-2 py-1 text-sm">
           {LOOKING_MINUTES.map((m) => <option key={m} value={m}>{m < 60 ? t("playnow.looking.mins", { n: m }) : t("playnow.looking.hours", { n: m / 60 })}</option>)}
         </select>
+        <Hint>{t("playnow.looking.note")}</Hint>
+        </span>
       </p>
-      <p className="text-xs text-muted">{error ? <span className="text-danger">{error}</span> : t("playnow.looking.note")}</p>
+      {error && <p className="text-xs text-danger">{error}</p>}
     </div>
   );
 }
@@ -218,7 +222,10 @@ function MyCode({ game, saved }: { game: PlayGame; saved: string }) {
       }}
       className="flex flex-col gap-1"
     >
-      <label className="text-sm font-semibold" htmlFor={`play-code-${game}`}>{t(`play.code.${game}`)}</label>
+      <span className="flex items-center gap-2">
+        <label className="text-sm font-semibold" htmlFor={`play-code-${game}`}>{t(`play.code.${game}`)}</label>
+        <Hint>{t("playnow.code.note")}</Hint>
+      </span>
       <span className="flex gap-2">
         <input
           id={`play-code-${game}`}
@@ -230,7 +237,7 @@ function MyCode({ game, saved }: { game: PlayGame; saved: string }) {
         />
         <button disabled={pending || code.trim() === saved} className="btn btn-sm btn-outline">{t("playnow.code.save")}</button>
       </span>
-      <p className="text-xs text-muted">{msg ? <span className={msg.ok ? "" : "text-danger"}>{msg.text}</span> : t("playnow.code.note")}</p>
+      {msg && <p className={`text-xs ${msg.ok ? "text-muted" : "text-danger"}`}>{msg.text}</p>}
     </form>
   );
 }

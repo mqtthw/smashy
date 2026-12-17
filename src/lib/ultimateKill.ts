@@ -30,6 +30,7 @@
 // how fast a launch plays, not its path, so it's left out.
 import type { Flight, Stage } from "./diSurvival";
 import { ULT_FIGHTERS, ULT_MOVES, ULT_STAGES, type UltFighter, type UltMove, type UltMoveKey } from "./ultimateKill.data";
+import { ULT_BODY } from "./ultScale.data";
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 const deg = (r: number) => (r * 180) / Math.PI;
@@ -155,7 +156,7 @@ export function ultKillPercent(move: UltMove, victim: UltFighter, stage: Stage, 
 
 /** A question for the quiz screen, the same shape whichever game it is asked about. */
 export type KillView = {
-  game: "melee" | "ultimate";
+  game: "melee" | "ultimate" | "pplus";
   attacker: string;
   move: UltMoveKey | "jab" | "grab" | "dashGrab";
   victim: string;
@@ -181,13 +182,15 @@ const askable = ([, angle, , growth]: UltMove) => growth >= 60 && (angle === 361
 /** An Ultimate hit near the percent where it starts to kill: half a little above, half a little below. */
 export function newUltKillQuestion(rand: () => number, hard = false): KillView {
   const attackers = Object.keys(ULT_MOVES);
-  const victims = Object.keys(ULT_FIGHTERS);
+  // Round 1519: Pyra and Mythra (no calculator numbers) are launched too, with the game's own weight and falls.
+  const bodies: Record<string, UltFighter> = { ...ULT_BODY, ...ULT_FIGHTERS };
+  const victims = Object.keys(bodies);
   for (let i = 0; i < 300; i++) {
     const attacker = pick(attackers, rand);
     const [moveKey, move] = pick(Object.entries(ULT_MOVES[attacker]) as [UltMoveKey, UltMove][], rand);
     if (!askable(move)) continue;
     const victimKey = pick(victims, rand);
-    const victim = ULT_FIGHTERS[victimKey];
+    const victim = bodies[victimKey];
     const stage = pick(ULT_STAGES, rand);
     const noDiFrom = ultKillPercent(move, victim, stage);
     if (noDiFrom === null || noDiFrom < 50 || noDiFrom > 190) continue; // the percents people actually die at

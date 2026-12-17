@@ -35,12 +35,17 @@ export async function followsPlayer(userId: string | null, playerId: string): Pr
 
 /** Followed players looked at per daily run (one start.gg request each), longest-unchecked first. */
 export const SIGNUP_CHECKS_PER_RUN = 150;
+/**
+ * Failed lookups in a row that end the run (start.gg busy or down). One failure alone only skips that player
+ * (round 1252): it stays first in line, so stopping on it would block every other player's alerts each day.
+ */
+export const FAILURES_TO_STOP = 3;
 
 /**
  * The daily job (round 799): for followed players, their upcoming tournaments on start.gg; a tournament not
  * seen before sends each follower an alert ("MkLeo signed up for Genesis X4", opening the tournament). The
  * first look at a player only remembers. Players who asked not to be listed, or hide their stats, are
- * skipped. Stops at `until` or when start.gg is busy. Returns how many players were looked at and alerts sent.
+ * skipped. Stops at `until`, or after FAILURES_TO_STOP failed lookups in a row (start.gg busy). Returns how many players were looked at and alerts sent.
  */
 export async function sendFollowedSignups({ until }: { until: number }): Promise<{ players: number; alerts: number }> {
   const db = createAdminClient();
@@ -63,15 +68,19 @@ export async function sendFollowedSignups({ until }: { until: number }): Promise
 
   let players = 0;
   let alerts = 0;
+  let failures = 0;
   for (const playerId of queue) {
     if (Date.now() > until) break;
     let upcoming;
     try {
       upcoming = await getPlayerUpcoming(playerId);
     } catch (e) {
-      console.error("Followed player check stopped", e instanceof Error ? e.message : e);
-      break; // start.gg busy or down: the rest wait for tomorrow
+      // The message may be hidden in production (the lookup is a kept function), so say which player.
+      console.error(`Followed player check failed for ${playerId}`, e instanceof Error ? e.message : e);
+      if (++failures >= FAILURES_TO_STOP) break; // start.gg busy or down: the rest wait for tomorrow
+      continue;
     }
+    failures = 0;
     players++;
     const before = check.get(playerId);
     const { announce, remember } = newSignups(before ? before.known_slugs : null, upcoming.map((u) => u.slug));

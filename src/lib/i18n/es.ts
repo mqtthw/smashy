@@ -19,6 +19,7 @@ import { seasonEs } from "./sections/season.es";
 import { leagueEs } from "./sections/league.es";
 import { historyEs } from "./sections/history.es";
 import { playnowEs } from "./sections/playnow.es";
+import { practiceEs } from "./sections/practice.es";
 
 export const es: Record<MessageKey, string> = {
   // Language switch
@@ -40,6 +41,11 @@ export const es: Record<MessageKey, string> = {
   "nav.play": "Jugar",
   "nav.messages": "Mensajes",
   "nav.new": "Nuevos jugadores",
+  "nav.improve": "Mejorar",
+  "nav.practice": "Práctica",
+  "nav.learn": "Aprender",
+  "nav.watch": "Ver",
+  "nav.glossary": "Glosario",
   "nav.profile": "Perfil",
   "nav.skip": "Ir al contenido",
 
@@ -205,4 +211,5 @@ export const es: Record<MessageKey, string> = {
   ...leagueEs,
   ...historyEs,
   ...playnowEs,
+  ...practiceEs,
 };

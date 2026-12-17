@@ -25,7 +25,8 @@ export default function VoteButton({
   const body = (
     <>
       <span aria-hidden="true">▲</span>
-      <span className="text-sm font-semibold">{state.count}</span>
+      {/* No "0" (round 1256): a row of zeros read as "nobody uses this" to a new visitor. The arrow alone still invites a vote. */}
+      {state.count > 0 && <span className="text-sm font-semibold">{state.count}</span>}
     </>
   );
   const base = "flex items-center gap-1 rounded-full border px-2.5 py-0.5";

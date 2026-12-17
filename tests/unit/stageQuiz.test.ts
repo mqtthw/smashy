@@ -55,3 +55,17 @@ describe("stage quiz", () => {
     expect(kinds).toEqual(new Set(["slice", "higher", "wider"]));
   });
 });
+
+// Round 1350.
+import { stageQuestionKey } from "@/lib/stageQuiz";
+import { askedBefore } from "@/lib/frameGames";
+describe("no question twice in a round", () => {
+  it("knows the same question whichever way round it is put", () => {
+    expect(stageQuestionKey({ kind: "wider", a: "fd", b: "battlefield", answer: "a" })).toBe(stageQuestionKey({ kind: "wider", a: "battlefield", b: "fd", answer: "b" }));
+    expect(stageQuestionKey({ kind: "slice", stage: "fd", cx: 1, cy: 2, options: [] })).toBe(stageQuestionKey({ kind: "slice", stage: "fd", cx: 9, cy: 0, options: [] }));
+    const asked = new Set<string>();
+    expect(askedBefore(asked, "a")).toBe(false);
+    expect(askedBefore(asked, "a")).toBe(true);
+    expect(askedBefore(asked, "b")).toBe(false);
+  });
+});

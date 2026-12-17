@@ -23,7 +23,7 @@ import type { MessageKey, Values } from "@/lib/i18n/core";
 import { GAMES, type GameKey } from "@/lib/games";
 
 // Events: brackets, check-in, results, majors and weekly digests. Social: everything else.
-const EVENT_TYPES = new Set(["major_live", "event_reminder", "weekly_digest", "set_ready", "event_result", "event_update", "ladder_match", "play_ping", "play_ping_main", "play_request", "play_accepted"]);
+const EVENT_TYPES = new Set(["major_live", "event_reminder", "weekly_digest", "set_ready", "event_result", "event_update", "ladder_match", "play_ping", "play_ping_main", "play_request", "play_accepted", "practice_reminder"]);
 type Filter = "all" | "events" | "social";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -75,6 +75,7 @@ function describe(n: NotificationItem, t: (key: MessageKey, values?: Values) => 
     case "play_request": return { icon: <Icon name="gamepad" />, text: t("playnow.notif.request", { who: n.actor?.tag ?? someone, game: gameShort(n.event?.name) }), href: n.event?.href ?? "/play" };
     case "play_accepted": return { icon: <Icon name="check" />, text: t("playnow.notif.accepted", { who: n.actor?.tag ?? someone, game: gameShort(n.event?.name) }), href: n.event?.href ?? "/play" };
     case "set_ready": return { icon: <Icon name="gamepad" />, text: t("setroom.notif.setReady", { what: n.event?.name ?? t("setroom.notif.yourSetReady") }), href: n.event?.href ?? "/events" };
+    case "practice_reminder": return { icon: <Icon name="calendar" />, text: n.event?.name ? t("practice.notif.reminder", { what: n.event.name }) : t("practice.notif.reminderPlain"), href: "/practice" };
     case "weekly_digest": return { icon: <Icon name="calendar" />, text: t("setroom.notif.digest", { what: n.event?.name ?? t("setroom.notif.thisWeek") }), href: n.event?.href ?? "/events" };
     case "event_reminder": return { icon: <Icon name="calendar" />, text: t("setroom.notif.reminder", { what: n.event?.name ?? t("setroom.notif.anEventYoureGoingTo") }), href: n.event?.href ?? "/events" };
     case "admin_rejected": return { icon: "ℹ️", text: t("setroom.notif.adminRejected", { scene: n.scene?.name ?? t("setroom.notif.aScene") }), href: "/scenes" };

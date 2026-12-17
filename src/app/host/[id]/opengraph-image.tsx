@@ -1,11 +1,14 @@
 // Link preview for an event hosted on Smashy: the name, game, date and time (in the event's time zone),
+// Drawn in the menu-skin frame of lib/ogCard.tsx (round 1244). Next names the picture by a fingerprint of THIS file, so
+// after a look change in ogCard, edit this note too (CARD_LOOK below) or Discord keeps showing its old copy.
+// CARD_LOOK: 2
 // online or in person, and how many have signed up. Read as a guest; hidden events get the generic card.
 // The host isn't named on the card (a preview never reveals who a teen host is). Finished events show
 // the Top 3 instead of the player count (read as a guest, so players hidden from guests stay hidden).
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hiddenTeamCount } from "@/lib/hiddenTeams";
 import { GAMES, isGameKey } from "@/lib/games";
-import { BRAND, clip, fitSize, GAME_COLOR, MUTED, OG_SIZE, OG_TYPE, renderOg, siteCard } from "@/lib/ogCard";
+import { BRAND, clip, fitSize, GAME_COLOR, MUTED, NO_STORE, OG_SIZE, OG_TYPE, renderOg, siteCard, SLANT } from "@/lib/ogCard";
 import { isUuid } from "@/lib/siteMeta";
 import { createGuestClient, hasSupabase } from "@/lib/supabase/guest";
 
@@ -33,11 +36,12 @@ const STATUS: Record<string, string> = { open: "Sign-ups open", closed: "Sign-up
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isUuid(id) || !hasSupabase()) return siteCard();
-  const { data } = await createGuestClient()
+  const { data, error } = await createGuestClient()
     .from("hosted_events")
     .select("name, game, online, location, starts_at, timezone, status, removed_at, entrant_cap, team_size, entrants:hosted_entrants ( count ), guests:hosted_guests ( count )")
     .eq("id", id)
     .maybeSingle();
+  if (error) return siteCard(NO_STORE); // a busy database isn't "no such event": don't keep this card (round 634)
   const e = data as unknown as Row | null;
   if (!e || e.removed_at) return siteCard();
 
@@ -58,7 +62,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
     accent: game ? GAME_COLOR[game] : BRAND,
     children: (
       <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-        <div style={{ display: "flex", fontSize: fitSize(e.name, [[24, 76], [40, 62], [999, 50]]), color: "#ffffff", lineHeight: 1.1 }}>{clip(e.name, 70)}</div>
+        <div style={{ ...SLANT, display: "flex", fontSize: fitSize(e.name, [[24, 68], [40, 56], [999, 44]]), color: "#ffffff", lineHeight: 1.1 }}>{clip(e.name, 70)}</div>
         <div style={{ display: "flex", fontSize: 38, color: "#ffffff" }}>{when}</div>
         {podium.length ? (
           <div style={{ display: "flex", flexWrap: "wrap", columnGap: 36, fontSize: 36, color: "#ffffff" }}>

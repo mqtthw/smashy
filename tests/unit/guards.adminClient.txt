@@ -1,4 +1,5 @@
 src/app/admin/actions.ts
+src/app/api/persona/inbox/route.ts
 src/app/feed-actions.ts
 src/app/host/[id]/opengraph-image.tsx
 src/app/host/[id]/page.tsx
@@ -60,6 +61,8 @@ src/lib/majors.ts
 src/lib/messages.ts
 src/lib/moderation.ts
 src/lib/official.ts
+src/lib/persona.ts
+src/lib/personaInteractions.ts
 src/lib/pickemPicks.ts
 src/lib/playerFollows.ts
 src/lib/playerIndex.ts

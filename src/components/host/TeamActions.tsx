@@ -44,7 +44,7 @@ export default function TeamActions({
     });
 
   if (!signedIn) {
-    return canJoin ? <Link href={signInPath(`/host/${eventId}`)} className="btn btn-lg btn-primary">{t("entering.signInToEnter")}</Link> : null;
+    return canJoin ? <Link prefetch={false} href={signInPath(`/host/${eventId}`)} className="btn btn-lg btn-primary">{t("entering.signInToEnter")}</Link> : null;
   }
   return (
     <div className="flex flex-col gap-2">

@@ -133,7 +133,7 @@ async function RulesetDetails({ params, searchParams }: Pick<PageProps<"/ruleset
             <PostComposer rulesetId={ruleset.id} placeholder={t("browse.ruleset.feedbackPlaceholder")} />
           ) : (
             <p className="border-b border-line px-4 py-3 text-sm text-muted">
-              {withNode(t("browse.ruleset.joinToDiscuss", { link: MARK }), <Link href={signInPath(`/rulesets/${id}`)} className="text-brand">{t("browse.joinSmashy")}</Link>)}
+              {withNode(t("browse.ruleset.joinToDiscuss", { link: MARK }), <Link prefetch={false} href={signInPath(`/rulesets/${id}`)} className="text-brand">{t("browse.joinSmashy")}</Link>)}
             </p>
           )}
           {discussion.length === 0 ? (

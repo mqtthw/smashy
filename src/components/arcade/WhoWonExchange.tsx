@@ -4,6 +4,7 @@
 // out. The quiz itself (the games, the clip, the score) is shared with the other replay games: replayQuiz.tsx.
 import { useCallback } from "react";
 import CharacterIcon from "@/components/CharacterIcon";
+import { MOVE_NAME } from "@/components/arcade/CallThePunish";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
 import { ReplayQuiz, nameOf, playerOf, type Asked } from "@/components/arcade/replayQuiz";
 import { characterKey } from "@/lib/characters";
@@ -17,7 +18,7 @@ const PER_GAME = 3;
 
 export default function WhoWonExchange() {
   const t = useT();
-  const make = useCallback((w: Watch) => exchangeQuestions(w, Math.random, PER_GAME), []);
+  const make = useCallback((w: Watch, rand: () => number) => exchangeQuestions(w, rand, PER_GAME), []);
   const ask = (q: ExchangeQuestion, clip: Watch): Asked<string> => {
     const side = (port: number) => {
       const name = meleeCharacterName(playerOf(clip, port)?.character ?? -1);
@@ -33,7 +34,9 @@ export default function WhoWonExchange() {
       question: t("history.arcade.exchange.q"),
       choices: q.ports.map((port) => ({ key: String(port), label: side(port) })),
       answer: String(q.winner),
-      why: t("history.arcade.exchange.why", { player: nameOf(clip, q.winner) }),
+      // round 1368: then, with what? A bonus: the score is still who won it.
+      follow: q.move && q.moveChoices.length ? { question: t("history.arcade.exchange.q2", { player: nameOf(clip, q.winner) }), choices: q.moveChoices.map((m) => ({ key: m, label: <span className="capitalize">{t(MOVE_NAME[m])}</span> })), answer: q.move } : undefined,
+      why: q.move ? t("history.arcade.exchange.whyMove", { player: nameOf(clip, q.winner), move: t(MOVE_NAME[q.move]), n: q.damage }) : t("history.arcade.exchange.why", { player: nameOf(clip, q.winner) }),
     };
   };
   return (

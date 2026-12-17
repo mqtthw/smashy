@@ -29,7 +29,7 @@ async function Suggest({ searchParams }: { searchParams: PageProps<"/history/sug
   const t = await getT();
   if (!userId) {
     return (
-      <Link href={`/signin?next=${encodeURIComponent("/history/suggest")}`} className="btn btn-md btn-primary self-start">
+      <Link prefetch={false} href={`/signin?next=${encodeURIComponent("/history/suggest")}`} className="btn btn-md btn-primary self-start">
         {t("history.suggest.signIn")}
       </Link>
     );

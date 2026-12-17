@@ -21,6 +21,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/app-icon/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
+      { name: "Arcade", url: "/arcade" },
       { name: "My sets", url: "/my-sets" },
       { name: "Brackets", url: "/brackets" },
       { name: "Reels", url: "/reels" },

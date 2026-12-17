@@ -16,14 +16,19 @@ export function verifyDiscord(body: string, signature: string | null, timestamp:
 
 export type Option = { name: string; type: number; value?: string | number | boolean; options?: Option[] };
 export type Interaction = {
-  type: number; // 1 ping, 2 command
+  type: number; // 1 ping, 2 command, 3 button, 5 form (modal) sent
   token?: string;
   application_id?: string;
   guild_id?: string;
   locale?: string;
-  data?: { name?: string; options?: Option[] };
-  member?: { user?: { id?: string }; permissions?: string };
-  user?: { id?: string };
+  data?: {
+    name?: string;
+    options?: Option[];
+    custom_id?: string; // buttons and forms
+    components?: { components?: { custom_id?: string; value?: string }[] }[]; // a form's fields
+  };
+  member?: { user?: { id?: string; username?: string }; permissions?: string };
+  user?: { id?: string; username?: string };
 };
 
 /** "smashy connect" → ["smashy", "connect"], with the options of the deepest level. */

@@ -4,6 +4,9 @@
 // standing and falling loops from Does it kill?'s files, the move and its hitboxes from Guess the move's
 // (MoveReplay.tsx), played at the game's own 60 frames a second. Your time is counted from the moment the move's first
 // frame was drawn, in frames.
+import GameStage from "@/components/arcade/GameStage";
+import Link from "next/link";
+import { drawFrameAt } from "@/lib/frameLoop";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
 import { Confetti, Pips, Reveal } from "@/components/arcade/ArcadeBits";
@@ -17,6 +20,9 @@ import DetailSwitch from "@/components/arcade/DetailSwitch";
 import { loadOutlines, loopFrame, paintFigure, picturesReady, type Outlines } from "@/lib/outlines";
 import { LATE_AFTER, ROUND, judge, medianFrames, nextRound, reactableMoves, type ReactMove, type Verdict } from "@/lib/reactionTest";
 import { useStoredState } from "@/lib/useStoredState";
+import { padEdges } from "@/lib/gamepad";
+import { usePad } from "@/components/arcade/usePad";
+import { sharpen } from "@/lib/sharpCanvas";
 
 const MOVE: Partial<Record<MoveKey, MessageKey>> = {
   utilt: "history.arcade.mv.utilt", fsmash: "history.arcade.mv.fsmash", usmash: "history.arcade.mv.usmash", dsmash: "history.arcade.mv.dsmash",
@@ -28,6 +34,10 @@ const H = 300;
 /** Pixels a game unit. */
 const K = 6.5;
 const MOVES = reactableMoves();
+/** How long a round's result stays up before the next round starts by itself. */
+const MOVE_ON_MS = 2600;
+/** Game frames as seconds, for a result a new player can read ("0.27"). */
+const secs = (frames: number) => (Math.max(0, frames) / 60).toFixed(2);
 
 type Phase = "loading" | "waiting" | "move" | "done";
 type Round = { move: ReactMove; wait: number };
@@ -35,7 +45,7 @@ type Files = { idle: Outlines | null; moves: MoveFile | null };
 
 /** The character standing or falling, or on frame `f` of the move with its hitboxes. */
 function draw(ctx: CanvasRenderingContext2D, round: Round, files: Files, f: number | null) {
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  sharpen(ctx, W, H);
   ctx.clearRect(0, 0, W, H);
   const air = round.move.air;
   const ox = W * 0.42;
@@ -78,14 +88,21 @@ function draw(ctx: CanvasRenderingContext2D, round: Round, files: Files, f: numb
   }
 }
 
-export default function ReactionTest() {
+/** A first round dealt before the first draw, for a game that starts at once. */
+const firstRound = (): Round => nextRound(MOVES, Math.random, null);
+
+/** `autoStart` (round 1552): no start card; the first move is already waiting. The front page's Play button uses it. */
+export default function ReactionTest({ autoStart = false }: { autoStart?: boolean } = {}) {
   const t = useT();
   const look = GAME_LOOK.react;
-  const [started, setStarted] = useState(false);
-  const [round, setRound] = useState<Round | null>(null);
+  const [first] = useState(() => (autoStart ? firstRound() : null));
+  const [started, setStarted] = useState(autoStart);
+  const [round, setRound] = useState<Round | null>(first);
   const [phase, setPhase] = useState<Phase>("loading");
   const [verdicts, setVerdicts] = useState<Verdict[]>([]);
   const [over, setOver] = useState(false);
+  // round 1364: the moves asked, in order, for the end card's move-by-move list.
+  const [askedMoves, setAskedMoves] = useState<ReactMove[]>(first ? [first.move] : []);
   const [bestStored, setBest] = useStoredState("arcade.react.best", "0");
   const best = Number(bestStored) || 0;
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -96,7 +113,9 @@ export default function ReactionTest() {
   const finished = over;
 
   const begin = useCallback((last: ReactMove | null) => {
-    setRound(nextRound(MOVES, Math.random, last));
+    const r = nextRound(MOVES, Math.random, last);
+    setRound(r);
+    setAskedMoves((list) => (last ? [...list, r.move] : [r.move]));
     setPhase("loading");
     live.current = { phase: "loading", shownAt: null, pressedAt: null };
   }, []);
@@ -151,7 +170,7 @@ export default function ReactionTest() {
         s.shownAt = now; // drawn on this frame
       }
       let f: number | null = null;
-      if (moveFrom) f = Math.floor(((now - moveFrom) * 60) / 1000) + 1;
+      if (moveFrom) f = drawFrameAt(now - moveFrom) + 1;
       if (s.phase === "move" && f !== null && f >= round.move.data.start + LATE_AFTER) end({ kind: "missed" });
       if (ctx && files) draw(ctx, round, files, f === null ? null : Math.min(f, round.move.data.total));
       raf = requestAnimationFrame(tick);
@@ -174,6 +193,23 @@ export default function ReactionTest() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [phase, press]);
+
+  // A controller (round 1358): any button is a press, timed at the screen frame it was read on.
+  const padOn = usePad((now, was, at) => {
+    if (padEdges(now, was).any && (phase === "waiting" || phase === "move")) press(at);
+  });
+
+  // A round's result moves on by itself (round 1559: ten rounds were ten extra presses on Next); Next still skips
+  // the wait. Long enough to read the plain line.
+  const next = useCallback(() => {
+    if (verdicts.length >= ROUND) setOver(true);
+    else begin(round?.move ?? null);
+  }, [verdicts.length, round, begin]);
+  useEffect(() => {
+    if (phase !== "done" || over) return;
+    const id = setTimeout(next, MOVE_ON_MS);
+    return () => clearTimeout(id);
+  }, [phase, over, next]);
 
   const restart = () => {
     setVerdicts([]);
@@ -219,7 +255,21 @@ export default function ReactionTest() {
           <button type="button" onClick={restart} autoFocus className="arcade-promo-btn arcade-start-play">{t("history.arcade.hl.again")} →</button>
           <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: Math.max(best, score), total: ROUND })}</span>
           <button type="button" onClick={share} className="btn btn-md btn-outline">{t("history.arcade.share")}</button>
+          {/* On the front page (round 1559): the way on, up here; it was under the list of ten moves, off the screen. */}
+          {autoStart && <Link href="/arcade" className="btn btn-md btn-outline">{t("history.arcade.more")} →</Link>}
         </div>
+        <ul className="flex flex-col gap-0.5 text-sm">
+          {verdicts.map((v, i) => {
+            const m = askedMoves[i];
+            if (!m) return null;
+            return (
+              <li key={i} className="flex justify-between gap-3">
+                <span>{t("history.arcade.fq.of", { char: characterName("melee", m.who) ?? m.who, move: t(MOVE[m.move] ?? "history.arcade.mv.fair") })} <span className="text-muted">· {t("history.arcade.fq.frame", { n: m.data.start })}</span></span>
+                <span className={`tabular-nums font-semibold ${v.kind === "in" ? "text-success" : "text-danger"}`}>{v.kind === "in" || v.kind === "late" ? `${v.frames} ` : ""}{v.kind === "in" ? "✓" : "✗"}</span>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     );
   }
@@ -229,41 +279,59 @@ export default function ReactionTest() {
   const said = m ? { who: characterName("melee", m.who) ?? m.who, move: t(MOVE[m.move] ?? "history.arcade.mv.fair"), start: m.data.start } : null;
   const shownAt = Math.min(verdicts.length - (phase === "done" ? 1 : 0), ROUND - 1);
   return (
-    <div className="flex flex-col gap-3" style={style}>
+    <GameStage style={style} ratio={W / H} bar={
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-meta font-semibold text-muted">{t("history.arcade.fq.progress", { n: shownAt + 1, total: ROUND })}</p>
-        <Pips results={results} total={ROUND} />
-      </div>
+          <p className="text-meta font-semibold text-muted">{t("history.arcade.fq.progress", { n: shownAt + 1, total: ROUND })}</p>
+          <Pips results={results} total={ROUND} />
+        </div>
+    }>
       <button
         type="button"
         onPointerDown={(e) => press(e.timeStamp)}
         onKeyDown={(e) => e.preventDefault()}
         disabled={phase === "done" || phase === "loading"}
         aria-label={t("history.arcade.react.press")}
-        className="relative block w-full overflow-hidden rounded-lg border border-white/15 bg-[#0d0b2a] disabled:cursor-default"
+        className="arcade-stage-screen relative block w-full overflow-hidden rounded-lg border border-white/15 bg-[#0d0b2a] disabled:cursor-default"
       >
         <canvas ref={canvas} width={W} height={H} className="block h-auto w-full" />
         <span className="pointer-events-none absolute left-3 top-2 text-sm font-bold text-white/80">
           {phase === "loading" ? t("history.arcade.react.loading") : phase === "done" ? "" : t("history.arcade.react.wait")}
         </span>
+        {/* What to do, on the picture itself (round 1558): it was a small grey line under the picture, which full
+            screen (every phone, and the front page's Play button) leaves out, so a first-time player saw a figure
+            and "Wait for it…" and nothing saying to press. */}
+        {(phase === "waiting" || phase === "move") && (
+          <span className="pointer-events-none absolute inset-x-3 bottom-2 text-center text-sm font-bold text-white/90">{t("history.arcade.react.hint")}</span>
+        )}
       </button>
       <DetailSwitch />
-      {phase !== "done" && <p className="text-meta text-muted">{t("history.arcade.react.hint")}</p>}
       {last && said && (
         <Reveal className="arcade-pop flex flex-wrap items-center gap-3" role="status">
-          <p className="text-sm font-semibold">
-            {last.kind === "early"
-              ? t("history.arcade.react.early", said)
-              : last.kind === "missed"
-                ? t("history.arcade.react.missed", said)
-                : t(last.kind === "in" ? "history.arcade.react.in" : "history.arcade.react.late", { ...said, n: last.frames })}
-          </p>
-          <button type="button" onClick={() => (verdicts.length >= ROUND ? setOver(true) : begin(m ?? null))} autoFocus className="btn btn-md btn-inverse">
+          <div className="min-w-0 flex-1 basis-60">
+            {/* Plain words first (round 1559): how long you took and how long you had, in seconds. The frame data,
+                which only means something to players who know it, follows in small print. */}
+            <p className={`text-base font-bold ${last.kind === "in" ? "text-success" : "text-danger"}`}>
+              {last.kind === "in" || last.kind === "late"
+                ? t(last.kind === "in" ? "history.arcade.react.plain.in" : "history.arcade.react.plain.late", { took: secs(last.frames), had: secs(said.start - 1) })
+                : last.kind === "missed"
+                  ? t("history.arcade.react.plain.missed", { had: secs(said.start - 1) })
+                  : t("history.arcade.react.plain.early")}
+            </p>
+            <p className="text-meta text-muted">
+              {last.kind === "early"
+                ? t("history.arcade.react.early", said)
+                : last.kind === "missed"
+                  ? t("history.arcade.react.missed", said)
+                  : t(last.kind === "in" ? "history.arcade.react.in" : "history.arcade.react.late", { ...said, n: last.frames })}
+            </p>
+          </div>
+          <button type="button" onClick={next} autoFocus className="btn btn-md btn-inverse">
             {t(verdicts.length >= ROUND ? "history.arcade.sets.results" : "history.arcade.hl.next")}
           </button>
         </Reveal>
       )}
+      {padOn && <p className="text-meta text-muted">{t("history.arcade.pad.react")} {t("history.arcade.pad.start")}</p>}
       <p className="text-meta text-muted">{t("history.arcade.react.note")}</p>
-    </div>
+    </GameStage>
   );
 }

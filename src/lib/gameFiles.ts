@@ -4,10 +4,13 @@
 // gameFiles.data.ts, kept right by tests/unit/sheetHashes.test.ts.
 import { GAME_FILE_HASH } from "./gameFiles.data";
 
-/** The address of `path` under /outlines/melee/ (with its fingerprint when the table has one). */
+/**
+ * The address of `path` under /outlines/melee/ (with its fingerprint when the table has one). A path starting
+ * "pplus/" is Project+'s (round 1194), under /outlines/pplus/; one starting "ultimate/" is Ultimate's (round 1381).
+ */
 export function gameFile(path: string): string {
   const h = GAME_FILE_HASH[path];
-  return `/outlines/melee/${path}${h ? `?h=${h}` : ""}`;
+  return `/outlines/${/^(pplus|ultimate)\//.test(path) ? "" : "melee/"}${path}${h ? `?h=${h}` : ""}`;
 }
 
 /** Whether `path` is one of the games' files (always yes when the table is empty, as in a copy made without them). */

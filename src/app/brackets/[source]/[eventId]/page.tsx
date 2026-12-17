@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import PageMore from "@/components/ui/PageMore";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import LuckyEventCard from "@/components/brackets/LuckyEventCard";
@@ -27,6 +28,7 @@ import { BracketSkeleton } from "@/components/ui/Skeleton";
 import { LangProvider, T } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
 import NewTab from "@/components/ui/NewTab";
+import { shouldLogLoadFailure } from "@/lib/pageLoadLog";
 
 /**
  * A phrase with {placeholders} filled by React nodes (a bold time, a link): pass MARK (or MARK2 for a
@@ -52,8 +54,8 @@ function top8Picture(source: string, bracket: { event: { eventId: string }; grou
  *  copy is missing or start.gg is busy, the two used to ask twice and log the failure twice). */
 const bracketOnce = cache((source: BracketSource, eventId: string, group: string | null) =>
   getBracket(source, eventId, group).catch((e) => {
-    // Next.js stopping a background page build isn't a real failure; don't log it as one.
-    if ((e as { digest?: string })?.digest !== "HANGING_PROMISE_REJECTION") console.error("Bracket load failed", e);
+    // Not logged again when it's already in the log or isn't a real failure (start.gg busy, round 1545).
+    if (shouldLogLoadFailure(e)) console.error("Bracket load failed", e);
     return undefined;
   }),
 );
@@ -139,19 +141,25 @@ async function BracketContent(props: PageProps<"/brackets/[source]/[eventId]">) 
         <GroupPicker source={source} eventId={e.eventId} groups={e.groups} current={bracket.groupId} mine={myGroups} />
         <div className="flex flex-wrap items-center gap-3">
           <ShareButton path={`/brackets/${source}/${encodeURIComponent(e.eventId)}`} title={`${e.tournamentName} · ${e.eventName} bracket`} label={t("browse.bracket.share")} className="btn btn-sm btn-ghost" />
-          {/* Round 1071: for casters, while there are sets to call. */}
-          {!bracket.finished && (
-            <Link href={`/brackets/${source}/${encodeURIComponent(e.eventId)}/commentary${bracket.groupId ? `?group=${encodeURIComponent(bracket.groupId)}` : ""}`} className="link text-meta">{t("browse.bracket.commentary")}</Link>
-          )}
-          {/* Round 1075: any player's path, so far and as the seeds project it. */}
-          {!bracket.finished && (
-            <Link href={`/brackets/${source}/${encodeURIComponent(e.eventId)}/path${bracket.groupId ? `?group=${encodeURIComponent(bracket.groupId)}` : ""}`} className="link text-meta">{t("browse.path.title")}</Link>
-          )}
-          {/* Round 1085: for TOs, the seeds beside ratings from majors (start.gg only, before it's over). */}
-          {!bracket.finished && source === "startgg" && (
-            <Link href={`/brackets/startgg/${encodeURIComponent(e.eventId)}/seeding`} className="link text-meta">{t("browse.seed.link")}</Link>
-          )}
-          <a href={e.sourceUrl} target="_blank" rel="noopener noreferrer" className="link text-meta">{t("browse.openOn", { source: site })}<NewTab /></a>
+          {/* Round 1320: the side doors are one "More" menu; they were a row of four or five small links.
+              Round 1071: the commentator page, while there are sets to call. Round 1075: any player's path.
+              Round 1085: for TOs, the seeds beside ratings from majors (start.gg only, before it's over). */}
+          <PageMore>
+            {!bracket.finished && (
+              <Link href={`/brackets/${source}/${encodeURIComponent(e.eventId)}/commentary${bracket.groupId ? `?group=${encodeURIComponent(bracket.groupId)}` : ""}`}>{t("browse.bracket.commentary")}</Link>
+            )}
+            {!bracket.finished && (
+              <Link href={`/brackets/${source}/${encodeURIComponent(e.eventId)}/path${bracket.groupId ? `?group=${encodeURIComponent(bracket.groupId)}` : ""}`}>{t("browse.path.title")}</Link>
+            )}
+            {!bracket.finished && source === "startgg" && (
+              <Link href={`/brackets/startgg/${encodeURIComponent(e.eventId)}/seeding`}>{t("browse.seed.link")}</Link>
+            )}
+            {/* A finished bracket's picture to post (it was its own line under the podium). */}
+            {top && bracket.finished && (top8 || bracketStandings(bracket)) && (
+              <a href={`${top8Picture(source, bracket, !!top8)}${lang === "en" ? "" : `${top8 ? "?" : "&"}lang=${lang}`}`} target="_blank" rel="noopener"><Icon name="image" /> <span className="inline-block first-letter:uppercase">{t("event.graphic.link")}</span><NewTab /></a>
+            )}
+            <a href={e.sourceUrl} target="_blank" rel="noopener noreferrer">{t("browse.openOn", { source: site })}<NewTab /></a>
+          </PageMore>
         </div>
       </header>
       {notStarted && (resultsPending || poolStart || e.groups.length > 1) && (
@@ -174,12 +182,6 @@ async function BracketContent(props: PageProps<"/brackets/[source]/[eventId]">) 
           words={{ title: (n) => t("event.copy.title", { event: n }), full: (u) => t("event.copy.full", { url: u }) }}
           standings={top8?.standings.map((s) => ({ place: s.placement, tag: s.tag, prefix: s.prefix })) ?? bracketStandings(bracket)?.map((r) => ({ place: r.place, tag: r.player.name, prefix: r.player.prefix }))}
         />
-      )}
-      {top && bracket.finished && (top8 || bracketStandings(bracket)) && (
-        <p className="mx-4 mb-3 text-sm text-muted">
-          <Icon name="image" /> {t("event.graphic.label")}{" "}
-          <a href={`${top8Picture(source, bracket, !!top8)}${lang === "en" ? "" : `${top8 ? "?" : "&"}lang=${lang}`}`} target="_blank" rel="noopener" className="link">{t("event.graphic.link")}<NewTab /></a>
-        </p>
       )}
       {/* A finished Melee event as Lucky Stats rates it, once its key is set (round 1116). Loads when scrolled to. */}
       {bracket.finished && e.game === "melee" && luckyStatsOn() && luckyEventQuery(source, e.eventId) && (

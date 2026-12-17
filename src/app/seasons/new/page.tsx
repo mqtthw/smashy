@@ -1,4 +1,5 @@
 // Start a season: name, game, region and dates. The points table starts from the ready-made one.
+import PageHeader from "@/components/ui/PageHeader";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -25,7 +26,7 @@ async function NewSeasonForm({ searchParams }: { searchParams: PageProps<"/seaso
     return (
       <div className="card flex flex-col gap-3 p-4">
         <p>{t("season.new.signIn")}</p>
-        <Link href="/signin?next=/seasons/new" className="btn btn-md btn-primary self-start">{t("signin.pageTitle")}</Link>
+        <Link prefetch={false} href="/signin?next=/seasons/new" className="btn btn-md btn-primary self-start">{t("signin.pageTitle")}</Link>
       </div>
     );
   }
@@ -68,11 +69,11 @@ async function NewSeasonForm({ searchParams }: { searchParams: PageProps<"/seaso
 export default function NewSeasonPage(props: PageProps<"/seasons/new">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <header>
-        <Link href="/seasons" className="text-sm text-muted hover:underline">← <T k="season.title" /></Link>
-        <h1 className="text-2xl font-bold"><T k="season.start" /></h1>
-        <p className="text-sm text-muted"><T k="season.new.intro" /></p>
-      </header>
+      <PageHeader
+        back={<Link href="/seasons" className="text-sm text-muted hover:underline">← <T k="season.title" /></Link>}
+        title={<T k="season.start" />}
+        hint={<T k="season.new.intro" />}
+      />
       <Suspense fallback={null}>
         <NewSeasonForm searchParams={props.searchParams} />
       </Suspense>

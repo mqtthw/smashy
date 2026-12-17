@@ -495,7 +495,7 @@ export const WIKI_OVERVIEWS: Partial<Record<GameKey, Record<string, CharacterOve
         en: "Lucario is a close-range combo character built on mechanics from traditional fighting games. Its magic series lets it cancel attacks into later ones in a set order, and landing hits builds aura charges that it spends to power up special moves. If it can get close, it deals massive damage over extended combos.",
       },
       traits: [],
-      strengths: [{ en: "Attacks cancel into each other in a set chain, which suits extensive combos." }, { en: "Aura charges power up Aura Sphere and Force Palm, or make ExtremeSpeed and Double Team cancellable." }, { en: "Stored aura is kept even after losing a stock." }, { en: "Neutral aerial starts quickly and can KO at reasonably low percentages." }],
+      strengths: [{ en: "Attacks cancel into each other in a set chain, which suits extensive combos." }, { en: "Aura charges power up Aura Sphere and Force Palm, or make ExtremeSpeed and Double Team cancelable." }, { en: "Stored aura is kept even after losing a stock." }, { en: "Neutral aerial starts quickly and can KO at reasonably low percentages." }],
       weaknesses: [{ en: "Average movement speed outside of its combos." }, { en: "Struggles to approach, as Aura Sphere is short-ranged and easily intercepted." }, { en: "Lacks power, so it needs more damage than other characters to secure a KO." }, { en: "Has trouble with faster close-range fighters and with disjointed reach that keeps it out." }],
     },
     "luigi": {
@@ -519,10 +519,10 @@ export const WIKI_OVERVIEWS: Partial<Record<GameKey, Record<string, CharacterOve
     "ness": {
       source: { title: "SmashWiki: Ness (PM)", url: "https://www.ssbwiki.com/Ness_(PM)", by: "SmashWiki's contributors (CC BY-SA 4.0)" },
       playstyle: {
-        en: "Ness is a flexible character who suits both aggressive and zoning playstyles. His aerials lead into each other well, and double jump cancelling lets him use several in quick succession close to the ground, giving him a strong combo game once the opponent is in the air. PK Fire lets him control space and stop reckless approaches.",
+        en: "Ness is a flexible character who suits both aggressive and zoning playstyles. His aerials lead into each other well, and double jump canceling lets him use several in quick succession close to the ground, giving him a strong combo game once the opponent is in the air. PK Fire lets him control space and stop reckless approaches.",
       },
       traits: [],
-      strengths: [{ en: "Aerials lead into each other well, helped by double jump cancelling." }, { en: "PK Fire controls space and prevents opponents from approaching recklessly." }, { en: "Down aerial is a powerful, quick meteor smash that is effective for edgeguarding." }, { en: "Back throw is a very reliable KO move at higher percents." }],
+      strengths: [{ en: "Aerials lead into each other well, helped by double jump canceling." }, { en: "PK Fire controls space and prevents opponents from approaching recklessly." }, { en: "Down aerial is a powerful, quick meteor smash that is effective for edgeguarding." }, { en: "Back throw is a very reliable KO move at higher percents." }],
       weaknesses: [{ en: "His recovery is long but can be intercepted before and after it starts." }, { en: "Floaty falling speed makes him vulnerable to many vertical finishers." }, { en: "Very short grab range." }, { en: "Limited options against pressure, so fast, aggressive characters give him trouble." }],
     },
     "olimar": {
@@ -1290,7 +1290,7 @@ export const WIKI_OVERVIEWS: Partial<Record<GameKey, Record<string, CharacterOve
     "banjo-and-kazooie": {
       source: { title: "SmashWiki: Banjo & Kazooie (SSBU)", url: "https://www.ssbwiki.com/Banjo_%26_Kazooie_(SSBU)", by: "SmashWiki's contributors (CC BY-SA 4.0)" },
       playstyle: {
-        en: "Banjo & Kazooie are a heavyweight duo who fit the heavyweight trapper type. Their game plan centres on keeping stage control with their projectiles, while they are also capable up close with a few strong finishers, most notably Wonderwing. They are versatile and can adapt to several playstyles, but they suit turtling or more methodical play best.",
+        en: "Banjo & Kazooie are a heavyweight duo who fit the heavyweight trapper type. Their game plan centers on keeping stage control with their projectiles, while they are also capable up close with a few strong finishers, most notably Wonderwing. They are versatile and can adapt to several playstyles, but they suit turtling or more methodical play best.",
       },
       traits: [],
       strengths: [{ en: "Wonderwing is invincible, hits hard and beats nearly every other move." }, { en: "Egg Firing and Rear Egg are versatile projectiles for zoning, approaching and ledge trapping." }, { en: "Most attacks that use Kazooie are disjointed." }, { en: "Back throw is an incredibly powerful KO throw." }],
@@ -1407,7 +1407,7 @@ export const WIKI_OVERVIEWS: Partial<Record<GameKey, Record<string, CharacterOve
     "falco": {
       source: { title: "SmashWiki: Falco (SSBU)", url: "https://www.ssbwiki.com/Falco_(SSBU)", by: "SmashWiki's contributors (CC BY-SA 4.0)" },
       playstyle: {
-        en: "Falco is a lightweight with the highest jump in the game and mediocre horizontal movement. He pressures opponents defensively, then capitalises on their errors with strong combos, juggles and edgeguards. He can struggle against opponents who outmaneuver or outrange him, and he has trouble securing KOs.",
+        en: "Falco is a lightweight with the highest jump in the game and mediocre horizontal movement. He pressures opponents defensively, then capitalizes on their errors with strong combos, juggles and edgeguards. He can struggle against opponents who outmaneuver or outrange him, and he has trouble securing KOs.",
       },
       traits: [],
       strengths: [{ en: "Strong combo, juggling and edgeguarding ability, led by his aerials." }, { en: "Up tilt and up throw start combos into any of his aerials." }, { en: "Back aerial is very strong and can reliably KO even from center-stage." }, { en: "Blaster is a fast projectile that pressures and halts approaches." }],
@@ -1470,7 +1470,7 @@ export const WIKI_OVERVIEWS: Partial<Record<GameKey, Record<string, CharacterOve
     "ken": {
       source: { title: "SmashWiki: Ken (SSBU)", url: "https://www.ssbwiki.com/Ken_(SSBU)", by: "SmashWiki's contributors (CC BY-SA 4.0)" },
       playstyle: {
-        en: "Ken is a combo-oriented heavyweight with fearsome offence. Tapped attacks start combos and held attacks finish them, and many of his moves can be cancelled into special moves such as Shoryuken for KOs. He has to play patiently and take advantage of any opening, and his command inputs take much practice to use reliably.",
+        en: "Ken is a combo-oriented heavyweight with fearsome offense. Tapped attacks start combos and held attacks finish them, and many of his moves can be canceled into special moves such as Shoryuken for KOs. He has to play patiently and take advantage of any opening, and his command inputs take much practice to use reliably.",
       },
       traits: [],
       strengths: [{ en: "A very effective punish game: almost any hit leads to heavy damage or a KO." }, { en: "Strong shield pressure from lengthy blockstrings and moves that deal heavy shield damage." }, { en: "Shoryuken is both a powerful KO option and a potent anti-air." }, { en: "Long-distance recovery and good ways to escape combos, unusual for a heavyweight." }],
@@ -1632,7 +1632,7 @@ export const WIKI_OVERVIEWS: Partial<Record<GameKey, Record<string, CharacterOve
     "olimar": {
       source: { title: "SmashWiki: Olimar (SSBU)", url: "https://www.ssbwiki.com/Olimar_(SSBU)", by: "SmashWiki's contributors (CC BY-SA 4.0)" },
       playstyle: {
-        en: "Olimar is a small, floaty lightweight and a versatile zoner who fights in an unorthodox way. His stronger attacks come from up to three Pikmin, which act as disjointed attacks and projectiles, and each colour has different properties. He racks up damage mainly with Pikmin Throw and has to cycle and manage his Pikmin carefully, so he cannot afford to be reckless.",
+        en: "Olimar is a small, floaty lightweight and a versatile zoner who fights in an unorthodox way. His stronger attacks come from up to three Pikmin, which act as disjointed attacks and projectiles, and each color has different properties. He racks up damage mainly with Pikmin Throw and has to cycle and manage his Pikmin carefully, so he cannot afford to be reckless.",
       },
       traits: [],
       strengths: [{ en: "Pikmin Throw has excellent utility and is his primary way to rack up damage." }, { en: "Pikmin give him relatively long, disjointed range for a character of his size." }, { en: "Throws are disproportionately powerful with Blue Pikmin, and down throw leads to big damage." }, { en: "Winged Pikmin is a very flexible recovery option." }],

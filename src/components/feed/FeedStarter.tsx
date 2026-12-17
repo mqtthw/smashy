@@ -75,7 +75,7 @@ export default async function FeedStarter({
             <T k={signedIn ? "feed.starter.signedIn" : "feed.starter.guest"} />
           </p>
         </div>
-        {!signedIn && <Link href="/signin" className="btn btn-sm btn-primary shrink-0"><T k="feed.join" /></Link>}
+        {!signedIn && <Link prefetch={false} href="/signin" className="btn btn-sm btn-primary shrink-0"><T k="feed.join" /></Link>}
       </section>
     </div>
   );

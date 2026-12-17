@@ -1,8 +1,7 @@
 "use client";
 
-import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { countThisBrowser, keepAnalyticsEvent, keepSpeedEvent } from "@/lib/speedEvents";
+import { countThisBrowser, keepSpeedEvent } from "@/lib/speedEvents";
 
 const counted = () => (typeof navigator === "undefined" ? true : countThisBrowser(navigator.userAgent, navigator.webdriver === true));
 
@@ -11,7 +10,5 @@ export default function SpeedInsightsFiltered() {
   return <SpeedInsights beforeSend={(event) => (counted() && keepSpeedEvent(event.url) ? event : null)} />;
 }
 
-/** Vercel Web Analytics (visit counts), minus scrapers' visits and set and player pages (rounds 823, 1117; see speedEvents.ts). */
-export function AnalyticsFiltered() {
-  return <Analytics beforeSend={(event) => (counted() && keepAnalyticsEvent(event.url) ? event : null)} />;
-}
+// Vercel Web Analytics (AnalyticsFiltered, rounds 520-1117) was removed in round 1237: it is switched off in Vercel.
+// keepAnalyticsEvent in speedEvents.ts stays, for if it comes back.

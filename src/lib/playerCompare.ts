@@ -53,3 +53,23 @@ export function sharedOpponents(aSets: PlayerSet[], bSets: PlayerSet[], aId: str
   const played = (s: SharedOpponent) => s.a.wins + s.a.losses + s.b.wins + s.b.losses;
   return shared.sort((x, y) => played(y) - played(x) || x.tag.localeCompare(y.tag)).slice(0, top);
 }
+
+export type CompareSets = { sets: PlayerSet[]; savedAt: string | null };
+
+/**
+ * One player's sets for the comparison: start.gg's live answer, or else Smashy's saved copy of their
+ * last lookup (code review 2026-11-22, section 3 item 1: show what's saved instead of an error when
+ * start.gg is busy). `savedAt` is null for a live answer. A copy with no sets is no help: null, and the
+ * page says start.gg is down as before.
+ */
+export function liveOrSaved(live: PlayerSet[] | null, copy: { sets: PlayerSet[]; savedAt: string } | null): CompareSets | null {
+  if (live) return { sets: live, savedAt: null };
+  return copy && copy.sets.length ? { sets: copy.sets, savedAt: copy.savedAt } : null;
+}
+
+/** The older of the two copies' dates (what the "saved, last updated" line shows), or null when both are live. */
+export function oldestSaved(a: CompareSets, b: CompareSets): string | null {
+  if (!a.savedAt) return b.savedAt;
+  if (!b.savedAt) return a.savedAt;
+  return Date.parse(a.savedAt) <= Date.parse(b.savedAt) ? a.savedAt : b.savedAt;
+}

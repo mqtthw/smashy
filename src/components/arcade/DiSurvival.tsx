@@ -9,6 +9,7 @@
 // freeze holds both there with you in the hit pose the game picks; then you tumble along the launch in that pose
 // while the attacker finishes the move (lib/diVisuals.ts). The camera is close for the move and pulls back for the
 // flight. Where the outlines aren't served (the public copy), the plain shapes are drawn instead.
+import GameStage, { GameOptions } from "@/components/arcade/GameStage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
 import { Confetti, Picker, Stocks } from "@/components/arcade/ArcadeBits";
@@ -21,12 +22,15 @@ import DetailSwitch from "@/components/arcade/DetailSwitch";
 import { STAGE_SHAPES } from "@/lib/stageShapes.data";
 import { DI_VICTIMS, STAGES, STAGE_KEYS, dealHit, launchAngle, passedTopAlive, resolveHit, touchStick, type DiHit, type Stage, type StageKey, type Stick, type Victim } from "@/lib/diSurvival";
 import { hitScene, type HitScene } from "@/lib/diVisuals";
-import { loadOutlines, paintFigure, picturesReady, type Outlines, loopFrame } from "@/lib/outlines";
+import { loadOutlines, paintFigure, picturesReady, type Outlines, lessMotion, loopFrame } from "@/lib/outlines";
 import type { MessageKey } from "@/lib/i18n/base";
 import { useT } from "@/lib/i18n/client";
 import { FPS, framesAt } from "@/lib/techChase";
 import { useStoredState } from "@/lib/useStoredState";
+import { padEdges } from "@/lib/gamepad";
+import { usePad } from "@/components/arcade/usePad";
 import { watchShown } from "@/lib/frameLoop";
+import { sharpen } from "@/lib/sharpCanvas";
 
 const W = 640;
 const H = 440;
@@ -111,7 +115,7 @@ const ready = (who: string, state: string) => {
 /** How long a hit waits for its pictures before starting anyway (a file that never arrives shows the plain shapes). */
 const LOAD_WAIT_MS = 8000;
 const FLIGHT_ZOOM_FRAMES = 24; // the camera pulling back as the flight starts
-type Hud = { phase: Game["phase"]; lives: number; survived: number; hit: DiHit | null; note: { key: MessageKey; values: Record<string, string | number>; good: boolean } | null; newBest: boolean };
+type Hud = { phase: Game["phase"]; lives: number; survived: number; hit: DiHit | null; /** round 1367: the hits that took a stock, for the game-over card. */ deaths?: { hit: string; note: NonNullable<Hud["note"]> }[]; note: { key: MessageKey; values: Record<string, string | number>; good: boolean } | null; newBest: boolean };
 
 function path(ctx: CanvasRenderingContext2D, points: [number, number][], upTo = points.length) {
   ctx.beginPath();
@@ -135,7 +139,7 @@ function figure(ctx: CanvasRenderingContext2D, who: string, state: string, frame
 function draw(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   const STAGE = g.stage;
   fit(STAGE);
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const sharp = sharpen(ctx, W, H);
   ctx.clearRect(0, 0, W, H);
   const hit = g.hit;
   const scene = g.scene;
@@ -155,7 +159,7 @@ function draw(ctx: CanvasRenderingContext2D, g: Game, now: number) {
     cx = mx + (W / 2 - mx) * ease;
     cy = my + (H / 2 - my) * ease;
   }
-  ctx.setTransform(zoom, 0, 0, zoom, W / 2 - zoom * cx, H / 2 - zoom * cy);
+  ctx.setTransform(sharp * zoom, 0, 0, sharp * zoom, sharp * (W / 2 - zoom * cx), sharp * (H / 2 - zoom * cy));
   const line = (w: number) => w / zoom;
   // The stage as the game draws it (round 1044), under the blast lines; its outline below when there's no picture.
   const stageKey = STAGE_KEYS.find((k) => STAGES[k] === STAGE) ?? "fd";
@@ -236,11 +240,12 @@ function draw(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   // You: standing until the hit, then in the hit pose the game picks, shaking through the freeze (flashing), then
   // tumbling along the launch.
   const you: 1 | -1 = face === 1 ? -1 : 1;
-  const color = g.phase === "freeze" && Math.floor(f / 3) % 2 ? "#ffffff" : "#ffd447";
+  const calm = lessMotion(); // no flashing or shaking for someone who asked for less motion (round 1349)
+  const color = g.phase === "freeze" && (calm || Math.floor(f / 3) % 2) ? "#ffffff" : "#ffd447";
   let drawn = false;
   if (scene) {
     if (g.phase === "windup" || g.phase === "loading") drawn = figure(ctx, g.victim, "Wait", loopFrame(figs[g.victim] ?? killFigs[g.victim], "Wait"), hit.x0, 0, you, color);
-    else if (g.phase === "freeze") drawn = figure(ctx, g.victim, scene.pose, 1, hit.x0 + (f % 2 ? 0.6 : -0.6), 0, you, color);
+    else if (g.phase === "freeze") drawn = figure(ctx, g.victim, scene.pose, 1, hit.x0 + (calm ? 0 : f % 2 ? 0.6 : -0.6), 0, you, color);
     else drawn = figure(ctx, g.victim, scene.pose, 1 + (g.phase === "flight" ? f : 999), px, py, you, color);
   }
   if (!drawn) {
@@ -251,7 +256,7 @@ function draw(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   }
   // The freeze running out (on the screen, not in the game).
   if (g.phase === "freeze") {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.setTransform(sharp, 0, 0, sharp, 0, 0);
     const left = Math.max(0, 1 - f / FREEZE_FRAMES);
     ctx.fillStyle = "#ffd447";
     ctx.fillRect(W / 2 - 72, H - 14, 144 * left, 6);
@@ -272,7 +277,13 @@ export default function DiSurvival() {
   const game = useRef<Game>({ phase: "idle", hit: null, scene: null, at: 0, solved: null, stick: { x: 0, y: 0 }, analog: false, used: { x: 0, y: 0 }, lives: LIVES, survived: 0, victim: "fox", stage: STAGES.fd });
   useEffect(() => need(victim), [victim]);
   const held = useRef(new Set<string>());
-  const [bestStored, setBest] = useStoredState("arcade.di.best", "0");
+  // Round 1357: a best for each character, and the highest of them for the Arcade page.
+  const [allBestStored, setAllBest] = useStoredState("arcade.di.best", "0");
+  const allBestRef = useRef(0);
+  useEffect(() => {
+    allBestRef.current = Number(allBestStored) || 0;
+  }, [allBestStored]);
+  const [bestStored, setBest] = useStoredState(`arcade.di.best.${victim}`, "0");
   const best = Number(bestStored) || 0;
   const bestRef = useRef(best);
   useEffect(() => {
@@ -366,7 +377,8 @@ export default function DiSurvival() {
         const note: NonNullable<Hud["note"]> = s.mine.ko
           ? { key: "history.arcade.di.r.died", values: { zone: s.mine.ko, arrow: arrow(s.best.stick), you: arrow(g.used) }, good: false }
           : { key: passedTopAlive(s.mine, g.stage) ? "history.arcade.di.r.livedTop" : "history.arcade.di.r.lived", values: { deg: Math.abs(Math.round(s.turned)), you: arrow(g.used) }, good: true };
-        setHud((h) => ({ ...h, phase: "result", lives: g.lives, survived: g.survived, note }));
+        const died = s.mine.ko && g.hit ? [{ hit: `${g.hit.move.by}: ${g.hit.move.name} · ${g.hit.percent}%`, note }] : [];
+        setHud((h) => ({ ...h, phase: "result", lives: g.lives, survived: g.survived, note, deaths: [...(h.deaths ?? []), ...died] }));
       } else if (g.phase === "result" && (now - g.at > RESULT_MS || skip.current)) {
         skip.current = false;
         if (g.lives > 0) nextHit(now);
@@ -374,6 +386,7 @@ export default function DiSurvival() {
           g.phase = "over";
           const newBest = g.survived > bestRef.current;
           if (newBest) setBest(String(g.survived));
+          if (g.survived > allBestRef.current) setAllBest(String(g.survived));
           setHud((h) => ({ ...h, phase: "over", newBest }));
         }
       }
@@ -384,7 +397,7 @@ export default function DiSurvival() {
       cancelAnimationFrame(id);
       view.stop();
     };
-  }, [begin, deal, nextHit, setBest]);
+  }, [begin, deal, nextHit, setBest, setAllBest]);
 
   useEffect(() => {
     const dir = (e: KeyboardEvent) => {
@@ -416,9 +429,27 @@ export default function DiSurvival() {
       held.current.delete(d);
       readStick();
     };
+    // Round 1349: leaving the window lets every key go (a key held while switching away never sent its release, so
+    // that direction stayed held for the next hit), and the game waits while the tab is hidden.
+    const away = () => {
+      held.current.clear();
+      readStick();
+    };
+    let hiddenAt = 0;
+    const onHide = () => {
+      if (document.hidden) hiddenAt = performance.now();
+      else if (hiddenAt) {
+        if (game.current.phase !== "idle") game.current.at += performance.now() - hiddenAt;
+        hiddenAt = 0;
+      }
+    };
+    window.addEventListener("blur", away);
+    document.addEventListener("visibilitychange", onHide);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     return () => {
+      window.removeEventListener("blur", away);
+      document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
     };
@@ -432,6 +463,20 @@ export default function DiSurvival() {
       showToast(t("ui.shareFailed"));
     }
   };
+  // A controller (round 1358): its stick is the stick, at any angle, read as the game reads one; any button starts or goes on.
+  const padOn = usePad((now, was) => {
+    if (now.x !== was.x || now.y !== was.y) {
+      const stick = { x: now.x, y: now.y };
+      game.current.stick = stick;
+      game.current.analog = true;
+      setHolding(arrow(touchStick(stick)));
+    }
+    if (padEdges(now, was).any) {
+      const p = game.current.phase;
+      if (p === "result") goOn();
+      else if (p === "idle" || p === "over") start();
+    }
+  });
   // The on-screen stick (round 985, Matthew: "a DI joystick", any angle), read as the game reads a controller. Since
   // round 988 (Matthew: "shows the joystick when you tap anywhere on screen and can control it from there, disappearing
   // when you let go") it appears where the thumb lands on the picture: how far the thumb has moved from there is the
@@ -496,19 +541,23 @@ export default function DiSurvival() {
       <div className="flex flex-col gap-3">
         <Picker label={t("history.arcade.di.victim")} options={DI_VICTIMS.map((v) => ({ key: v, label: characterName("melee", v) ?? v, icon: stockIconUrl({ game: "melee", character: v }), tile: cssTile(v) }))} value={victim} onPick={setVictim} locked={!idle} token="P1" />
         <Picker label={t("history.arcade.di.stage")} options={STAGE_KEYS.map((k) => ({ key: k, label: STAGES[k].name }))} value={stage} onPick={pickStage} locked={!idle} />
-        <DetailSwitch />
+        <GameOptions>
+          <DetailSwitch />
+        </GameOptions>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
-        <span>{t("history.arcade.di.survived", { n: hud.survived })}</span>
-        <Stocks icon={stockIconUrl({ game: "melee", character: victim })} left={hud.lives} total={LIVES} label={t("history.arcade.tech.lives", { n: hud.lives })} />
-        <span className="text-muted">{t("history.arcade.hl.best", { n: best })}</span>
-      </div>
+      <GameStage ratio={W / H} playing={!idle} bar={
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
+          <span>{t("history.arcade.di.survived", { n: hud.survived })}</span>
+          <Stocks icon={stockIconUrl({ game: "melee", character: victim })} left={hud.lives} total={LIVES} label={t("history.arcade.tech.lives", { n: hud.lives })} />
+          <span className="text-muted">{t("history.arcade.hl.best", { n: best })}</span>
+        </div>
+      }>
       <div ref={playArea} className="arcade-play-area flex flex-col gap-3">
       <p className="touch-only text-meta text-muted">{t("history.arcade.di.touch")}</p>
       {/* The picture holds the page still only while a hit is on (the stick is dragged there). Before Play and after
           the last life, a thumb on it scrolls the page like anywhere else: on a phone it fills a third of the screen,
           and a swipe up on it to reach Play did nothing (round 1021, iPhone simulator). */}
-      <div className={`card relative select-none overflow-hidden ${idle ? "" : "touch-none"}`} onPointerDown={touchDown} onPointerMove={touchMove} onPointerUp={letGo} onPointerCancel={letGo}>
+      <div className={`arcade-stage-screen card relative select-none overflow-hidden ${idle ? "" : "touch-none"}`} onPointerDown={touchDown} onPointerMove={touchMove} onPointerUp={letGo} onPointerCancel={letGo}>
         <canvas ref={canvas} width={W} height={H} className="block h-auto w-full" />
         {stickAt && (
           <div aria-hidden="true" className={`arcade-stick ${holding !== "·" ? "arcade-stick-on" : ""}`} style={{ left: stickAt.x, top: stickAt.y }}>
@@ -541,6 +590,12 @@ export default function DiSurvival() {
               <>
                 <p className="arcade-pop text-3xl font-black italic tabular-nums">{t("history.arcade.di.survived", { n: hud.survived })}</p>
                 {hud.newBest && <p className="arcade-pop badge border border-success text-success">{t("history.arcade.hl.newBest")}</p>}
+                {/* round 1367: what took each stock, and the DI that would have lived. */}
+                <ul className="flex max-w-md flex-col gap-1 text-left text-meta">
+                  {(hud.deaths ?? []).map((d, i) => (
+                    <li key={i}><span className="font-semibold">{d.hit}</span> <span className="text-white/75">{noteText(d.note)}</span></li>
+                  ))}
+                </ul>
               </>
             )}
             <div className="flex flex-wrap items-center justify-center gap-3">
@@ -551,7 +606,9 @@ export default function DiSurvival() {
         )}
       </div>
       </div>
+      </GameStage>
       <p className="keys-only text-meta text-muted">{t("history.arcade.di.keys")}</p>
+      {padOn && <p className="text-meta text-muted">{t("history.arcade.pad.di")} {t("history.arcade.pad.start")}</p>}
       <details className="arcade-start-how">
         <summary>{t("history.arcade.fq.howTo")}</summary>
         <ul className="mt-2 flex flex-col gap-1.5 text-sm">

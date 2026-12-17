@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 // Higher or lower (the Arcade's endless game), as a chain since round 982 (Matthew: "needs to be relooked to be
 // more interesting"). The left card shows its number; the right card's is hidden, and the player says higher or
 // lower. A right answer reveals the number, then the right card slides over to the left and a new one comes in.
@@ -7,7 +8,7 @@
 // this browser.
 import { useEffect, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
-import { Confetti, CountUp, Reveal } from "@/components/arcade/ArcadeBits";
+import { AnswerKeys, Confetti, CountUp, Reveal } from "@/components/arcade/ArcadeBits";
 import { showToast } from "@/components/ui/Toaster";
 import { hlIsHigher, hlNext, hlStart, hlStats, hlTopic, hlValue, type HlCard, type HlStat } from "@/lib/arcade";
 import { GAMES } from "@/lib/games";
@@ -132,6 +133,7 @@ export default function HigherLower({ pool, first }: { pool: HlCard[]; first: St
             number(right, true)
           ) : (
             <span className="flex w-full flex-col gap-1.5 sm:max-w-40">
+              <AnswerKeys keys={["higher", "lower"] as const} pick={pick} also={{ ArrowUp: "higher", ArrowDown: "lower" }} />
               <button type="button" onClick={() => pick("higher")} className="btn btn-md btn-inverse w-full">▲ {t("history.arcade.hl.higher")}</button>
               <button type="button" onClick={() => pick("lower")} className="btn btn-md btn-outline w-full">▼ {t("history.arcade.hl.lower")}</button>
             </span>
@@ -147,6 +149,10 @@ export default function HigherLower({ pool, first }: { pool: HlCard[]; first: St
           <p className="text-sm font-semibold">{streak > 0 ? t("history.arcade.hl.wrong", { n: streak }) : t("history.arcade.hl.wrongZero")}</p>
           <button type="button" onClick={restart} autoFocus className="btn btn-md btn-inverse">{t("history.arcade.hl.again")}</button>
           {streak > 0 && <button type="button" onClick={share} className="btn btn-md btn-outline">{t("history.arcade.share")}</button>}
+          {/* round 1364: the two cards' own pages, to read up on what was just asked. */}
+          <span className="flex basis-full flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">
+            {[left, right].map((c) => c.href && <Link key={c.id} href={c.href} className="text-brand">{c.name} →</Link>)}
+          </span>
         </Reveal>
       )}
     </div>

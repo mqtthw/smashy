@@ -68,7 +68,6 @@ export default function LiveStream({ streams, live, over = false, eventName, eve
           <ul className="mt-2 flex flex-wrap gap-2">{links.slice(SHOWN).map(button)}</ul>
         </details>
       )}
-      {!live && <p className="text-meta text-muted">{t("browse.stream.playsHere")}</p>}
     </section>
   );
 }

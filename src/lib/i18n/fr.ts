@@ -22,6 +22,7 @@ import type { seasonEn } from "./sections/season.en";
 import type { leagueEn } from "./sections/league.en";
 import type { historyEn } from "./sections/history.en";
 import type { playnowEn } from "./sections/playnow.en";
+import type { practiceEn } from "./sections/practice.en";
 import { eventFr } from "./sections/event.fr";
 import { enteringFr } from "./sections/entering.fr";
 import { setroomFr } from "./sections/setroom.fr";
@@ -39,8 +40,9 @@ import { seasonFr } from "./sections/season.fr";
 import { leagueFr } from "./sections/league.fr";
 import { historyFr } from "./sections/history.fr";
 import { playnowFr } from "./sections/playnow.fr";
+import { practiceFr } from "./sections/practice.fr";
 
-type SectionKey = keyof typeof eventEn | keyof typeof enteringEn | keyof typeof setroomEn | keyof typeof hostsetupEn | keyof typeof hostrunEn | keyof typeof hostbracketEn | keyof typeof feedEn | keyof typeof peopleEn | keyof typeof playEn | keyof typeof browseEn | keyof typeof mediaEn | keyof typeof uiEn | keyof typeof alertEn | keyof typeof seasonEn | keyof typeof leagueEn | keyof typeof historyEn | keyof typeof playnowEn;
+type SectionKey = keyof typeof eventEn | keyof typeof enteringEn | keyof typeof setroomEn | keyof typeof hostsetupEn | keyof typeof hostrunEn | keyof typeof hostbracketEn | keyof typeof feedEn | keyof typeof peopleEn | keyof typeof playEn | keyof typeof browseEn | keyof typeof mediaEn | keyof typeof uiEn | keyof typeof alertEn | keyof typeof seasonEn | keyof typeof leagueEn | keyof typeof historyEn | keyof typeof playnowEn | keyof typeof practiceEn;
 
 const main: Record<Exclude<MessageKey, SectionKey>, string> = {
   // Language switch
@@ -62,6 +64,11 @@ const main: Record<Exclude<MessageKey, SectionKey>, string> = {
   "nav.play": "Jouer",
   "nav.messages": "Messages",
   "nav.new": "Nouveaux joueurs",
+  "nav.improve": "Progresser",
+  "nav.practice": "Entraînement",
+  "nav.learn": "Apprendre",
+  "nav.watch": "Regarder",
+  "nav.glossary": "Glossaire",
   "nav.profile": "Profil",
   "nav.skip": "Aller au contenu",
 
@@ -230,4 +237,5 @@ export const fr: Record<MessageKey, string> = {
   ...leagueFr,
   ...historyFr,
   ...playnowFr,
+  ...practiceFr,
 };

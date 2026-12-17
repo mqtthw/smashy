@@ -3,7 +3,7 @@ import { detachRuleset } from "@/app/scenes/actions";
 import GameBadge from "@/components/GameBadge";
 import type { GameKey } from "@/lib/games";
 import { allFields, displayValue } from "@/lib/rulesetFields";
-import { getAttachedRulesets, getMyAdminRulesets, type Attachment } from "@/lib/scenes";
+import { getAttachedRulesets, getMyAdminRulesets, isSiteAdmin, type Attachment } from "@/lib/scenes";
 import { getUserId } from "@/lib/supabase/server";
 import AttachRulesetForm from "./AttachRulesetForm";
 import { getT } from "@/lib/i18n/server";
@@ -17,7 +17,6 @@ export default async function EventRulesets({
   seriesId,
   seriesName,
   attached: started,
-  finished = false,
 }: {
   games: GameKey[];
   tournamentSlug?: string;
@@ -25,14 +24,14 @@ export default async function EventRulesets({
   seriesName?: string;
   /** The attached rulesets, when the page already started loading them (round 708: the event page starts them alongside its other lookups). */
   attached?: Promise<Attachment[]>;
-  /** A finished tournament (round 840): with no ruleset attached and nothing for this viewer to attach, the card isn't shown. */
-  finished?: boolean;
 }) {
   const userId = await getUserId();
-  const [attached, mine, t] = await Promise.all([
+  const [attached, mine, t, siteAdmin] = await Promise.all([
     started ?? getAttachedRulesets({ tournamentSlug, seriesId: seriesId ?? undefined }),
     getMyAdminRulesets(userId),
     getT(),
+    // A site admin can remove any scene's ruleset from an event (detachRuleset), e.g. one attached by the wrong scene.
+    isSiteAdmin(userId).catch(() => false),
   ]);
   // "from the {scene} scene", split around the scene's link.
   const [fromBefore, fromAfter = ""] = t("media.rs.fromScene").split("{scene}");
@@ -41,7 +40,9 @@ export default async function EventRulesets({
 
   // "The organizer hasn't attached a ruleset yet. Check start.gg or ask the TO" is advice for before the
   // tournament; on a finished one it was a dead card (round 840).
-  if (finished && attached.length === 0 && options.length === 0) return null;
+  // Round 1314: the same before it starts. With no ruleset attached and none of the viewer's own to attach, the card
+  // only told players to look somewhere else.
+  if (attached.length === 0 && options.length === 0) return null;
   return (
     <section className="flex flex-col gap-3 card p-4">
       <h2 className="font-bold">{t("media.rs.heading")}</h2>
@@ -70,7 +71,7 @@ export default async function EventRulesets({
               {a.targetType === "series" ? t("media.rs.usedEveryWeek", { name: seriesName ?? t("media.rs.thisWeekly") }) : t("media.rs.forThisEvent")} · {fromBefore}
               <Link href={`/scenes/${a.ruleset.sceneSlug}`} className="underline">{a.ruleset.sceneName}</Link>{fromAfter}
             </p>
-            {myIds.has(a.ruleset.id) && (
+            {(myIds.has(a.ruleset.id) || siteAdmin) && (
               <form action={detachRuleset.bind(null, a.id)}>
                 <button className="text-xs text-muted underline">{t("media.rs.remove")}</button>
               </form>

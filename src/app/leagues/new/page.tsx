@@ -1,4 +1,5 @@
 // Start a league (step L1): name, game, where, when, how many weeks, playoffs.
+import PageHeader from "@/components/ui/PageHeader";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -17,7 +18,7 @@ async function Form() {
     return (
       <div className="card flex flex-col gap-3 p-4">
         <p>{t("league.new.signIn")}</p>
-        <Link href="/signin?next=/leagues/new" className="btn btn-md btn-primary self-start">{t("signin.pageTitle")}</Link>
+        <Link prefetch={false} href="/signin?next=/leagues/new" className="btn btn-md btn-primary self-start">{t("signin.pageTitle")}</Link>
       </div>
     );
   }
@@ -27,11 +28,11 @@ async function Form() {
 export default function NewLeaguePage() {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <header>
-        <Link href="/leagues" className="text-sm text-muted hover:underline">← <T k="league.title" /></Link>
-        <h1 className="text-2xl font-bold"><T k="league.start" /></h1>
-        <p className="text-sm text-muted"><T k="league.new.intro" /></p>
-      </header>
+      <PageHeader
+        back={<Link href="/leagues" className="text-sm text-muted hover:underline">← <T k="league.title" /></Link>}
+        title={<T k="league.start" />}
+        hint={<T k="league.new.intro" />}
+      />
       <Suspense fallback={null}>
         <Form />
       </Suspense>

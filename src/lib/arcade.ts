@@ -22,9 +22,46 @@ export function seeded(seed: number): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-/** The day's pick from a list, the same for everyone. The list must be in a fixed order (sorted). */
-export function pickDaily<T>(items: T[], day: number, salt = 0): T | null {
-  return items.length ? items[Math.floor(seeded(day * 7919 + salt) * items.length)] : null;
+/** A repeatable whole number from a text (FNV-1a). */
+function hashText(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
+/** Days in one run of daily puzzles: no answer comes twice within a run (fewer choices than this: it starts over). */
+export const DAILY_RUN = 60;
+
+/**
+ * The day's pick from a list, the same for everyone. Round 1345: each day every choice gets its own number from the day
+ * and its slug, and the lowest wins, so a choice added or taken away during the day (new results, a player hiding their
+ * stats) doesn't move the answer to someone else unless it is the answer or beats it (before, the pick was a place in
+ * the list, and one new row shifted it). And no answer comes back within a run of DAILY_RUN days: the run's earlier
+ * days are worked out first and their answers left out.
+ */
+export function pickDaily<T extends { slug: string }>(items: T[], day: number, salt = 0): T | null {
+  if (!items.length) return null;
+  const used = new Set<string>();
+  let pick: T | null = null;
+  for (let d = day - (day % DAILY_RUN); d <= day; d++) {
+    let open = items.filter((x) => !used.has(x.slug));
+    if (!open.length) {
+      used.clear();
+      open = items;
+    }
+    let low = Infinity;
+    let best = open[0];
+    for (const x of open) {
+      const h = hashText(`${d}:${salt}:${x.slug}`);
+      if (h < low || (h === low && x.slug < best.slug)) {
+        low = h;
+        best = x;
+      }
+    }
+    used.add(best.slug);
+    pick = best;
+  }
+  return pick;
 }
 
 export const yearOf = (date: string) => Number(date.slice(0, 4));
@@ -109,7 +146,7 @@ export function shareSquares(guessesRight: boolean[], tries: number): string {
 export type HlStat = "entrants" | "wins" | "top8s";
 export const HL_STATS: readonly HlStat[] = ["entrants", "wins", "top8s"];
 /** A card: a major (`year` set, `entrants`) or a player (`wins`, `top8s`). `id` is unique in the pool. */
-export type HlCard = { id: string; name: string; game: GameKey; year: number | null; entrants?: number; wins?: number; top8s?: number };
+export type HlCard = { id: string; name: string; game: GameKey; year: number | null; entrants?: number; wins?: number; top8s?: number; /** Its page on Smashy (round 1364), linked once a game is over. */ href?: string };
 export const HL_TOPIC_LEN = 5;
 
 export const hlValue = (card: HlCard, stat: HlStat): number | undefined => card[stat];
@@ -178,6 +215,16 @@ export function savedGuesses(stored: string, day: number): string[] {
   }
 }
 
+/** Whether the day's puzzle was given up (round 1192, Matthew: "add a give up button to the Daily games"). */
+export function savedGaveUp(stored: string, day: number): boolean {
+  try {
+    const v = JSON.parse(stored) as { day?: unknown; gaveUp?: unknown };
+    return v.day === day && v.gaveUp === true;
+  } catch {
+    return false;
+  }
+}
+
 // ---------- Guess the player ----------
 
 export const PLAYER_TRIES = 6;
@@ -199,6 +246,51 @@ export function playerHint(guess: PlayerOption, answer: PlayerOption) {
     main: guess.main && answer.main ? guess.main === answer.main : null,
     region: regionHint(guess, answer),
   };
+}
+
+/** What the guesses so far pin a number down to (round 1553): the answer is at least `lo` and at most `hi`
+ * (null: not narrowed that side), `exact` once a guess had the same number. */
+export type Known = { lo: number | null; hi: number | null; exact: boolean };
+export function knownRange(values: { value: number; hint: Compare }[], floor: number | null = null): Known {
+  let lo: number | null = null;
+  let hi: number | null = null;
+  for (const { value, hint } of values) {
+    if (hint === "same") return { lo: value, hi: value, exact: true };
+    if (hint === "higher") lo = lo === null ? value + 1 : Math.max(lo, value + 1);
+    else hi = hi === null ? value - 1 : Math.min(hi, value - 1);
+  }
+  if (floor !== null && hi !== null && lo === null && hi <= floor) lo = floor; // "at most 0 wins" is 0
+  return { lo, hi, exact: lo !== null && lo === hi };
+}
+
+/** Everything the wrong guesses so far say about the answer (round 1553): each number's range, the main once a
+ * guess shared it, and where they're from once a guess matched it. */
+export function playerKnown(guesses: PlayerOption[], answer: PlayerOption) {
+  const hints = guesses.map((g) => [g, playerHint(g, answer)] as const);
+  const range = (k: "wins" | "top8s" | "firstYear" | "lastYear", floor: number | null = null) => knownRange(hints.map(([g, h]) => ({ value: g[k], hint: h[k] })), floor);
+  const sameMain = hints.some(([, h]) => h.main === true);
+  const place = hints.find(([, h]) => h.region === "place")?.[0];
+  const country = place ?? hints.find(([, h]) => h.region === "country")?.[0];
+  return {
+    wins: range("wins", 0),
+    top8s: range("top8s", 1),
+    firstYear: range("firstYear"),
+    lastYear: range("lastYear"),
+    main: sameMain,
+    from: place ? (place.place ? `${place.country} · ${place.place}` : (place.country ?? null)) : (country?.country ?? null),
+  };
+}
+
+/** A country short enough for a small tile: "United States" → "US", "Netherlands" → "Net.", "Japan" as it is. */
+export const shortCountry = (c: string) => (/\s/.test(c.trim()) ? c.trim().split(/\s+/).filter((w) => /^[A-Z]/.test(w)).map((w) => w[0]).join("") : c.length > 5 ? `${c.slice(0, 3)}.` : c);
+
+/** How a range reads on its tile: "3", "≥ 3", "≤ 9", "3–9", or "?". */
+export function knownText({ lo, hi, exact }: Known): string {
+  if (exact || (lo !== null && lo === hi)) return String(lo);
+  if (lo !== null && hi !== null) return `${lo}–${hi}`;
+  if (lo !== null) return `≥ ${lo}`;
+  if (hi !== null) return `≤ ${hi}`;
+  return "?";
 }
 
 /**
@@ -237,6 +329,23 @@ export const coin = (rand: () => number) => rand() < 0.5;
 // ---------- Streaks and scores (round 945: kept in the visitor's browser) ----------
 
 /** A daily puzzle's record in one browser: the last day finished, whether it was solved, and the run of solved days. */
+/** The daily gauntlet (round 1362): its questions today, and the answers saved for a day (right or wrong, in order). */
+export const GAUNTLET = ["frames", "move", "kill", "ultFrames", "shield"] as const;
+export function savedRun(stored: string, day: number): boolean[] {
+  try {
+    const v = JSON.parse(stored) as { day?: unknown; answers?: unknown };
+    return v.day === day && Array.isArray(v.answers) ? v.answers.filter((a): a is boolean => typeof a === "boolean").slice(0, GAUNTLET.length) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** An earlier day asked for in a page's address ("?day=7"), or 0: only days before today (round 1364, the archive). */
+export function archiveDay(search: string, today: number): number {
+  const n = Number(new URLSearchParams(search).get("day"));
+  return Number.isInteger(n) && n >= 1 && n < today ? n : 0;
+}
+
 export type DailyStats = { last: number; won: boolean; streak: number; best: number; played: number; wins: number };
 const NO_STATS: DailyStats = { last: 0, won: false, streak: 0, best: 0, played: 0, wins: 0 };
 

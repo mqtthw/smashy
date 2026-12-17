@@ -1,6 +1,7 @@
 // Characters at majors (round 1066, docs/luckystats-parity-plan.md #11 and #9): how often each character is played in
 // majors' top 64 on, by how many players, and how often they win the set, with whether they've been played more or less
 // in the last two years. From the sets Smash history saved (lib/characterUsage.ts); facts only, no character ratings.
+import Hint from "@/components/ui/Hint";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -29,7 +30,10 @@ async function Characters({ searchParams }: { searchParams: PageProps<"/history/
   return (
     <>
       <Link href={`/history?game=${game}`} className="text-sm text-muted hover:text-foreground">← {t("history.title")}</Link>
-      <h1 className="text-2xl font-bold">{t("history.chars.title", { game: GAMES[game].short })}</h1>
+      <div className="flex items-center gap-2">
+        <h1 className="min-w-0 text-2xl font-bold">{t("history.chars.title", { game: GAMES[game].short })}</h1>
+        {data && list.length > 0 && <Hint>{t("history.chars.intro", { sets: data.sets.length.toLocaleString(lang), from: data.from ?? "", to: data.to ?? "" })}</Hint>}
+      </div>
       <nav aria-label={t("history.games")} className="flex flex-wrap gap-2">
         {SHOWN.map((k) => (
           <Link key={k} href={`/history/characters?game=${k}`} aria-current={k === game ? "page" : undefined} className="chip py-1">{GAMES[k].short}</Link>
@@ -39,9 +43,6 @@ async function Characters({ searchParams }: { searchParams: PageProps<"/history/
         <p className="card p-4 text-sm text-muted">{t("history.chars.none")}</p>
       ) : (
         <>
-          <p className="text-sm text-muted">
-            {t("history.chars.intro", { sets: data.sets.length.toLocaleString(lang), from: data.from ?? "", to: data.to ?? "" })}
-          </p>
           <ol className="card divide-y divide-line">
             {list.map((c, i) => {
               // Played more or less in the last two years than over all the years (a quarter more, or less, counts).

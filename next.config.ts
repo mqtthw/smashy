@@ -37,6 +37,10 @@ const nextConfig: NextConfig = {
   // that runs it.
   serverExternalPackages: ["ffmpeg-static"],
   outputFileTracingIncludes: { "/api/post-videos/finish": ["./node_modules/ffmpeg-static/ffmpeg*"] },
+  // No server code reads these folders from disk, so they stay out of every server function (round 1580). A stray
+  // file read once had the build pack all the Arcade's game files (165 MB) into each function, and Vercel bills for
+  // every stored megabyte of every kept build. Browsers still get public/ as plain files, as before.
+  outputFileTracingExcludes: { "/*": ["./public/**/*", "./apps/**/*", "./tools/**/*", "./tests/**/*"] },
   // The service worker (push notifications) must always be fetched fresh so fixes reach phones.
   // Past tournaments moved onto the Brackets page (round 854); the search's ?q=…&region=… carries over.
   async redirects() {
@@ -77,6 +81,13 @@ const nextConfig: NextConfig = {
         source: "/outlines/:path*",
         has: [{ type: "query", key: "h" }],
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      // Character icons (round 1547): without this, browsers re-asked for every icon on every screen that shows them
+      // (each one a billed CDN request; one player's DI survival select screen made ~150k in a day). Icons change
+      // rarely, so browsers keep them a week and refresh in the background after that.
+      {
+        source: "/stock/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
       },
     ];
   },

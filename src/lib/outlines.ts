@@ -59,9 +59,11 @@ export function alwaysFighterDetail(on: boolean): void {
 
 const files = new Map<string, Promise<Outlines | null>>();
 /** A character's outlines (fetched once a page), or null when they aren't there. `set` "kill": Does it kill?'s own
- *  files (round 1001: each character's kill moves, standing, and hit poses; tools/melee-disc/build-kill.mjs). */
-export function loadOutlines(who: string, set: "trainers" | "kill" = "trainers"): Promise<Outlines | null> {
-  const path = set === "kill" ? `kill/${who}.json` : `${who}.json`;
+ *  files (round 1001: each character's kill moves, standing, and hit poses; tools/melee-disc/build-kill.mjs).
+ *  "ultimate/parry" (round 1381): Ultimate's fighters for the parry trainer (tools/ultimate-files); "ultimate/tech"
+ *  (round 1385) for the tech trainers; "ultimate/ledge" (round 1386) for the ledge trainer; "ultimate/floor" (round 1387) for the getup and dodge trainers; "ultimate/di" (round 1394) for Ultimate DI survival; "ultimate/kill" (round 1401) for Does it kill?. */
+export function loadOutlines(who: string, set: "trainers" | "kill" | "hop" | "ultimate/parry" | "ultimate/tech" | "ultimate/ledge" | "ultimate/floor" | "ultimate/di" | "ultimate/kill" = "trainers"): Promise<Outlines | null> {
+  const path = set === "trainers" ? `${who}.json` : `${set}/${who}.json`;
   // A character with no file (round 1161: Pikachu has no trainer outlines) isn't asked for: each ask brought back a
   // 14 KB "not found" page.
   if (!hasGameFile(path)) return Promise.resolve(null);
@@ -109,7 +111,7 @@ function sheetImage(url: string): Decoded | null {
 export function picturesReady(o: Outlines | null | undefined, state: string): boolean {
   if (!fighterDetail() || !o?.sprites || !o.base) return true; // the plain look needs none
   const used = new Set<number>();
-  for (const f of o.sprites.frames[state] ?? []) if (f) used.add(f[0]);
+  for (const f of [...(o.sprites.frames[state] ?? []), ...(o.sprites.frames[`${state}#partner`] ?? [])]) if (f) used.add(f[0]);
   for (const n of used) if (o.sprites.sheets[n] && !sheets.get(o.base + o.sprites.sheets[n])) return false;
   return true;
 }
@@ -141,6 +143,22 @@ export function sheetsIn(o: Outlines | null | undefined, which: Iterable<number>
   return true;
 }
 
+/**
+ * Whether a trainer can start on these files (round 1390, the Ultimate trainers' painted look): with Detailed on, once
+ * every sheet of each file is downloaded and unpacked (and started downloading here if the switch was turned on after
+ * the file came), so a round never starts on the outline and swaps mid-move; or after `waitedMs` passes 8 seconds,
+ * when a slow or failed download gives way to the outline. True straight away with Plain.
+ */
+export function figuresReady(files: (Outlines | null | undefined)[], waitedMs: number): boolean {
+  if (!fighterDetail() || waitedMs > 8000) return true;
+  return files.every((o) => {
+    if (!o?.sprites || !o.base) return true;
+    const all = o.sprites.sheets.keys();
+    preloadSprites(o, o.sprites.sheets.keys());
+    return sheetsIn(o, all);
+  });
+}
+
 /** Keeps room for `count` sheets of 1024 x 1024 unpacked at once (round 1140: the replay player's every sheet, so none is
  *  freed and unpacked again part way through; at most 160, about 640 MB, which a doubles replay can come near). */
 export function holdSheets(count: number) {
@@ -162,7 +180,7 @@ export function preloadSprites(o: Outlines | null | undefined, which: Iterable<n
  * inner lines, as before (`fill`, round 1042: a different fill colour for the outline). A colour with an alpha below 1
  * fades the whole figure. False when there's nothing to draw.
  */
-export function paintFigure(ctx: CanvasRenderingContext2D, o: Outlines | null | undefined, who: string, state: string, frame: number, scale: number, color: string, fill = color): boolean {
+export function paintFigure(ctx: CanvasRenderingContext2D, o: Outlines | null | undefined, who: string, state: string, frame: number, scale: number, color: string, fill = color, tint: Tint | null = null, partnerTint: Tint | null = tint): boolean {
   const path = outlinePath(o, who, state, frame, scale);
   const list = o?.sprites?.frames[state];
   const at = list?.length ? list[Math.max(0, Math.min(list.length, Math.round(frame)) - 1)] : 0;
@@ -188,17 +206,57 @@ export function paintFigure(ctx: CanvasRenderingContext2D, o: Outlines | null | 
     // shape, a little bigger, behind it, so it hugs the painted edge exactly at any size. The traced outline is
     // simplified on its own, so drawn over the picture it wandered on and off the body, most visibly zoomed in. A
     // faded figure keeps the traced line: copies of its rim would show through it.
+    // Round 1505: a pair's partner (Ice Climbers' Nana, "<state>#partner" frames in the same sheets) behind, washed
+    // with its own tint (lib/ultIntangible.ts partnerTint).
+    const pList = o.sprites.frames[`${state}#partner`];
+    const pat = pList?.length ? pList[Math.max(0, Math.min(pList.length, Math.round(frame)) - 1)] : 0;
+    const pSheet = pat ? o.base + o.sprites.sheets[pat[0]] : null;
+    const pPlain = pSheet ? sheetImage(pSheet) : null;
+    const pImg = pPlain && o.lut && o.lutKey ? recolour(pPlain, o.lut, `${o.lutKey}|${pSheet}`) : pPlain;
+    if (pat && pImg) {
+      const [, px, py, pw, ph, pl, pt] = pat;
+      if (!fade) rimFromPicture(ctx, pImg, px, py, pw, ph, pl * k, pt * k, pw * k, ph * k, rim, plain ? 1 : 1.3);
+      if (partnerTint && partnerTint[3] > 0) drawTinted(ctx, pImg, px, py, pw, ph, pl * k, pt * k, pw * k, ph * k, partnerTint);
+      else drawPart(ctx, pImg, px, py, pw, ph, pl * k, pt * k, pw * k, ph * k);
+    }
     const rimmed = !fade && rimFromPicture(ctx, img, x, y, w, h, left * k, top * k, w * k, h * k, rim, plain ? 1 : 1.3);
-    drawPart(ctx, img, x, y, w, h, left * k, top * k, w * k, h * k); // round 1069: from the strip that holds it
+    if (tint && tint[3] > 0) drawTinted(ctx, img, x, y, w, h, left * k, top * k, w * k, h * k, tint);
+    else drawPart(ctx, img, x, y, w, h, left * k, top * k, w * k, h * k); // round 1069: from the strip that holds it
     if (!rimmed && path) strokeIn(ctx, path, plain ? 1 : 1.4, rim);
     drawTrail(ctx, o, state, frame, scale);
   } else if (path) {
     ctx.fillStyle = fill;
     ctx.fill(path, "evenodd");
+    if (tint && tint[3] > 0) {
+      ctx.fillStyle = `rgba(${tint[0]},${tint[1]},${tint[2]},${tint[3] / 255})`;
+      ctx.fill(path, "evenodd");
+    }
     drawDetail(ctx, o, who, state, frame, scale);
   }
   ctx.restore();
   return true;
+}
+
+/** A colour laid over a figure as the game lays one over a fighter (round 1195, lib/replayColour.ts): red, green,
+ *  blue, and how strongly (0-255) it replaces the figure's own colour. */
+export type Tint = readonly [number, number, number, number];
+let tintCanvas: HTMLCanvasElement | null = null;
+/** drawPart with the picture's colour moved toward `tint` by its strength, keeping the picture's own see-through. */
+function drawTinted(ctx: CanvasRenderingContext2D, img: Decoded | HTMLCanvasElement, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number, tint: Tint) {
+  const w = Math.max(1, Math.ceil(sw));
+  const h = Math.max(1, Math.ceil(sh));
+  tintCanvas ??= document.createElement("canvas");
+  if (tintCanvas.width < w) tintCanvas.width = w;
+  if (tintCanvas.height < h) tintCanvas.height = h;
+  const t = tintCanvas.getContext("2d");
+  if (!t) return void drawPart(ctx, img, sx, sy, sw, sh, dx, dy, dw, dh);
+  t.globalCompositeOperation = "source-over";
+  t.clearRect(0, 0, w, h);
+  drawPart(t, img, sx, sy, sw, sh, 0, 0, sw, sh);
+  t.globalCompositeOperation = "source-atop";
+  t.fillStyle = `rgba(${tint[0]},${tint[1]},${tint[2]},${tint[3] / 255})`;
+  t.fillRect(0, 0, w, h);
+  ctx.drawImage(tintCanvas, 0, 0, sw, sh, dx, dy, dw, dh);
 }
 
 const paths = new Map<string, Path2D>();
@@ -428,6 +486,12 @@ let still: boolean | null = null;
  * holding a grab, falling, whose whole loops the game plays while a character does nothing else. `tick` is a count of
  * game frames (60 a second; the clock by default). Frame 1 for someone who asked their device for less motion.
  */
+/** Whether this device asked for less motion (round 1349: the trainers' flashing and shaking hold still then). */
+export function lessMotion(): boolean {
+  if (still === null && typeof window !== "undefined") still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return !!still;
+}
+
 export function loopFrame(o: Outlines | null | undefined, state: string, tick?: number): number {
   if (still === null && typeof window !== "undefined") still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const n = o?.states[state]?.length ?? 1;
