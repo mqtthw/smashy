@@ -1505,6 +1505,7 @@ export type Database = {
           expires_at: string | null
           max_uses: number
           note: string | null
+          personal: boolean
           uses: number
         }
         ComputedFields: never
@@ -1516,6 +1517,7 @@ export type Database = {
           expires_at?: string | null
           max_uses?: number
           note?: string | null
+          personal?: boolean
           uses?: number
         }
         Update: {
@@ -1526,6 +1528,7 @@ export type Database = {
           expires_at?: string | null
           max_uses?: number
           note?: string | null
+          personal?: boolean
           uses?: number
         }
         Relationships: [
@@ -5419,6 +5422,7 @@ export type Database = {
           votes: number
         }[]
       }
+      profile_credits: { Args: { p_user: string }; Returns: Json }
       redeem_invite: { Args: { p_code: string }; Returns: undefined }
       reels_page: {
         Args: {

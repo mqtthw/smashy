@@ -9,6 +9,7 @@ import { applyNameLinks, getNameLinks, linksForGame, nameKey } from "./playerLin
 import { playersHidingStats } from "./playerStats";
 import { cacheLife, cacheTag } from "next/cache";
 import { createAdminClient } from "./supabase/admin";
+import { errorText, orThrow, unreadable, type Unreadable } from "./savedRead";
 import { MAJOR_THRESHOLDS, MAJORS_TAG, getPastMajors } from "./majors";
 import { getMajorEvents } from "./majorEvents";
 import { yearTally } from "./yearTally";
@@ -128,9 +129,18 @@ export function gridPlayers(byMajor: MajorEvent[][], game: GameKey, hidden: Set<
  * visit read up to a couple of thousand sets.
  */
 async function yearSets(slugs: string[], game: GameKey): Promise<GridSet[]> {
+  return orThrow(await keptYearSets(slugs, game)).sets;
+}
+
+/**
+ * The kept part of `yearSets`. A failed read isn't thrown in here (round 1596, as in round 1550, lib/savedRead.ts):
+ * Next.js logs an error thrown inside a kept answer as a page error even when the caller catches it. Wrapped in
+ * `{ sets }` so the answer can't look like the failure marker.
+ */
+async function keptYearSets(slugs: string[], game: GameKey): Promise<{ sets: GridSet[] } | Unreadable> {
   "use cache: remote";
-  cacheLife({ stale: 300, revalidate: 900, expire: 3600 });
   cacheTag(MAJORS_TAG);
+  // Exactly one cacheLife call may run per call, so each path sets its own.
   // A thousand at a time, each page after the last set id (round 1068): the database answers at most 1,000 rows a
   // request, so the single "up to 20,000" read had quietly dropped every set past the first thousand (Melee 2018 has
   // about 2,000, Ultimate 2019 about 2,000).
@@ -146,13 +156,17 @@ async function yearSets(slugs: string[], game: GameKey): Promise<GridSet[]> {
       .gt("set_id", after)
       .order("set_id")
       .limit(1000);
-    if (error) throw error; // not kept: the next visit asks again
+    if (error) {
+      cacheLife("seconds"); // kept only briefly: the next visit asks again
+      return unreadable(`Year head-to-head sets unreadable: ${errorText(error)}`);
+    }
     const got = (data ?? []) as GridSet[];
     out.push(...got);
     if (got.length < 1000) break;
     after = got[got.length - 1].set_id;
   }
-  return out;
+  cacheLife({ stale: 300, revalidate: 900, expire: 3600 });
+  return { sets: out };
 }
 
 /** Sets are saved from start.gg from 2014 on, when majors' brackets are there. */
@@ -163,19 +177,28 @@ export const FIRST_GRID_YEAR = 2014;
  * first. One count per year, kept in the shared cache for hours.
  */
 export async function handSetYears(): Promise<number[]> {
+  return orThrow(await keptHandSetYears()).years;
+}
+
+/** The kept part of `handSetYears`; a failed count is a warning and a briefly kept marker, as in `keptYearSets`. */
+async function keptHandSetYears(): Promise<{ years: number[] } | Unreadable> {
   "use cache: remote";
-  cacheLife("hours");
   cacheTag(MAJORS_TAG);
   const db = createAdminClient({ forPage: true });
   const years = Array.from({ length: FIRST_GRID_YEAR - 1999 }, (_, i) => 1999 + i);
   const counts = await Promise.all(
     years.map(async (y) => {
       const { count, error } = await db.from("major_sets").select("set_id", { count: "exact", head: true }).like("major_slug", `manual/${y}-%`);
-      if (error) throw error; // not kept: the next visit asks again
-      return count ?? 0;
+      return error ? { error } : { count: count ?? 0 };
     }),
   );
-  return years.filter((_, i) => counts[i] > 0);
+  const failed = counts.find((c) => "error" in c);
+  if (failed && "error" in failed) {
+    cacheLife("seconds"); // kept only briefly: the next visit asks again
+    return unreadable(`Hand-read set years unreadable: ${errorText(failed.error)}`);
+  }
+  cacheLife("hours");
+  return { years: years.filter((_, i) => (counts[i] as { count: number }).count > 0) };
 }
 
 /** Whether a year has a head-to-head grid: 2014 on, and earlier years with sets read by hand. */

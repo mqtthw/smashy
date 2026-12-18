@@ -44,6 +44,7 @@ import { getPlayerResults } from "@/lib/startggPlayers";
 import { computeStats, getLinkedPlayer, getRecentSets, getVisibleRecentSets, headToHead } from "@/lib/playerStats";
 import { CardListSkeleton, ProfileSkeleton } from "@/components/ui/Skeleton";
 import ProfileEvents from "@/components/host/ProfileEvents";
+import ProfileBadges from "@/components/profile/ProfileBadges";
 import Icon from "@/components/ui/Icon";
 import { LangProvider } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
@@ -204,6 +205,9 @@ async function ProfileView({ params, searchParams }: Pick<PageProps<"/u/[handle]
             ))}
           </p>
         )}
+        <Suspense fallback={null}>
+          <ProfileBadges userId={profile.id} isMe={isMe} />
+        </Suspense>
         <Suspense fallback={null}>
           <SeasonRanks keys={[memberKey(profile.id), ...(linked ? [startggKey(linked.playerId)] : [])]} viewerId={userId} />
         </Suspense>

@@ -15,8 +15,9 @@ import NotificationBadge from "@/components/social/NotificationBadge";
 import MessageBadge from "@/components/messages/MessageBadge";
 import { avatarUrl } from "@/lib/avatarLinks";
 import { getChecklist } from "@/lib/discovery";
-import { MEMBER_INVITES, isInviteOnly, listMyInvites } from "@/lib/invites";
+import { MEMBER_INVITES, getMyInviteLink, isInviteOnly, listMyInvites } from "@/lib/invites";
 import MyInvites from "./MyInvites";
+import MyInviteLink from "./MyInviteLink";
 import NotificationSettings from "./NotificationSettings";
 import MainIconsToggle from "./MainIconsToggle";
 import SpoilerModeToggle from "./SpoilerModeToggle";
@@ -152,9 +153,14 @@ async function StartggSection({ userId, searchParams }: { userId: string; search
   );
 }
 
-/** Private beta: the member's own invite codes. */
+/** Inviting friends: your personal link (sign-ups open), or your few single-use codes (private beta). */
 async function Invites({ userId }: { userId: string }) {
-  if (!(await isInviteOnly()) || (await isSiteAdmin(userId))) return null; // admins use Admin > Invites
+  if (!(await isInviteOnly())) {
+    // No link is better than a broken page (e.g. the database is slow): the rest of Profile still shows.
+    const mine = await getMyInviteLink(userId).catch(() => null);
+    return mine && <MyInviteLink code={mine.code} joined={mine.joined} />;
+  }
+  if (await isSiteAdmin(userId)) return null; // admins use Admin > Invites
   const codes = await listMyInvites(userId);
   return <MyInvites codes={codes} max={MEMBER_INVITES} />;
 }

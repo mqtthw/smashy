@@ -191,3 +191,5 @@
 20270125860000_arcade_scores_puzzles.sql
 20270125880000_major_rivalries.sql
 20270125900000_practice_plan_room.sql
+20270125920000_invite_credit.sql
+20270125940000_contributor_credits.sql

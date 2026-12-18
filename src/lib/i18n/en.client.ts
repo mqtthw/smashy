@@ -517,6 +517,7 @@ export const en = {
   "people.qr.title": "Scan to join Smashy",
   "people.qr.many": "Works for {n} more people. Show it to the people you're inviting.",
   "people.qr.once": "Works once. Show this to the person you're inviting.",
+  "people.qr.anyone": "Works for anyone new to Smashy. Show it to the people you're inviting.",
   "people.qr.done": "Done",
   "people.err.needBirthday": "Add your birthday on your profile to message people and play matches. It's never shown, and it keeps teens and adults apart.",
   "people.err.linkFirst": "Link your start.gg first.",

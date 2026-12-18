@@ -14,6 +14,7 @@ import { contactInfoReason } from "@/lib/guardrails";
 import { cleanTag, handleProblem, tagProblem } from "@/lib/handles";
 import { RETURN_COOKIE, safeReturnPath } from "@/lib/returnTo";
 import { INVITE_COOKIE } from "@/lib/invites";
+import { inviteToUse } from "@/lib/inviteRules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient, getVerifiedUserId } from "@/lib/supabase/server";
 import { getLang, getT } from "@/lib/i18n/server";
@@ -86,7 +87,11 @@ export async function completeProfile(_prev: WelcomeState, formData: FormData): 
   if (badHandle) return { error: badHandle };
 
   // Private beta: use the invite code (the database refuses a profile without one while invite-only is on).
-  const invite = String(formData.get("invite") ?? "").trim();
+  const typed = String(formData.get("invite") ?? "").trim();
+  // Open sign-ups have no code box: the code from an invite link (kept in a cookie through sign-in) is
+  // used here, so the player who shared the link gets credit. A link's code that doesn't work never
+  // stops someone from joining; a typed one (private beta) still has to be right.
+  const { code: invite, required } = inviteToUse(typed, cookieStore.get(INVITE_COOKIE)?.value);
   // Check the handle first, so a taken handle doesn't use up the code.
   const { data: taken } = await createAdminClient().from("profiles").select("id").eq("handle", handle).maybeSingle();
   if (taken && taken.id !== userId) return { error: t("feed.welcome.err.handleTaken") };
@@ -94,13 +99,13 @@ export async function completeProfile(_prev: WelcomeState, formData: FormData): 
   if (invite) {
     const { data: before } = await createAdminClient().from("invite_redemptions").select("user_id").eq("user_id", userId).maybeSingle();
     const { error: inviteError } = await supabase.rpc("redeem_invite", { p_code: invite });
-    if (inviteError) return { error: inviteError.code === "P0001" || inviteError.code === "P0429" ? inviteError.message : t("feed.welcome.err.inviteCheck") };
-    if (!before) {
+    if (inviteError && required) return { error: inviteError.code === "P0001" || inviteError.code === "P0429" ? inviteError.message : t("feed.welcome.err.inviteCheck") };
+    if (!before && !inviteError) {
       // A wrong code doesn't raise an error (so the attempt counts toward the hourly limit): check it worked.
-      const { data: after } = await createAdminClient().from("invite_redemptions").select("user_id").eq("user_id", userId).maybeSingle();
-      if (!after) return { error: t("feed.welcome.err.inviteInvalid") };
+      const { data: redeemed } = await createAdminClient().from("invite_redemptions").select("user_id").eq("user_id", userId).maybeSingle();
+      if (!redeemed && required) return { error: t("feed.welcome.err.inviteInvalid") };
+      redeemedNow = !!redeemed;
     }
-    redeemedNow = !before;
   }
   /** If the profile can't be made after all, give the code's use back. */
   const giveCodeBack = async () => {

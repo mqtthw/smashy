@@ -1,5 +1,8 @@
-// Private beta invite codes (server-only). Site admins make codes; new people enter one on the
-// Welcome page (or open a /signin?invite=CODE link, which fills it in).
+// Invite codes (server-only). Private beta: site admins make codes and members get a few single-use
+// ones; a new person enters one on the Welcome page (an /invite/CODE link fills it in). Open sign-ups
+// (round 1593): every player has one personal invite link with no use limit, and gets credit on their
+// profile for each person who joins through it and sets up a profile. The rules are in the database
+// (supabase/migrations/20270125920000_invite_credit.sql).
 import "server-only";
 import { randomInt } from "node:crypto";
 import { cacheLife, cacheTag } from "next/cache";
@@ -40,7 +43,7 @@ export async function setInviteOnly(on: boolean) {
 
 export async function listInviteCodes(): Promise<InviteCode[]> {
   const db = createAdminClient();
-  const { data, error } = await db.from("invite_codes").select("code, note, max_uses, uses, disabled, created_at").order("created_at", { ascending: false }).limit(200);
+  const { data, error } = await db.from("invite_codes").select("code, note, max_uses, uses, disabled, created_at").eq("personal", false).order("created_at", { ascending: false }).limit(200);
   if (error) throw error;
   const joined = await whoJoined((data ?? []).map((c) => c.code));
   return (data ?? []).map((c) => ({ code: c.code, note: c.note, maxUses: c.max_uses, uses: c.uses, disabled: c.disabled, createdAt: c.created_at, joined: joined.get(c.code) ?? [] }));
@@ -80,7 +83,7 @@ export const MEMBER_INVITES = 3; // single-use codes each member can make during
 
 /** Codes this member made (newest first). */
 export async function listMyInvites(userId: string): Promise<InviteCode[]> {
-  const { data } = await createAdminClient().from("invite_codes").select("code, note, max_uses, uses, disabled, created_at").eq("created_by", userId).order("created_at", { ascending: false }).limit(20);
+  const { data } = await createAdminClient().from("invite_codes").select("code, note, max_uses, uses, disabled, created_at").eq("created_by", userId).eq("personal", false).order("created_at", { ascending: false }).limit(20);
   const joined = await whoJoined((data ?? []).map((c) => c.code));
   return (data ?? []).map((c) => ({ code: c.code, note: c.note, maxUses: c.max_uses, uses: c.uses, disabled: c.disabled, createdAt: c.created_at, joined: joined.get(c.code) ?? [] }));
 }
@@ -88,17 +91,39 @@ export async function listMyInvites(userId: string): Promise<InviteCode[]> {
 /** A member makes one single-use invite, if they have any left. A string is a message for them. */
 export async function createMemberInvite(userId: string): Promise<{ code: string } | string> {
   const db = createAdminClient();
-  const { count } = await db.from("invite_codes").select("code", { count: "exact", head: true }).eq("created_by", userId);
+  const { count } = await db.from("invite_codes").select("code", { count: "exact", head: true }).eq("created_by", userId).eq("personal", false);
   if ((count ?? 0) >= MEMBER_INVITES) return `You've made all ${MEMBER_INVITES} of your invites.`;
   const { data: me } = await db.from("profiles").select("handle").eq("id", userId).maybeSingle();
   const code = await createInviteCode(userId, 1, me ? `From @${me.handle}` : null);
   // Two tabs at the same moment can both pass the check above. Keep only the first few codes (oldest
   // first, ties broken by code) and take this one back if it's past the limit.
-  const { data: mine } = await db.from("invite_codes").select("code").eq("created_by", userId).order("created_at").order("code").limit(MEMBER_INVITES + 5);
+  const { data: mine } = await db.from("invite_codes").select("code").eq("created_by", userId).eq("personal", false).order("created_at").order("code").limit(MEMBER_INVITES + 5);
   const allowed = (mine ?? []).slice(0, MEMBER_INVITES).map((c) => c.code);
   if (!allowed.includes(code)) {
     await db.from("invite_codes").delete().eq("code", code).eq("uses", 0);
     return `You've made all ${MEMBER_INVITES} of your invites.`;
   }
   return { code };
+}
+
+/**
+ * The player's personal invite link code (made the first time it's asked for: one per player, the
+ * database refuses a second; no use limit), and the @handles of everyone who joined through any of
+ * their invites and set up a profile. `userId` must be the signed-in player's own id.
+ */
+export async function getMyInviteLink(userId: string): Promise<{ code: string; joined: string[] }> {
+  const db = createAdminClient();
+  for (let tries = 0; tries < 5; tries++) {
+    const { data: codes, error: readError } = await db.from("invite_codes").select("code, personal").eq("created_by", userId).limit(50);
+    if (readError) throw readError;
+    const mine = (codes ?? []).find((c) => c.personal);
+    if (mine) {
+      const joined = await whoJoined((codes ?? []).map((c) => c.code));
+      return { code: mine.code, joined: [...new Set([...joined.values()].flat())] };
+    }
+    const { error } = await db.from("invite_codes").insert({ code: newInviteCode(), personal: true, created_by: userId });
+    // 23505: the code is taken, or another tab made this player's link a moment ago. Look again.
+    if (error && error.code !== "23505") throw error;
+  }
+  throw new Error("Couldn't make an invite link");
 }
