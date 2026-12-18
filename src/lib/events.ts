@@ -233,12 +233,26 @@ async function findWeeklyInOtherRegions(id: string): Promise<ExpectedWeekly | nu
  * the database's outgoing data.
  */
 async function weeklyRegionIndex(): Promise<Record<string, string>> {
+  return orThrow(await keptWeeklyRegionIndex()).index;
+}
+
+/**
+ * The kept part of `weeklyRegionIndex`. Wrapped in `{ index }` so a weekly whose id happens to be "unreadable" can't
+ * look like the failure marker.
+ */
+async function keptWeeklyRegionIndex(): Promise<{ index: Record<string, string> } | Unreadable> {
   "use cache: remote";
-  cacheLife({ stale: 300, revalidate: 3 * 3600, expire: 24 * 3600 });
+  // Exactly one cacheLife call may run per call, so each path sets its own.
   const now = Date.now();
   const since = new Date(now - MAX_SNAPSHOT_AGE_MS).toISOString();
   const { data: rows, error } = await createAdminClient({ forPage: true }).from("region_events").select("region, data").not("data", "is", null).gt("saved_at", since).limit(200);
-  if (error) throw error; // a busy database isn't "no such weekly", kept for hours (round 636)
+  // A busy database isn't "no such weekly", kept for hours (round 636). Not thrown here (round 1591, as in round 1550, lib/savedRead.ts):
+  // Next.js logs an error thrown inside a kept answer as a page error even when the caller catches it.
+  if (error) {
+    cacheLife("seconds");
+    return unreadable(`Weekly region index unreadable: ${error.message}`);
+  }
+  cacheLife({ stale: 300, revalidate: 3 * 3600, expire: 24 * 3600 });
   const nowSec = Math.floor(now / 1000);
   const index: Record<string, string> = {};
   for (const row of rows ?? []) {
@@ -246,7 +260,7 @@ async function weeklyRegionIndex(): Promise<Record<string, string>> {
     const snap = row.data as Snapshot;
     for (const w of predictWeeklies(snap.recent ?? [], snap.tournaments ?? [], nowSec)) index[w.id] ??= row.region;
   }
-  return index;
+  return { index };
 }
 
 /** A region's recent (finished) tournaments from the saved copy only: no start.gg request. Empty when none is saved. */

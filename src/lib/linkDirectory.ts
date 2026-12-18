@@ -142,6 +142,7 @@ export const LINK_DIRECTORY: Partial<Record<GameKey, DirGroup[]>> = {
         { title: "P+ Discord and local scenes", note: "The official Discord, and a list of P+ communities to find players near you.", links: [go("Discord", "https://projectplusgame.com/discord"), go("Find communities", "https://projectplusgame.com/find-communities")] },
         { title: "r/SSBPM", note: "The P+ subreddit.", links: [go("r/SSBPM", "https://www.reddit.com/r/ssbpm")] },
         { title: "Liquipedia", note: "Results, brackets and player pages for P+ tournaments.", links: [go("Project+ on Liquipedia", "https://liquipedia.net/smash/Project_Plus")] },
+        { title: "DubsRank", note: "All-time P+ and Project M player rankings from start.gg and Challonge brackets, with filters for country, state and character.", links: [go("P+ rankings", "https://dubsrank.gg/p+")] },
         { title: "Streams and videos", note: "P+ streams on Twitch and the official YouTube channel.", links: [go("Twitch", "https://www.twitch.tv/search?term=Project%2B"), go("YouTube", "https://www.youtube.com/@ProjectPlusGame")] },
         SMASH_MAP,
       ],
