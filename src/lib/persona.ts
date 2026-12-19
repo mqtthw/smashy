@@ -26,6 +26,10 @@ import {
   type InboxSource,
   type Platform,
   SOCIAL_CATEGORIES,
+  SHOWCASE_VIDEOS,
+  repeatOf,
+  showcaseVideo,
+  showcaseVideoUrl,
   SUPPORT_CATEGORIES,
   draftCard,
   escalationPost,
@@ -364,7 +368,11 @@ export async function socialContext(db: Db = createAdminClient()) {
     .eq("title_flagged", false)
     .order("view_count", { ascending: false })
     .limit(8);
+  const recent = await recentSocial(db, 45);
   return {
+    // What was already written, newest first, so the next post is a new one (round 1597), and the videos on hand.
+    recent: recent.map((r) => ({ date: r.created_at.slice(0, 10), category: r.category, status: r.status, video: (r.meta as { video?: string } | null)?.video ?? null, body: r.body })),
+    videos: SHOWCASE_VIDEOS.map((v) => ({ ...v, lastUsed: recent.find((r) => (r.meta as { video?: string } | null)?.video === v.slug)?.created_at.slice(0, 10) ?? null })),
     clips: (data ?? []).map((c) => ({
       title: c.title,
       game: c.game,
@@ -376,6 +384,19 @@ export async function socialContext(db: Db = createAdminClient()) {
     lastWeek,
     comingWeek,
   };
+}
+
+/** Social posts drafted in the last while (not the rejected ones), newest first. */
+async function recentSocial(db: Db, days: number) {
+  const { data } = await db
+    .from("persona_drafts")
+    .select("body, category, status, created_at, meta")
+    .eq("target", "social")
+    .neq("status", "rejected")
+    .gte("created_at", new Date(Date.now() - days * 86_400_000).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(60);
+  return data ?? [];
 }
 
 // ── Drafts in ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -393,6 +414,8 @@ export type Submission =
       auto?: boolean;
       reddit?: { subreddit: string; title: string };
       event?: { name: string; link?: string };
+      /** A showcase video to go with it: a slug from SHOWCASE_VIDEOS (personaRules.ts). */
+      video?: string;
     };
 
 export class PersonaError extends Error {}
@@ -498,6 +521,10 @@ export async function submit(s: Submission, db: Db = createAdminClient()): Promi
   const tooLong = socialTooLong(body, platforms);
   if (tooLong) throw new PersonaError(tooLong);
   if (platforms.includes("reddit") && !(s.reddit?.subreddit && s.reddit.title)) throw new PersonaError("A Reddit post needs a subreddit and a title");
+  // No repeats (round 1597): the same words again within a month is refused, and says which post it repeats.
+  const again = repeatOf(body, await recentSocial(db, 30));
+  if (again) throw new PersonaError(`Too close to the post drafted on ${again.created_at.slice(0, 10)} ("${again.body.slice(0, 80)}…"). Write a new one: another feature, angle or opening line.`);
+  if (s.video !== undefined && !showcaseVideo(s.video)) throw new PersonaError(`Unknown video ${String(s.video)}: use a slug from social.videos`);
   let note = s.note?.slice(0, 400) ?? "";
   let eventApproved = false;
   if (s.category === "event_shoutout") {
@@ -511,12 +538,13 @@ export async function submit(s: Submission, db: Db = createAdminClient()): Promi
       platforms,
       category: s.category,
       body,
-      meta: { note: note || null, subreddit: s.reddit?.subreddit ?? null, title: s.reddit?.title ?? null, event: s.event ?? null },
+      meta: { note: note || null, subreddit: s.reddit?.subreddit ?? null, title: s.reddit?.title ?? null, event: s.event ?? null, ...(s.video ? { video: s.video, videoUrl: showcaseVideoUrl(s.video, siteUrl().origin) } : {}) },
     })
     .select("id")
     .single();
   if (error) throw new Error(error.message);
-  const auto = s.auto === true && onlyKnownLinks(body) && mayAutoSend({ ...settings, target: "social", category: s.category, platforms, eventApproved });
+  // A post with a video always waits for Matthew: he attaches the video himself on X.
+  const auto = s.auto === true && !s.video && onlyKnownLinks(body) && mayAutoSend({ ...settings, target: "social", category: s.category, platforms, eventApproved });
   await log(db, "drafted", { draftId: draft.id, target: platforms.join("+"), summary: `${auto ? "Posting on its own" : "Draft for Matthew"}: ${s.category} post` });
   return afterDraft(db, draft.id, auto);
 }

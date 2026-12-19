@@ -255,6 +255,40 @@ export function socialTooLong(text: string, platforms: readonly Platform[]): str
   return null;
 }
 
+// ── Fresh posts, and videos to show (round 1597) ──────────────────────────────────────────────────────────
+
+/**
+ * Short vertical videos of the Arcade a social post can go with (Matthew 2026-12-18: "even draft up videos or
+ * showcases"). Made by tools/social-clips/record.mjs into public/social; add a line here for each new one.
+ */
+export const SHOWCASE_VIDEOS = [
+  { slug: "parry", shows: "The Ultimate parry trainer: four attacks, three parried and one late.", page: "smashy.gg/arcade/parry", game: "ultimate" },
+  { slug: "kill", shows: "Does it kill? (Melee): three questions, each answered and then flown.", page: "smashy.gg/arcade/kill", game: "melee" },
+] as const;
+export const showcaseVideo = (slug: unknown) => SHOWCASE_VIDEOS.find((v) => v.slug === slug) ?? null;
+export const showcaseVideoUrl = (slug: string, origin: string) => `${origin}/social/${slug}.mp4`;
+
+/** A post's words for comparing: lower case, no links, hashtags, numbers or punctuation, and no tiny words. */
+function postWords(text: string): Set<string> {
+  const plain = text.toLowerCase().replace(/https?:\/\/\S+|\b[\w.-]+\.(?:gg|com|app)\S*|#\w+/g, " ").replace(/[^a-z\s']/g, " ");
+  return new Set(plain.split(/\s+/).filter((w) => w.length > 3));
+}
+
+/** How alike two posts are, 0 to 1: the share of their words they have in common. */
+export function postLikeness(a: string, b: string): number {
+  const x = postWords(a);
+  const y = postWords(b);
+  if (x.size < 4 || y.size < 4) return 0;
+  let both = 0;
+  for (const w of x) if (y.has(w)) both++;
+  return both / Math.min(x.size, y.size);
+}
+
+/** The earlier post this one repeats, if any (Matthew 2026-12-18: "starting to see repeat tweets"). */
+export function repeatOf<T extends { body: string }>(body: string, earlier: readonly T[], limit = 0.6): T | null {
+  return earlier.find((e) => postLikeness(body, e.body) >= limit) ?? null;
+}
+
 // ── The draft card in #smashy-drafts ──────────────────────────────────────────────────────────────────────
 
 export type CardDraft = {
@@ -265,7 +299,7 @@ export type CardDraft = {
   subject: string | null;
   body: string;
   status: DraftStatus;
-  meta: { to?: string; source?: InboxSource; link?: string; subreddit?: string; title?: string; note?: string; results?: string[] };
+  meta: { to?: string; source?: InboxSource; link?: string; subreddit?: string; title?: string; note?: string; results?: string[]; video?: string; videoUrl?: string };
   error?: string | null;
   auto?: boolean; // sent on its own (after AUTO_SEND_FROM)
 };
@@ -305,6 +339,7 @@ export function draftCard(d: CardDraft, openUrl: (p: Platform) => string): { con
   if (d.meta.to) fields.push({ name: "To", value: d.meta.to.slice(0, 200), inline: true });
   if (d.meta.link) fields.push({ name: "Original", value: `[open](${d.meta.link})`, inline: true });
   if (d.meta.title) fields.push({ name: "Reddit title", value: d.meta.title.slice(0, 300) });
+  if (d.meta.videoUrl) fields.push({ name: "Video", value: `[${d.meta.video ?? "video"}.mp4](${d.meta.videoUrl}): save it and attach it when you post on X (Bluesky gets the words only).` });
   if (d.meta.note) fields.push({ name: "Smashy's note", value: d.meta.note.slice(0, 500) });
   if (d.meta.results?.length) fields.push({ name: "Result", value: d.meta.results.join("\n").slice(0, 1000) });
   if (d.error) fields.push({ name: "Problem", value: d.error.slice(0, 500) });

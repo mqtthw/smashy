@@ -34,7 +34,7 @@ function read(b: Record<string, unknown>): Submission | string {
       const e = (b.event ?? {}) as Record<string, unknown>;
       const reddit = str(r.subreddit, 40) && str(r.title, 300) ? { subreddit: String(r.subreddit), title: String(r.title) } : undefined;
       const event = str(e.name, 200) ? { name: String(e.name), link: str(e.link, 500) ?? undefined } : undefined;
-      return category && body && platforms.length ? { action: "social", category, body, platforms, note, auto, reddit, event } : "social needs category, body and platforms";
+      return category && body && platforms.length ? { action: "social", category, body, platforms, note, auto, reddit, event, video: str(b.video, 40) ?? undefined } : "social needs category, body and platforms";
     }
     default:
       return "action must be ignore, reply, escalate or social";

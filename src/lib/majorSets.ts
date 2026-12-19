@@ -24,6 +24,7 @@ import type { MajorEvent, Top8Row } from "./majorEvents";
 import { pickMainEvent } from "./mainEvent";
 import { isParryggMajor } from "./majors";
 import { linkKey, linkedId, nameKey } from "./playerLinks";
+import { errorText, orThrow, unreadable, type Unreadable } from "./savedRead";
 import { isTooComplex, startggLoad, startggQuery } from "./startgg";
 import { createAdminClient } from "./supabase/admin";
 import { allRows } from "./supabase/allRows";
@@ -489,8 +490,17 @@ const FINALS_ROUND = /^(grand finals?( reset| \(reset\))?|winners finals?|losers
  * refreshed every few hours. Read as a guest: saved sets are public, and a kept answer may not use a sign-in.
  */
 export async function finalsSets(): Promise<FinalsSet[]> {
+  return orThrow(await keptFinalsSets()).sets;
+}
+
+/**
+ * The kept part of `finalsSets`. A failed read isn't thrown in here (round 1598, as in round 1550, lib/savedRead.ts):
+ * Next.js logs an error thrown inside a kept answer as a page error even when the caller catches it. Wrapped in
+ * `{ sets }` so the answer can't look like the failure marker.
+ */
+async function keptFinalsSets(): Promise<{ sets: FinalsSet[] } | Unreadable> {
   "use cache: remote";
-  cacheLife("hours");
+  // Exactly one cacheLife call may run per call, so each path sets its own.
   const { data, error } = await createGuestClient()
     .from("major_sets")
     .select("set_id, major_slug, game, round, p1_id, p1_name, p1_score, p1_chars, p2_id, p2_name, p2_score, p2_chars, winner")
@@ -500,10 +510,15 @@ export async function finalsSets(): Promise<FinalsSet[]> {
     .gte("p1_score", 0)
     .gte("p2_score", 0)
     .limit(5000);
-  if (error) throw error;
-  return ((data ?? []) as unknown as FinalsSet[]).filter((s) => {
+  if (error) {
+    cacheLife("seconds"); // kept only briefly: the next visit asks again
+    return unreadable(`Finals sets unreadable: ${errorText(error)}`);
+  }
+  cacheLife("hours");
+  const sets = ((data ?? []) as unknown as FinalsSet[]).filter((s) => {
     const [won, lost] = s.winner === 1 ? [s.p1_score, s.p2_score] : [s.p2_score, s.p1_score];
     const real = (name: string) => !name.includes(" / ") && !/^deleted user$/i.test(tagOnly(name));
     return FINALS_ROUND.test(s.round ?? "") && real(s.p1_name) && real(s.p2_name) && won !== null && lost !== null && won > lost;
   });
+  return { sets };
 }

@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   bearerMatches,
@@ -11,6 +12,10 @@ import {
   parseApprovedEvents,
   parseButton,
   parseTweetLink,
+  postLikeness,
+  repeatOf,
+  SHOWCASE_VIDEOS,
+  showcaseVideo,
   redditSubmitUrl,
   signOpen,
   socialTooLong,
@@ -155,7 +160,36 @@ describe("socialTooLong", () => {
   });
 });
 
+describe("fresh posts (round 1597)", () => {
+  const first = "Look up any player's results and recent sets on Smashy, no account needed. Search a tag, get their brackets, placements and head-to-heads.\nsmashy.gg/search";
+  it("catches the same post with a few words changed", () => {
+    const again = "Look up any player's results and recent sets on Smashy, no account needed. Search a tag, see their brackets, placements and sets. smashy.gg/search";
+    expect(postLikeness(first, again)).toBeGreaterThan(0.6);
+    expect(repeatOf(again, [{ body: "Clip of the week" }, { body: first }])).toEqual({ body: first });
+  });
+  it("lets a different post about the same page through", () => {
+    const fresh = "Who beat who last weekend? Type two tags and Smashy shows every set they've played against each other. smashy.gg/search";
+    expect(postLikeness(first, fresh)).toBeLessThan(0.6);
+    expect(repeatOf(fresh, [{ body: first }])).toBeNull();
+  });
+  it("links, hashtags and very short posts don't make a match", () => {
+    expect(postLikeness("smashy.gg/arcade #SSBM", "smashy.gg/arcade #SSBM")).toBe(0);
+    expect(repeatOf("Clip of the week 🔥 A by B. smashy.gg/reels/1", [{ body: "Clip of the week 🔥 C by D. smashy.gg/reels/2" }])).toBeNull();
+  });
+  it("knows its videos", () => {
+    expect(showcaseVideo("parry")?.page).toBe("smashy.gg/arcade/parry");
+    expect(showcaseVideo("nope")).toBeNull();
+    expect(new Set(SHOWCASE_VIDEOS.map((v) => v.slug)).size).toBe(SHOWCASE_VIDEOS.length);
+    // (The public copy leaves the videos out, like the game outlines.)
+    if (existsSync("public/social")) for (const v of SHOWCASE_VIDEOS) expect(existsSync(`public/social/${v.slug}.mp4`), v.slug).toBe(true);
+  });
+});
+
 describe("draft cards", () => {
+  it("a post with a video shows where to get it", () => {
+    const card = draftCard({ id: "00000000-0000-4000-8000-000000000003", target: "social", platforms: ["bluesky", "x"], category: "announcement", subject: null, body: "Can you parry this?", status: "pending", meta: { video: "parry", videoUrl: "https://smashy.gg/social/parry.mp4" } }, () => "");
+    expect(JSON.stringify(card.embeds)).toContain("https://smashy.gg/social/parry.mp4");
+  });
   const base = { id: "00000000-0000-4000-8000-000000000002", target: "social" as const, platforms: ["bluesky" as const, "x" as const], category: "clip", subject: null, body: "Clip of the week", meta: {} };
   const ids = (c: { components: object[] }) => JSON.stringify(c.components);
   it("waiting drafts get Approve, Edit and Reject", () => {
