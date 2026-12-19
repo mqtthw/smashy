@@ -32,6 +32,13 @@ export function tweetDataUrl(id: string): string {
   return `https://cdn.syndication.twimg.com/tweet-result?id=${id}&lang=en&token=${token}`;
 }
 
+/** X answers 404 for a deleted or not-yet-out tweet and 403 for one it won't share with embeds (an
+ * age-restricted or protected tweet; the same few tweets every time, round 1599). Either way there's no
+ * card: kept briefly as "no tweet", not reported as an error. */
+export function tweetNotShared(status: number): boolean {
+  return status === 404 || status === 403;
+}
+
 /** X's own video player for a tweet's video, set to start at once (round 1015). */
 export function xVideoUrl(id: string): string {
   return `https://x.com/i/videos/tweet/${id}?autoplay=true`;

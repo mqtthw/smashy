@@ -1,7 +1,7 @@
 // Tweets linked in posts (round 622): finding them in a post, and turning X's tweet data into the card.
 import { describe, expect, it } from "vitest";
 import { tweetIdFrom, tweetLinks } from "@/lib/embeds";
-import { toTweetCard, tweetDataUrl, xVideoUrl } from "@/lib/tweetCard";
+import { toTweetCard, tweetDataUrl, tweetNotShared, xVideoUrl } from "@/lib/tweetCard";
 
 describe("finding tweet links", () => {
   it("reads x.com, twitter.com and mobile links, with or without tracking bits", () => {
@@ -71,5 +71,13 @@ describe("the tweet card", () => {
 describe("xVideoUrl", () => {
   it("is X's own video player for the tweet, set to start at once", () => {
     expect(xVideoUrl("2124429086789353494")).toBe("https://x.com/i/videos/tweet/2124429086789353494?autoplay=true");
+  });
+});
+
+describe("tweetNotShared", () => {
+  it("treats X's 404 and 403 as no card, and other failures as errors", () => {
+    expect(tweetNotShared(404)).toBe(true);
+    expect(tweetNotShared(403)).toBe(true);
+    for (const s of [200, 429, 500, 502, 503]) expect(tweetNotShared(s)).toBe(false);
   });
 });

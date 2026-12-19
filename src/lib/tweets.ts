@@ -2,17 +2,17 @@
 // so a popular post doesn't ask X again for each visitor.
 import "server-only";
 import { cacheLife } from "next/cache";
-import { toTweetCard, tweetDataUrl, type TweetCard } from "./tweetCard";
+import { toTweetCard, tweetDataUrl, tweetNotShared, type TweetCard } from "./tweetCard";
 
 const GONE = new Set(["TweetTombstone", "TweetUnavailable"]);
 
-/** The tweet's card, or null when X has no such tweet (deleted, private, hidden). Throws when X can't be reached. */
+/** The tweet's card, or null when X has no such tweet or won't share it (deleted, private, hidden, age-restricted). Throws when X can't be reached. */
 export async function getTweetCard(id: string): Promise<TweetCard | null> {
   "use cache: remote";
   cacheLife({ stale: 3600, revalidate: 3600, expire: 86400 });
   const res = await fetch(tweetDataUrl(id), { signal: AbortSignal.timeout(5000) });
-  if (res.status === 404) {
-    cacheLife("minutes"); // gone, or not out yet: asked again soon (round 631)
+  if (tweetNotShared(res.status)) {
+    cacheLife("minutes"); // gone, not out yet or not shared: asked again soon (rounds 631, 1599)
     return null;
   }
   if (!res.ok) throw new Error(`X tweet data: ${res.status}`); // not kept: the next visitor tries again
