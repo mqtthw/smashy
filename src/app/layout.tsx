@@ -20,6 +20,7 @@ const HEADER_CHARACTER_ICONS = (["melee", "ultimate"] as const).flatMap((g) =>
 import StreamDock from "@/components/majors/StreamDock";
 import Toaster from "@/components/ui/Toaster";
 import InstallPrompt from "@/components/InstallPrompt";
+import FirstVisitNote from "@/components/FirstVisitNote";
 import RateAppPrompt from "@/components/RateAppPrompt";
 import NativeAppBridge from "@/components/NativeAppBridge";
 import ScrollIndicator from "@/components/ScrollIndicator";
@@ -151,6 +152,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <RateAppPrompt />
         </Suspense>
         <NativeAppBridge />
+        {/* Where a new visitor came from, noted once on their device (round 1602). */}
+        <FirstVisitNote />
         <ScrollIndicator />
         {/* The Feed, Arcade, Events and Play keep their place when you come back (round 1018). It reads the path. */}
         <Suspense fallback={null}>

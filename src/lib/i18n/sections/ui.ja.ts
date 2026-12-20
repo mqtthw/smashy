@@ -75,6 +75,11 @@ export const uiJa: Record<keyof typeof uiEn, string> = {
   "ui.guest.startHere": "はじめに",
   "ui.guest.new.headline": "スマブラを始めたばかり？",
   "ui.guest.new.already": "すでに大会に出ていますか？",
+  // Round 1601: look up your own tag from the home page, and claim your player page at its top.
+  "ui.guest.tag.placeholder": "あなたのタグ",
+  "ui.guest.tag.go": "自分の成績を見る",
+  "ui.claim.lead": "あなたですか？",
+  "ui.claim.cta": "このページを自分のものにする",
   "ui.guest.new.s.start": "ここから始める",
   "ui.guest.new.s.startText": "コミュニティが作った入門ガイドと、何でも質問できる場所。",
   "ui.guest.new.s.character": "キャラクターを選ぶ",

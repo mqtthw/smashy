@@ -75,6 +75,11 @@ export const uiFr: Record<keyof typeof uiEn, string> = {
   "ui.guest.startHere": "Commence ici",
   "ui.guest.new.headline": "Nouveau sur Smash ?",
   "ui.guest.new.already": "Tu fais déjà des tournois ?",
+  // Round 1601: look up your own tag from the home page, and claim your player page at its top.
+  "ui.guest.tag.placeholder": "Ton tag",
+  "ui.guest.tag.go": "Voir mes résultats",
+  "ui.claim.lead": "C'est toi ?",
+  "ui.claim.cta": "Revendiquer cette page",
   "ui.guest.new.s.start": "Commence ici",
   "ui.guest.new.s.startText": "Des guides pour débuter faits par la communauté, et un endroit pour poser toutes tes questions.",
   "ui.guest.new.s.character": "Choisis un personnage",

@@ -5088,6 +5088,34 @@ export type Database = {
           },
         ]
       }
+      signup_sources: {
+        Row: {
+          app: string | null
+          created_at: string
+          landing: string | null
+          referrer: string | null
+          user_id: string
+          utm_source: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          app?: string | null
+          created_at?: string
+          landing?: string | null
+          referrer?: string | null
+          user_id: string
+          utm_source?: string | null
+        }
+        Update: {
+          app?: string | null
+          created_at?: string
+          landing?: string | null
+          referrer?: string | null
+          user_id?: string
+          utm_source?: string | null
+        }
+        Relationships: []
+      }
       site_admins: {
         Row: {
           created_at: string
@@ -5423,6 +5451,15 @@ export type Database = {
         }[]
       }
       profile_credits: { Args: { p_user: string }; Returns: Json }
+      record_signup_source: {
+        Args: {
+          p_app: string
+          p_landing: string
+          p_referrer: string
+          p_utm: string
+        }
+        Returns: undefined
+      }
       redeem_invite: { Args: { p_code: string }; Returns: undefined }
       reels_page: {
         Args: {

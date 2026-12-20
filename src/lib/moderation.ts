@@ -1,6 +1,7 @@
 // Moderation data for site admins. Uses the secret key: reports and the log are hidden from users.
 import { ADULT_AGE, ageFromBirthdate } from "./age";
 import { createAdminClient } from "./supabase/admin";
+import { sourceTotals } from "./signupSource";
 
 export const REASON_LABELS: Record<string, string> = {
   spam: "Spam",
@@ -186,4 +187,11 @@ export async function getSiteStats(): Promise<SiteStats> {
     count(db.from("reel_submissions").select("id", { count: "exact", head: true }).eq("status", "pending")),
   ]);
   return { accounts, newAccounts, postsToday, messagesToday, openReports, clipsWaiting };
+}
+
+/** Where the last 30 days' new accounts came from (round 1602, signupSource.ts): totals by source, biggest first. */
+export async function getSignupSources(): Promise<{ label: string; n: number }[]> {
+  const since = new Date(Date.now() - 30 * 86400e3).toISOString();
+  const { data } = await createAdminClient().from("signup_sources").select("referrer, utm_source, app").gt("created_at", since).limit(2000);
+  return sourceTotals(data ?? []);
 }

@@ -6,6 +6,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
 import { isGameKey } from "./games";
 import type { MajorEvent, Top8Row } from "./majorEvents";
+import { errorText, orThrow, unreadable, type Unreadable } from "./savedRead";
 import { createAdminClient } from "./supabase/admin";
 import { createGuestClient } from "./supabase/guest";
 import { allRows } from "@/lib/supabase/allRows";
@@ -21,22 +22,29 @@ export function nameKey(name: string): string {
  * in one game only (Smash 64's "Zero" isn't Smash 4's "ZeRo"). Read them with linkedId or linksForGame.
  */
 export async function getNameLinks(): Promise<Map<string, string>> {
-  return new Map(await nameLinkRows());
+  return new Map(orThrow(await nameLinkRows()).rows);
 }
 
 /** Kept and shared by every server (round 1058: read on every history and player page, about 150 times an hour,
- *  for a list of 75 links); an admin's change clears it at once (NAME_LINKS_TAG in the admin actions). */
+ *  for a list of 75 links); an admin's change clears it at once (NAME_LINKS_TAG in the admin actions).
+ *  A failed read isn't thrown in here (round 1603, as in round 1550, lib/savedRead.ts): Next.js logs an error thrown
+ *  inside a kept answer as a page error even when the caller catches it. Wrapped in `{ rows }` so the answer can't
+ *  look like the failure marker. */
 export const NAME_LINKS_TAG = "player-name-links";
-async function nameLinkRows(): Promise<[string, string][]> {
+async function nameLinkRows(): Promise<{ rows: [string, string][] } | Unreadable> {
   "use cache: remote";
-  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
   cacheTag(NAME_LINKS_TAG);
   // The guest connection: links are public, and kept answers ("use cache") call this, where the
   // sign-in-aware one isn't allowed. Round 706's name pages called it that way, so every load failed
   // quietly and no link was applied (round 717).
   const { data, error } = await createGuestClient().from("player_name_links").select("name_key, player_id, game").limit(5000);
-  if (error) throw error;
-  return (data ?? []).map((r) => [linkKey(r.name_key as string, (r.game as string) || null), r.player_id as string]);
+  // Exactly one cacheLife call may run per call, so each path sets its own.
+  if (error) {
+    cacheLife("seconds"); // kept only briefly: the next visit asks again
+    return unreadable(`Name links unreadable: ${errorText(error)}`);
+  }
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
+  return { rows: (data ?? []).map((r) => [linkKey(r.name_key as string, (r.game as string) || null), r.player_id as string]) };
 }
 
 /** How a link is keyed in getNameLinks' map ("zero", or "smash64:zero"). Name keys have no ":". */

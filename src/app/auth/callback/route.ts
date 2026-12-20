@@ -6,6 +6,7 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { SIGNIN_TAB_COOKIE } from "@/lib/signinTab";
+import { recordSignupSource } from "@/lib/signupSourceServer";
 import { createClient } from "@/lib/supabase/server";
 
 /** Only allow redirects within Smashy (prevents "open redirect" tricks). */
@@ -59,6 +60,8 @@ export async function GET(request: NextRequest) {
     const { data: auth } = await supabase.auth.getUser();
     if (auth.user) await supabase.from("profiles").update({ lang: await getLang() }).eq("id", auth.user.id).is("lang", null);
   } catch {}
+  // A brand-new account: keep where they came from (round 1602). Does nothing for a returning player.
+  await recordSignupSource();
   // The new tab tells the tab that opened it, then closes itself (auth/done).
   if (signInTab) return NextResponse.redirect(`${origin}/auth/done`);
   return NextResponse.redirect(`${origin}${next}`);

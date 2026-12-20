@@ -6,7 +6,8 @@ import { STARTGG_STATE_COOKIE, startggAuthorizeUrl } from "@/lib/startggOAuth";
 
 export async function GET(request: NextRequest) {
   const { origin } = new URL(request.url);
-  if (!(await getUserId())) return NextResponse.redirect(`${origin}/signin`);
+  // A guest who tapped "Claim this page" comes back here once they have an account (round 1601).
+  if (!(await getUserId())) return NextResponse.redirect(`${origin}/signin?next=${encodeURIComponent("/link/startgg")}`);
   if (!process.env.STARTGG_CLIENT_ID || !process.env.STARTGG_CLIENT_SECRET) {
     return NextResponse.redirect(`${origin}/profile?link_error=not_configured`);
   }

@@ -203,6 +203,15 @@ async function PlayerContent({ params }: { params: PageProps<"/players/[id]">["p
             <FollowButton playerId={player.playerId} tag={player.tag} userId={userId} />
           </Suspense>
         </div>
+        {/* "Is this you?" at the top (round 1601): at the page's foot (round 845) it was five screens down on a
+            phone, and claiming your own page is the main reason a visiting player has to join. A guest goes
+            through sign-in and lands on start.gg's approval page. */}
+        {!onSmashy.handle && !crawler && (
+          <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-meta text-muted">
+            {t("ui.claim.lead")}
+            <Link prefetch={false} href="/link/startgg" className="btn btn-sm btn-outline">{t("ui.claim.cta")}</Link>
+          </p>
+        )}
       </header>
       {/* In a bracket right now (round 455): still in or out, who they lost to, who's next. */}
       {!guestBusy && !copy && (
@@ -246,7 +255,6 @@ async function PlayerContent({ params }: { params: PageProps<"/players/[id]">["p
       )}
       {!onSmashy.handle && (
         <p className="flex flex-wrap gap-x-3 gap-y-1 border-t border-line px-4 py-4 text-meta text-muted">
-          <span>{withNode(t("people.player.notOnSmashy", { link: "\u0001" }), <Link href="/link/startgg" className="link">{t("people.linkStartgg")}</Link>)}</span>
           {/* Their page can be found through search engines (round 791), so the way out is on the page itself. */}
           <a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Please don't list start.gg player ${player.playerId} (${player.tag})`)}`} className="link">{t("people.player.askHide")}</a>
         </p>

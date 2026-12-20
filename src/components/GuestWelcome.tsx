@@ -132,6 +132,13 @@ export default async function GuestWelcome({ majors = [] }: { majors?: Major[] }
           ))}
           <IntentLink href="/brackets" className="link font-semibold">{t("browse.events.openAnyBracket")}</IntentLink>
         </p>
+        {/* Look up your own tag right here (round 1601): a plain form to the Players search, no script. A player
+            who finds their own page has a reason to join: claiming it. */}
+        <form action="/search" method="get" className="flex max-w-md gap-2">
+          <input type="hidden" name="tab" value="players" />
+          <input name="q" required maxLength={40} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={t("ui.guest.tag.placeholder")} aria-label={t("ui.guest.tag.placeholder")} className="field min-w-0 flex-1" />
+          <button className="btn btn-md btn-outline shrink-0">{t("ui.guest.tag.go")}</button>
+        </form>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <IntentLink href="/signin" className="btn btn-md btn-primary btn-hero">{t("ui.guest.join")}</IntentLink>
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">

@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Privacy policy", description: "What 
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="November 24, 2026">
+    <LegalPage title="Privacy policy" updated="December 20, 2026">
       <p>
         Smashy is a free community site for Super Smash Bros. players. This page explains, in plain words, what we
         collect, why, who else is involved, and how you can delete it. We don&apos;t sell your data, and we don&apos;t
@@ -25,6 +25,7 @@ export default function PrivacyPage() {
 
       <h2>What we collect</h2>
       <ul>
+        <li><b>How you found Smashy:</b> when you create an account, we keep the name of the site that linked you here (like &quot;reddit.com&quot;), a campaign word if the link had one, the first page you opened and whether you joined in the app. We use it only to learn where players come from. Until you join, it sits in one cookie on your device.</li>
         <li><b>Sign-in:</b> your email address (if you sign in with an emailed link or code), your Discord account ID and email (if you sign in with Discord), or your Apple account ID and email (if you sign in with Apple in the iPhone app; Apple may give us a private relay address instead of your real one).</li>
         <li><b>Your birthdate:</b> kept private. Nobody else sees it; we use it to check your age and to apply teen protections.</li>
         <li><b>Your profile:</b> your tag, @handle, the games you play, your mains, your region, your city, bio and crew or college if you add them, links to your Twitch, YouTube, X, Instagram, Bluesky or Reddit if you add them, whether you&apos;re looking for a doubles partner, and your profile picture if you upload one (checked automatically, like post photos).</li>
@@ -42,7 +43,7 @@ export default function PrivacyPage() {
         <li><b>Reports</b> you send about posts, clips or chats, and moderators&apos; decisions.</li>
         <li><b>Visit counts:</b> Vercel Web Analytics counts page views: which page, the site that sent you there, your country, and your device and browser type. It uses no cookies and doesn&apos;t identify you or follow you to other sites; we only see totals. Vercel Speed Insights likewise measures how fast pages load (timings, the page, device type), with no cookies.</li>
         <li><b>Error reports:</b> when a page breaks, we record the error message and the page address so we can fix it. They don&apos;t include your account or what you typed.</li>
-        <li><b>On your device only:</b> your theme choice and which Reels clips you&apos;ve watched (so you see new ones first) are kept in your browser, not on our servers. The list of watched clips is sent along when you open Reels, so new ones come first; we don&apos;t save it. We use one cookie to keep you signed in, one to remember your age check while you join, and one that carries that list of watched clips to the Reels page. No tracking or advertising cookies.</li>
+        <li><b>On your device only:</b> your theme choice and which Reels clips you&apos;ve watched (so you see new ones first) are kept in your browser, not on our servers. The list of watched clips is sent along when you open Reels, so new ones come first; we don&apos;t save it. We use one cookie to keep you signed in, one to remember your age check while you join, one that notes how you found Smashy until you join, and one that carries that list of watched clips to the Reels page. No tracking or advertising cookies.</li>
       </ul>
 
       <h2>Teens (13 to 17)</h2>

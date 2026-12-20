@@ -9,7 +9,7 @@ import { reviewClip, reviewSceneEmoji } from "./actions";
 import { GAMES, GAME_KEYS } from "@/lib/games";
 import { clipUrl, platformName } from "@/lib/reelLinks";
 import { getPendingSubmissions } from "@/lib/reelSubmissions";
-import { countOpenReports, getSiteStats } from "@/lib/moderation";
+import { countOpenReports, getSignupSources, getSiteStats } from "@/lib/moderation";
 import { getPendingRequests, isSiteAdmin } from "@/lib/scenes";
 import { getUserId } from "@/lib/supabase/server";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
@@ -19,12 +19,13 @@ export const metadata: Metadata = { title: "Admin", robots: { index: false } };
 async function Queue() {
   const userId = await getUserId();
   if (!(await isSiteAdmin(userId))) notFound(); // pretend the page doesn't exist for everyone else
-  const [{ scenes, adminRequests }, openReports, emojis, clips, stats] = await Promise.all([
+  const [{ scenes, adminRequests }, openReports, emojis, clips, stats, sources] = await Promise.all([
     getPendingRequests(),
     countOpenReports(),
     getPendingSceneEmojis(),
     getPendingSubmissions(),
     getSiteStats(),
+    getSignupSources(),
   ]);
 
   return (
@@ -44,6 +45,23 @@ async function Queue() {
             <p className="text-meta text-muted">{label}</p>
           </div>
         ))}
+      </section>
+      {/* Where new accounts came from (round 1602): the linking site, a campaign word on the link, or the app. */}
+      <section className="flex flex-col gap-2">
+        <h2 className="font-bold">Where new accounts came from (30 days)</h2>
+        {sources.length === 0 ? (
+          <p className="text-meta text-muted">None recorded yet. Counting started December 20, 2026.</p>
+        ) : (
+          <ul className="card divide-y divide-line">
+            {sources.map((s) => (
+              <li key={s.label} className="flex justify-between gap-3 px-3 py-2">
+                <span className="min-w-0 truncate">{s.label}</span>
+                <span className="font-bold">{s.n}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-meta text-muted">Tip: add ?ref=a-word to a link you post (smashy.gg/?ref=ssbm-reddit) and that word shows here.</p>
       </section>
       <section className="flex flex-col gap-2">
         <h2 className="font-bold">Shared clips for Reels ({clips.length})</h2>

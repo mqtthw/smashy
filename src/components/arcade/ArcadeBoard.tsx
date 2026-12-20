@@ -51,7 +51,7 @@ export default function ArcadeBoard({ game, day, total, mine, tries = false }: {
         </ol>
       )}
       {me && streak > 0 && <p className="text-muted">{t("history.arcade.board.streak", { n: streak })}</p>}
-      {!me && <p><Link prefetch={false} href="/signin" className="font-semibold text-brand">{t("history.arcade.board.join")}</Link></p>}
+      {!me && <p><Link prefetch={false} href={`/signin?next=${encodeURIComponent(typeof location === "undefined" ? "/arcade" : location.pathname)}`} className="font-semibold text-brand">{t("history.arcade.board.join")}</Link></p>}
       <p className="text-meta text-muted">{t("history.arcade.board.note")}</p>
     </div>
   );

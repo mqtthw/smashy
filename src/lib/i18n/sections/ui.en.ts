@@ -73,6 +73,11 @@ export const uiEn = {
   "ui.guest.startHere": "Start here",
   "ui.guest.new.headline": "New to Smash?",
   "ui.guest.new.already": "Already compete?",
+  // Round 1601: look up your own tag from the home page, and claim your player page at its top.
+  "ui.guest.tag.placeholder": "Your tag",
+  "ui.guest.tag.go": "Find my results",
+  "ui.claim.lead": "Is this you?",
+  "ui.claim.cta": "Claim this page",
   "ui.guest.new.s.start": "Start here",
   "ui.guest.new.s.startText": "Starter guides the community made, and a place to ask anything.",
   "ui.guest.new.s.character": "Pick a character",
