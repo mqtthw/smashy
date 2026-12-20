@@ -618,16 +618,6 @@ export async function getForYouFeed(opts: { game?: FeedGame; page: number; asOf?
   return { entries: spreadAuthors(entries), hasMore: (data ?? []).length > FEED_PAGE_SIZE };
 }
 
-/**
- * A guest's first page of For You (one game, or all, in their region): the same for every guest there,
- * so it's kept a few minutes and shared by every server (round 567) instead of built on each visit.
- */
-export async function getGuestForYouFeed(game: FeedGame | undefined, region: string | null) {
-  "use cache: remote";
-  cacheLife({ stale: 60, revalidate: 300, expire: 3600 }); // every 5 minutes, not every minute: each refresh is a paid cache save (round 1454)
-  return getForYouFeed({ game, page: 0, userId: null, region });
-}
-
 /** A person's history on their profile: their posts and their reposts. */
 export function getProfileTimeline(opts: { authorId: string; before?: string; userId: string | null }) {
   return getTimeline({ actorId: opts.authorId, before: opts.before, userId: opts.userId });
