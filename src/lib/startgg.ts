@@ -549,6 +549,37 @@ export async function searchPastTournaments(q: {
 }
 
 /**
+ * A name search asks start.gg only while the whole site has sent fewer than this many requests in the last
+ * minute (of 75), so searches use spare room and live brackets keep the rest (round 1609). It replaces the
+ * guest ticket of round 1585, which was taken before the kept answer was looked at: a guest was turned away
+ * whenever the site was busy, even for a word already answered, and each guest search used up 4 slots.
+ */
+export const NAME_SEARCH_PER_MINUTE = 40;
+export const NAME_SEARCH_BUSY = "start.gg name search not asked: the site is busy with start.gg";
+
+/** Whether a name search may ask start.gg now. Takes one slot of the site's count when it may. Exported (with a stand-in for the database) for tests. */
+export async function nameSearchRoom(
+  take: (want: number, perMinute: number) => Promise<number | null> = takeNameSearchSlot,
+  load: number = startggLoad(),
+): Promise<boolean> {
+  if (load >= NAME_SEARCH_PER_MINUTE) return false; // this server alone is already that busy
+  try {
+    const granted = await take(1, NAME_SEARCH_PER_MINUTE);
+    return granted === null || granted >= 1; // null: the shared count can't be asked, so this server's own is all there is
+  } catch {
+    return true;
+  }
+}
+
+async function takeNameSearchSlot(want: number, perMinute: number): Promise<number | null> {
+  if (!process.env.SUPABASE_SECRET_KEY) return null; // tests and scripts: no shared count
+  const { createAdminClient } = await import("./supabase/admin");
+  const { data, error } = await createAdminClient().rpc("take_startgg_slots", { want, per_minute: perMinute }).abortSignal(AbortSignal.timeout(1_500));
+  const row = (Array.isArray(data) ? data[0] : data) as { granted?: unknown } | null;
+  return error || typeof row?.granted !== "number" ? null : row.granted;
+}
+
+/**
  * Tournaments with `term` in their name, newest first, coming and past, in person and online (round 1585:
  * the search box). One request, kept for an hour and shared by every server. `term` is one lower-case
  * word (`startggNameTerm`), so "cashbox", "Cashbox 52" and "the cashbox" all share one kept answer.
@@ -556,6 +587,9 @@ export async function searchPastTournaments(q: {
 export async function searchTournamentsByName(term: string): Promise<SmashyTournament[]> {
   "use cache: remote";
   cacheLife("hours");
+  // Only reached when no kept answer exists (round 1609): the pace check is here, not before the call, so a
+  // kept answer is always given, to guests too. Throwing keeps nothing, so the next search asks again.
+  if (!(await nameSearchRoom())) throw new Error(NAME_SEARCH_BUSY);
   const query = `
     query TournamentsByName($perPage: Int!, $videogameIds: [ID]!, $name: String!) {
       tournaments(query: { page: 1, perPage: $perPage, sortBy: "startAt desc", filter: { name: $name, videogameIds: $videogameIds } }) {

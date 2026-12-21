@@ -7,6 +7,8 @@ import { getVerifiedUserId } from "@/lib/supabase/server";
 import { bracketPathForLink } from "@/lib/brackets";
 import { findStartggEntrantPools } from "@/lib/brackets/startgg";
 import { getT } from "@/lib/i18n/server";
+import { isSource } from "@/lib/brackets";
+import { playerEventPath, type EventPathPart } from "@/lib/brackets/eventPath";
 
 /**
  * Guests' calls here reach start.gg, so they count against the same per-address allowance as opening a
@@ -35,4 +37,15 @@ export async function findPlayerInEvent(eventId: string, query: string): Promise
   if (!/^\d{1,12}$/.test(String(eventId)) || q.length < 2) return [];
   if (await guestOverAllowance()) return [];
   return findStartggEntrantPools(String(eventId), q).catch(() => []);
+}
+
+/**
+ * A player's sets in the event's other brackets (round 1605), for the path row: asked for only when
+ * someone taps "Other brackets". Null when it couldn't be read.
+ */
+export async function playerPathElsewhere(source: string, eventId: string, groupId: string, name: string): Promise<EventPathPart[] | null> {
+  const who = String(name ?? "").trim().slice(0, 60);
+  if (!isSource(source) || !/^[\w-]{1,64}$/.test(String(eventId)) || !/^[\w-]{0,64}$/.test(String(groupId)) || who.length < 1) return null;
+  if (await guestOverAllowance()) return null;
+  return playerEventPath(source, String(eventId), String(groupId), who).catch(() => null);
 }

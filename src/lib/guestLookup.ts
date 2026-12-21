@@ -15,6 +15,17 @@ async function takeSiteTicket(want: number, perMinute: number): Promise<number |
 }
 
 /**
+ * Only the visitor's own limit (30 lookups in 10 minutes per address), without the site-wide ticket: for
+ * the tournament name search (round 1609), which checks the site's pace itself and only when it really asks
+ * start.gg. True when this visitor may look something up.
+ */
+export async function guestWithinOwnLimit(): Promise<boolean> {
+  const h = await headers();
+  const address = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+  return takeGuestLookup(address, Date.now(), 0) === "ok";
+}
+
+/**
  * Count one player lookup for the visitor making this request (by address; nothing is stored) and say
  * whether it may go ahead: within their own limit, this server not busy, and the whole site with room for
  * a guest's lookup (round 790).

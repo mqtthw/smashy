@@ -16,6 +16,9 @@ import { findPlayerInEvent } from "@/app/brackets/actions";
 import { projectBracket, type Projection } from "@/lib/brackets/projected";
 import { bracketLinks, treeOrder } from "@/lib/brackets/links";
 import TreeLines from "./TreeLines";
+import PathRow from "./PathRow";
+import { FIND_PLAYER } from "./FindPlayerButton";
+import { onePlayer, playerPath, type PathStep } from "@/lib/brackets/path";
 
 type Tr = ReturnType<typeof useT>;
 
@@ -142,7 +145,7 @@ function RoundsList({ rounds, source, query, proj = null }: { rounds: BracketRou
         <section key={r.key} id={`round-${r.key}`} className="flex scroll-mt-28 flex-col gap-2 border-b border-line px-4 py-3">
           <h3 className="text-meta font-semibold uppercase tracking-wide text-muted">{localRound(r.label, t)}</h3>
           <div className="grid gap-2 sm:grid-cols-2">
-            {r.sets.map((s) => <SetCard key={s.id} s={s} source={source} query={query} proj={proj} />)}
+            {r.sets.map((s) => <div key={s.id} data-set={s.id}><SetCard s={s} source={source} query={query} proj={proj} /></div>)}
           </div>
         </section>
       ))}
@@ -326,6 +329,16 @@ export default function BracketView({
   // side their set that matters is on (their first unfinished set; if they're done, their latest one),
   // until the visitor picks a side themselves.
   const [picked, setPicked] = useState<{ side: "winners" | "losers"; q: string } | null>(null);
+  // Round 1607 (Matthew: on a Top 8 the tabs are "unnecessary hiding"): only a big bracket shows one
+  // side at a time. Round 1608 (Matthew: "top 64 should show"): big means over 64 players in it. A
+  // smaller one shows both, Winners above Losers, and the two buttons just move the view to that side.
+  const players = useMemo(() => new Set(bracket.rounds.flatMap((r) => r.sets.flatMap((x) => x.players.flatMap((p) => (p ? [p.entrantId] : []))))).size, [bracket.rounds]);
+  const split = losers.length > 0 && players > 64;
+  const toSide = (x: "winners" | "losers") => {
+    // Moves both the page and the tree's own box, whichever needs it (scroll-mt clears the sticky search bar).
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    treeRef.current?.querySelector<HTMLElement>(`[data-side="${x}"]`)?.scrollIntoView({ block: "start", inline: "start", behavior: smooth ? "smooth" : "auto" });
+  };
   const sideHits = useMemo(() => {
     const count = (rounds: BracketRound[]) => (query ? rounds.reduce((n, r) => n + r.sets.filter((x) => matches(x, query, proj)).length, 0) : 0);
     return { winners: count(winners), losers: count(losers) };
@@ -339,6 +352,31 @@ export default function BracketView({
     return set ? (set.winnersSide ? "winners" : "losers") : null;
   }, [bracket.rounds, losers.length, query, proj]);
   const side = !losers.length ? "winners" : picked && picked.q === query ? picked.side : (foundSide ?? picked?.side ?? "winners");
+  // The search landed on one player: their whole path in a row above the tree, across both sides
+  // (round 1605). Tapping a set there opens its side and brings it into view.
+  const who = useMemo(() => (elimination && query ? onePlayer(bracket.rounds, query) : null), [elimination, bracket.rounds, query]);
+  const path = useMemo(() => (who ? playerPath(bracket.rounds, who) : []), [bracket.rounds, who]);
+  const [focusOn, setFocusOn] = useState<{ id: string; q: string } | null>(null);
+  const focus = focusOn && focusOn.q === query ? focusOn.id : null;
+  const pickStep = (step: PathStep) => {
+    setPicked({ side: /grand/i.test(step.set.roundLabel) || step.set.winnersSide ? "winners" : "losers", q: query });
+    setFocusOn({ id: step.set.id, q: query });
+    // The list of rounds has every set on one page: bring that one to the middle.
+    if (!tree) document.querySelector(`[data-set="${CSS.escape(step.set.id)}"]`)?.scrollIntoView({ block: "center" });
+  };
+  // A name tapped elsewhere on the page (the Top 8 box, round 1606) fills the search; the search box
+  // comes into view so the path row under it is on screen.
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onFind = (e: Event) => {
+      const name = (e as CustomEvent<string>).detail;
+      if (typeof name !== "string" || !name) return;
+      setRaw(name);
+      searchRef.current?.scrollIntoView({ block: "start" });
+    };
+    window.addEventListener(FIND_PLAYER, onFind);
+    return () => window.removeEventListener(FIND_PLAYER, onFind);
+  }, []);
 
   // Arriving from another pool's "Top 8" button (#top8): show the tree at Top 8.
   const arrivedTop8 = useRef(false);
@@ -358,7 +396,8 @@ export default function BracketView({
     const el = treeRef.current;
     // The set that matters now: their first unfinished set; if they're done, their last one.
     const all = el ? [...el.querySelectorAll<HTMLElement>("[data-hit]")] : [];
-    const first = all.find((x) => x.hasAttribute("data-open")) ?? all.at(-1);
+    const wanted = focus && el ? el.querySelector<HTMLElement>(`[data-set="${CSS.escape(focus)}"]`) : null;
+    const first = wanted ?? all.find((x) => x.hasAttribute("data-open")) ?? all.at(-1);
     if (!el) return;
     if (!first) {
       el.scrollTo({ left: 0, top: 0, behavior: "auto" }); // (not returned: newer browsers hand back a promise)
@@ -367,7 +406,7 @@ export default function BracketView({
     const base = el.getBoundingClientRect();
     const r = first.getBoundingClientRect();
     el.scrollTo({ left: Math.max(0, r.left - base.left + el.scrollLeft - 16), top: Math.max(0, r.top - base.top + el.scrollTop - 48), behavior: "auto" });
-  }, [tree, query, side]);
+  }, [tree, query, side, focus]);
 
   // Full screen (round 1573): the tree and its buttons take the whole window, over the site's own
   // menus. Esc or the button leaves; the page behind doesn't scroll meanwhile.
@@ -407,6 +446,7 @@ export default function BracketView({
         <label htmlFor="bracket-search" className="sr-only">{t("hostbracket.view.find")}</label>
         <input
           id="bracket-search"
+          ref={searchRef}
           type="search"
           value={raw}
           onChange={(e) => setRaw(e.target.value)}
@@ -456,7 +496,7 @@ export default function BracketView({
             {losers.length > 0 && (
               <div role="group" aria-label={t("hostbracket.view.side")} className="flex gap-1">
                 {(["winners", "losers"] as const).map((x) => (
-                  <button key={x} type="button" aria-pressed={side === x} onClick={() => setPicked({ side: x, q: query })} className="chip py-1 text-meta">
+                  <button key={x} type="button" aria-pressed={split ? side === x : undefined} onClick={() => (split ? setPicked({ side: x, q: query }) : toSide(x))} className="chip py-1 text-meta">
                     {t(`hostbracket.view.${x}`)}
                     {query && sideHits[x] > 0 && <span className="font-normal"> · {sideHits[x]}</span>}
                   </button>
@@ -479,9 +519,21 @@ export default function BracketView({
               {full ? t("hostbracket.view.exitFull") : t("hostbracket.view.fullScreen")}
             </button>
           </div>
+          {path.length > 0 && <PathRow bracket={bracket} steps={path} name={path[0].me.name} focus={focus} onPick={pickStep} />}
           <ZoomPan ref={treeRef} label={t("hostbracket.view.treeLabel")} fill={full} className={full ? "border-t border-line" : "max-h-[75vh] border-y border-line"}>
             <div className="flex w-max flex-col gap-6 p-4">
-              {side === "winners" ? (
+              {!split && losers.length > 0 ? (
+                <>
+                  <div data-side="winners" className="scroll-mt-16">
+                    <h3 className="mb-2 text-meta font-semibold uppercase tracking-wide text-muted">{t("hostbracket.view.winners")}</h3>
+                    <Tree rounds={winners} source={source} query={query} top8={top8.winners} proj={proj} />
+                  </div>
+                  <div data-side="losers" className="scroll-mt-16 border-t border-line pt-4">
+                    <h3 className="mb-2 text-meta font-semibold uppercase tracking-wide text-muted">{t("hostbracket.view.losers")}</h3>
+                    <Tree rounds={losers} source={source} query={query} top8={top8.losers} proj={proj} />
+                  </div>
+                </>
+              ) : side === "winners" ? (
                 <Tree rounds={winners} source={source} query={query} top8={top8.winners} proj={proj} />
               ) : (
                 <Tree rounds={losers} source={source} query={query} top8={top8.losers} proj={proj} />
@@ -490,7 +542,10 @@ export default function BracketView({
           </ZoomPan>
         </>
       ) : (
-        <RoundsList rounds={bracket.rounds} source={source} query={printing ? "" : query} proj={printing ? null : proj} />
+        <>
+          {path.length > 0 && !printing && <PathRow bracket={bracket} steps={path} name={path[0].me.name} focus={focus} onPick={pickStep} />}
+          <RoundsList rounds={bracket.rounds} source={source} query={printing ? "" : query} proj={printing ? null : proj} />
+        </>
       )}
     </div>
   );

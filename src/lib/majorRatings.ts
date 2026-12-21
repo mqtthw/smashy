@@ -13,6 +13,7 @@ import { idle, NEW_PLAYER, update, winChance, type Glicko } from "./glicko2";
 import { sideId, startggCharacterKey, tagOnly } from "./majorSets";
 import { MAJORS_TAG } from "./majors";
 import { getNameLinks } from "./playerLinks";
+import { errorText, isUnreadable, orThrow, unreadable, type Unreadable } from "./savedRead";
 import { allRows } from "./supabase/allRows";
 import { createGuestClient } from "./supabase/guest";
 
@@ -168,11 +169,33 @@ export function tierOf(rank: number, total: number): Tier {
 
 type SetRead = { set_id: string; p1_id: string | null; p2_id: string | null; p1_name: string; p2_name: string; p1_chars: string[] | null; p2_chars: string[] | null; winner: number; completed_at: string | null; round: string | null; major_slug: string };
 
+type Ratings = { players: PlayerRating[]; upsets: Upset[]; characters: CharacterVsRating[] };
+const KEPT_A_DAY = { stale: 3600, revalidate: 86400, expire: 7 * 86400 };
+
 /** Every rated player at a game's majors, and the upsets. Kept for a day and shared; a history change clears it. */
-export async function majorRatings(game: GameKey): Promise<{ players: PlayerRating[]; upsets: Upset[]; characters: CharacterVsRating[] }> {
+export async function majorRatings(game: GameKey): Promise<Ratings> {
+  return orThrow(await keptMajorRatings(game)).ratings;
+}
+
+/** The kept part of `majorRatings`. A failed read isn't thrown in here (round 1610, as in round 1550,
+ *  lib/savedRead.ts): Next.js logs an error thrown inside a kept answer as a page error even though every caller
+ *  catches it (a database timeout on /discuss, through the home side column's upsets). Wrapped in `{ ratings }` so
+ *  the answer can't look like the failure marker. */
+async function keptMajorRatings(game: GameKey): Promise<{ ratings: Ratings } | Unreadable> {
   "use cache: remote";
-  cacheLife({ stale: 3600, revalidate: 86400, expire: 7 * 86400 });
   cacheTag(MAJORS_TAG);
+  // Exactly one cacheLife call may run per call, so each path sets its own.
+  try {
+    const ratings = await readRatings(game);
+    cacheLife(KEPT_A_DAY);
+    return { ratings };
+  } catch (e) {
+    cacheLife("seconds"); // kept only briefly: the next visit asks again
+    return unreadable(`Smashy Ratings unreadable: ${errorText(e)}`);
+  }
+}
+
+async function readRatings(game: GameKey): Promise<Ratings> {
   const db = createGuestClient();
   const [links, majors, rows] = await Promise.all([getNameLinks(), allRows<{ slug: string; name: string; start_at: string }>((from, to) => db.from("majors").select("slug, name, start_at").eq("hidden", false).order("slug").range(from, to)), (async () => {
     const rows: SetRead[] = [];
@@ -233,21 +256,32 @@ export const BOARD_LIST = 200;
 
 /** What the Rankings page shows, small enough to read on every visit: the list, the climbers and last year's upsets. */
 export async function ratingBoard(game: GameKey): Promise<RatingBoard> {
+  return orThrow(await keptRatingBoard(game)).board;
+}
+
+/** The kept part of `ratingBoard`: a failed ratings read passes the marker on instead of throwing (round 1610). */
+async function keptRatingBoard(game: GameKey): Promise<{ board: RatingBoard } | Unreadable> {
   "use cache: remote";
-  cacheLife({ stale: 3600, revalidate: 86400, expire: 7 * 86400 });
   cacheTag(MAJORS_TAG);
-  const { players, upsets, characters } = await majorRatings(game);
+  const read = await keptMajorRatings(game);
+  if (isUnreadable(read)) {
+    cacheLife("seconds");
+    return read;
+  }
+  cacheLife(KEPT_A_DAY);
+  const { players, upsets, characters } = read.ratings;
   const now = Date.now();
   const list = ratingList(players, now);
   const yearAgo = now - 365 * DAY;
   const byId = new Map(players.map((p) => [p.playerId, p]));
-  return {
+  const board: RatingBoard = {
     list: list.slice(0, BOARD_LIST).map((r) => ({ ...r, months: monthlyHistory(byId.get(r.playerId)?.history ?? [], now) })),
     climbers: list.filter((r) => r.climb !== null && r.climb > 0).sort((a, b) => b.climb! - a.climb! || a.rank - b.rank).slice(0, 30),
     upsets: upsets.filter((u) => u.at >= yearAgo).slice(0, 40),
     players: list.length,
     characters,
   };
+  return { board };
 }
 
 /** Ratings now for these players, leaving out ones less sure than `maxRd` (the seeding helper's input). */

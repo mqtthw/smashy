@@ -5,12 +5,14 @@ import type { SetPlayer } from "@/lib/brackets/types";
 import { T } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n/core";
 import PlaceMark from "@/components/ui/PlaceMark";
+import FindPlayerButton from "./FindPlayerButton";
 
+// Names start that player's path in the bracket below (round 1606).
 const tag = (p: SetPlayer) => (
-  <span className="min-w-0 truncate font-semibold">
+  <FindPlayerButton name={p.name} className="font-semibold">
     {p.prefix && <span className="font-normal text-muted">{p.prefix} </span>}
     {p.name}
-  </span>
+  </FindPlayerButton>
 );
 
 /**
@@ -54,7 +56,7 @@ export default function Podium({ podium, name, url, words, standings }: { podium
             {rest.map((s, i) => (
               <li key={i} className="flex min-w-0 items-center gap-2">
                 <PlaceMark place={s.place} size="sm" />
-                <span className="min-w-0 truncate">{s.prefix && <span className="text-muted">{s.prefix} </span>}{s.tag}</span>
+                <FindPlayerButton name={s.tag}>{s.prefix && <span className="text-muted">{s.prefix} </span>}{s.tag}</FindPlayerButton>
               </li>
             ))}
           </ol>

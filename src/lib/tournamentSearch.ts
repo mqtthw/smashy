@@ -38,6 +38,27 @@ export function nameMatches(name: string, q: string): boolean {
   return want.length > 0 && want.every((w) => have.some((h) => (/^\d+$/.test(w) ? h === w : h.includes(w))));
 }
 
+/**
+ * The last answer for each word asked, in this server's memory (round 1609): when start.gg can't be asked
+ * (the site is busy, or a guest is past their limit), a word this server has answered before is still
+ * answered. `max` words, each for `keepMs`. Per server, so a server that has just started knows none.
+ */
+export function answerMemory<T>(max = 300, keepMs = 24 * 3600_000) {
+  const kept = new Map<string, { at: number; answer: T }>();
+  return {
+    remember(word: string, answer: T, now: number) {
+      kept.delete(word); // so the newest is last
+      kept.set(word, { at: now, answer });
+      while (kept.size > max) kept.delete(kept.keys().next().value!);
+    },
+    recall(word: string, now: number): T | null {
+      const hit = kept.get(word);
+      if (hit && now - hit.at >= keepMs) kept.delete(word);
+      return hit && now - hit.at < keepMs ? hit.answer : null;
+    },
+  };
+}
+
 type Dated = { slug: string; name: string; startAt: number; endAt: number | null };
 
 /** Over: past its end time, or with none, a day after it started. */

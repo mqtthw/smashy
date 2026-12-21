@@ -75,3 +75,25 @@ describe("tournamentHits", () => {
     expect(tournamentOver(t("a", "A", now - 86400), now)).toBe(true);
   });
 });
+
+describe("answerMemory", () => {
+  it("gives back the last answer for a word, until it is a day old", async () => {
+    const { answerMemory } = await import("@/lib/tournamentSearch");
+    const m = answerMemory<string[]>();
+    expect(m.recall("cashbox", 0)).toBeNull();
+    m.remember("cashbox", ["#51"], 1_000);
+    m.remember("cashbox", ["#52"], 2_000);
+    expect(m.recall("cashbox", 3_000)).toEqual(["#52"]);
+    expect(m.recall("cashbox", 2_000 + 24 * 3600_000 - 1)).toEqual(["#52"]);
+    expect(m.recall("cashbox", 2_000 + 24 * 3600_000)).toBeNull();
+  });
+  it("forgets the word asked longest ago when full", async () => {
+    const { answerMemory } = await import("@/lib/tournamentSearch");
+    const m = answerMemory<number>(2);
+    m.remember("a", 1, 0);
+    m.remember("b", 2, 0);
+    m.remember("a", 3, 0); // asked again: "b" is now the oldest
+    m.remember("c", 4, 0);
+    expect([m.recall("a", 1), m.recall("b", 1), m.recall("c", 1)]).toEqual([3, null, 4]);
+  });
+});

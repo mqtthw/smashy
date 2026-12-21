@@ -53,7 +53,7 @@ function PeopleList({ people, t }: { people: PersonHit[]; t: Translate }) {
 }
 import { getUserId } from "@/lib/supabase/server";
 import type { GuestLookup } from "@/lib/guestBudget";
-import { guestLookup } from "@/lib/guestLookup";
+import { guestLookup, guestWithinOwnLimit } from "@/lib/guestLookup";
 import { searchSavedPlayers } from "@/lib/playerIndex";
 import { byMajors, cleanPlayerQuery, mergePlayerHits, startggProfileSlug, type MajorSummary, type PlayerHit } from "@/lib/playerSearch";
 import { getMajorSummaries } from "@/lib/majorEvents";
@@ -72,8 +72,11 @@ import Icon from "@/components/ui/Icon";
 import NewTab from "@/components/ui/NewTab";
 import { searchMajors } from "@/lib/majors";
 import { majorHref } from "@/lib/handMajors";
-import { getOnlineTournaments, searchTournamentsByName, type SmashyTournament } from "@/lib/startgg";
-import { startggNameTerm, tournamentHits, tournamentOver } from "@/lib/tournamentSearch";
+import { getOnlineTournaments, NAME_SEARCH_BUSY, searchTournamentsByName, type SmashyTournament } from "@/lib/startgg";
+import { answerMemory, startggNameTerm, tournamentHits, tournamentOver } from "@/lib/tournamentSearch";
+
+/** This server's last answer for each word searched: given when start.gg can't be asked (round 1609). */
+const lastTournamentAnswers = answerMemory<SmashyTournament[]>();
 
 /** Searches to try on the empty search page (round 842): a character, a nickname, some tech, a tag. */
 const SEARCH_EXAMPLES = ["falcon", "puff", "waveshine", "Zain", "#SSBU_CLOUD"];
@@ -310,7 +313,7 @@ function NoResults({ q, t }: { q: string; t: Translate }) {
  * hosted on Smashy or a major could only be opened by pasting its start.gg link. One start.gg request per
  * word searched, kept for an hour and shared (searchTournamentsByName). A guest past their limits
  * (guestBudget.ts), or anyone while start.gg is busy, is answered from the Online tab's kept list, which
- * costs start.gg nothing. `nothing`: the rest of the search found nothing, so this says "No results" if
+ * costs start.gg nothing (round 1609: and from this server's last answer for that word). `nothing`: the rest of the search found nothing, so this says "No results" if
  * it finds nothing either.
  */
 async function StartggTournaments({ q, limit, nothing, t }: { q: string; limit: number; nothing: boolean; t: Translate }) {
@@ -318,14 +321,35 @@ async function StartggTournaments({ q, limit, nothing, t }: { q: string; limit: 
   const none = nothing ? <NoResults q={q} t={t} /> : null;
   if (!term) return none;
   const userId = await getUserId();
-  const gate: GuestLookup = userId ? "ok" : await guestLookup();
-  const [byName, online] = await Promise.all([
-    gate === "ok" ? searchTournamentsByName(term).catch((e) => (console.error("Tournament search failed", e instanceof Error ? e.message : e), null)) : null,
+  // Round 1609: a guest's own limit only. The site's pace is checked inside searchTournamentsByName, when
+  // start.gg is really asked; a kept answer is given whatever the pace (round 1585 turned guests away first).
+  const mayAsk = userId ? true : await guestWithinOwnLimit();
+  const [asked, online] = await Promise.all([
+    mayAsk
+      ? searchTournamentsByName(term).catch((e) => {
+          const message = e instanceof Error ? e.message : String(e);
+          if (message.includes(NAME_SEARCH_BUSY)) console.warn(message);
+          else console.error("Tournament search failed", message);
+          return null;
+        })
+      : null,
     getOnlineTournaments().catch(() => [] as SmashyTournament[]),
   ]);
   const now = unixNow();
+  if (asked) lastTournamentAnswers.remember(term, asked, now * 1000);
+  const byName = asked ?? lastTournamentAnswers.recall(term, now * 1000);
   const hits = tournamentHits(q, [byName ?? [], online], now, limit);
-  if (!hits.length) return none;
+  if (!hits.length) {
+    // start.gg wasn't asked and nothing is remembered: say so, rather than a "No results" that isn't true.
+    // Only when the rest of the search found nothing either: under other results the sentence is noise.
+    if (byName || !nothing) return none;
+    return (
+      <>
+        {none}
+        <p role="status" className="px-4 text-meta text-muted">{t("people.startggDown")}</p>
+      </>
+    );
+  }
   return (
     <section className="flex flex-col gap-1 px-4" aria-labelledby="search-startgg">
       <h2 id="search-startgg" className="font-bold">{t("people.search.startggTournaments")}</h2>

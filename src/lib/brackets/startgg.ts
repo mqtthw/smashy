@@ -844,6 +844,29 @@ export async function findStartggEntrantPools(eventId: string, q: string): Promi
   return out.filter((x): x is { tag: string; groupId: string } => !!x);
 }
 
+/**
+ * Every pool of an event one entrant has sets in (round 1605: their whole path across the event's
+ * brackets). The entrant is the one whose name is exactly `name`, else the first start.gg finds.
+ */
+export async function findStartggEntrantGroups(eventId: string, name: string): Promise<string[]> {
+  "use cache: remote";
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 });
+  if (!/^\d+$/.test(eventId) || name.length < 2) return [];
+  const found = await startggQuery<{ event: { entrants: { nodes: { id: string | number; name: string; participants: { gamerTag: string }[] | null }[] | null } | null } | null }>(
+    `query N($e: ID!, $q: String!) { event(id: $e) { entrants(query: { page: 1, perPage: 5, filter: { name: $q } }) { nodes { id name participants { gamerTag } } } } }`,
+    { e: eventId, q: name },
+  );
+  const entrants = found.event?.entrants?.nodes ?? [];
+  const lower = name.toLowerCase();
+  const entrant = entrants.find((en) => en.name.toLowerCase() === lower || en.participants?.some((p) => p.gamerTag.toLowerCase() === lower)) ?? entrants[0];
+  if (!entrant) return [];
+  const data = await startggQuery<{ event: { sets: { nodes: { phaseGroup: { id: string | number } | null }[] | null } | null } | null }>(
+    `query P($e: ID!, $ent: ID!) { event(id: $e) { sets(page: 1, perPage: 40, filters: { entrantIds: [$ent] }) { nodes { phaseGroup { id } } } } }`,
+    { e: eventId, ent: entrant.id },
+  );
+  return [...new Set((data.event?.sets?.nodes ?? []).flatMap((x) => (x.phaseGroup ? [String(x.phaseGroup.id)] : [])))];
+}
+
 // ---------- Seeding by rating (round 1085) ----------
 
 export type SeedEntrant = { entrantId: string; name: string; seed: number | null; playerId: string | null };
