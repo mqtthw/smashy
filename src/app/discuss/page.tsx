@@ -234,7 +234,8 @@ async function FromTheFeed({ userId, now }: { userId: string | null; now: number
 
 /** On an empty board: what's being talked about across all games, so the page is never a dead end. */
 async function HotEverywhere({ userId, now }: { userId: string | null; now: number }) {
-  const { posts } = await getThreads({ sort: "hot", userId });
+  // An extra below an empty board, like FromTheFeed: if the database is slow it's left out, not the whole page (round 1611).
+  const { posts } = await getThreads({ sort: "hot", userId }).catch(() => ({ posts: [] as Awaited<ReturnType<typeof getThreads>>["posts"] }));
   if (!posts.length) return null;
   return (
     <section aria-labelledby="hot-everywhere" className="border-t border-line">
