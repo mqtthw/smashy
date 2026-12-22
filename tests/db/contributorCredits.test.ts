@@ -39,7 +39,7 @@ describe.skipIf(!hasDb)("contributor credit", () => {
   });
 
   it("starts at zero for everything", async () => {
-    expect(await credits(maker.id)).toEqual({ invited: 0, hosted: 0, vods: 0, helped: 0 });
+    expect(await credits(maker.id)).toEqual({ champion: 0, played: 0, invited: 0, hosted: 0, vods: 0, helped: 0 });
   });
 
   it("a bracket counts once it finished with 4 or more entrants, and not when removed", async () => {

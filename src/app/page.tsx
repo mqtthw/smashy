@@ -27,6 +27,7 @@ import { GAMES, gamesFor } from "@/lib/games";
 import { getMyGames, getMyHomeCity, needsProfile } from "@/lib/viewer";
 import { FeedSkeleton } from "@/components/ui/Skeleton";
 import GuestWelcome from "@/components/GuestWelcome";
+import NextOnlineCard from "@/components/host/NextOnlineCard";
 import ArcadeCard from "@/components/arcade/ArcadeCard";
 import { FeedTicker } from "@/components/LiveTicker";
 import RotatingCharacterIcon from "@/components/RotatingCharacterIcon";
@@ -264,6 +265,8 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
       {userId && pageNum === 0 && !before && (
         <Suspense fallback={null}>
           <FeedTicker userId={userId} majors={majors.upcoming} />
+          {/* Smashy's own next online bracket, while it's taking sign-ups (round 1615); guests get it in the welcome. */}
+          <NextOnlineCard className="m-3" />
         </Suspense>
       )}
       {pageNum === 0 && !before && <NewPostsBanner since={new Date(now * 1000).toISOString()} game={game} following={view === "following"} viewerId={userId} />}

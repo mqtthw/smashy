@@ -24,7 +24,7 @@ export default function EntrantActions({
   signedIn: boolean;
   joined: boolean;
   checkedIn: boolean;
-  canJoin: boolean; // sign-ups open and the event hasn't started
+  canJoin: boolean; // sign-ups open and the bracket hasn't started
   canWithdraw: boolean; // until the bracket starts (also after sign-ups close)
   checkInOpen: boolean;
   full: boolean;

@@ -1,7 +1,7 @@
 // Which link clicks the join window takes over (round 1107): plain clicks on this site's /signin links,
 // from any page but /signin itself, keeping the page to come back to.
 import { describe, expect, it } from "vitest";
-import { joinTarget } from "@/lib/joinTarget";
+import { joinReason, joinTarget } from "@/lib/joinTarget";
 
 const at = (path: string) => {
   const u = new URL(path, "https://smashy.gg");
@@ -39,5 +39,19 @@ describe("joinTarget", () => {
     expect(joinTarget(click("https://example.com/signin"), at("/"))).toBeNull();
     expect(joinTarget(click("/signin"), at("/signin"))).toBeNull();
     expect(joinTarget(click("/signin?error=expired"), at("/"))).toBeNull();
+  });
+});
+
+describe("joinReason", () => {
+  it("says why to join, matched to what they were doing", () => {
+    expect(joinReason("/link/startgg")).toBe("signin.why.claim");
+    expect(joinReason("/host/new")).toBe("signin.why.host");
+    expect(joinReason("/players/1000?tab=sets")).toBe("signin.why.follow");
+    expect(joinReason("/replays")).toBe("signin.why.replays");
+    expect(joinReason("/arcade/kill")).toBe("signin.why.arcade");
+  });
+
+  it("keeps the general line everywhere else", () => {
+    for (const p of ["", null, undefined, "/", "/players/compare", "/hosting", "/events"]) expect(joinReason(p)).toBe("signin.intro");
   });
 });

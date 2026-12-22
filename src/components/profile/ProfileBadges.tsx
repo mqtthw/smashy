@@ -9,13 +9,15 @@ import { getT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 
 const NAMES: Record<BadgeTrack, readonly [MessageKey, MessageKey, MessageKey]> = {
+  champion: ["event.badge.champion.1", "event.badge.champion.2", "event.badge.champion.3"],
+  played: ["event.badge.played.1", "event.badge.played.2", "event.badge.played.3"],
   invited: ["people.badge.invited.1", "people.badge.invited.2", "people.badge.invited.3"],
   hosted: ["people.badge.hosted.1", "people.badge.hosted.2", "people.badge.hosted.3"],
   vods: ["people.badge.vods.1", "people.badge.vods.2", "people.badge.vods.3"],
   helped: ["people.badge.helped.1", "people.badge.helped.2", "people.badge.helped.3"],
 };
-const WHY: Record<BadgeTrack, MessageKey> = { invited: "people.badge.invited.why", hosted: "people.badge.hosted.why", vods: "people.badge.vods.why", helped: "people.badge.helped.why" };
-const ICONS: Record<BadgeTrack, Parameters<typeof Icon>[0]["name"]> = { invited: "users", hosted: "trophy", vods: "video", helped: "check" };
+const WHY: Record<BadgeTrack, MessageKey> = { champion: "event.badge.champion.why", played: "event.badge.played.why", invited: "people.badge.invited.why", hosted: "people.badge.hosted.why", vods: "people.badge.vods.why", helped: "people.badge.helped.why" };
+const ICONS: Record<BadgeTrack, Parameters<typeof Icon>[0]["name"]> = { champion: "trophy", played: "gamepad", invited: "users", hosted: "calendar", vods: "video", helped: "check" };
 /** Plain, then gold-edged, then solid gold. */
 const LOOKS = ["badge border border-line font-semibold", "badge border border-brand font-semibold text-brand", "badge border border-transparent bg-[var(--gold)] font-bold text-[var(--on-gold)]"] as const;
 

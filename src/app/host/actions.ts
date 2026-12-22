@@ -1031,7 +1031,7 @@ export async function runHostedAgain(eventId: string): Promise<ActionResult & { 
   const supabase = await createClient();
   const { data: e } = await supabase
     .from("hosted_events")
-    .select("host_id, name, game, online, location, region, starts_at, timezone, format, ruleset_id, best_of, best_of_top, swiss_rounds, final_format, final_size, entrant_cap, checkin_minutes, description, series_id, parent_id, team_size, setups, no_show_minutes")
+    .select("host_id, name, game, online, location, region, starts_at, timezone, format, ruleset_id, best_of, best_of_top, swiss_rounds, final_format, final_size, entrant_cap, checkin_minutes, description, series_id, parent_id, team_size, setups, no_show_minutes, official")
     .eq("id", eventId)
     .maybeSingle();
   if (!e || e.host_id !== userId) return { error: (await getT())("hostrun.err.onlyHostAgain") };
@@ -1067,6 +1067,7 @@ export async function runHostedAgain(eventId: string): Promise<ActionResult & { 
       setups: e.setups,
       no_show_minutes: e.no_show_minutes,
       series_id: (e.series_id as string | null) ?? eventId,
+      ...(e.official ? { official: true } : {}), // next week is Smashy's own too (round 1615; it used to become an ordinary event)
     })
     .select("id")
     .single();

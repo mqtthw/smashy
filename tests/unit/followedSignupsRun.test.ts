@@ -1,5 +1,5 @@
 // The daily followed-player check (round 799): one player whose start.gg lookup fails is skipped, not the
-// end of the run; only several failures in a row (start.gg busy) stop it (round 1252).
+// end of the run; only several failures in a row (start.gg busy) stop it (round 1252). A failure pauses the run briefly (round 1616).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -28,7 +28,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-const { sendFollowedSignups, FAILURES_TO_STOP } = await import("@/lib/playerFollows");
+const { sendFollowedSignups, FAILURES_TO_STOP, FAILURE_PAUSE_MS } = await import("@/lib/playerFollows");
 
 beforeEach(() => {
   lookup.mockReset();
@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
-const run = () => sendFollowedSignups({ until: Date.now() + 60_000 });
+const run = () => sendFollowedSignups({ until: Date.now() + 60_000, pauseMs: 0 });
 
 describe("the daily followed-player check", () => {
   it("skips a player whose lookup fails and checks the rest", async () => {
@@ -70,5 +70,29 @@ describe("the daily followed-player check", () => {
     // fail, fail, ok, fail, fail: never three in a row, so all five are tried.
     expect(lookup).toHaveBeenCalledTimes(5);
     expect(result.players).toBe(1);
+  });
+
+  it("pauses after a failure so start.gg's minute can free up (round 1616)", async () => {
+    follows = ["1", "2", "3"].map((id) => ({ user_id: "u", player_id: id, tag: `P${id}` }));
+    let calls = 0;
+    lookup.mockImplementation(async () => {
+      calls++;
+      if (calls === 1) throw new Error("start.gg is busy right now");
+      return [];
+    });
+    const started = Date.now();
+    const result = await sendFollowedSignups({ until: Date.now() + 60_000, pauseMs: 50 });
+    expect(Date.now() - started).toBeGreaterThanOrEqual(45);
+    expect(result.players).toBe(2);
+  });
+
+  it("stops instead of pausing past the run's end", async () => {
+    follows = ["1", "2", "3"].map((id) => ({ user_id: "u", player_id: id, tag: `P${id}` }));
+    lookup.mockRejectedValue(new Error("start.gg is busy right now"));
+    const started = Date.now();
+    const result = await sendFollowedSignups({ until: Date.now() + 1_000 });
+    expect(Date.now() - started).toBeLessThan(FAILURE_PAUSE_MS);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(result.players).toBe(0);
   });
 });

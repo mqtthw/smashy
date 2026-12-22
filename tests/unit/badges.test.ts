@@ -16,7 +16,7 @@ describe("profile badges", () => {
     expect(got.map((b) => [b.track, b.tier, b.next])).toEqual([["hosted", 2, 25], ["vods", 1, 10], ["helped", 3, null]]);
   });
   it("nothing is earned by posting or commenting: there is no such kind of credit", () => {
-    expect(BADGE_TRACKS).toEqual(["invited", "hosted", "vods", "helped"]);
+    expect(BADGE_TRACKS).toEqual(["champion", "played", "invited", "hosted", "vods", "helped"]);
     expect(earnedBadges(parseCredits({ posts: 5000, comments: 9000, replies: 100, likes: 100 }))).toEqual([]);
   });
   it("every track has three rising milestones", () => {

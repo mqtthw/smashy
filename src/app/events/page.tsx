@@ -211,7 +211,10 @@ async function OnlineEvents() {
       {/* For everyone: /host/new sends signed-out visitors to sign in and back. */}
       <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3 text-sm">
         <span className="text-muted">{t("browse.events.runningOnline")}</span>
-        <Link href="/host/new" className="btn btn-sm btn-outline">{t("browse.events.hostIt")}</Link>
+        <span className="flex shrink-0 gap-2">
+          <Link href="/online" className="btn btn-sm btn-outline">{t("event.ours.link")}</Link>
+          <Link href="/host/new" className="btn btn-sm btn-outline">{t("browse.events.hostIt")}</Link>
+        </span>
       </div>
       {startgg === null && (
         <p role="status" className="border-b border-line bg-surface px-4 py-3 text-sm">

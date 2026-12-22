@@ -69,7 +69,7 @@ export const setroomJa: Record<keyof typeof setroomEn, string> = {
   "setroom.final.same": "{name}も同じ結果を報告しました。",
   "setroom.final.differs": "{name}は違う結果（{result}）を報告しました。TO が確認します。",
   "setroom.final.takeBack": "報告を取り消す",
-  "setroom.final.summary": "台で対戦しましたか？最終スコアを報告",
+  "setroom.final.summary": "もう対戦しましたか？最終スコアを報告",
   "setroom.final.theyReported": "{name}が{result}と報告しました。合っていれば同じ結果を報告すると、TO がすぐに確定できます。",
   "setroom.final.checked": "報告された結果は、TO が確認してから反映されます。",
   "setroom.final.didYouWin": "勝ちましたか？",

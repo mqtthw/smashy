@@ -11,3 +11,14 @@ export function joinTarget(e: MouseEvent, here: Location): string | null {
   if (url.searchParams.has("error")) return null; // the page explains what went wrong
   return safeReturnPath(url.searchParams.get("next") ?? `${here.pathname}${here.search}`) ?? "";
 }
+
+/** The one line that says why to join, matched to what the visitor was doing (round 1614). */
+export function joinReason(next: string | null | undefined) {
+  const path = (next ?? "").split(/[?#]/)[0];
+  if (path === "/link/startgg") return "signin.why.claim";
+  if (path === "/host" || path.startsWith("/host/")) return "signin.why.host";
+  if (/^\/players\/\d+$/.test(path)) return "signin.why.follow";
+  if (path === "/replays") return "signin.why.replays";
+  if (path === "/arcade" || path.startsWith("/arcade/")) return "signin.why.arcade";
+  return "signin.intro";
+}

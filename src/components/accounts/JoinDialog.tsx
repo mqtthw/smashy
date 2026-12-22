@@ -11,7 +11,7 @@ import { useFormStatus } from "react-dom";
 import { signInWithEmail, verifyEmailCode, type CodeState, type FormState } from "@/app/signin/actions";
 import { AppleSignInButton, GoogleMark, ProviderForm, ResendButton, SignInTabNote, WebOnly } from "@/app/signin/forms";
 import { listenForSignIn } from "@/lib/signinTab";
-import { joinTarget } from "@/lib/joinTarget";
+import { joinReason, joinTarget } from "@/lib/joinTarget";
 import { useT } from "@/lib/i18n/client";
 
 type Props = { google: boolean; inviteOnly: boolean; emailReady: boolean };
@@ -65,6 +65,7 @@ function JoinSteps({ google, inviteOnly, emailReady, next, onClose }: Props & { 
         <h2 id="join-title" className="text-xl font-bold">{t("signin.pageTitle")}</h2>
         <button type="button" onClick={onClose} aria-label={t("common.close")} className="btn btn-sm btn-ghost -mr-2 text-lg leading-none">✕</button>
       </div>
+      <p className="-mt-2 text-sm text-muted">{t(joinReason(next))}</p>
       {inviteOnly && <p className="rounded-lg bg-surface p-2.5 text-sm">{t("signin.privateBeta")}</p>}
 
       <div className="flex flex-wrap justify-center gap-4">

@@ -17,6 +17,7 @@ import Fold from "@/components/ui/Fold";
 import RotatingCharacterIcon from "@/components/RotatingCharacterIcon";
 import LiveTicker, { tickerItems } from "@/components/LiveTicker";
 import HomePlay from "@/components/HomePlay";
+import NextOnlineCard from "@/components/host/NextOnlineCard";
 
 // The "start here" links at the top (round 654, for visitors from the Reddit posts): Smashy's
 // strongest parts, none of which need an account. A row of short links since round 845: as six cards
@@ -94,6 +95,8 @@ export default async function GuestWelcome({ majors = [] }: { majors?: Major[] }
             other pages. Now one line says what Smashy is, and a game plays right here; the steps come after it. */}
         <p className="text-lg leading-snug font-semibold">{t("ui.guest.lead")}</p>
         <HomePlay />
+        {/* Smashy's own next online bracket, while it's taking sign-ups (round 1615). */}
+        <Suspense fallback={null}><NextOnlineCard /></Suspense>
         <h2 id="guest-welcome" className="text-3xl leading-none">{t("ui.guest.new.headline")}</h2>
         <ol className="menu-list flex flex-col gap-2">
           {STEPS.map((s, i) => (

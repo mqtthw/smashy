@@ -44,6 +44,8 @@ import { eventJsonLd } from "@/lib/eventSchema";
 import PostCard from "@/components/feed/PostCard";
 import { getHostedEventPosts } from "@/lib/posts";
 import Results from "@/components/host/Results";
+import NintendoNotice from "@/components/host/NintendoNotice";
+import { LATE_JOIN_MS } from "@/lib/onlineSeriesPick";
 import EventShareActions from "@/components/host/EventShareActions";
 import { bracketPlayers, bracketResults, connectCodeFor, latestResults, liveGameScores, loadEngineSets, openSets, setStations, toBracket, type OpenSet } from "@/lib/hostedBracket";
 import LiveReportButton from "@/components/play/LiveReportButton";
@@ -155,7 +157,7 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
   const started = nowMs >= startMs;
   const opens = checkInOpensAt(event);
   // An extra bracket takes sign-ups until the host closes them or starts it (they're often made on the day).
-  const canJoin = event.status === "open" && (!started || !!event.parentId) && !event.removed;
+  const canJoin = event.status === "open" && (nowMs < startMs + LATE_JOIN_MS || !!event.parentId) && !event.removed; // until the bracket starts (round 1615), or 3 hours after the listed time
   // Check-in stays open until the host starts the bracket (hosts often start a few minutes late).
   const beforeBracket = ["open", "closed"].includes(event.status) && !bracketStarted;
   const checkInOpen = event.checkinMinutes > 0 && opens !== null && nowMs >= opens && beforeBracket;
@@ -378,6 +380,7 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
         {event.runBy && (
           <p className="text-sm text-muted">
             {t("event.officialRunBy")} <Link href={`/u/${event.runBy.handle}`} className="font-semibold text-foreground hover:underline">{event.runBy.tag}</Link>
+            {" · "}<Link href="/online" className="link">{t("event.ours.title")}</Link>
           </p>
         )}
         {cohosts.length > 0 && (
@@ -921,6 +924,7 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
         )}
         {userId && !isHost && <LiveReportButton kind="event" targetId={event.id} />}
       </div>
+      {event.official && <NintendoNotice />}
     </LangProvider>
   );
 }

@@ -40,14 +40,21 @@ export const SIGNUP_CHECKS_PER_RUN = 150;
  * (round 1252): it stays first in line, so stopping on it would block every other player's alerts each day.
  */
 export const FAILURES_TO_STOP = 3;
+/**
+ * How long the run waits after a failed lookup before the next one (round 1616). The run starts right after the
+ * cron's region lists, which can leave start.gg's minute full; then every lookup failed at once ("busy") and
+ * three in a few milliseconds ended the day's run (2026-12-22, 11:01 UTC). A pause lets the minute free up.
+ */
+export const FAILURE_PAUSE_MS = 15_000;
 
 /**
  * The daily job (round 799): for followed players, their upcoming tournaments on start.gg; a tournament not
  * seen before sends each follower an alert ("MkLeo signed up for Genesis X4", opening the tournament). The
  * first look at a player only remembers. Players who asked not to be listed, or hide their stats, are
- * skipped. Stops at `until`, or after FAILURES_TO_STOP failed lookups in a row (start.gg busy). Returns how many players were looked at and alerts sent.
+ * skipped. Stops at `until`, or after FAILURES_TO_STOP failed lookups in a row (start.gg busy), pausing
+ * `pauseMs` after each failure. Returns how many players were looked at and alerts sent.
  */
-export async function sendFollowedSignups({ until }: { until: number }): Promise<{ players: number; alerts: number }> {
+export async function sendFollowedSignups({ until, pauseMs = FAILURE_PAUSE_MS }: { until: number; pauseMs?: number }): Promise<{ players: number; alerts: number }> {
   const db = createAdminClient();
   const { data: follows, error } = await db.from("player_follows").select("user_id, player_id, tag").limit(20000);
   if (error) throw error;
@@ -78,6 +85,9 @@ export async function sendFollowedSignups({ until }: { until: number }): Promise
       // The message may be hidden in production (the lookup is a kept function), so say which player.
       console.error(`Followed player check failed for ${playerId}`, e instanceof Error ? e.message : e);
       if (++failures >= FAILURES_TO_STOP) break; // start.gg busy or down: the rest wait for tomorrow
+      // Wait for start.gg's minute to free up before trying the next player, unless that would pass `until`.
+      if (Date.now() + pauseMs > until) break;
+      await new Promise((r) => setTimeout(r, pauseMs));
       continue;
     }
     failures = 0;

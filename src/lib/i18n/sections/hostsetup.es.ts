@@ -305,6 +305,6 @@ export const hostsetupEs: Record<keyof typeof hostsetupEn, string> = {
   "hostsetup.demo.formatSwiss": "Suizo",
   "hostsetup.demo.formatSwissHint": "{n} rondas; en cada ronda juegas contra alguien con tu mismo récord, y la clasificación decide las posiciones. En un evento real el TO inicia cada ronda; aquí empieza sola.",
   "hostsetup.demo.shareFirst": "{tags} comparten el 1.er puesto",
-  "hostsetup.form.official": "Organizar como Smashy (evento oficial)",
-  "hostsetup.form.officialHint": "Aparece como organizado por Smashy y lo muestra el bot de Discord de Smashy. Sigues siendo el organizador y lo llevas como siempre. Solo lo ven los admins de Smashy.",
+  "hostsetup.form.official": "Que sea uno de los brackets online de Smashy",
+  "hostsetup.form.officialHint": "Aparece como organizado por Smashy, en /online y en la portada, y cuenta para las insignias de campeón. Sigues siendo el organizador. No pongas Smash, Smashy ni nombres de personajes en el nombre (reglas de Nintendo). Solo lo ven los admins de Smashy.",
 };

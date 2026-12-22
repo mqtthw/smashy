@@ -69,7 +69,7 @@ export const setroomFr: Record<keyof typeof setroomEn, string> = {
   "setroom.final.same": "{name} a envoyé le même résultat.",
   "setroom.final.differs": "{name} a envoyé autre chose ({result}). Le TO va régler ça.",
   "setroom.final.takeBack": "Annuler mon résultat",
-  "setroom.final.summary": "Vous avez joué sur un setup ? Envoie le score final",
+  "setroom.final.summary": "Set déjà joué ? Envoie le score final",
   "setroom.final.theyReported": "{name} a envoyé {result}. Si c'est correct, envoie le même pour que le TO puisse le confirmer vite.",
   "setroom.final.checked": "Le TO vérifie chaque résultat envoyé avant qu'il compte.",
   "setroom.final.didYouWin": "Tu as gagné ?",

@@ -44,7 +44,11 @@ const nextConfig: NextConfig = {
   // The service worker (push notifications) must always be fetched fresh so fixes reach phones.
   // Past tournaments moved onto the Brackets page (round 854); the search's ?q=…&region=… carries over.
   async redirects() {
-    return [{ source: "/events/past", destination: "/brackets", permanent: true }];
+    return [
+      { source: "/events/past", destination: "/brackets", permanent: true },
+      // Addresses people type when they want to join (round 1614): these said "Page not found".
+      { source: "/:join(login|signup|join|register)", destination: "/signin", permanent: false },
+    ];
   },
   async headers() {
     return [

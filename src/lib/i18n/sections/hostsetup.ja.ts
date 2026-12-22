@@ -305,6 +305,6 @@ export const hostsetupJa: Record<keyof typeof hostsetupEn, string> = {
   "hostsetup.demo.formatSwiss": "スイスドロー",
   "hostsetup.demo.formatSwissHint": "全{n}ラウンド。毎ラウンド同じ戦績の相手と対戦し、順位表で順位が決まります。実際のイベントではTOが各ラウンドを開始しますが、ここでは自動で始まります。",
   "hostsetup.demo.shareFirst": "{tags}が1位タイ",
-  "hostsetup.form.official": "Smashyとして主催（公式イベント）",
-  "hostsetup.form.officialHint": "主催者はSmashyと表示され、SmashyのDiscordボットに表示されます。運営はこれまで通りあなたが行います。Smashyの管理者にだけ表示されます。",
+  "hostsetup.form.official": "Smashyのオンライン大会として開催",
+  "hostsetup.form.officialHint": "主催者はSmashyと表示され、/onlineとホームに載り、優勝バッジの対象になります。運営はあなたが行います。大会名にスマブラ、Smashy、キャラクター名は入れないでください（任天堂のルール）。Smashyの管理者にだけ表示されます。",
 };

@@ -4,11 +4,13 @@
 // (nobody can write their own); this file only decides which badge a count earns. Pure, so it's unit-tested.
 
 /** What can earn a badge. Each is a count the database already keeps honestly. */
-export const BADGE_TRACKS = ["invited", "hosted", "vods", "helped"] as const;
+export const BADGE_TRACKS = ["champion", "played", "invited", "hosted", "vods", "helped"] as const;
 export type BadgeTrack = (typeof BADGE_TRACKS)[number];
 
 /** The counts at which each track's three badges are earned, lowest first. */
 export const BADGE_TIERS: Record<BadgeTrack, readonly [number, number, number]> = {
+  champion: [1, 3, 10], // Smashy's own online brackets they won, with 4 or more entrants (round 1615)
+  played: [1, 5, 20], // Smashy's own online brackets they played a set in
   invited: [1, 5, 25], // players who joined through your invite link and set up a profile
   hosted: [1, 5, 25], // brackets you ran on Smashy that finished, with 4 or more entrants
   vods: [1, 10, 50], // sets you added a video to, plus your approved major VODs

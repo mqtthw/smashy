@@ -4,6 +4,7 @@
 import type { MetadataRoute } from "next";
 import { cacheLife } from "next/cache";
 import { connection } from "next/server";
+import { ARCADE_PAGES } from "@/lib/arcadePages";
 import { CHARACTERS } from "@/lib/characters";
 import { GAME_KEYS } from "@/lib/games";
 import { majorHref } from "@/lib/handMajors";
@@ -43,6 +44,7 @@ async function entries(): Promise<MetadataRoute.Sitemap> {
     { url: url("/faq"), changeFrequency: "monthly", priority: 0.5 }, // round 1540
     { url: url("/donate"), changeFrequency: "yearly", priority: 0.2 },
     { url: url("/vods"), changeFrequency: "daily", priority: 0.6 },
+    { url: url("/online"), changeFrequency: "daily", priority: 0.8 },
     { url: url("/ladder"), changeFrequency: "daily", priority: 0.6 },
     { url: url("/pickem"), changeFrequency: "daily", priority: 0.6 },
     { url: url("/new"), changeFrequency: "daily", priority: 0.6 },
@@ -51,6 +53,8 @@ async function entries(): Promise<MetadataRoute.Sitemap> {
     { url: url("/controller"), changeFrequency: "monthly", priority: 0.4 }, // using a GameCube controller (round 1395)
     { url: url("/glossary"), changeFrequency: "weekly", priority: 0.6 },
     { url: url("/replays"), changeFrequency: "monthly", priority: 0.5 },
+    { url: url("/arcade"), changeFrequency: "daily", priority: 0.8 },
+    ...ARCADE_PAGES.map((p) => ({ url: url(`/arcade/${p}`), changeFrequency: "monthly" as const, priority: 0.6 })),
   ];
   for (const g of GAME_KEYS) {
     out.push({ url: url(`/games/${g}`), changeFrequency: "weekly", priority: 0.7 });

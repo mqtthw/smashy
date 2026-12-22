@@ -194,3 +194,4 @@
 20270125920000_invite_credit.sql
 20270125940000_contributor_credits.sql
 20270125960000_signup_sources.sql
+20270125980000_online_series.sql

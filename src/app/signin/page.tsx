@@ -12,6 +12,7 @@ import { getAuthProviders } from "@/lib/authProviders";
 import { INVITE_COOKIE, isInviteOnly } from "@/lib/invites";
 import { AppleSignInButton, EmailForm, GoogleMark, ProviderForm, SignInTabNote, WebOnly } from "./forms";
 import { PageSkeleton } from "@/components/ui/Skeleton";
+import { joinReason } from "@/lib/joinTarget";
 import { safeReturnPath } from "@/lib/returnTo";
 import LanguageSwitch from "@/components/LanguageSwitch";
 import { LangProvider, T } from "@/lib/i18n/client";
@@ -85,6 +86,11 @@ async function Steps({ searchParams }: Pick<PageProps<"/signin">, "searchParams"
   );
 }
 
+/** Why to join, matched to the button they came from (claiming a page, hosting…). */
+async function JoinReason({ searchParams }: Pick<PageProps<"/signin">, "searchParams">) {
+  return (await getT())(joinReason(safeReturnPath((await searchParams).next)));
+}
+
 /** Private beta: explain that joining needs an invite (and confirm one was picked up from a link). */
 async function BetaNotice() {
   if (!(await isInviteOnly())) return null;
@@ -107,7 +113,11 @@ export default function SignInPage(props: PageProps<"/signin">) {
       <header>
         <LanguageSwitch className="mb-2 justify-end" />
         <h1 className="flex flex-wrap items-baseline gap-x-2 text-2xl font-bold"><T k="signin.title" /> <Logo className="text-4xl" /></h1>
-        <p className="text-muted"><T k="signin.intro" /></p>
+        <p className="text-muted">
+          <Suspense fallback={<T k="signin.intro" />}>
+            <JoinReason searchParams={props.searchParams} />
+          </Suspense>
+        </p>
         <Suspense fallback={null}>
           <BetaNotice />
         </Suspense>

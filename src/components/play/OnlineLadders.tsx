@@ -13,11 +13,13 @@ export default function OnlineLadders({ game }: { game?: GameKey }) {
   if (game && !isLadderGame(game)) return null;
   return (
     // Round 1318: a button, with what the ladder is behind the "?" (it was a sentence).
-    <p className="mx-3 mt-3 flex items-center gap-2">
+    <p className="mx-3 mt-3 flex flex-wrap items-center gap-2">
       <Link href={isLadderGame(game) ? `/ladder?game=${game}` : "/ladder"} className="btn btn-sm btn-outline">
         <T k="play.ranked.smashyLadder" /> →
       </Link>
       <Hint><T k="play.ladder.intro" /></Hint>
+      {/* Smashy's own free online brackets (round 1615). */}
+      <Link href="/online" className="btn btn-sm btn-outline"><T k="event.ours.title" /> →</Link>
     </p>
   );
 }

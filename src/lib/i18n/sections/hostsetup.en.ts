@@ -303,6 +303,6 @@ export const hostsetupEn = {
   "hostsetup.demo.formatSwiss": "Swiss",
   "hostsetup.demo.formatSwissHint": "{n} rounds; each round you play someone with the same record, and the standings decide the places. In a real event the TO starts each round; here it starts by itself.",
   "hostsetup.demo.shareFirst": "{tags} share 1st place",
-  "hostsetup.form.official": "Host as Smashy (official event)",
-  "hostsetup.form.officialHint": "Shows as hosted by Smashy and is listed by the Smashy Discord bot. You stay its host and run it as usual. Only Smashy admins see this.",
+  "hostsetup.form.official": "Run it as one of Smashy's online brackets",
+  "hostsetup.form.officialHint": "Shows as hosted by Smashy, on /online and the home page, and counts for the champion badges. You stay its host. Keep Smash, Smashy and character names out of its name (Nintendo's rules). Only Smashy admins see this.",
 } as const;

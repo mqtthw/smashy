@@ -61,6 +61,7 @@ src/lib/majors.ts
 src/lib/messages.ts
 src/lib/moderation.ts
 src/lib/official.ts
+src/lib/onlineSeries.ts
 src/lib/persona.ts
 src/lib/personaInteractions.ts
 src/lib/pickemPicks.ts

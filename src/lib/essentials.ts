@@ -27,6 +27,14 @@ export const GAME_ESSENTIALS: Partial<Record<GameKey, Essential[]>> = {
       credit: "Original by UnclePunch; Community Edition by Alexander Harrison and contributors.",
     },
     {
+      // Round 1612 (Matthew, 2026-12-22: "I want to feature zekku.gg on smashy").
+      title: "zekkū",
+      url: "https://zekku.gg",
+      why: "A free Windows app that reviews your Slippi replays: it finds the biggest swings in each game, then has Phillip (xpilot's Melee AI) replay each moment to show which options would have won, and suggests what to practice in Training Mode. Replays stay on your computer; uploads and cloud simulations need Premium.",
+      cta: "Get zekkū",
+      general: true, // Matthew, round 1613: "Move to general list"
+    },
+    {
       title: "Netplay+",
       url: "https://eggs-ssbm.github.io/npp-releases/",
       why: "A free companion app for Slippi on Windows: achievements and challenges as you play, an in-game overlay with quick chat, combo detection, and friends and avoid lists for matchmaking (skip high-ping or toxic players).",

@@ -67,7 +67,7 @@ export const setroomEn = {
   "setroom.final.same": "{name} reported the same result.",
   "setroom.final.differs": "{name} reported something different ({result}). The TO will sort it out.",
   "setroom.final.takeBack": "Take back my report",
-  "setroom.final.summary": "Played on a setup? Report the final score",
+  "setroom.final.summary": "Already played? Report the final score",
   "setroom.final.theyReported": "{name} reported {result}. If that's right, report the same so the TO can confirm it quickly.",
   "setroom.final.checked": "The TO checks every reported result before it counts.",
   "setroom.final.didYouWin": "Did you win?",
