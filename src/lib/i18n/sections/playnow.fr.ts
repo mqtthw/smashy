@@ -48,6 +48,7 @@ export const playnowFr: Record<keyof typeof playnowEn, string> = {
 
   "playnow.friends.title": "Amis",
   "playnow.friends.none": "Pas encore d'amis ici. Suis des joueurs qui te suivent aussi et ils apparaîtront ici.",
+  "playnow.friends.find": "Trouver des joueurs",
   "playnow.friends.looking": "Cherche à jouer à {game}",
 
   "playnow.slippi.open": "Ouvrir Slippi",

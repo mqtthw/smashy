@@ -12,6 +12,7 @@
 // Smashy card. Before, the press loaded X's whole tweet widget, which needed a second press on X's own
 // play button, never reported its height (so it showed a white strip and its own scrollbar) and looked
 // like X, not Smashy.
+import Icon from "@/components/ui/Icon";
 import { useEffect, useRef, useState } from "react";
 import EmbedPlayer from "@/components/highlights/EmbedPlayer";
 import { Bone } from "@/components/ui/Skeleton";
@@ -54,9 +55,9 @@ export default function TweetEmbed({ id, href }: { id: string; href: string }) {
 
   if (tweet === undefined) {
     return (
-      <div ref={box} aria-hidden="true" className="flex flex-col gap-2 rounded-xl border border-line p-3">
+      <div ref={box} aria-hidden="true" className="flex flex-col gap-2 post-embed p-3">
         <div className="flex items-center gap-2">
-          <Bone className="size-9 rounded-full" />
+          <Bone className="size-9 rounded-[4px]" />
           <Bone className="h-4 w-32" />
         </div>
         <Bone className="h-4 w-full" />
@@ -75,9 +76,9 @@ export default function TweetEmbed({ id, href }: { id: string; href: string }) {
       <span className="flex items-center gap-2">
         {tweet.avatar ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={tweet.avatar} alt="" width={36} height={36} loading="lazy" className="size-9 shrink-0 rounded-full bg-surface-2 object-cover" />
+          <img src={tweet.avatar} alt="" width={36} height={36} loading="lazy" className="size-9 shrink-0 rounded-[4px] bg-surface-2 object-cover" />
         ) : (
-          <span className="size-9 shrink-0 rounded-full bg-surface-2" />
+          <span className="size-9 shrink-0 rounded-[4px] bg-surface-2" />
         )}
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block truncate font-bold">{tweet.name}</span>
@@ -93,7 +94,7 @@ export default function TweetEmbed({ id, href }: { id: string; href: string }) {
   // button; the top and the bottom line still open the tweet on X.
   if (pic?.video) {
     return (
-      <div className="rounded-xl border border-line p-3">
+      <div className="post-embed p-3">
         <a {...linkProps} className="block rounded-lg hover:bg-surface">{head}</a>
         {playing ? (
           <XVideo id={tweet.id} width={pic.width} height={pic.height} title={t("media.hl.tweetBy", { name: tweet.name })} />
@@ -102,20 +103,20 @@ export default function TweetEmbed({ id, href }: { id: string; href: string }) {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={pic.url} alt="" width={pic.width} height={pic.height} loading="lazy" decoding="async" className="max-h-[28rem] w-full object-cover" />
             <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center">
-              <span className="flex size-14 items-center justify-center rounded-full bg-black/60 pl-1 text-2xl text-white">▶</span>
+              <span className="flex size-14 items-center justify-center rounded-[4px] bg-black/60 pl-1 text-2xl text-white"><Icon name="triangleRight" /></span>
             </span>
           </button>
         )}
         <a {...linkProps} className="mt-2 flex items-center justify-between gap-2 text-meta text-muted hover:text-foreground">
           <span>{dateText}</span>
-          <span>{t("media.hl.watchOn", { provider: "X" })}<NewTab /></span>
+          <span>{t("media.hl.watchOn", { provider: "X" })}&nbsp;<Icon name="external" /><NewTab /></span>
         </a>
       </div>
     );
   }
 
   return (
-    <a {...linkProps} className="block rounded-xl border border-line p-3 hover:bg-surface">
+    <a {...linkProps} className="block post-embed p-3 hover:bg-surface">
       {head}
       {pic && (
         <span className="relative mt-2 block overflow-hidden rounded-lg bg-surface-2">
@@ -123,14 +124,14 @@ export default function TweetEmbed({ id, href }: { id: string; href: string }) {
           <img src={pic.url} alt="" width={pic.width} height={pic.height} loading="lazy" decoding="async" className="max-h-[28rem] w-full object-cover" />
           {pic.video && (
             <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center">
-              <span className="flex size-14 items-center justify-center rounded-full bg-black/60 pl-1 text-2xl text-white">▶</span>
+              <span className="flex size-14 items-center justify-center rounded-[4px] bg-black/60 pl-1 text-2xl text-white"><Icon name="triangleRight" /></span>
             </span>
           )}
         </span>
       )}
       <span className="mt-2 flex items-center justify-between gap-2 text-meta text-muted">
         <span>{dateText}</span>
-        <span>{pic?.video ? t("media.hl.watchOn", { provider: "X" }) : t("media.hl.open")}<NewTab /></span>
+        <span>{pic?.video ? <>{t("media.hl.watchOn", { provider: "X" })}&nbsp;<Icon name="external" /></> : <>{t("media.hl.open")}&nbsp;<Icon name="external" /></>}<NewTab /></span>
       </span>
     </a>
   );

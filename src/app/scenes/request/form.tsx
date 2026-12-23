@@ -49,7 +49,7 @@ export default function RequestSceneForm() {
         <span className="font-semibold">{t("media.req.about")} <span className="font-normal text-muted">{t("media.optional")}</span></span>
         <textarea name="description" maxLength={500} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className={field} placeholder={t("media.req.aboutPlaceholder")} />
       </label>
-      {state.error && <p className="text-sm text-danger">{state.error}</p>}
+      {state.error && <p role="alert" className="text-sm text-danger">{state.error}</p>}
       <button disabled={pending} className="btn btn-lg btn-primary">
         {pending ? t("media.req.sending") : t("media.req.send")}
       </button>

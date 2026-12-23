@@ -7,11 +7,11 @@ import { clockTime, youtubeAt } from "@/lib/essentials";
 export default function GuideChapters({ video, label }: { video: { id: string; items: [number, string][] }; label: string }) {
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer font-semibold text-brand">{label} ({video.items.length})</summary>
+      <summary className="cursor-pointer py-0.5 font-semibold text-brand">{label} ({video.items.length})</summary>
       <ol className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
         {video.items.map(([at, name]) => (
           <li key={`${at}-${name}`}>
-            <a href={youtubeAt(video.id, at)} target="_blank" rel="noopener noreferrer" className="flex gap-2 hover:underline">
+            <a href={youtubeAt(video.id, at)} target="_blank" rel="noopener noreferrer" className="flex gap-2 py-0.5 hover:underline">
               <span className="w-12 shrink-0 text-right tabular-nums text-muted">{clockTime(at)}</span>
               <span className="min-w-0 break-words">{name}</span>
               <NewTab />

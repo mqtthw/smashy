@@ -6,6 +6,7 @@
 // searches count toward the same limit as player lookups.
 import Hint from "@/components/ui/Hint";
 import Link from "next/link";
+import LoadFailed from "./LoadFailed";
 import { connection } from "next/server";
 import { formatEventDate } from "@/lib/format";
 import { GAME_KEYS, GAMES } from "@/lib/games";
@@ -104,7 +105,7 @@ export default async function PastFinder({ searchParams }: { searchParams: Promi
           {t("browse.past.limit")} <Link prefetch={false} href={`/signin?next=${encodeURIComponent("/brackets")}`} className="link">{t("browse.past.signIn")}</Link>
         </p>
       )}
-      {problem === "failed" && <p className="card p-4 text-sm text-muted">{t("browse.past.failed")}</p>}
+      {problem === "failed" && <LoadFailed text={t("browse.past.failed")} again={t("browse.tryAgain")} />}
 
       {found && (
         <section aria-labelledby="past-results" className="flex flex-col gap-2">

@@ -1,6 +1,7 @@
 "use client";
 // A replay clip on a post (round 1043). The card says what it is (the stage, the players in their port colours, how
 // long); the clip and the characters load only when someone plays it, so scrolling the feed costs nothing extra.
+import Icon from "@/components/ui/Icon";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState } from "react";
@@ -11,7 +12,7 @@ import { decodeClip } from "@/lib/replayClip";
 import type { Watch } from "@/lib/replayWatch";
 import { loadBrowserClient } from "@/lib/supabase/lazy";
 
-const ClipPlayer = dynamic(() => import("./ClipPlayer"), { ssr: false, loading: () => <div className="aspect-[16/10] w-full rounded-lg bg-[#0d0b2a]" /> });
+const ClipPlayer = dynamic(() => import("./ClipPlayer"), { ssr: false, loading: () => <div className="aspect-[16/10] w-full rounded-lg bg-(--inset)" /> });
 
 /** A clip's data from the database (the reader's own rights apply: the clip must be on a post they can see). */
 export async function fetchClip(id: string): Promise<Watch | null> {
@@ -57,10 +58,10 @@ export default function ReplayClipEmbed({ clip }: { clip: ReplayClipCard }) {
         e.stopPropagation();
         if (state === "card") play();
       }}
-      className="group flex w-full items-center gap-3 rounded-lg border border-white/15 bg-[#0d0b2a] p-3 text-left"
+      className="group flex w-full items-center gap-3 rounded-lg border border-white/15 bg-(--inset) p-3 text-left"
     >
-      <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#ffd447] text-xl text-[#0d0b2a] group-hover:scale-105">
-        {state === "loading" ? "…" : "▶"}
+      <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-[4px] bg-[var(--action)] text-xl text-white">
+        {state === "loading" ? "…" : <Icon name="triangleRight" />}
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-meta font-semibold uppercase tracking-wide text-muted">{t("play.clip.badge")}</span>

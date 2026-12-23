@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -26,7 +27,7 @@ async function Form({ params }: { params: PageProps<"/host/[id]/edit">["params"]
   const main = event.parentId ? await getHostedEvent(event.parentId) : null;
   return (
     <LangProvider lang={lang}>
-      <Link href={`/host/${id}`} className="text-sm text-muted hover:text-foreground">← {event.name}</Link>
+      <Link href={`/host/${id}`} className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> {event.name}</Link>
       <h1 className="text-2xl font-bold">{t(main ? "hostsetup.edit.bracket" : "hostsetup.edit.event")}</h1>
       <HostEventForm
         event={event}

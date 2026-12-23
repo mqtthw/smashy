@@ -1,13 +1,14 @@
 // English phrases for one part of Smashy (see ../en.ts). Keys start with "browse.".
 export const browseEn = {
   // Shared
-  "browse.live": "● Live",
+  "browse.live": "Live",
   "browse.expected": "Expected",
+  "browse.expectedHoliday": "Expected · holiday",
   "browse.locationTba": "Location TBA",
   "browse.tba": "TBA",
   "browse.tryAgain": "Try again",
   "browse.openMaps": "Open in Maps",
-  "browse.allEvents": "← All events",
+  "browse.allEvents": "All events",
   "browse.results": "Results",
   "browse.bracket": "Bracket",
   "browse.bracketArrow": "Bracket",
@@ -78,6 +79,10 @@ export const browseEn = {
   "browse.list.city": "City",
   "browse.list.allOf": "All of {region}",
   "browse.list.noMatch": "No upcoming events match these filters. Try another game or city.",
+  "browse.list.clear": "Clear filters",
+  "browse.list.nearBlocked": "Location is off for Smashy in this browser. Allow it in the browser's settings, or pick a city.",
+  "browse.list.none": "Nothing coming up in {region} yet",
+  "browse.list.seeOnline": "See online brackets",
   "browse.cal.toggle": "Calendar",
   "browse.cal.label": "Calendar of tournaments",
   "browse.cal.prev": "Previous month",
@@ -92,10 +97,10 @@ export const browseEn = {
 
   // Who's going
   "browse.going.label": "Who's going",
-  "browse.going.youreGoing": "✓ You're going",
+  "browse.going.youreGoing": "You're going",
   "browse.going.imGoing": "I'm going",
   "browse.going.interested": "Interested",
-  "browse.going.youreInterested": "✓ Interested",
+  "browse.going.youreInterested": "Interested",
   "browse.going.interestedCount": "1 person is interested.|{n} people are interested.",
   "browse.going.nobody": "Nobody on Smashy has said they're going yet.",
   "browse.going.youFirst": "You're the first on Smashy to say you're going.",
@@ -156,7 +161,7 @@ export const browseEn = {
   "browse.event.timesLocal": "Start times are local to the venue ({zone}).",
   "browse.event.signedUp": "{n} signed up",
   "browse.event.noSignups": "No sign-ups yet",
-  "browse.event.pending": "⏳ Results pending: not reported on start.gg yet.",
+  "browse.event.pending": "Results pending: not reported on start.gg yet.",
   "browse.event.earlier": "Earlier brackets ({n})",
 
   // An expected weekly
@@ -171,10 +176,16 @@ export const browseEn = {
   "browse.weekly.about": "about {n} players",
   "browse.weekly.small": "small bracket",
   "browse.weekly.lastTime": "Last time",
+  "browse.weekly.holiday": "This date is a holiday, so it may not run.",
+  "browse.weekly.holidayBody": "Check with the organizer before you go.",
+  "browse.weekly.first": "First time?",
+  "browse.weekly.first.normal": "In a full double elimination bracket, one player in four loses both of their sets. That's the format, not you.",
+  "browse.weekly.first.goal": "Set a small goal, like taking one game or asking someone for friendlies.",
+  "browse.weekly.first.more": "What happens at a local",
 
   // Brackets page
   "browse.brackets.title": "Brackets",
-  "browse.brackets.back": "← Brackets",
+  "browse.brackets.back": "Brackets",
   "browse.brackets.intro": "A faster way to follow brackets. Find a player, tap any set for the game-by-game details, and talk about it.",
   "browse.brackets.footer": "Every tournament page on Smashy also has its brackets. Works with start.gg and parry.gg.",
   "browse.brackets.pastePlaceholder": "Paste a start.gg or parry.gg link",
@@ -192,7 +203,7 @@ export const browseEn = {
   "browse.bracket.loadFailed": "We couldn't load this bracket from {source} right now. Try again in a minute.",
   "browse.bracket.via": "via {source}",
   "browse.bracket.share": "Share bracket",
-  "browse.openOn": "Open on {source} ↗︎",
+  "browse.openOn": "Open on {source}",
   "browse.bracket.pending": "Results pending: no scores reported on {source} yet. Some organizers enter them after the event; this page updates when they do.",
   "browse.bracket.starts": "Starts {when}. Seeding can still change until then.",
   "browse.bracket.scheduled": "Scheduled for {time}. Waiting for the organizer to start it.",
@@ -216,7 +227,7 @@ export const browseEn = {
   "browse.set.onChannel": "{title} on {channel}",
   "browse.set.fromStream": "From {channel}'s stream.",
   "browse.set.fromStreamEstimated": "From {channel}'s stream. The start time is estimated from when the set ended, so you may need to skip a little.",
-  "browse.set.openTwitch": "Open on Twitch ↗︎",
+  "browse.set.openTwitch": "Open on Twitch",
   "browse.set.streamedOn": "This set was streamed on {link}.",
   "browse.set.streamedGone": "This set was streamed on {link}, but the recording isn't available anymore. Twitch keeps them for 7 to 60 days.",
   "browse.set.viewInBracket": "View in bracket",
@@ -236,7 +247,7 @@ export const browseEn = {
   "browse.set.err.postFailed": "Couldn't post that. Please try again.",
 
   // Rulesets
-  "browse.ruleset.backScenes": "← Scenes",
+  "browse.ruleset.backScenes": "Scenes",
   "browse.ruleset.scene": "{scene} scene",
   "browse.ruleset.version": "version {n}",
   "browse.ruleset.published": "published",

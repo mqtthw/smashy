@@ -1,6 +1,7 @@
 // Add to calendar: a .ics file for the next expected edition of a weekly.
 import { getExpectedWeekly } from "@/lib/events";
 import { calendarFile } from "@/lib/rsvps";
+import { onHoliday } from "@/lib/weeklies";
 
 export async function GET(request: Request, { params }: RouteContext<"/events/weekly/[id]/calendar.ics">) {
   const { id } = await params;
@@ -14,7 +15,9 @@ export async function GET(request: Request, { params }: RouteContext<"/events/we
     endAt: null,
     location: w.venueAddress ?? w.venueName ?? w.city,
     url: `${origin}/events/weekly/${w.id}`,
-    description: "Expected date, based on past events. Double-check with the organizer.",
+    description: onHoliday(w.startAt, w.timezone)
+      ? "This date is a holiday, so it may not run. Check with the organizer first."
+      : "Expected date, based on past events. Double-check with the organizer.",
   });
   return new Response(body, {
     headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `attachment; filename="weekly.ics"` },

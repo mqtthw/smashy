@@ -1,6 +1,7 @@
 // A replay clip's own page (round 1043): the clip in the replay player, who made it, the post it's on, and for its
 // owner the tools to post, rename or delete it. Anyone who can see the post can see the clip (the database's rule);
 // a clip that isn't on a post yet is only visible to its owner.
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -47,7 +48,7 @@ async function Clip({ params }: PageProps<"/clips/[id]">) {
     <>
       <header className="flex flex-col gap-1">
         <p className="text-meta font-semibold uppercase tracking-wide text-muted"><T k="play.clip.badge" /></p>
-        <h1 className="text-2xl font-bold">{row.title}</h1>
+        <h1 className="title-plain text-2xl font-bold [overflow-wrap:anywhere]">{row.title}</h1>
         <ClipPlayers clip={{ players: players(row.players), stage: row.stage, frames: row.frames }} />
         <p className="text-meta text-muted">
           {owner && (
@@ -73,7 +74,7 @@ async function Clip({ params }: PageProps<"/clips/[id]">) {
 export default function ClipPage(props: PageProps<"/clips/[id]">) {
   return (
     <article className="flex flex-col gap-4 p-4">
-      <Link href="/replays/clips" className="text-meta font-semibold text-muted">‹ <T k="play.clip.mine" /></Link>
+      <Link href="/replays/clips" className="back-link text-meta text-muted hover:text-foreground"><Icon name="chevronLeft" /> <T k="play.clip.mine" /></Link>
       <Suspense fallback={<CardListSkeleton count={2} />}>
         <Clip {...props} />
       </Suspense>

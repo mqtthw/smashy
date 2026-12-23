@@ -1,6 +1,7 @@
 "use client";
 // A week's plan as a link (lib/practiceWeek.ts): the button that copies it, and the card whoever opens it sees
 // before making it theirs.
+import Icon from "@/components/ui/Icon";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useLang, useT } from "@/lib/i18n/client";
 import { updateDoc, usePractice } from "@/lib/practiceStore";
@@ -31,7 +32,7 @@ export function ShareWeekButton() {
         }
       }}
     >
-      {copied ? `✓ ${t("practice.share.copied")}` : `⤴ ${t("practice.weekshare.button")}`}
+      {copied ? <><Icon name="check" /> {t("practice.share.copied")}</> : <><Icon name="share" /> {t("practice.weekshare.button")}</>}
     </button>
   );
 }
@@ -58,7 +59,7 @@ export function SharedWeekCard() {
       live = false;
     };
   }, [code]);
-  if (state === "used") return <p className="card border-brand/50 p-3 text-sm font-semibold" role="status">✓ {t("practice.weekshare.used")}</p>;
+  if (state === "used") return <p className="card p-3 text-sm font-semibold" role="status"><Icon name="check" /> {t("practice.weekshare.used")}</p>;
   if (!code || got?.code !== code) return null;
   const w = got.week;
   const close = () => {
@@ -67,7 +68,7 @@ export function SharedWeekCard() {
   };
   const dayName = (d: number) => new Intl.DateTimeFormat(lang, { weekday: "long" }).format(new Date(2026, 11, 6 + d)); // 2026-12-06 is a Sunday
   return (
-    <section aria-labelledby="sharedweek" className="card flex flex-col gap-2 border-brand p-4">
+    <section aria-labelledby="sharedweek" className="card flex flex-col gap-2 card-cut p-4">
       <h2 id="sharedweek" className="font-bold">{t("practice.weekshare.title")}</h2>
       {!w ? (
         <p className="text-sm text-danger">{t("practice.share.broken")}</p>
@@ -76,7 +77,7 @@ export function SharedWeekCard() {
           {w.focus && (
             <p className="font-semibold">
               {t("practice.after.routine", { what: w.focus.text })}
-              {w.focus.cue && <span className="block text-sm font-normal text-brand">▸ {w.focus.cue}</span>}
+              {w.focus.cue && <span className="block text-sm font-normal text-brand"><Icon name="chevronRight" /> {w.focus.cue}</span>}
             </p>
           )}
           <ul className="flex flex-col gap-0.5 text-sm">

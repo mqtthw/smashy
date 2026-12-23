@@ -115,7 +115,7 @@ export function drawReplay(
   opts: DrawOptions = DEFAULT_DRAW,
 ): Cam {
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = "#0d0b2a";
+  ctx.fillStyle = "#0a0c1e";
   ctx.fillRect(0, 0, W, H);
   const blast = w.stage ? STAGES[w.stage as keyof typeof STAGES] : ANY_STAGE;
   // KO'd (the shared Dead states 0-10, until they respawn): out of the camera and untagged, as the game's camera
@@ -822,7 +822,7 @@ function drawController(ctx: CanvasRenderingContext2D, tr: Track, i: number, cx:
     ctx.arc(x, y, rr, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = on ? "#0d0b2a" : colour;
+    ctx.fillStyle = on ? "#0a0c1e" : colour;
     ctx.font = "800 8px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(label, x, y + 3);

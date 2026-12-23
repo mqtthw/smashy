@@ -1,5 +1,6 @@
 "use client";
 
+import { hitSpark } from "@/lib/hitSpark";
 import { useT } from "@/lib/i18n/client";
 
 /**
@@ -12,7 +13,8 @@ export default function OpenSlippi({ code }: { code?: string | null }) {
   return (
     <button
       type="button"
-      onClick={async () => {
+      onClick={async (e) => {
+        hitSpark(e.currentTarget); // an answer at once: without the Launcher installed, nothing else happens
         if (code) await navigator.clipboard?.writeText(code).catch(() => {});
         window.location.href = "slippi://open";
       }}

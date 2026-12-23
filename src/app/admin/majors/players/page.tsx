@@ -1,6 +1,7 @@
 // Admin: one player across tags (Smash history H2, docs/archive-plan.md). Names in results added by hand
 // (Liquipedia's lists, before start.gg) linked to start.gg players, so careers and tallies run from a
 // player's first major to now. Admin-confirmed only.
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -68,7 +69,7 @@ async function Players() {
             {links.map((l) => (
               <li key={l.key} className="flex items-center gap-3 px-3 py-2">
                 <span className="min-w-0 flex-1 truncate">
-                  {l.name}{l.game && isGameKey(l.game) ? ` (${GAMES[l.game].short} only)` : ""} → <Link href={`/players/${l.playerId}`} className="underline">{l.tag ?? `player ${l.playerId}`}</Link>
+                  {l.name}{l.game && isGameKey(l.game) ? ` (${GAMES[l.game].short} only)` : ""} <Icon name="arrowRight" /> <Link href={`/players/${l.playerId}`} className="underline">{l.tag ?? `player ${l.playerId}`}</Link>
                 </span>
                 <form action={unlinkNameAction.bind(null, l.key)}><button className="btn btn-sm btn-ghost">Unlink</button></form>
               </li>
@@ -84,7 +85,7 @@ export default function PlayersAcrossTagsPage() {
   return (
     <section className="flex flex-col gap-4 p-4">
       <header className="pt-2">
-        <Link href="/admin/majors" className="text-sm text-muted hover:text-foreground">← Majors</Link>
+        <Link href="/admin/majors" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> Majors</Link>
         <h1 className="mt-2 text-2xl font-bold">Site admin</h1>
       </header>
       <Suspense fallback={<CardListSkeleton />}>

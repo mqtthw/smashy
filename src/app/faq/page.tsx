@@ -1,6 +1,7 @@
 // FAQ (round 1540, Matthew: "We should have an faq & donate page"): short answers to what players ask,
 // each behind its question (a <details>, so nothing to load). Every answer says what the site does
 // today; check the feature before changing one. Public, no data, in all four languages.
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
@@ -44,7 +45,7 @@ const ITEMS: Item[] = [
       </span>
     ),
   },
-  { key: "discord", extra: (t) => <a href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer" className={go}>{t("ui.about.discordJoin")} ↗︎</a> },
+  { key: "discord", extra: (t) => <a href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer" className={go}>{t("ui.about.discordJoin")}&nbsp;<Icon name="external" /></a> },
   { key: "donate", webOnly: true, extra: (t) => <Link href="/donate" className={go}>{t("ui.faq.go.donate")}</Link> },
 ];
 
@@ -57,13 +58,13 @@ async function Faq() {
         {ITEMS.map((item) => {
           const row = (
             <li key={item.key}>
-              <details className="group px-4 py-3">
-                <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold [&::-webkit-details-marker]:hidden">
+              <details className="faq group">
+                <summary className="flex cursor-pointer list-none items-center gap-3 font-semibold [&::-webkit-details-marker]:hidden">
                   <span className="flex-1">{t(`ui.faq.${item.key}.q` as MessageKey)}</span>
-                  <span aria-hidden="true" className="text-muted transition-transform group-open:rotate-45">+</span>
+                  <span aria-hidden="true" className="text-muted transition-transform group-open:rotate-45"><Icon name="plus" /></span>
                 </summary>
-                <div className="mt-2 flex flex-col items-start gap-2 text-sm">
-                  <p className="text-muted">{t(`ui.faq.${item.key}.a` as MessageKey, item.vars?.(t))}</p>
+                <div className="faq-answer">
+                  <p>{t(`ui.faq.${item.key}.a` as MessageKey, item.vars?.(t))}</p>
                   {item.extra?.(t)}
                 </div>
               </details>

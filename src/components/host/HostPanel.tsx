@@ -4,8 +4,11 @@ import { placeKey as ordinalKey } from "@/lib/i18n/base";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { addWalkIn, addWalkInTeam, hostCheckIn, removeEntrant, setHostedStatus, setSeeds } from "@/app/host/actions";
+import { attempt } from "./attempt";
+import { mergeLineup } from "./lineup";
 import { seedByPlacement, seedByRecord } from "@/lib/hostedRecord";
 import Icon from "@/components/ui/Icon";
+import { showToast } from "@/components/ui/Toaster";
 import { useT } from "@/lib/i18n/client";
 
 type Entrant = { userId: string; tag: string; checkedIn: boolean };
@@ -45,16 +48,25 @@ export default function HostPanel({
   const ordinal = (n: number) => t(ordinalKey(n), { n });
   const [order, setOrder] = useState(entrants);
   const [dirty, setDirty] = useState(false);
+  // New players or check-ins: take them in without losing an order that isn't saved yet, the note just shown, or the
+  // cursor in the walk-in box (round 1625; the whole panel used to start over).
+  const [loaded, setLoaded] = useState(entrants);
+  if (loaded !== entrants) {
+    setLoaded(entrants);
+    setOrder(dirty ? mergeLineup(order, entrants) : entrants);
+  }
   const [pending, start] = useTransition();
-  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [walkIn, setWalkIn] = useState("");
   const [walkIn2, setWalkIn2] = useState("");
   const run = (fn: () => Promise<{ error?: string }>, ok?: string) =>
     start(async () => {
-      setNote(null);
-      const res = await fn();
-      setNote(res.error ?? ok ?? null);
-      if (!res.error) setDirty(false);
+      setError(null);
+      const res = await attempt(fn, t("common.offline"));
+      // Said in the notice at the bottom of the screen: a line under a long player list was never seen. A failure also
+      // stays here until the next try.
+      setError(res.error ?? null);
+      if (res.error || ok) showToast(res.error ?? ok!);
     });
   const move = (i: number, by: number) => {
     const j = i + by;
@@ -73,7 +85,7 @@ export default function HostPanel({
     if (!lastEdition) return;
     setOrder(seedByPlacement(order, lastEdition.places));
     setDirty(true);
-    setNote(t("hostrun.panel.orderedBy", { name: lastEdition.name }));
+    showToast(t("hostrun.panel.orderedBy", { name: lastEdition.name }));
   };
   const shuffle = () => {
     const next = [...order];
@@ -86,8 +98,9 @@ export default function HostPanel({
   };
 
   return (
-    <section className="card flex flex-col gap-3 p-4" aria-labelledby="host-tools">
+    <section className="card flex flex-col gap-3 p-4" aria-labelledby="host-tools" data-unsaved-seeding={dirty || undefined}>
       <h2 id="host-tools" className="font-bold">{t("hostrun.panel.title")}</h2>
+      {error && <p className="text-sm text-danger">{error}</p>}
       {editable && !mainHost ? null : editable ? (
         <div className="flex flex-wrap gap-2">
           <Link href={`/host/${eventId}/edit`} className="btn btn-sm btn-outline">{t("hostrun.panel.edit")}</Link>
@@ -130,6 +143,7 @@ export default function HostPanel({
               if (!res.error) {
                 setWalkIn("");
                 setWalkIn2("");
+                document.getElementById("walk-in")?.focus(); // ready for the next person at the door
               }
               return res;
             }, doubles ? t("hostrun.panel.teamAdded", { a: tag, b: partner }) : t("hostrun.panel.added", { tag }));
@@ -142,11 +156,11 @@ export default function HostPanel({
             </span>
           </label>
           <div className="flex flex-wrap gap-2">
-            <input id="walk-in" value={walkIn} onChange={(e) => setWalkIn(e.target.value)} maxLength={30} placeholder={doubles ? t("hostrun.panel.firstTag") : t("hostrun.panel.theirTag")} className="field min-w-0 flex-1 py-1.5" />
+            <input id="walk-in" value={walkIn} onChange={(e) => setWalkIn(e.target.value)} maxLength={30} placeholder={doubles ? t("hostrun.panel.firstTag") : t("hostrun.panel.theirTag")} autoComplete="off" className="field min-w-0 flex-1 py-1.5" />
             {doubles && (
               <input aria-label={t("hostrun.panel.secondTag")} value={walkIn2} onChange={(e) => setWalkIn2(e.target.value)} maxLength={30} placeholder={t("hostrun.panel.secondTag")} className="field min-w-0 flex-1 py-1.5" />
             )}
-            <button type="submit" disabled={pending || !walkIn.trim() || (doubles && !walkIn2.trim())} className="btn btn-sm btn-primary">{t("hostrun.panel.add")}</button>
+            <button type="submit" disabled={pending || !walkIn.trim() || (doubles && !walkIn2.trim())} className="btn btn-md btn-primary">{pending ? t("common.saving") : t("hostrun.panel.add")}</button>
           </div>
         </form>
       )}
@@ -164,17 +178,21 @@ export default function HostPanel({
               {hasRecords && (
                 <button type="button" onClick={byRecord} className="btn btn-sm btn-ghost" title={t("hostrun.panel.byRecordTitle")}><Icon name="chart" /> {t("hostrun.panel.byRecord")}</button>
               )}
-              <button type="button" onClick={shuffle} className="btn btn-sm btn-ghost">{t("hostrun.panel.shuffle")}</button>
-              <button type="button" disabled={!dirty || pending} onClick={() => run(() => setSeeds(eventId, order.map((e) => e.userId)), t("hostrun.panel.seedingSaved"))} className="btn btn-sm btn-primary">
+              <button type="button" disabled={pending} onClick={shuffle} className="btn btn-sm btn-ghost">{t("hostrun.panel.shuffle")}</button>
+              <button type="button" disabled={!dirty || pending} onClick={() => run(async () => {
+                const res = await setSeeds(eventId, order.map((e) => e.userId));
+                if (!res.error) setDirty(false);
+                return res;
+              }, t("hostrun.panel.seedingSaved"))} className="btn btn-sm btn-primary">
                 {t("hostrun.panel.saveSeeding")}
               </button>
             </div>
           </div>
-          <ol className="flex flex-col divide-y divide-line rounded-xl border border-line">
+          <ol className="flex flex-col divide-y divide-line card">
             {order.map((e, i) => (
               <li key={e.userId} className="flex items-center gap-2 px-3 py-1.5 text-sm">
                 <span className="w-6 text-right font-mono tabular-nums text-muted">{i + 1}</span>
-                <span className="min-w-0 flex-1 truncate">{e.tag}{e.checkedIn && <span className="ml-1 text-meta text-muted">{t("hostrun.panel.in")}</span>}</span>
+                <span className="min-w-0 flex-1 truncate">{e.tag}{e.checkedIn && <span className="ml-1 text-meta text-muted"><Icon name="check" /> {t("hostrun.panel.in")}</span>}</span>
                 {lastEdition?.places[e.userId] && (
                   <span className="shrink-0 text-meta text-muted" title={t("hostrun.panel.placedAt", { place: ordinal(lastEdition.places[e.userId]), name: lastEdition.name })}>{ordinal(lastEdition.places[e.userId])}</span>
                 )}
@@ -186,10 +204,11 @@ export default function HostPanel({
                     {t("hostrun.panel.checkIn")}
                   </button>
                 )}
-                {!social && <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="btn btn-sm btn-ghost px-2" aria-label={t("hostrun.panel.moveUp", { tag: e.tag })}>↑</button>}
-                {!social && <button type="button" onClick={() => move(i, 1)} disabled={i === order.length - 1} className="btn btn-sm btn-ghost px-2" aria-label={t("hostrun.panel.moveDown", { tag: e.tag })}>↓</button>}
+                {!social && <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="btn btn-sm btn-ghost px-2" aria-label={t("hostrun.panel.moveUp", { tag: e.tag })}><Icon name="arrowUp" /></button>}
+                {!social && <button type="button" onClick={() => move(i, 1)} disabled={i === order.length - 1} className="btn btn-sm btn-ghost px-2" aria-label={t("hostrun.panel.moveDown", { tag: e.tag })}><Icon name="arrowDown" /></button>}
                 <button
                   type="button"
+                  disabled={pending}
                   onClick={() => window.confirm(t("hostrun.panel.removeConfirm", { tag: e.tag })) && run(async () => {
                     const res = await removeEntrant(eventId, e.userId);
                     if (!res.error) setOrder((o) => o.filter((x) => x.userId !== e.userId));
@@ -198,14 +217,14 @@ export default function HostPanel({
                   className="btn btn-sm btn-ghost px-2 text-danger"
                   aria-label={t("hostrun.panel.remove", { tag: e.tag })}
                 >
-                  ✕
+                  <Icon name="close" />
                 </button>
               </li>
             ))}
           </ol>
         </div>
       )}
-      {note && <p role="status" className="text-sm text-muted">{note}</p>}
+
     </section>
   );
 }

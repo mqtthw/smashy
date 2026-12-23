@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   bearerMatches,
@@ -25,6 +25,9 @@ import {
   xComposeUrl,
   xReplyUrl,
   type AutoQuestion,
+  AUTO_SEND_FROM,
+  SOCIAL_CATEGORIES,
+  type Platform,
 } from "@/lib/personaRules";
 import { buildEmail, isEmail, plainEmailText, replySubject } from "@/lib/personaMail";
 
@@ -185,6 +188,44 @@ describe("fresh posts (round 1597)", () => {
   });
 });
 
+describe("the queue of ready posts (docs/persona/queue.json)", () => {
+  type Queued = { date: string; category: string; platforms: Platform[]; body: string; video?: string; auto?: boolean };
+  const queue = JSON.parse(readFileSync("docs/persona/queue.json", "utf8")) as Queued[];
+  it("has one post a day, in order, and none on the days written from live data", () => {
+    const dates = queue.map((q) => q.date);
+    expect(dates).toEqual([...new Set(dates)].sort());
+    for (const d of dates) expect([1, 3], d).not.toContain(new Date(`${d}T12:00:00Z`).getUTCDay());
+  });
+  it("every post would be accepted by the site", () => {
+    for (const q of queue) {
+      expect(SOCIAL_CATEGORIES as readonly string[], q.date).toContain(q.category);
+      expect(socialTooLong(q.body, q.platforms), q.date).toBeNull();
+      expect(onlyKnownLinks(q.body), q.date).toBe(true);
+      if (q.video) expect(showcaseVideo(q.video), q.date).not.toBeNull();
+    }
+  });
+  it("no two are alike, and every link is a page that exists", () => {
+    queue.forEach((q, i) => expect(repeatOf(q.body, queue.slice(0, i)), q.date).toBeNull());
+    for (const q of queue) for (const m of q.body.matchAll(/smashy\.gg\/([a-z/-]+)/g)) expect(existsSync(`src/app/${m[1]}/page.tsx`), m[0]).toBe(true);
+  });
+  it("news about Smashy fits too, and waits for its round", () => {
+    const news = JSON.parse(readFileSync("docs/persona/news.json", "utf8")) as (Queued & { id: string; round: number | null; from: string; until: string })[];
+    expect(new Set(news.map((n) => n.id)).size).toBe(news.length);
+    for (const n of news) {
+      expect(n.round === null || Number.isInteger(n.round), n.id).toBe(true);
+      expect(n.from <= n.until, n.id).toBe(true);
+      expect(SOCIAL_CATEGORIES as readonly string[], n.id).toContain(n.category);
+      expect(socialTooLong(n.body, n.platforms), n.id).toBeNull();
+      expect(onlyKnownLinks(n.body), n.id).toBe(true);
+      expect(n.auto, n.id).toBeUndefined();
+    }
+  });
+  it("only sends by itself what was agreed: Bluesky tips from 4 January", () => {
+    for (const q of queue.filter((p) => p.auto))
+      expect(mayAutoSend({ today: q.date, autoSendFrom: AUTO_SEND_FROM, paused: false, target: "social", category: q.category, platforms: q.platforms }), q.date).toBe(true);
+  });
+});
+
 describe("draft cards", () => {
   it("a post with a video shows where to get it", () => {
     const card = draftCard({ id: "00000000-0000-4000-8000-000000000003", target: "social", platforms: ["bluesky", "x"], category: "announcement", subject: null, body: "Can you parry this?", status: "pending", meta: { video: "parry", videoUrl: "https://smashy.gg/social/parry.mp4" } }, () => "");
@@ -250,7 +291,7 @@ describe("email", () => {
 
 describe("onlyKnownLinks", () => {
   it("lets known sites through", () => {
-    expect(onlyKnownLinks("See smashy.gg/new and https://slippi.gg/netplay, or https://discord.gg/BYU7dudbg")).toBe(true);
+    expect(onlyKnownLinks("See smashy.gg/new and https://slippi.gg/netplay, or https://discord.gg/p4MnPTNAbt")).toBe(true);
     expect(onlyKnownLinks("Smashy (smashy.gg's assistant). Email smashy.help@gmail.com")).toBe(true);
     expect(onlyKnownLinks("No links at all. Try L-canceling, e.g. on Fox.")).toBe(true);
   });

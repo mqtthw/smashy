@@ -1,5 +1,8 @@
 // Accounts saved on this device (round 699): "Switch" to one in a tap, forget it, or add another. On the
 // profile page under "Accounts", and on the sign-in page as "Continue as …".
+import Icon from "@/components/ui/Icon";
+import ConfirmSubmit from "@/components/ui/ConfirmSubmit";
+import PendingButton from "./PendingButton";
 import Avatar from "@/components/ui/Avatar";
 import { avatarUrl } from "@/lib/avatarLinks";
 import { getT } from "@/lib/i18n/server";
@@ -19,21 +22,22 @@ export default async function SavedAccounts({ mode, next = "/" }: { mode: "profi
           <form action={switchAccount} className="min-w-0 flex-1">
             <input type="hidden" name="id" value={a.id} />
             <input type="hidden" name="next" value={next} />
-            <button className="flex w-full min-w-0 items-center gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-surface">
+            <PendingButton className="flex w-full min-w-0 items-center gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-surface">
               <Avatar name={a.tag} src={avatarUrl(a.avatar)} className="h-9 w-9" />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate font-semibold">{mode === "signin" ? t("people.accounts.continueAs", { name: a.tag }) : a.tag}</span>
                 <span className="truncate text-meta text-muted">@{a.handle}</span>
               </span>
               {mode === "profile" && <span className="ml-auto shrink-0 text-sm text-brand">{t("people.accounts.switch")}</span>}
-            </button>
+            </PendingButton>
           </form>
           <form action={forgetSavedAccount}>
             <input type="hidden" name="id" value={a.id} />
             <input type="hidden" name="next" value={mode === "signin" ? "/signin" : "/profile#accounts"} />
-            <button className="btn btn-sm btn-outline" aria-label={t("people.accounts.forget", { handle: a.handle })} title={t("people.accounts.forget", { handle: a.handle })}>
-              ✕
-            </button>
+            {/* Asks first: getting the account back here takes a full sign-in. */}
+            <ConfirmSubmit message={t("people.accounts.forget", { handle: a.handle })} className="btn btn-sm btn-outline">
+              <Icon name="close" label={t("people.accounts.forget", { handle: a.handle })} />
+            </ConfirmSubmit>
           </form>
         </li>
       ))}
@@ -57,7 +61,7 @@ export default async function SavedAccounts({ mode, next = "/" }: { mode: "profi
         <p className="text-sm text-muted">{t("people.accounts.full", { n: MAX_SAVED_ACCOUNTS })}</p>
       ) : (
         <form action={addAccount}>
-          <button className="btn btn-sm btn-outline">{t("people.accounts.add")}</button>
+          <PendingButton className="btn btn-sm btn-outline">{t("people.accounts.add")}</PendingButton>
         </form>
       )}
     </section>

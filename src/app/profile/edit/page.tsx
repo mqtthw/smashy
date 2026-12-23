@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -22,16 +23,17 @@ async function Editor() {
   const userId = await getUserId();
   if (!userId) redirect(signInPath("/profile/edit"));
   const supabase = await createClient();
-  const [{ data: p }, { data: priv }] = await Promise.all([
+  const [{ data: p, error }, { data: priv }] = await Promise.all([
     supabase.from("profiles").select("tag, handle, home_city, bio, crew, lfg_doubles, region, games, protected, avatar_path, mains, social_twitch, social_youtube, social_x, social_instagram, social_bluesky, social_reddit, social_slippi").eq("id", userId).maybeSingle(),
     supabase.from("private_profile_data").select("date_of_birth").eq("user_id", userId).maybeSingle(),
   ]);
   const isMinor = priv ? ageFromBirthdate(priv.date_of_birth) < ADULT_AGE : true;
+  if (error) throw new Error(`profile: ${error.message}`); // a database hiccup, not a missing profile
   if (!p) redirect("/welcome");
   const [lang, t] = await Promise.all([getLang(), getT()]);
   return (
     <LangProvider lang={lang}>
-      <Link href={`/u/${p.handle}`} className="text-sm text-muted hover:text-foreground">{t("people.edit.back")}</Link>
+      <Link href={`/u/${p.handle}`} className="back-link text-meta text-muted hover:text-foreground"><Icon name="arrowLeft" /> {t("people.edit.back")}</Link>
       <h1 className="text-2xl font-bold">{t("people.profile.edit")}</h1>
       <AvatarPicker tag={p.tag} current={avatarUrl(p.avatar_path)} />
       <EditProfileForm
@@ -54,7 +56,7 @@ async function Editor() {
 
 export default function EditProfilePage() {
   return (
-    <section className="mx-auto flex max-w-md flex-col gap-4 p-6">
+    <section className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-4">
       <Suspense fallback={<PageSkeleton />}>
         <Editor />
       </Suspense>

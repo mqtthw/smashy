@@ -23,7 +23,7 @@ export default function ReelAge({ at }: { at: string }) {
   return (
     <>
       <span>· {timeAgo(at, now, tz, locale)}</span>
-      {fresh && <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-white">{t("media.reels.new")}</span>}
+      {fresh && <span className="rounded-[2px] bg-[var(--action)] px-2 py-0.5 text-xs font-bold text-white">{t("media.reels.new")}</span>}
     </>
   );
 }

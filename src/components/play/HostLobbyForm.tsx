@@ -2,12 +2,14 @@
 
 import GameOptions from "@/components/GameOptions";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { hostLobby, type HostState } from "@/app/play/actions";
 import { keepValuesOnSubmit } from "@/lib/forms";
 import type { GameKey } from "@/lib/games";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n/base";
+import { tryAction } from "./tryAction";
+import { useNow } from "./useNow";
 
 const input = "field";
 // Placeholders are a phrase key, or an example code shown as it is.
@@ -20,28 +22,47 @@ const CONNECT: Record<GameKey, { label: MessageKey; placeholder: MessageKey | { 
   smash4: { label: "play.connect.smash4", placeholder: "play.connect.roomOrCode" },
 };
 
-export default function HostLobbyForm({ defaultGame, defaultRegion }: { defaultGame: GameKey; defaultRegion: string }) {
+/**
+ * `slippiCode`: the member's saved code, filled in for Melee (an arena or room code changes every time, so those
+ * aren't). `hostingUntil`: they already have a lobby in this list, so there's nothing to host until it closes: the
+ * whole form used to be filled in before hearing that (round 1625).
+ */
+export default function HostLobbyForm({ defaultGame, defaultRegion, slippiCode = "", hostingUntil, serverNow }: { defaultGame: GameKey; defaultRegion: string; slippiCode?: string; hostingUntil: string | null; serverNow: number }) {
   const [open, setOpen] = useState(false);
   const t = useT();
   const [game, setGame] = useState<GameKey>(defaultGame);
-  const [state, action, pending] = useActionState<HostState, FormData>(hostLobby, {});
+  const [state, action, pending] = useActionState<HostState, FormData>((prev, data) => tryAction(() => hostLobby(prev, data), t("common.offline")), {});
+  const now = useNow(serverNow);
+  const form = useRef<HTMLFormElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
 
   // Collapse the form once the lobby is open.
   useEffect(() => {
     if (state.ok) setOpen(false); // eslint-disable-line react-hooks/set-state-in-effect -- close after the server confirms
   }, [state.ok]);
 
+  // Focus follows: into the form when it opens, back to the button when it's canceled.
+  // Only on a real change: effects run again when someone comes back to this page.
+  useEffect(() => {
+    if (wasOpen.current === open) return;
+    wasOpen.current = open;
+    if (open) form.current?.querySelector<HTMLElement>("select, input")?.focus({ preventScroll: true });
+    else opener.current?.focus({ preventScroll: true });
+  }, [open]);
+
   const hint = CONNECT[game].placeholder;
+  if (hostingUntil && Date.parse(hostingUntil) > now) return null;
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="btn btn-md btn-primary">
+      <button ref={opener} type="button" onClick={() => setOpen(true)} className="btn btn-md btn-outline">
         {t("play.host.button")}
       </button>
     );
   }
 
   return (
-    <form action={action} onSubmit={keepValuesOnSubmit(action)} className="flex w-full flex-col gap-3 card p-4 text-sm">
+    <form ref={form} action={action} onSubmit={keepValuesOnSubmit(action)} className="flex w-full flex-col gap-3 pt-1 text-sm">
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1">
           <span className="font-semibold">{t("play.host.game")}</span>
@@ -65,7 +86,8 @@ export default function HostLobbyForm({ defaultGame, defaultRegion }: { defaultG
       </label>
       <label className="flex flex-col gap-1">
         <span className="font-semibold">{t(CONNECT[game].label)}</span>
-        <input name="connect_info" required maxLength={40} className={`${input} font-mono`} placeholder={typeof hint === "string" ? t(hint) : hint.code} />
+        {/* key: a code typed for one game isn't kept for another. */}
+        <input key={game} name="connect_info" defaultValue={game === "melee" ? slippiCode : ""} autoComplete="off" autoCapitalize="characters" spellCheck={false} required maxLength={40} className={`${input} font-mono`} placeholder={typeof hint === "string" ? t(hint) : hint.code} />
       </label>
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1">
@@ -97,9 +119,9 @@ export default function HostLobbyForm({ defaultGame, defaultRegion }: { defaultG
         <input name="notes" maxLength={200} className={input} placeholder={t("play.host.notesPlaceholder")} />
       </label>
       <p className="text-xs text-muted">{t("play.host.rules")}</p>
-      {state.error && <p className="text-danger">{state.error}</p>}
+      {state.error && <p role="alert" className="text-danger">{state.error}</p>}
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={() => setOpen(false)} className="px-3 py-1.5 text-muted">{t("common.cancel")}</button>
+        <button type="button" onClick={() => setOpen(false)} className="btn btn-md btn-ghost">{t("common.cancel")}</button>
         <button disabled={pending} className="btn btn-md btn-primary">
           {pending ? t("play.host.opening") : t("play.host.open")}
         </button>

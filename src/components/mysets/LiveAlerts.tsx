@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Icon from "@/components/ui/Icon";
 import { useT } from "@/lib/i18n/client";
 
@@ -54,16 +54,18 @@ export function CalledAlert({ calledKey, text }: { calledKey: string | null; tex
 /** "Alert me when I'm called" — asks the browser for notification permission. */
 export function AlertPermission() {
   const t = useT();
-  const permission = useSyncExternalStore(
+  const [answer, setAnswer] = useState<NotificationPermission | null>(null);
+  const before = useSyncExternalStore(
     noop,
     () => ("Notification" in window ? Notification.permission : "unsupported"),
     () => "unsupported",
   );
+  const permission = answer ?? before;
   if (permission === "unsupported") return null;
-  if (permission === "granted") return <p className="text-meta text-muted"><Icon name="bell" /> {t("play.alerts.on")}</p>;
-  if (permission === "denied") return <p className="text-meta text-muted">{t("play.alerts.blocked")}</p>;
+  if (permission === "granted") return <p role="status" className="text-meta text-muted"><Icon name="bell" /> {t("play.alerts.on")}</p>;
+  if (permission === "denied") return <p role="status" className="text-meta text-muted">{t("play.alerts.blocked")}</p>;
   return (
-    <button type="button" onClick={() => void Notification.requestPermission().then(() => location.reload())} className="btn btn-sm btn-outline self-start">
+    <button type="button" onClick={() => void Notification.requestPermission().then(setAnswer)} className="btn btn-sm btn-outline self-start">
       <Icon name="bell" /> {t("play.alerts.ask")}
     </button>
   );

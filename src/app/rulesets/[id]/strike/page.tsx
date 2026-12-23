@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -25,11 +26,12 @@ async function Striker({ params }: { params: PageProps<"/rulesets/[id]/strike">[
   return (
     <LangProvider lang={lang}>
       <header className="flex flex-col gap-1">
-        <Link href={`/rulesets/${ruleset.id}`} className="text-sm text-muted hover:text-foreground">← {ruleset.name}</Link>
+        <Link href={`/rulesets/${ruleset.id}`} className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> {ruleset.name}</Link>
         <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold">{t("browse.events.strikeStages")} <GameBadge game={ruleset.game} /></h1>
         <p className="text-sm text-muted">{t("browse.ruleset.strikeHint", { scene: ruleset.sceneName, n: ruleset.latest.version })}</p>
       </header>
       <StageStriker
+        game={ruleset.game}
         rules={rulesFromRuleset(raw, STAGES[ruleset.game])}
         gentlemans={raw.gentlemans === true}
         allStages={STAGES[ruleset.game]}

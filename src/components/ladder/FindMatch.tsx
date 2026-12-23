@@ -2,89 +2,146 @@
 // "Find a match": join the queue with your netplay code, then wait here. While waiting the page asks
 // again every few seconds (which also pairs you with anyone who joined meanwhile) and opens the match
 // as soon as there is one. The code is remembered on this device for next time.
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { findMatch, leaveQueue } from "@/app/ladder/actions";
-import { CONNECT_HINT, QUEUE_MINUTES, type LadderGame } from "@/lib/ladder";
+import { readCode, rememberCode } from "@/components/play/savedCode";
+import { tryAction } from "@/components/play/tryAction";
+import { useNow } from "@/components/play/useNow";
+import { QUEUE_MINUTES, type LadderGame } from "@/lib/ladder";
 import { useT } from "@/lib/i18n/client";
 
 const POLL_MS = 8000;
-const storeKey = (game: string) => `ladder-code-${game}`;
+// An example code only: the longer hints were cut off on a phone, and in English for everyone (round 1625).
+const EXAMPLE: Record<LadderGame, string> = { melee: "ABCD#123", ultimate: "SW-1234-5678-9012", pplus: "ABCD#123" };
+const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+
+// When this wait began, kept for a reload of the page.
+const START = "ladder-since";
+const readStart = () => {
+  try {
+    return Number(sessionStorage.getItem(START)) || null;
+  } catch {
+    return null;
+  }
+};
+const saveStart = (at: number | null) => {
+  try {
+    if (at) sessionStorage.setItem(START, String(at));
+    else sessionStorage.removeItem(START);
+  } catch {}
+};
+
+const noChange = () => () => {};
 
 export default function FindMatch({ game, queuedCode, others }: { game: LadderGame; queuedCode: string | null; others: number }) {
   const router = useRouter();
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
+  const findButton = useRef<HTMLButtonElement>(null);
+  const looking = useRef<HTMLParagraphElement>(null);
   const code = useRef(queuedCode ?? "");
   const [waiting, setWaiting] = useState(queuedCode !== null);
   const [since, setSince] = useState<number | null>(null);
+  const [found, setFound] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // Its own wait: leaving also refreshes the page, and the Find button mustn't say "Looking…" meanwhile.
+  const [leaving, startLeaving] = useTransition();
+  // On a slow phone, pressing the button before the page's scripts arrive reloaded the page and lost the code (round 1625).
+  const ready = useSyncExternalStore(noChange, () => true, () => false);
   const busy = useRef(false);
+  const stopped = useRef(false); // "Stop looking" was pressed: a check already on its way mustn't put them back in the queue
 
+  // The code box comes back filled in after a wait too (it came back empty, round 1625).
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(storeKey(game));
-      if (saved && input.current && !input.current.value) input.current.value = saved;
-    } catch {}
-  }, [game]);
+    if (!waiting && input.current && !input.current.value) input.current.value = code.current || readCode(game);
+  }, [game, waiting]);
+
+  // The form and the wait replace each other: the keyboard follows what was pressed.
+  const wasWaiting = useRef(waiting);
+  useEffect(() => {
+    if (wasWaiting.current === waiting) return;
+    wasWaiting.current = waiting;
+    (waiting ? looking.current : findButton.current)?.focus({ preventScroll: true });
+  }, [waiting]);
 
   async function ask(): Promise<void> {
-    if (busy.current) return;
+    if (busy.current || stopped.current) return;
     busy.current = true;
-    try {
-      const res = await findMatch(game, code.current);
-      if (res.error) {
-        setError(res.error);
-        setWaiting(false);
-      } else if (res.matchId) {
-        router.push(`/ladder/match/${res.matchId}`);
-      } else {
-        setWaiting(true);
-        setSince((s) => s ?? Date.now());
-      }
-    } catch {
-      setError(t("common.offline"));
-    } finally {
+    const res = await tryAction(() => findMatch(game, code.current), t("common.offline")).finally(() => {
       busy.current = false;
+    });
+    if ("matchId" in res && res.matchId) {
+      saveStart(null);
+      setFound(res.matchId);
+      setWaiting(true);
+      navigator.vibrate?.([200, 100, 200]);
+      router.push(`/ladder/match/${res.matchId}`);
+    } else if ("waiting" in res && res.waiting) {
+      if (stopped.current) return;
+      const from = readStart() ?? Date.now();
+      saveStart(from);
+      setError(null);
+      setWaiting(true);
+      setSince(from);
+    } else {
+      setError(res.error ?? null);
+      // Only a lost connection is worth trying again by itself; anything else goes back to the form.
+      if (res.error !== t("common.offline")) setWaiting(false);
     }
   }
 
+  function stop(message: string | null) {
+    stopped.current = true;
+    startLeaving(async () => {
+      const res = await tryAction(leaveQueue, t("common.offline"));
+      if (res.error) {
+        stopped.current = false; // still in the queue, so still looking
+        setError(res.error);
+        return;
+      }
+      saveStart(null);
+      setWaiting(false);
+      setSince(null);
+      setError(message);
+    });
+  }
+
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting || found) return;
     const timer = setInterval(() => {
       if (since && Date.now() - since > QUEUE_MINUTES * 60_000) {
-        setWaiting(false);
-        setError(t("play.ladder.timedOut"));
-        start(async () => void (await leaveQueue()));
+        if (!stopped.current) stop(t("play.ladder.timedOut"));
         return;
       }
       void ask();
     }, POLL_MS);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [waiting, since]);
+  }, [waiting, since, found]);
+
+  if (found) {
+    return (
+      <div className="flex flex-wrap items-center gap-3" role="alert">
+        <p className="cheer font-semibold">{t("alert.ladder.ready")}</p>
+        <Link href={`/ladder/match/${found}`} className="btn btn-md btn-primary">{t("play.ladder.openMatch")}</Link>
+      </div>
+    );
+  }
 
   if (waiting) {
     return (
-      <div className="flex flex-col gap-2" role="status">
-        <p className="font-semibold">
-          <span className="mr-2 inline-block h-2 w-2 animate-pulse rounded-full bg-brand" aria-hidden />
+      <div className="flex flex-col gap-2">
+        <p ref={looking} tabIndex={-1} className="font-semibold outline-none">
+          <span className="mr-2 inline-block h-2 w-2 rounded-full bg-success motion-safe:animate-pulse" aria-hidden />
           {t("play.ladder.lookingNow")}
+          {since !== null && <Waited since={since} />}
         </p>
         <p className="text-meta text-muted">{t("play.ladder.keepOpen")}</p>
-        <button
-          type="button"
-          disabled={pending}
-          className="btn btn-sm btn-outline self-start"
-          onClick={() =>
-            start(async () => {
-              await leaveQueue();
-              setWaiting(false);
-              setSince(null);
-            })
-          }
-        >
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        <button type="button" disabled={leaving} className="btn btn-md btn-outline self-start" onClick={() => stop(null)}>
           {t("play.ladder.stop")}
         </button>
       </div>
@@ -97,14 +154,14 @@ export default function FindMatch({ game, queuedCode, others }: { game: LadderGa
       onSubmit={(e) => {
         e.preventDefault();
         setError(null);
+        stopped.current = false;
+        saveStart(null);
         code.current = input.current?.value.trim() ?? "";
-        try {
-          localStorage.setItem(storeKey(game), code.current);
-        } catch {}
+        rememberCode(game, code.current);
         start(ask);
       }}
     >
-      <label htmlFor="ladder-code" className="text-sm font-semibold">{t("play.ladder.yourCode")}</label>
+      <label htmlFor="ladder-code" className="text-sm font-semibold">{t(game === "melee" ? "play.connect.melee" : "play.ladder.yourCode")}</label>
       <div className="flex flex-wrap gap-2">
         <input
           id="ladder-code"
@@ -112,10 +169,13 @@ export default function FindMatch({ game, queuedCode, others }: { game: LadderGa
           minLength={2}
           maxLength={40}
           required
-          placeholder={CONNECT_HINT[game]}
-          className="field min-w-0 flex-1 py-1.5"
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          placeholder={EXAMPLE[game]}
+          className="field min-w-0 flex-1 basis-36 py-1.5"
         />
-        <button type="submit" disabled={pending} className="btn btn-md btn-primary">
+        <button ref={findButton} type="submit" disabled={pending || !ready} className="btn btn-md btn-primary">
           {pending ? t("play.ladder.looking") : t("play.ladder.find")}
         </button>
       </div>
@@ -125,5 +185,15 @@ export default function FindMatch({ game, queuedCode, others }: { game: LadderGa
       </p>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </form>
+  );
+}
+
+/** "3:05 / 30:00": how long it's been, and how long it goes on. Not read aloud: it changes every second. */
+function Waited({ since }: { since: number }) {
+  const now = useNow(since, 1000);
+  return (
+    <span aria-hidden="true" className="ml-2 inline-block font-mono text-sm font-normal whitespace-nowrap text-muted tabular-nums">
+      {clock(Math.max(0, now - since))} / {QUEUE_MINUTES}:00
+    </span>
   );
 }

@@ -3,6 +3,7 @@ import { AddToSeasons, SeasonsCounting } from "@/components/seasons/SeasonParts"
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, cache } from "react";
+import EventHeader from "@/components/events/EventHeader";
 import GameBadge from "@/components/GameBadge";
 import LinkifiedText from "@/components/feed/LinkifiedText";
 import EntrantActions from "@/components/host/EntrantActions";
@@ -17,6 +18,8 @@ import SwissRound from "@/components/host/SwissRound";
 import FinalBracketStart from "@/components/host/FinalBracketStart";
 import CopyOverlayLink from "@/components/host/CopyOverlayLink";
 import BracketLive from "@/components/host/BracketLive";
+import ChampionLine from "@/components/host/ChampionLine";
+import RefreshAt from "@/components/host/RefreshAt";
 import HostAnnounce from "@/components/host/HostAnnounce";
 import StartsIn from "@/components/host/StartsIn";
 import HostLocalTime from "@/components/host/HostLocalTime";
@@ -348,35 +351,48 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
           }}
         />
       )}
-      <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2 text-meta">
-          <GameBadge game={event.game} />
-          <span className="badge border border-line font-normal">{event.online ? <>{t("event.online")}</> : <>{t("event.inPerson")}</>}</span>
-          {doubles && <span className="badge border border-line font-normal">{t("event.doubles")}</span>}
-          <span className={`badge font-normal ${event.status === "canceled" ? "border border-danger text-danger" : "border border-line"}`}>{STATUS_KEY[event.status] ? t(STATUS_KEY[event.status]) : event.status}</span>
-        </div>
-        <h1 className="text-2xl font-bold">{event.name}</h1>
-        <p className="text-sm">
-          <b><LocalTime iso={event.startsAt} style="dayDateTime" zone /></b>
-          <HostLocalTime iso={event.startsAt} timeZone={event.timezone} />
-          {" · "}
-          {event.online ? (event.region ?? t("event.anyoneCanJoin")) : event.location}
-          {!event.online && event.location && (
-            <>
-              {" · "}
+      <EventHeader
+        badges={
+          <>
+            <GameBadge game={event.game} />
+            <span className="badge border border-line font-normal">{event.online ? <>{t("event.online")}</> : <>{t("event.inPerson")}</>}</span>
+            {doubles && <span className="badge border border-line font-normal">{t("event.doubles")}</span>}
+            <span className={`badge ${event.status === "canceled" ? "bg-danger/15 text-danger" : event.status === "in_progress" ? "bg-[var(--action)] text-white" : "border border-line font-normal"}`}>{STATUS_KEY[event.status] ? t(STATUS_KEY[event.status]) : event.status}</span>
+          </>
+        }
+        title={event.name}
+        facts={[
+          {
+            icon: "calendar",
+            main: <LocalTime iso={event.startsAt} style="dayDateTime" zone />,
+            sub: (
+              <>
+                <HostLocalTime iso={event.startsAt} timeZone={event.timezone} />
+                {["open", "closed"].includes(event.status) && !event.removed && <StartsIn iso={event.startsAt} className="block font-semibold text-foreground" />}
+              </>
+            ),
+          },
+          {
+            icon: event.online ? "globe" : "pin",
+            main: event.online ? (event.region ?? t("event.anyoneCanJoin")) : event.location,
+            sub: !event.online && event.location && (
               <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location)}`} target="_blank" rel="noopener noreferrer" className="link">
-                <Icon name="pin" /> {t("event.directions")}
-              <NewTab /></a>
-            </>
-          )}
-        </p>
-        {["open", "closed"].includes(event.status) && !event.removed && <StartsIn iso={event.startsAt} />}
-        {event.host && (
-          <Link href={`/u/${event.host.handle}`} className="flex items-center gap-2 self-start text-sm text-muted hover:text-foreground">
-            <Avatar name={event.host.tag} src={event.host.avatarUrl} size="sm" />
-            {t("event.hostedBy")} <b className="text-foreground">{event.host.tag}</b>
-          </Link>
-        )}
+                {t("event.directions")}
+                <NewTab />
+              </a>
+            ),
+          },
+          !!event.host && {
+            icon: "user",
+            main: (
+              <Link href={`/u/${event.host.handle}`} className="flex items-center gap-2 hover:underline">
+                <Avatar name={event.host.tag} src={event.host.avatarUrl} size="sm" className="order-last ml-auto" />
+                <span className="min-w-0"><span className="block text-meta font-normal text-muted">{t("event.hostedBy")}</span> {event.host.tag}</span>
+              </Link>
+            ),
+          },
+        ]}
+      >
         {event.runBy && (
           <p className="text-sm text-muted">
             {t("event.officialRunBy")} <Link href={`/u/${event.runBy.handle}`} className="font-semibold text-foreground hover:underline">{event.runBy.tag}</Link>
@@ -394,23 +410,25 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
             ))}
           </p>
         )}
-        {event.removed && <p className="rounded-lg bg-surface px-3 py-2 text-sm text-muted">{t("event.hiddenByMods")}</p>}
+        {event.removed && <p className="rounded-[4px] bg-[var(--plane-2)] px-3 py-2 text-sm text-muted">{t("event.hiddenByMods")}</p>}
         {event.status === "completed" && (
           <Suspense fallback={null}>
             <SeasonsCounting source="smashy" refs={[event.id]} />
             {isHost && <AddToSeasons event={event} userId={userId} />}
           </Suspense>
         )}
-      </header>
+      </EventHeader>
 
       {severalBrackets && !event.removed && (
         <EventBrackets brackets={brackets} currentId={event.id} mine={myEntries} signedIn={!!userId} addHref={addBracketHref} now={nowMs} />
       )}
 
-      {bracketStarted && !finished && <BracketLive eventId={event.id} />}
+      {/* Also while I'm signed up and waiting, until 3 hours after the start time (round 1625): my first set shows up by itself. */}
+      {((bracketStarted && !finished) || (!!me && checkInOpen && nowMs < startMs + LATE_JOIN_MS && !social && !event.removed)) && <BracketLive eventId={event.id} />}
+      {me && !me.checkedIn && event.checkinMinutes > 0 && !checkInOpen && beforeBracket && opens !== null && <RefreshAt iso={new Date(opens).toISOString()} />}
       {isHost && <PendingInTitle count={running.filter((s) => s.reported).length} />}
       {hostMessages.length > 0 && !finished && (
-        <section className="card flex flex-col gap-1.5 border-brand/40 p-4" aria-labelledby="host-messages">
+        <section className="card ev-note flex flex-col gap-1.5 p-4" aria-labelledby="host-messages">
           <h2 id="host-messages" className="font-bold">{t("event.fromHost")}</h2>
           <ul className="flex flex-col gap-1.5">
             {hostMessages.map((m) => (
@@ -428,7 +446,7 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
         <Link href={`/host/${event.id}/bracket`} className={`btn btn-lg ${mySet ? "btn-outline" : "btn-primary"}`}>{finished ? t("event.seeBracket") : t("event.liveBracket")}</Link>
       )}
       {running.some((s) => s.reported) && (
-        <section className="card flex flex-col gap-1 border-brand p-4" aria-labelledby="to-confirm">
+        <section className="card ev-call flex flex-col gap-1 p-4" aria-labelledby="to-confirm">
           <h2 id="to-confirm" className="font-bold">{t("hostrun.confirm.title")}</h2>
           <p className="text-meta text-muted">{t("hostrun.confirm.hint")}</p>
           {(() => {
@@ -458,7 +476,7 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
                     )}
                   </span>
                   <span className="ml-10 flex items-center gap-2 sm:ml-0">
-                  {shown && <QuickConfirm setId={s.id} />}
+                  {shown && <QuickConfirm key={s.id} setId={s.id} />}
                   <Link href={`/host/set/${s.id}`} className="btn btn-sm btn-outline">{shown ? t("hostrun.confirm.open") : t("hostrun.confirm.review")}</Link>
                   </span>
                 </li>
@@ -507,7 +525,7 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
                     )}
                   </span>
                   <span className={`shrink-0 text-meta ${s.minutes >= 15 ? "font-semibold text-danger" : "text-muted"}`}>
-                    {s.state === "live" && <span aria-hidden="true" className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-brand align-middle" />}
+                    {s.state === "live" && <span aria-hidden="true" className="mr-1.5 inline-block h-1.5 w-1.5 rounded-[1px] bg-[var(--action-hi)] align-middle" />}
                     {s.state === "live" ? t("hostrun.running.playing") : t("hostrun.running.waiting")} · {s.minutes} min
                   </span>
                 </Link>
@@ -545,6 +563,10 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
       )}
       {results && resultPlayers && (
         <section className="flex flex-col gap-2" aria-labelledby="final">
+          {results.kind === "elimination" && results.placements[0] && (() => {
+            const champion = results.placements.filter((p) => p.place === 1);
+            return champion.length === 1 ? <ChampionLine text={t("hostsetup.demo.wins", { tag: resultPlayers.get(champion[0].id)?.tag ?? t("event.player") })} mine={!!myId && champion[0].id === myId} eventId={event.id} /> : null;
+          })()}
           <h2 id="final" className="font-bold">{results.kind !== "elimination" ? t("event.finalStandings") : t("event.top8")}</h2>
           <Results results={results} players={resultPlayers} limit={8} />
           <div>
@@ -820,7 +842,6 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
         <HostPanel
           records={records}
           lastEdition={lastEdition && Object.keys(lastPlaces).length > 0 ? { name: lastEdition.name, places: lastPlaces } : undefined}
-          key={entrants.map((x) => `${x.userId}:${x.checkedIn ? 1 : 0}`).join(",")}
           checkIn={event.checkinMinutes > 0}
           eventId={event.id}
           status={event.status}
@@ -882,25 +903,26 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
                             {m.handle ? <Link href={`/u/${m.handle}`} className="hover:underline">{m.name}</Link> : m.name}
                           </span>
                         ))}
-                        {x.userId === myId && <span className="ml-2 badge border border-brand text-brand">{t("event.yourTeam")}</span>}
+                        {x.userId === myId && <span className="ml-2 badge border border-line">{t("event.yourTeam")}</span>}
                       </span>
                     ) : (
-                      <span className="min-w-0 flex-1 truncate font-semibold">
-                        {x.tag}
-                        <span className="ml-2 badge border border-line text-muted">{t("event.walkIn")}</span>
+                      // The badge keeps its size; only a name that doesn't fit is cut.
+                      <span className="flex min-w-0 flex-1 items-center gap-2 font-semibold">
+                        <span className="truncate">{x.tag}</span>
+                        <span className="badge shrink-0 border border-line text-muted">{t("event.walkIn")}</span>
                       </span>
                     )}
-                    {x.checkedIn && <span className="text-meta text-muted">{t("event.checkedIn")}</span>}
+                    {x.checkedIn && <span className="text-meta text-muted"><Icon name="check" /> <span className="max-sm:sr-only">{t("event.checkedIn")}</span></span>}
                   </div>
                 ) : (
-                  <Link href={`/u/${x.handle}`} className={`flex items-center gap-3 px-4 py-2 hover:bg-surface ${x.userId === userId ? "bg-brand/5" : ""}`}>
+                  <Link href={`/u/${x.handle}`} className={`flex items-center gap-3 px-4 py-2 hover:bg-surface ${x.userId === userId ? "bg-[var(--plane-2)]" : ""}`}>
                     <span className="w-6 text-right font-mono text-sm tabular-nums text-muted">{x.seed ?? i + 1}</span>
                     <Avatar name={x.tag} src={x.avatarUrl} size="sm" />
-                    <span className="min-w-0 flex-1 truncate font-semibold">
-                      {x.tag}
-                      {x.userId === userId && <span className="ml-2 badge border border-brand text-brand">{t("event.you")}</span>}
+                    <span className="flex min-w-0 flex-1 items-center gap-2 font-semibold">
+                      <span className="truncate">{x.tag}</span>
+                      {x.userId === userId && <span className="badge shrink-0 border border-line">{t("event.you")}</span>}
                     </span>
-                    {x.checkedIn && <span className="text-meta text-muted">{t("event.checkedIn")}</span>}
+                    {x.checkedIn && <span className="text-meta text-muted"><Icon name="check" /> <span className="max-sm:sr-only">{t("event.checkedIn")}</span></span>}
                   </Link>
                 )}
               </li>
@@ -932,7 +954,7 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
 export default function HostedEventPage(props: PageProps<"/host/[id]">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <Link href="/events" className="text-sm text-muted hover:text-foreground"><T k="event.backToEvents" /></Link>
+      <Link href="/events" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="event.backToEvents" /></Link>
       <Suspense fallback={<PageSkeleton />}>
         <Event params={props.params} />
       </Suspense>

@@ -8,7 +8,6 @@ import { addEnglish } from "../base";
 addEnglish({
   "ui.about.title": "What is Smashy?",
   "ui.about.intro": "Smashy is the free home for competitive Smash: tournaments near you, live brackets, your character's guides and the players in your scene.",
-  "ui.about.findEvents": "Find events",
   "ui.about.free": "Free, for players 13 and up. Nothing to install.",
   "ui.about.tryNow": "Try it without an account",
   "ui.about.c.events": "Find a tournament",

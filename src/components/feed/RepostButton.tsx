@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import { startTransition, useEffect, useRef, useState } from "react";
 import { useSharedPostState } from "@/lib/sharedPostState";
 import { useDismiss } from "@/lib/useDismiss";
@@ -12,6 +13,7 @@ import { useT } from "@/lib/i18n/client";
 // The post box (for "Quote") loads when someone first quotes (round 569): every post on every page
 // has this button, so it was part of the first download even for visitors who can't post.
 const PostComposer = dynamic(() => import("./PostComposer"));
+import { hitSpark } from "@/lib/hitSpark";
 import SignInLink from "@/components/ui/SignInLink";
 
 /**
@@ -32,11 +34,11 @@ function QuoteDialog({ onClose, children }: { onClose: () => void; children: Rea
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
       aria-label={t("feed.repost.quoteTitle")}
-      className="m-auto mt-20 w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-line bg-background p-0 text-foreground backdrop:bg-overlay"
+      className="m-auto mt-20 w-[calc(100%-2rem)] max-w-lg card-cut p-0 text-foreground"
     >
       <div className="flex items-center justify-between border-b border-line px-4 py-2">
         <span className="font-bold">{t("feed.repost.quoteTitle")}</span>
-        <button type="button" onClick={() => dialog.current?.close()} aria-label={t("common.close")} className="-m-2 p-2 text-muted">✕</button>
+        <button type="button" onClick={() => dialog.current?.close()} aria-label={t("common.close")} className="-m-2 p-2 text-muted"><Icon name="close" /></button>
       </div>
       {children}
     </dialog>
@@ -65,18 +67,19 @@ export default function RepostButton({
   const [quoting, setQuoting] = useState(false);
   const box = useDismiss(menu, () => setMenu(false));
 
+  // The number is part of the name, as on the heart (LikeButton).
+  const named = (label: string) => (state.count > 0 ? `${label}, ${state.count}` : label);
+
   const icon = (
     <>
-      <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth={2}>
-        <path d="M4 9V7a2 2 0 0 1 2-2h11l-3-3m3 3-3 3M20 15v2a2 2 0 0 1-2 2H7l3 3m-3-3 3-3" />
-      </svg>
-      <span className="text-sm">{state.count > 0 ? state.count : ""}</span>
+      <Icon name="repost" className="h-5 w-5" />
+      <span>{state.count > 0 ? state.count : ""}</span>
     </>
   );
 
   if (!signedIn) {
     return (
-      <SignInLink aria-label={t("feed.repost.signIn")} className="flex items-center gap-1 text-muted hover:text-repost">
+      <SignInLink aria-label={named(t("feed.repost.signIn"))} className="-m-2.5 flex items-center gap-1.5 p-2.5 text-muted hover:text-repost">
         {icon}
       </SignInLink>
     );
@@ -86,19 +89,20 @@ export default function RepostButton({
     <div ref={box} className="relative">
       <button
         type="button"
-        aria-label={state.reposted ? t("feed.repost.optionsReposted") : t("feed.repost.options")}
+        aria-label={named(state.reposted ? t("feed.repost.optionsReposted") : t("feed.repost.options"))}
         aria-expanded={menu}
         onClick={() => setMenu(!menu)}
-        className={`-m-2.5 flex items-center gap-1 p-2.5 ${state.reposted ? "text-repost" : "text-muted hover:text-repost"}`}
+        className={`-m-2.5 flex items-center gap-1.5 p-2.5 ${state.reposted ? "text-repost" : "text-muted hover:text-repost"}`}
       >
         {icon}
       </button>
       {menu && (
-        <div className="absolute left-0 z-10 mt-1 w-40 rounded-xl border border-line bg-background p-1 text-sm shadow-lg">
+        <div className="menu-pop absolute left-0 z-10 mt-1 w-40 pop-panel p-1 text-sm">
           <button
             type="button"
             onClick={() => {
               setMenu(false);
+              if (!state.reposted) hitSpark(box.current?.querySelector("svg"));
               const before = state;
               const next = !state.reposted;
               setState({ reposted: next, count: Math.max(0, state.count + (next ? 1 : -1)) });

@@ -23,8 +23,8 @@ export default function GameTracker({ live, compact = false }: { live: Live | nu
           {games.length > 0 && <span className="ml-2 font-mono text-lg text-foreground tabular-nums">{wins}–{games.length - wins}</span>}
         </h2>
         <span className="flex gap-2">
-          <button type="button" className="btn btn-sm border border-success/60 text-success" onClick={() => addGame(true, t("practice.runningFree"))}>+ {t("practice.games.won")}</button>
-          <button type="button" className="btn btn-sm border border-danger/60 text-danger" onClick={() => addGame(false, t("practice.runningFree"))}>+ {t("practice.games.lost")}</button>
+          <button type="button" className="btn btn-sm btn-outline text-success" onClick={() => addGame(true, t("practice.runningFree"))}>+ {t("practice.games.won")}</button>
+          <button type="button" className="btn btn-sm btn-outline text-danger" onClick={() => addGame(false, t("practice.runningFree"))}>+ {t("practice.games.lost")}</button>
           {games.length > 0 && <button type="button" className="btn btn-sm btn-ghost" onClick={undoGame}>{t("practice.run.undo")}</button>}
         </span>
       </div>
@@ -39,7 +39,7 @@ export default function GameTracker({ live, compact = false }: { live: Live | nu
         typeof last.cue === "boolean" ? (
           <p className="text-meta text-muted">{t("practice.games.cueTally", { n: asked.filter((g) => g.cue).length, total: asked.length })}</p>
         ) : (
-          <div className="flex flex-wrap items-center gap-2 rounded-md border border-accent/40 px-3 py-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2 card px-3 py-2 text-sm">
             <span className="min-w-0 flex-1">{t("practice.games.cueAsk")} <q className="font-semibold">{cue}</q></span>
             <button type="button" className="btn btn-sm btn-outline" onClick={() => answerCue(true, cue)}>{t("practice.games.cueYes")}</button>
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => answerCue(false, cue)}>{t("practice.games.cueNo")}</button>

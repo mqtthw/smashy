@@ -78,7 +78,7 @@ export default function IdentityMockupsPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-6">
       <header className="flex flex-col gap-2">
-        <Link href="/design" className="text-sm text-muted hover:text-foreground">← Design system</Link>
+        <Link href="/design" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> Design system</Link>
         <h1 className="text-2xl font-bold">Mockups: the &ldquo;Full identity&rdquo; direction</h1>
         <p className="text-muted">
           Pictures only. Nothing here is live, and the content is made up. Each pair shows a screen as it is today and as it could be with three ideas applied everywhere: each game&apos;s color on its pages, a bolder headline

@@ -3,6 +3,7 @@
 // the current block and what's next, a hit/miss counter, the goal cues, a chime when a block is up, and keys so
 // hands can stay near the controller: Space pause, ← → blocks, J hit, K miss. It covers the site's menus, so
 // nothing else competes for attention, and keeps the screen awake while it runs.
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useT } from "@/lib/i18n/client";
@@ -10,6 +11,8 @@ import { addMinute, advanceFrom, blockMs, clearLive, count, endLive, goTo, isSta
 import { plannedFor } from "@/lib/practice";
 import { logSession, usePractice } from "@/lib/practiceStore";
 import GameTracker from "./GameTracker";
+import { hitSpark } from "@/lib/hitSpark";
+import { useCoversPage, useDraft } from "./practiceHooks";
 import { clock, Cues, pctText, PracticeLink, routineMinutes } from "./shared";
 
 /** An on/off setting kept in this browser (sound, moving on by itself). */
@@ -107,7 +110,10 @@ export default function PracticeTimer() {
   const live = useLive();
   const [now, setNow] = useState(0); // set in the browser: the page is built ahead of time, with no clock
   const [ending, setEnding] = useState(false);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useDraft("session.note"); // kept through a reload (round 1625)
+  const cover = useRef<HTMLDivElement>(null);
+  useCoversPage(cover);
+  const savedTitle = useRef<HTMLHeadingElement>(null);
   const [saved, setSaved] = useState<null | "ok" | "failed">(null);
   const [busy, setBusy] = useState(false);
   const [wasRunning, setWasRunning] = useState(false);
@@ -171,6 +177,14 @@ export default function PracticeTimer() {
     };
   }, []);
 
+  // The one good moment: the session is in the log. The heading takes the cursor, since the form that had it is gone.
+  const savedNow = saved === "ok" && !live;
+  useEffect(() => {
+    if (!savedNow) return;
+    savedTitle.current?.focus();
+    hitSpark(savedTitle.current, { big: true });
+  }, [savedNow]);
+
   useWakeLock(live !== null && live.since !== null);
 
   const block = live ? live.blocks[live.index] : null;
@@ -229,15 +243,15 @@ export default function PracticeTimer() {
   }, [live, ending, ask]);
 
   const shell = (children: React.ReactNode) => (
-    <div className="fixed inset-0 z-[70] flex flex-col overflow-y-auto bg-background text-foreground">
+    <div ref={cover} className="fixed inset-0 z-[70] flex flex-col overflow-y-auto bg-background text-foreground">
       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 p-4 sm:p-6">{children}</div>
     </div>
   );
 
-  if (saved === "ok" && !live)
+  if (savedNow)
     return shell(
       <div className="m-auto flex flex-col items-center gap-3 text-center">
-        <p className="text-2xl font-bold">✓ {t("practice.run.saved")}</p>
+        <h1 ref={savedTitle} tabIndex={-1} className="cheer text-2xl font-bold outline-none"><Icon name="check" /> {t("practice.run.saved")}</h1>
         <div className="flex flex-wrap justify-center gap-2">
           <Link href="/practice#log" className="btn btn-md btn-primary">{t("practice.tab.log")}</Link>
           <Link href="/practice" className="btn btn-md btn-outline">{t("practice.run.back")}</Link>
@@ -250,7 +264,7 @@ export default function PracticeTimer() {
       <>
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl font-bold">{t("practice.run.title")}</h1>
-          <Link href="/practice" className="btn btn-sm btn-ghost">✕ {t("practice.run.back")}</Link>
+          <Link href="/practice" className="btn btn-sm btn-ghost"><Icon name="close" /> {t("practice.run.back")}</Link>
         </div>
         <h2 className="font-semibold">{t("practice.run.pick")}</h2>
         {!p.ready ? (
@@ -259,15 +273,15 @@ export default function PracticeTimer() {
           <ul className="flex flex-col gap-2">
             {(plannedFor(p.doc) ? [plannedFor(p.doc)!, ...p.doc.routines.filter((r) => r.id !== plannedFor(p.doc)!.id)] : p.doc.routines).map((r) => (
               <li key={r.id}>
-                <button type="button" className="flex w-full items-center justify-between gap-3 rounded-lg border border-line px-4 py-3 text-left hover:bg-surface" onClick={() => startLive(r, t("practice.runningFree"))}>
-                  <span className="font-semibold">▶ {r.name}{r.id === plannedFor(p.doc)?.id && <span className="ml-2 text-meta font-normal text-brand">{t("practice.week.today")}</span>}</span>
+                <button type="button" className="flex w-full items-center justify-between gap-3 card px-4 py-3 text-left hover:bg-surface" onClick={() => startLive(r, t("practice.runningFree"))}>
+                  <span className="font-semibold"><Icon name="triangleRight" /> {r.name}{r.id === plannedFor(p.doc)?.id && <span className="ml-2 text-meta font-normal text-brand">{t("practice.week.today")}</span>}</span>
                   <span className="text-meta text-muted">{routineMinutes(r) ? t("practice.start.mins", { n: Math.round(routineMinutes(r)) }) : t("practice.start.open")}</span>
                 </button>
               </li>
             ))}
             <li>
-              <button type="button" className="flex w-full items-center justify-between gap-3 rounded-lg border border-dashed border-line px-4 py-3 text-left hover:bg-surface" onClick={() => startLive(null, t("practice.runningFree"))}>
-                <span className="font-semibold">▶ {t("practice.start.free")}</span>
+              <button type="button" className="flex w-full items-center justify-between gap-3 card px-4 py-3 text-left hover:bg-surface" onClick={() => startLive(null, t("practice.runningFree"))}>
+                <span className="shrink-0 font-semibold"><Icon name="triangleRight" /> {t("practice.start.free")}</span>
                 <span className="text-meta text-muted">{t("practice.start.freeHint")}</span>
               </button>
             </li>
@@ -292,7 +306,7 @@ export default function PracticeTimer() {
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-md btn-primary" onClick={() => { setAnswered(live.id); setAsk(null); startEnding(); }}>{t("practice.run.end")}</button>
           {ask === "other" && <button type="button" className="btn btn-md btn-outline" onClick={() => { setAnswered(live.id); setAsk(null); }}>{t("practice.run.keepGoing")}</button>}
-          <button type="button" className="btn btn-md btn-ghost text-danger" onClick={() => { if (window.confirm(t("practice.run.discardConfirm"))) { clearLive(); setAsk(null); } }}>{t("practice.run.discard")}</button>
+          <button type="button" className="btn btn-md btn-ghost text-danger" onClick={() => { if (window.confirm(t("practice.run.discardConfirm"))) { clearLive(); setNote(""); setAsk(null); } }}>{t("practice.run.discard")}</button>
         </div>
       </div>,
     );
@@ -313,7 +327,8 @@ export default function PracticeTimer() {
           const session = endLive(note, t("practice.games.title"), (cue) => t("practice.games.cueBlock", { cue }));
           if (!session) return;
           setBusy(true);
-          const ok = await logSession(session);
+          setSaved(null);
+          const ok = await logSession(session).catch(() => false);
           setBusy(false);
           if (ok) {
             clearLive();
@@ -346,10 +361,10 @@ export default function PracticeTimer() {
             );
           })}
         </ul>
-        <textarea className="field" rows={3} autoFocus maxLength={1000} placeholder={t("practice.run.notePh")} value={note} onChange={(e) => setNote(e.target.value)} />
+        <textarea className="field" rows={3} autoFocus maxLength={1000} placeholder={t("practice.run.notePh")} aria-label={t("practice.run.notePh")} value={note} onChange={(e) => setNote(e.target.value)} />
         {saved === "failed" && <p className="text-meta text-danger" role="alert">{t("practice.log.failed")}</p>}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className="btn btn-md btn-primary" disabled={busy}>{t("practice.run.save")}</button>
+          <button type="submit" className="btn btn-md btn-primary" disabled={busy}>{busy ? t("common.saving") : t("practice.run.save")}</button>
           <button
             type="button"
             className="btn btn-md btn-outline"
@@ -390,37 +405,41 @@ export default function PracticeTimer() {
             title={t("practice.run.sound")}
             onClick={() => soundStore.set(!sound)}
           >
-            {sound ? "🔔" : "🔕"} <span className="sr-only">{t("practice.run.sound")}</span>
+            {sound ? <Icon name="bell" /> : <Icon name="bellOff" />} <span className="sr-only">{t("practice.run.sound")}</span>
           </button>
           {live.blocks.length > 1 && (
             <button type="button" className={`btn btn-sm ${auto ? "btn-outline" : "btn-ghost"}`} aria-pressed={auto} title={t("practice.run.autoHint")} onClick={() => autoStore.set(!auto)}>
-              ⏭ {t("practice.run.auto")}
+              <Icon name="skipForward" /> {t("practice.run.auto")}
             </button>
           )}
           <button type="button" className="btn btn-sm btn-ghost" title={t("practice.run.fullscreen")} onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})}>
-            ⛶ <span className="sr-only">{t("practice.run.fullscreen")}</span>
+            <Icon name="expand" /> <span className="sr-only">{t("practice.run.fullscreen")}</span>
           </button>
-          <Link href="/practice" className="btn btn-sm btn-ghost" aria-label={t("practice.run.leave")} title={t("practice.run.leave")}>✕</Link>
+          <Link href="/practice" className="btn btn-sm btn-ghost" aria-label={t("practice.run.leave")} title={t("practice.run.leave")}><Icon name="close" /></Link>
         </span>
       </div>
 
       {live.blocks.length > 1 && (
         <div className="flex gap-1" aria-hidden="true">
           {live.blocks.map((b, i) => (
-            <button key={b.id} type="button" tabIndex={-1} title={b.title} onClick={() => goTo(i)} className={`h-1.5 flex-1 rounded-full ${i < live.index ? "bg-brand/60" : i === live.index ? "bg-brand" : "bg-surface-2"}`} />
+            <button key={b.id} type="button" tabIndex={-1} title={b.title} onClick={() => goTo(i)} className="flex h-6 flex-1 items-center">
+              <span className={`h-1.5 w-full rounded-[1px] ${i < live.index ? "bg-brand/60" : i === live.index ? "bg-brand" : "bg-surface-2"}`} />
+            </button>
           ))}
         </div>
       )}
 
-      <section className={`card flex flex-col items-center gap-1.5 p-4 text-center sm:gap-2 sm:p-5 ${timeUp ? "border-warning" : ""}`} aria-live="polite">
+      <section className={`card flex flex-col items-center gap-1.5 p-4 text-center sm:gap-2 sm:p-5 ${timeUp ? "border-warning" : ""}`}>
+        {/* Said once each (round 1625): the whole card used to be read out again with every second of the clock. */}
+        <p className="sr-only" aria-live="polite">{timeUp ? t("practice.run.timeUp") : paused ? t("practice.run.paused") : block!.title}</p>
         {live.blocks.length > 1 && <p className="text-meta text-muted">{t("practice.run.block", { i: live.index + 1, n: live.blocks.length })}</p>}
-        <h1 className="text-2xl font-bold leading-tight sm:text-3xl">{block!.title}</h1>
+        <h1 className="title-plain text-2xl font-bold leading-tight sm:text-3xl">{block!.title}</h1>
         <p className={`font-mono text-6xl font-bold tabular-nums sm:text-8xl ${timeUp ? "text-warning" : paused ? "text-muted" : ""}`} role="timer">
           {limit > 0 ? (timeUp ? `+${clock(spent - limit)}` : clock(limit - spent)) : clock(spent)}
         </p>
         {limit > 0 && (
-          <div className="h-2 w-full max-w-md overflow-hidden rounded-full bg-surface-2">
-            <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, (spent / limit) * 100)}%` }} />
+          <div className="h-2 w-full max-w-md overflow-hidden rounded-[1px] bg-surface-2">
+            <div className="h-full bg-brand" style={{ width: `${Math.min(100, (spent / limit) * 100)}%` }} />
           </div>
         )}
         {paused && <p className="font-semibold text-muted">{t("practice.run.paused")}</p>}
@@ -438,11 +457,11 @@ export default function PracticeTimer() {
 
       {block!.count && (
         <section className="grid grid-cols-2 gap-3">
-          <button type="button" className="btn btn-lg flex-col gap-0 border-2 border-success/60 py-2 text-success sm:py-4" onClick={() => count("hits")}>
+          <button type="button" className="hit-key flex-col gap-0 py-2 text-success sm:py-4" onClick={() => count("hits")}>
             <span className="text-4xl font-bold tabular-nums">{c.hits}</span>
             <span className="text-sm">{t("practice.run.hit")} (J)</span>
           </button>
-          <button type="button" className="btn btn-lg flex-col gap-0 border-2 border-danger/60 py-2 text-danger sm:py-4" onClick={() => count("misses")}>
+          <button type="button" className="hit-key flex-col gap-0 py-2 text-danger sm:py-4" onClick={() => count("misses")}>
             <span className="text-4xl font-bold tabular-nums">{c.misses}</span>
             <span className="text-sm">{t("practice.run.miss")} (K)</span>
           </button>
@@ -456,10 +475,10 @@ export default function PracticeTimer() {
       )}
 
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <button type="button" className="btn btn-md btn-outline" disabled={live.index === 0} onClick={() => goTo(live.index - 1)}>← {t("practice.run.prev")}</button>
-        <button type="button" className="btn btn-md btn-outline min-w-28" onClick={togglePause}>{paused ? `▶ ${t("practice.run.resume")}` : `❚❚ ${t("practice.run.pause")}`}</button>
+        <button type="button" className="btn btn-md btn-outline" disabled={live.index === 0} onClick={() => goTo(live.index - 1)}><Icon name="arrowLeft" /> {t("practice.run.prev")}</button>
+        <button type="button" className="btn btn-md btn-outline min-w-28" onClick={togglePause}>{paused ? <><Icon name="triangleRight" /> {t("practice.run.resume")}</> : <><Icon name="pause" /> {t("practice.run.pause")}</>}</button>
         {next ? (
-          <button type="button" className={`btn btn-md ${timeUp ? "btn-primary" : "btn-outline"}`} onClick={() => goTo(live.index + 1)}>{t("practice.run.next")} →</button>
+          <button type="button" className={`btn btn-md ${timeUp ? "btn-primary" : "btn-outline"}`} onClick={() => goTo(live.index + 1)}>{t("practice.run.next")} <Icon name="arrowRight" /></button>
         ) : (
           <button type="button" className={`btn btn-md ${timeUp ? "btn-primary" : "btn-outline"}`} onClick={startEnding}>{t("practice.run.end")}</button>
         )}
@@ -469,7 +488,7 @@ export default function PracticeTimer() {
       </p>
       {next && (
         <button type="button" className="btn btn-sm btn-outline self-center" onClick={startEnding}>
-          ■ {t("practice.run.end")}
+          <Icon name="stop" /> {t("practice.run.end")}
         </button>
       )}
 

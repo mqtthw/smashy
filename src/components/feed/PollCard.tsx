@@ -1,6 +1,7 @@
 "use client";
 
-import { startTransition, useState } from "react";
+import Icon from "@/components/ui/Icon";
+import { startTransition, useRef, useState } from "react";
 import { votePoll } from "@/app/feed-actions";
 import { runAction } from "@/components/ui/Toaster";
 import type { Poll } from "@/lib/posts";
@@ -29,7 +30,12 @@ export default function PollCard({ postId, poll, now, signedIn, isMine }: { post
   const showResults = closed || state.myChoice !== null || isMine;
   const lead = Math.max(...state.counts);
 
+  // The bars grow out only for a vote made here, not for results that were already showing (round 1625).
+  const [voted, setVoted] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   const vote = (choice: number) => {
+    setVoted(true);
+    box.current?.focus({ preventScroll: true }); // the pressed button turns into a result: keep the keyboard's place
     const before = state;
     const counts = state.counts.map((c, i) => (i === choice ? c + 1 : c));
     setState({ ...state, counts, total: state.total + 1, myChoice: choice });
@@ -40,21 +46,21 @@ export default function PollCard({ postId, poll, now, signedIn, isMine }: { post
   };
 
   return (
-    <div className="mt-2 flex flex-col gap-1.5" role="group" aria-label={t("feed.poll.legend")}>
+    <div ref={box} tabIndex={-1} className="mt-2 flex flex-col gap-1.5 outline-none" role="group" aria-label={t("feed.poll.legend")}>
       {state.options.map((opt, i) => {
         const pct = state.total ? Math.round((state.counts[i] / state.total) * 100) : 0;
         if (showResults) {
           return (
-            <div key={i} className="relative overflow-hidden rounded-lg border border-line px-3 py-1.5 text-sm">
+            <div key={i} className="relative flex min-h-10 flex-col justify-center overflow-hidden rounded-[3px] bg-[rgb(168_178_240/0.1)] px-3 py-1.5 text-sm">
               <div
                 aria-hidden="true"
-                className={`absolute inset-y-0 left-0 ${closed && state.counts[i] === lead && lead > 0 ? "bg-brand/25" : "bg-surface-2"}`}
+                className={`absolute inset-y-0 left-0 origin-left ${voted ? "motion-safe:transition-[scale] motion-safe:duration-300 motion-safe:ease-out motion-safe:starting:scale-x-0" : ""} ${closed && state.counts[i] === lead && lead > 0 ? "bg-brand/25" : "bg-[#3b4282]"}`}
                 style={{ width: `${pct}%` }}
               />
               <span className="relative flex justify-between gap-2">
-                <span className={state.myChoice === i ? "font-semibold" : ""}>
+                <span className={`min-w-0 break-words ${state.myChoice === i ? "font-semibold" : ""}`}>
                   {opt}
-                  {state.myChoice === i && <span aria-label={t("feed.poll.yourVote")}> ✓</span>}
+                  {state.myChoice === i && <span role="img" aria-label={t("feed.poll.yourVote")} className={`ml-1 inline-block ${voted ? "hit-pop" : ""}`}><Icon name="check" /></span>}
                 </span>
                 <span className="font-semibold tabular-nums">{pct}%</span>
               </span>
@@ -62,11 +68,11 @@ export default function PollCard({ postId, poll, now, signedIn, isMine }: { post
           );
         }
         return signedIn ? (
-          <button key={i} type="button" onClick={() => vote(i)} className="rounded-lg border border-brand px-3 py-1.5 text-left text-sm font-semibold text-brand hover:bg-brand/10">
+          <button key={i} type="button" onClick={() => vote(i)} className="min-h-10 min-w-0 break-words rounded-[3px] bg-[var(--btn-quiet)] px-3 py-1.5 text-left text-sm font-semibold hover:bg-[var(--btn-quiet-hi)]">
             {opt}
           </button>
         ) : (
-          <SignInLink key={i} className="rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-surface">
+          <SignInLink key={i} className="flex min-h-10 items-center rounded-[3px] bg-[var(--btn-quiet)] px-3 py-1.5 text-sm hover:bg-[var(--btn-quiet-hi)]">
             {opt}
           </SignInLink>
         );

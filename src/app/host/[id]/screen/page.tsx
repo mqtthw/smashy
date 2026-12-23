@@ -55,7 +55,7 @@ async function Screen({ params }: { params: PageProps<"/host/[id]/screen">["para
   const head = (status: React.ReactNode) => (
     <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
       <div className="min-w-0 flex-1">
-        <h1 className="text-3xl font-black leading-tight md:text-5xl xl:text-6xl">{event.name}</h1>
+        <h1 className="title-plain text-3xl font-black leading-tight md:text-5xl xl:text-6xl">{event.name}</h1>
         <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted md:text-2xl">
           <span>
             {GAMES[event.game].name} · {formatSummary(event, t)}
@@ -191,7 +191,7 @@ async function Screen({ params }: { params: PageProps<"/host/[id]/screen">["para
         </span>
         <span className="shrink-0 text-right">
           {score ? (
-            <span className="font-mono text-3xl font-black tabular-nums md:text-5xl">
+            <span key={score.join()} className="tick-in font-mono text-3xl font-black tabular-nums md:text-5xl">
               {score[0]}–{score[1]}
             </span>
           ) : r.live ? (
@@ -226,7 +226,7 @@ async function Screen({ params }: { params: PageProps<"/host/[id]/screen">["para
           {next.length > 0 && (
             <section aria-labelledby="screen-next">
               <h2 id="screen-next" className="text-xl font-bold uppercase tracking-wide text-muted md:text-2xl">{t("event.screen.upNext")}</h2>
-              <ul className="grid gap-x-10 md:grid-cols-2">
+              <ul className={`grid gap-x-10 ${next.length > 1 ? "md:grid-cols-2" : ""}`}>
                 {next.slice(0, MAX_NEXT).map((r) => (
                   <li key={r.set.key} className="flex items-baseline gap-3 border-b border-line py-2 md:py-3">
                     <span className="w-8 shrink-0 font-mono text-muted md:text-xl">{r.set.identifier}</span>

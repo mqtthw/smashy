@@ -6,6 +6,7 @@
 // Ultimate's own files (Plain: their outlines), the attacker doing the real smash attack frame by frame and standing so
 // its kill hit lands on you (where the hitbox is on that frame, ultDi.data.ts), you in the game's launch pose while you
 // fly. The stage is Final Destination's floor and blast lines as plain lines (its model isn't read).
+import Icon from "@/components/ui/Icon";
 import GameStage, { GameOptions } from "@/components/arcade/GameStage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
@@ -28,6 +29,7 @@ import { ULT_DI_CAST, type UltDiWho } from "@/lib/ultDi.data";
 import { drawFx, drawMoveFx, loadFx, loadMoveFx, type Fx, type MoveFx } from "@/lib/ultEffects";
 import { partsAt, type UltPart } from "@/lib/ultIntangible";
 import { dealUltHit, resolveUltHit, ultFlyPose, ultHeard, ULT_DI_STAGE, ULT_DI_WHO, type UltDiHit, type UltDiSolved } from "@/lib/ultDi";
+import { showToast } from "@/components/ui/Toaster";
 import { useStoredState } from "@/lib/useStoredState";
 import { sharpen } from "@/lib/sharpCanvas";
 
@@ -238,13 +240,21 @@ const rosterSpot = (v: string) => {
 };
 const PICK_ORDER = [...ULT_DI_WHO].sort((a, b) => rosterSpot(a) - rosterSpot(b));
 
+/** After the last life, how long before a key or a controller button starts again. */
+const OVER_WAIT_MS = 700;
+
 export default function UltDi() {
   const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [victim, setVictim] = useState<UltDiWho>("fox");
+  // Round 1625: remembered in this browser, as the tech chase remembers who you play.
+  const [victimStored, setVictim] = useStoredState("arcade.di.ult.victim", "fox");
+  const victim: UltDiWho = (ULT_DI_WHO as readonly string[]).includes(victimStored) ? (victimStored as UltDiWho) : "fox";
   const game = useRef<Game>({ phase: "idle", hit: null, at: 0, loadedAt: 0, solved: null, stick: { x: 0, y: 0 }, analog: false, used: { x: 0, y: 0 }, lives: LIVES, survived: 0, victim: "fox" });
   const held = useRef(new Set<string>());
   const skip = useRef(false);
+  // When the last score appeared (round 1625): a press meant for the game a moment before mustn't start a new one.
+  const overAt = useRef(0);
+  const canStart = () => game.current.phase === "idle" || (game.current.phase === "over" && performance.now() - overAt.current > OVER_WAIT_MS);
   const [bestStored, setBest] = useStoredState(`arcade.di.ult.best.${victim}`, "0");
   const best = Number(bestStored) || 0;
   const bestRef = useRef(best);
@@ -327,6 +337,7 @@ export default function UltDi() {
         if (g.lives > 0) nextHit(now);
         else {
           g.phase = "over";
+          overAt.current = now;
           const newBest = g.survived > bestRef.current;
           if (newBest) setBest(String(g.survived));
           setHud((h) => ({ ...h, phase: "over", newBest }));
@@ -366,9 +377,9 @@ export default function UltDi() {
         if (p === "result") {
           e.preventDefault();
           goOn();
-        } else if (e.key === " " && (p === "idle" || p === "over")) {
+        } else if (e.key === " ") {
           e.preventDefault();
-          start();
+          if (canStart()) start();
         }
       }
     };
@@ -411,7 +422,7 @@ export default function UltDi() {
     if (padEdges(now, was).any) {
       const p = game.current.phase;
       if (p === "result") goOn();
-      else if (p === "idle" || p === "over") start();
+      else if (canStart()) start();
     }
   });
 
@@ -464,6 +475,14 @@ export default function UltDi() {
 
   const noteText = (n: Note) => t(n.key, "zone" in n.values ? { ...n.values, zone: t(ZONE[n.values.zone as "top" | "side" | "bottom"]) } : n.values);
   const hitText = (h: UltDiHit) => `${characterName("ultimate", h.attacker) ?? h.attacker}: ${t(MOVE_NAME[h.key])}`;
+  const share = async () => {
+    try {
+      await navigator.clipboard.writeText(`${t("history.arcade.di.shareText", { n: hud.survived })}\nhttps://smashy.gg/arcade/di?game=ultimate`);
+      showToast(t("ui.copied"));
+    } catch {
+      showToast(t("ui.shareFailed"));
+    }
+  };
   const idle = hud.phase === "idle" || hud.phase === "over";
   return (
     <div className="flex flex-col gap-3" style={{ "--tile": GAME_LOOK.di.color } as React.CSSProperties}>
@@ -521,7 +540,7 @@ export default function UltDi() {
               {hud.phase === "over" && hud.newBest && <Confetti />}
               {hud.phase === "over" && (
                 <>
-                  <p className="arcade-pop text-3xl font-black italic tabular-nums">{t("history.arcade.di.survived", { n: hud.survived })}</p>
+                  <p id="arcade-said" className="arcade-pop text-3xl font-black italic tabular-nums">{t("history.arcade.di.survived", { n: hud.survived })}</p>
                   {hud.newBest && <p className="arcade-pop badge border border-success text-success">{t("history.arcade.hl.newBest")}</p>}
                   <ul className="flex max-w-md flex-col gap-1 text-left text-meta">
                     {hud.deaths.map((d, i) => (
@@ -530,7 +549,10 @@ export default function UltDi() {
                   </ul>
                 </>
               )}
-              <button type="button" onClick={start} className="arcade-promo-btn arcade-start-play">{t(hud.phase === "over" ? "history.arcade.hl.again" : "history.arcade.fq.play")} →</button>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button type="button" onClick={() => canStart() && start()} autoFocus={hud.phase === "over"} aria-describedby={hud.phase === "over" ? "arcade-said" : undefined} className="arcade-promo-btn arcade-start-play">{t(hud.phase === "over" ? "history.arcade.hl.again" : "history.arcade.fq.play")} <Icon name="arrowRight" /></button>
+                {hud.phase === "over" && hud.survived > 0 && <button type="button" onClick={share} className="btn btn-md btn-outline">{t("history.arcade.share")}</button>}
+              </div>
             </div>
           )}
         </div>

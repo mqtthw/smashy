@@ -1,6 +1,7 @@
 // "Your first night": a checklist for a TO running their first bracket on Smashy, from making the
 // event to posting results. Public and static (no data), printable, and written to match the names
 // of the buttons on the host's event page.
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -71,7 +72,7 @@ export default function HostGuidePage() {
   return (
     <article className="mx-auto flex max-w-2xl flex-col gap-6 p-4 print:max-w-none print:gap-4 print:p-0">
       <header className="flex flex-col gap-2">
-        <Link href="/host/about" className="text-sm text-muted hover:text-foreground print:hidden"><T k="hostsetup.guide.back" /></Link>
+        <Link href="/host/about" className="text-sm text-muted hover:text-foreground print:hidden"><Icon name="arrowLeft" /> <T k="hostsetup.guide.back" /></Link>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-2xl font-bold leading-tight"><T k="hostsetup.guide.title" /></h1>
           <span className="print:hidden">

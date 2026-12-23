@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import { startTransition, useEffect, useState } from "react";
 import { useDismiss } from "@/lib/useDismiss";
@@ -84,13 +85,13 @@ export default function ReactionBar({ postId, reactions, signedIn }: { postId: s
             aria-pressed={r.mine}
             aria-label={t(r.mine ? "feed.react.chipMine" : "feed.react.chip", { emoji: r.scene ? `:${r.scene.name}:` : r.key, n: r.count })}
             onClick={() => react(r.key, !r.mine, r.scene)}
-            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-sm ${r.mine ? "border-brand bg-brand/10 text-foreground" : "border-line text-muted hover:bg-surface"}`}
+            className={`react-chip inline-flex items-center gap-1 rounded-[3px] border px-2 py-0.5 text-sm ${r.mine ? "border-brand bg-brand/10 text-foreground" : "border-transparent bg-[rgb(168_178_240/0.13)] text-muted hover:bg-surface-2"}`}
           >
             <Glyph r={r} />
             <span className="font-mono text-meta tabular-nums">{r.count}</span>
           </button>
         ) : (
-          <SignInLink key={r.key} className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-sm text-muted">
+          <SignInLink key={r.key} className="inline-flex items-center gap-1 rounded-[3px] border border-transparent bg-[rgb(168_178_240/0.13)] px-2 py-0.5 text-sm text-muted">
             <Glyph r={r} />
             <span className="font-mono text-meta tabular-nums">{r.count}</span>
           </SignInLink>
@@ -102,15 +103,15 @@ export default function ReactionBar({ postId, reactions, signedIn }: { postId: s
           aria-label={t("feed.react.add")}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
-          className="inline-flex items-center rounded-full border border-line px-2 py-0.5 text-sm text-muted hover:bg-surface hover:text-foreground"
+          className="react-chip inline-flex items-center rounded-[3px] border border-transparent bg-[rgb(168_178_240/0.13)] px-2 py-0.5 text-sm text-muted hover:bg-surface-2 hover:text-foreground"
         >
-          😊<span aria-hidden="true" className="text-meta">+</span>
+          <Icon name="smile" /><span aria-hidden="true" className="text-meta">+</span>
         </button>
       )}
       {error && <span className="text-meta text-danger">{error}</span>}
 
       {open && (
-        <div role="dialog" aria-label={t("feed.react.pick")} className="absolute top-full left-0 z-10 mt-1 w-72 rounded-xl border border-line bg-background p-2 shadow-lg">
+        <div role="dialog" aria-label={t("feed.react.pick")} className="menu-pop absolute top-full left-0 z-10 mt-1 w-72 pop-panel p-2">
           <div className="flex justify-between border-b border-line pb-2">
             {QUICK_REACTIONS.map((e) => (
               <button key={e} type="button" onClick={() => react(e, !list.find((r) => r.key === e)?.mine)} className="rounded-lg p-1 text-xl hover:bg-surface" aria-label={t("feed.react.react", { emoji: e })}>

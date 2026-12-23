@@ -22,7 +22,10 @@ the game on top. Upload them in this order.
 
 None has transparency (both stores refuse it).
 
-Left out on purpose: Reels (a streamer's camera), a player's own page, and the practice board (empty when signed out).
+Not uploaded yet (2026-12-23, `docs/marketing/app-stores.md`): `iphone-8-reels.png` and `google-phone-8-reels.png`, "Smash clips, all day.",
+real footage from a YouTube Short by Ω (ask them first). One picture alone: `PICK=8-reels python assets/store/source/render.py`.
+
+Left out on purpose: a player's own page, and the practice board (empty when signed out).
 The game pictures show the fighters as the game draws them; Matthew decides whether that's fine for the stores
 (the Plain graphics, outlines only, are the fallback: set `detail: "0"` in `shoot-games.mjs`).
 

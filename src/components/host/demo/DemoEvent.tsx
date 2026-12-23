@@ -129,7 +129,7 @@ export default function DemoEvent() {
       <p className="text-sm text-muted">
         {t("hostsetup.demo.setupIntro")}
       </p>
-      <ol className="flex flex-col divide-y divide-line rounded-xl border border-line">
+      <ol className="flex flex-col divide-y divide-line card">
         {lineup.map((p, i) => (
           <li key={p.id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
             <span className="w-5 text-right font-mono tabular-nums text-muted">{i + 1}</span>
@@ -144,8 +144,8 @@ export default function DemoEvent() {
             >
               {p.here ? t("hostsetup.demo.checkedIn") : t("hostsetup.demo.notHere")}
             </button>
-            <button type="button" onClick={() => moveSeed(i, -1)} disabled={i === 0} className="btn btn-sm btn-ghost px-2" aria-label={t("hostsetup.demo.moveUp", { tag: tag(p.id) })}>↑</button>
-            <button type="button" onClick={() => moveSeed(i, 1)} disabled={i === lineup.length - 1} className="btn btn-sm btn-ghost px-2" aria-label={t("hostsetup.demo.moveDown", { tag: tag(p.id) })}>↓</button>
+            <button type="button" onClick={() => moveSeed(i, -1)} disabled={i === 0} className="btn btn-sm btn-ghost px-2" aria-label={t("hostsetup.demo.moveUp", { tag: tag(p.id) })}><Icon name="arrowUp" /></button>
+            <button type="button" onClick={() => moveSeed(i, 1)} disabled={i === lineup.length - 1} className="btn btn-sm btn-ghost px-2" aria-label={t("hostsetup.demo.moveDown", { tag: tag(p.id) })}><Icon name="arrowDown" /></button>
           </li>
         ))}
       </ol>
@@ -153,7 +153,7 @@ export default function DemoEvent() {
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("hostsetup.demo.format")}>
           <span className="text-sm font-semibold">{t("hostsetup.demo.format")}</span>
           {(["double", "rr", "sw"] as const).map((f) => (
-            <button key={f} type="button" aria-pressed={format === f} onClick={() => setFormat(f)} className={`btn btn-sm ${format === f ? "btn-primary" : "btn-outline"}`}>
+            <button key={f} type="button" aria-pressed={format === f} onClick={() => setFormat(f)} className="ev-pick btn btn-sm btn-outline">
               {t(f === "rr" ? "hostsetup.demo.formatRR" : f === "sw" ? "hostsetup.demo.formatSwiss" : "hostsetup.demo.formatDouble")}
             </button>
           ))}
@@ -232,13 +232,12 @@ export default function DemoEvent() {
               type="button"
               disabled={!can}
               onClick={() => onPick?.(st)}
-              className={`relative flex w-full flex-col items-center gap-1 rounded-xl border-2 px-2 pt-2 pb-2.5 text-center font-semibold transition ${
-                gone ? "border-line text-muted opacity-60" : can ? "border-line-strong hover:bg-surface active:scale-[0.98]" : "border-line opacity-70"
-              }`}
+              data-out={gone ? "" : undefined}
+              className="stage-pick"
             >
               <StageDiagram name={st} className="h-14 w-28" />
               <span className="leading-tight">{st}</span>
-              {gone && <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-5xl font-black text-danger/70">✕</span>}
+              {gone && <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-5xl font-black text-danger/70"><Icon name="close" /></span>}
               {gone && <span className="sr-only">{t("hostsetup.demo.gone")}</span>}
             </button>
           </li>
@@ -252,7 +251,7 @@ export default function DemoEvent() {
   const firsts = placements.filter((p) => p.place === 1);
   const results = finished && (
     <div className="flex flex-col gap-2">
-      <p className="rounded-xl border-2 border-foreground p-4 text-center text-xl font-bold">
+      <p className="cheer card card-cut p-4 text-center text-xl font-bold">
         <Icon name="trophy" />{" "}
         {firsts.length > 1
           ? t("hostsetup.demo.shareFirst", { tags: firsts.map((p) => tag(p.id)).join(" & ") })
@@ -320,7 +319,7 @@ export default function DemoEvent() {
     } else if (phase.kind === "play") {
       body = (
         <>
-          <div className="rounded-xl border-2 border-foreground p-4 text-center">
+          <div className="card card-cut p-4 text-center">
             <p className="text-meta uppercase tracking-wide text-muted">{t("hostsetup.demo.game", { n: phase.game })}</p>
             <StageDiagram name={phase.stage} className="mx-auto my-1 h-20 w-40" />
             <p className="text-2xl font-bold">{phase.stage}</p>
@@ -362,8 +361,8 @@ export default function DemoEvent() {
               {([1, 2] as const).map((w) => (
                 <span key={w} className="flex items-center gap-1">
                   <span className="text-muted">{tag(s.p[w - 1].id)}</span>
-                  <button type="button" onClick={result(s, w, 0)} className="btn btn-sm btn-outline" aria-label={t("hostsetup.demo.wonBy", { tag: tag(s.p[w - 1].id), n: 0 })}>2–0</button>
-                  <button type="button" onClick={result(s, w, 1)} className="btn btn-sm btn-outline" aria-label={t("hostsetup.demo.wonBy", { tag: tag(s.p[w - 1].id), n: 1 })}>2–1</button>
+                  <button type="button" onClick={result(s, w, 0)} className="btn btn-md btn-outline" aria-label={t("hostsetup.demo.wonBy", { tag: tag(s.p[w - 1].id), n: 0 })}>2–0</button>
+                  <button type="button" onClick={result(s, w, 1)} className="btn btn-md btn-outline" aria-label={t("hostsetup.demo.wonBy", { tag: tag(s.p[w - 1].id), n: 1 })}>2–1</button>
                 </span>
               ))}
             </div>
@@ -376,10 +375,10 @@ export default function DemoEvent() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-2" role="group" aria-label={t("hostsetup.demo.chooseView")}>
-        <button type="button" aria-pressed={view === "player"} onClick={() => setView("player")} className={`btn btn-md ${view === "player" ? "btn-primary" : "btn-outline"}`}><Icon name="phone" /> {t("hostsetup.demo.phone")}</button>
-        <button type="button" aria-pressed={view === "to"} onClick={() => setView("to")} className={`btn btn-md ${view === "to" ? "btn-primary" : "btn-outline"}`}><Icon name="clipboard" /> {t("hostsetup.demo.toScreen")}</button>
-        <button type="button" aria-pressed={view === "setup"} onClick={() => setView("setup")} className={`btn btn-md ${view === "setup" ? "btn-primary" : "btn-outline"}`}><Icon name="user" /> {t("hostsetup.demo.signups")}</button>
+      <div className="subtabs" role="group" aria-label={t("hostsetup.demo.chooseView")}>
+        <button type="button" aria-pressed={view === "player"} onClick={() => setView("player")} className="subtab gap-1.5"><Icon name="phone" /> {t("hostsetup.demo.phone")}</button>
+        <button type="button" aria-pressed={view === "to"} onClick={() => setView("to")} className="subtab gap-1.5"><Icon name="clipboard" /> {t("hostsetup.demo.toScreen")}</button>
+        <button type="button" aria-pressed={view === "setup"} onClick={() => setView("setup")} className="subtab gap-1.5"><Icon name="user" /> {t("hostsetup.demo.signups")}</button>
       </div>
 
       <section aria-live="polite" aria-label={view === "player" ? t("hostsetup.demo.yourSet") : view === "to" ? t("hostsetup.demo.beingPlayed") : t("hostsetup.demo.signups")} className="card flex flex-col gap-3 p-4">
@@ -412,28 +411,30 @@ function Board({ sets, t, tag }: { sets: EngineSet[]; t: Tr; tag: (id: string | 
   const finals = shown.filter((s) => s.bracket === "GF" || s.bracket === "GF2");
   const columns = (title: string, cols: { label: string; sets: EngineSet[] }[]) => (
     <div>
-      <h3 className="mb-1 text-meta font-semibold uppercase tracking-wide text-muted">{title}</h3>
-      <div className="flex gap-3 overflow-x-auto pb-2">
+      <h3 className="bk-side">{title}</h3>
+      <div className="flex gap-3 overflow-x-auto pb-2" tabIndex={0} role="group" aria-label={title}>
         {cols.map((c) => (
-          <div key={c.label} className="flex shrink-0 flex-col gap-2">
-            <p className="text-meta text-muted">{c.label}</p>
-            {c.sets.map((s) => (
-              <div key={s.key} className={`w-36 rounded-xl border bg-panel px-2 py-1 text-sm ${s.state === "ready" ? "border-brand" : "border-line"}`}>
-                <p className="flex justify-between text-meta text-muted">
-                  <span>{s.identifier}</span>
-                  <span>{s.state === "ready" ? t("hostsetup.demo.upNext") : s.state === "done" ? "" : t("hostsetup.demo.waitingShort")}</span>
-                </p>
-                {([0, 1] as const).map((i) => {
-                  const won = s.state === "done" && s.winner === i + 1;
-                  return (
-                    <p key={i} className={`flex justify-between gap-2 ${won ? "font-bold" : s.state === "done" ? "text-muted" : ""}`}>
-                      <span className={`truncate ${s.p[i].id === ME ? "text-brand" : ""}`}>{tag(s.p[i].id)}</span>
-                      <span className={`min-w-5 rounded px-1 text-center tabular-nums ${won ? "bg-[#d4231a] text-white" : ""}`}>{scoreText(s.score[i], s.score[1 - i])}</span>
-                    </p>
-                  );
-                })}
-              </div>
-            ))}
+          <div key={c.label} className="flex w-40 shrink-0 flex-col gap-2 sm:w-auto sm:min-w-36 sm:shrink sm:grow sm:basis-0">
+            <p className="bk-round truncate">{c.label}</p>
+            <div className="flex flex-1 flex-col justify-around gap-2">
+              {c.sets.map((s) => (
+                <div key={s.key} className="set-box text-sm" data-next={s.state === "ready" ? "" : undefined}>
+                  <p className="set-head">
+                    <span>{s.identifier}</span>
+                    <span>{s.state === "ready" ? t("hostsetup.demo.upNext") : s.state === "done" ? "" : t("hostsetup.demo.waitingShort")}</span>
+                  </p>
+                  {([0, 1] as const).map((i) => {
+                    const won = s.state === "done" && s.winner === i + 1;
+                    return (
+                      <p key={i} className={`set-row ${won ? "font-bold" : s.state === "done" ? "text-muted" : ""}`}>
+                        <span className={`self-center truncate ${s.p[i].id === ME ? "text-brand" : ""}`}>{tag(s.p[i].id)}</span>
+                        {s.score[i] !== null && <span className={`set-score ${won ? "set-score-won" : ""}`}>{scoreText(s.score[i], s.score[1 - i])}</span>}
+                      </p>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
           </div>
         ))}
       </div>
@@ -482,18 +483,18 @@ function RoundRobinBoard({ sets, t, tag }: { sets: EngineSet[]; t: Tr; tag: (id:
       </div>
       <div>
         <h3 className="mb-1 text-meta font-semibold uppercase tracking-wide text-muted">{t("hostsetup.demo.rounds")}</h3>
-        <div className="flex gap-3 overflow-x-auto pb-2">
+        <div className="flex gap-3 overflow-x-auto pb-2" tabIndex={0} role="group" aria-label={t("hostsetup.demo.rounds")}>
           {rounds.map((r) => (
-            <div key={r} className="flex shrink-0 flex-col gap-2">
-              <p className="text-meta text-muted">{t("hostbracket.round.round", { n: r })}</p>
+            <div key={r} className="flex w-40 shrink-0 flex-col gap-2">
+              <p className="bk-round truncate">{t("hostbracket.round.round", { n: r })}</p>
               {rr.filter((s) => s.round === r).sort((x, y) => x.idx - y.idx).map((s) => (
-                <div key={s.key} className={`w-36 rounded-xl border bg-panel px-2 py-1 text-sm ${s.state === "ready" ? "border-brand" : "border-line"}`}>
+                <div key={s.key} className="set-box text-sm" data-next={s.state === "ready" ? "" : undefined}>
                   {([0, 1] as const).map((i) => {
                     const won = s.state === "done" && s.winner === i + 1;
                     return (
-                      <p key={i} className={`flex justify-between gap-2 ${won ? "font-bold" : s.state === "done" ? "text-muted" : ""}`}>
-                        <span className={`truncate ${s.p[i].id === ME ? "text-brand" : ""}`}>{tag(s.p[i].id)}</span>
-                        <span className={`min-w-5 rounded px-1 text-center tabular-nums ${won ? "bg-[#d4231a] text-white" : ""}`}>{scoreText(s.score[i], s.score[1 - i])}</span>
+                      <p key={i} className={`set-row ${won ? "font-bold" : s.state === "done" ? "text-muted" : ""}`}>
+                        <span className={`self-center truncate ${s.p[i].id === ME ? "text-brand" : ""}`}>{tag(s.p[i].id)}</span>
+                        {s.score[i] !== null && <span className={`set-score ${won ? "set-score-won" : ""}`}>{scoreText(s.score[i], s.score[1 - i])}</span>}
                       </p>
                     );
                   })}

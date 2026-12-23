@@ -26,7 +26,8 @@ export default function FinalsVideo({ video, play, title, note }: { video: Video
     const hear = (e: MessageEvent) => {
       if (sought || e.origin !== YOUTUBE_ORIGIN || e.source !== frame.current?.contentWindow) return;
       length = durationFrom(e.data) ?? length;
-      if (play && !asked && length !== null) {
+      // Under reduced motion it waits for a press of Play (round 1625).
+      if (play && !asked && length !== null && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         asked = true;
         say(playMessage());
       }
@@ -50,7 +51,7 @@ export default function FinalsVideo({ video, play, title, note }: { video: Video
   return (
     <div className="flex flex-col gap-2">
       <h3 className="text-sm font-bold">{title ?? t("history.arcade.major.videoTitle")}</h3>
-      <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-black">
+      <div className="relative aspect-video w-full overflow-hidden rounded bg-black">
         {origin && (
           <iframe
             ref={frame}

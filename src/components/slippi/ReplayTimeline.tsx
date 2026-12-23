@@ -31,7 +31,7 @@ export default function ReplayTimeline({ watch, frame, onSeek, range, notes, lab
       ref={svg}
       viewBox={`0 0 ${W} ${H}`}
       preserveAspectRatio="none"
-      className="h-16 w-full cursor-pointer touch-none select-none rounded-md border border-white/15 bg-[#0d0b2a]"
+      className="h-16 w-full cursor-pointer touch-pan-y select-none rounded-[3px] bg-[var(--inset)]"
       role="img"
       aria-label={label}
       onPointerDown={(e) => {

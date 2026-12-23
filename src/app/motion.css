@@ -1,0 +1,186 @@
+/*
+  Smashy's small movements (round 1625): what happens when you press, open, pick or finish something. The big
+  moving scenery (floor, wireframe, ticker, title bars) is in globals.css; this is the touch-by-touch layer.
+
+  The rules, so new pages stay smooth and quiet:
+  - Movement answers a person (a press, a menu opening, a thing arriving). Nothing here loops on a reading page.
+  - Only `scale`, `translate`, `rotate` and `opacity` move (cheap on phones, and they don't fight an element's own
+    `transform`, like the plates' slant). Nothing lasts longer than 0.4 s except a loading sweep.
+  - Text never starts invisible: a slow phone would show an empty page until its scripts let go (round 1527).
+  - All of it sits inside "no-preference", so people who ask their device for less motion get none of it.
+
+  Classes to use: `rise` (one thing arriving), `rise-list` (its children arrive one after another), `on-scroll`
+  (a card settles as it scrolls in), `menu-pop` (a menu that opens under a button), `hit-pop` (the thing just
+  picked), `tick-in` (a number that just changed), `cheer` (a win line). `hitSpark()` in lib/hitSpark.ts throws sparks.
+*/
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1); /* a little past the mark and back */
+  }
+
+  /* Small cards and menus come from the thing that opened them. */
+  .pop-card,
+  .menu-pop {
+    animation: m-drop 140ms var(--ease-out);
+  }
+  .pop-card-above,
+  .menu-pop-up {
+    animation-name: m-lift;
+  }
+
+  /* Windows: the box rises, the page behind dims. */
+  dialog[open] {
+    animation: m-window 200ms var(--ease-out);
+  }
+  dialog[open]::backdrop {
+    animation: m-fade 200ms ease-out;
+  }
+
+  /* What a fold was hiding fades in (no height change: menus inside a fold must not be cut off). */
+  details::details-content {
+    opacity: 0;
+    transition: opacity 180ms ease-out;
+  }
+  details[open]::details-content {
+    opacity: 1;
+  }
+
+  .rise,
+  .rise-list > * {
+    animation: m-rise 300ms var(--ease-out) backwards;
+  }
+  .rise-list > :nth-child(2) { animation-delay: 35ms; }
+  .rise-list > :nth-child(3) { animation-delay: 70ms; }
+  .rise-list > :nth-child(4) { animation-delay: 105ms; }
+  .rise-list > :nth-child(5) { animation-delay: 140ms; }
+  .rise-list > :nth-child(6) { animation-delay: 175ms; }
+  .rise-list > :nth-child(n + 7) { animation-delay: 210ms; }
+
+  .hit-pop {
+    animation: m-hit 340ms var(--ease-pop);
+  }
+  .tick-in {
+    display: inline-block;
+    animation: m-tick 200ms var(--ease-out);
+  }
+  .cheer {
+    animation: m-cheer 400ms var(--ease-pop);
+  }
+  .toast-in {
+    animation: m-toast 260ms var(--ease-pop);
+  }
+
+  /* An empty page's three characters hop in, one after another. */
+  .empty-cast > * {
+    animation: m-hop 380ms var(--ease-pop) backwards;
+  }
+  .empty-cast > :nth-child(2) { animation-delay: 90ms; }
+  .empty-cast > :nth-child(3) { animation-delay: 180ms; }
+
+  /* Cards settle as they scroll into view, driven by the scrolling itself (browsers without it just show them). */
+  @supports (animation-timeline: view()) {
+    .on-scroll {
+      animation: m-settle linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+  }
+
+  /* Loading placeholders: a light passes over the grey shapes instead of the whole page blinking. */
+  .bone {
+    position: relative;
+    overflow: hidden;
+  }
+  .bone::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, rgb(200 210 255 / 0.22) 50%, transparent 80%);
+    translate: -100% 0;
+    animation: m-sweep 1.4s ease-in-out infinite;
+  }
+}
+
+/* A slow page's progress bar (components/PageMotion.tsx): shown only once a tap has waited a moment. */
+.page-wait {
+  position: fixed;
+  inset: env(safe-area-inset-top, 0px) 0 auto 0;
+  z-index: 75;
+  height: 3px;
+  pointer-events: none;
+  background: var(--action);
+  transform-origin: 0 50%;
+  opacity: 0;
+  animation: m-wait-show 1ms linear 220ms forwards;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page-wait {
+    animation: m-wait-show 1ms linear 220ms forwards, m-wait 6s cubic-bezier(0.1, 0.8, 0.2, 1) 220ms both;
+  }
+}
+
+@keyframes m-land { from { scale: 0.93; } }
+@keyframes m-hop { 0% { translate: 0 0; } 40% { translate: 0 -5px; } 100% { translate: 0 0; } }
+@keyframes m-drop { from { opacity: 0; translate: 0 -5px; } }
+@keyframes m-lift { from { opacity: 0; translate: 0 5px; } }
+@keyframes m-window { from { opacity: 0; translate: 0 14px; scale: 0.97; } }
+@keyframes m-fade { from { opacity: 0; } }
+@keyframes m-rise { from { opacity: 0.35; translate: 0 8px; } }
+@keyframes m-hit { 0% { scale: 0.6; } 55% { scale: 1.22; } 100% { scale: 1; } }
+@keyframes m-tick { from { opacity: 0.2; translate: 0 45%; } }
+@keyframes m-cheer { from { scale: 0.86; rotate: -2deg; } }
+@keyframes m-toast { from { opacity: 0; translate: 0 18px; } }
+@keyframes m-settle { from { opacity: 0.45; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
+@keyframes m-sweep { 60%, 100% { translate: 100% 0; } }
+@keyframes m-wait-show { to { opacity: 1; } }
+@keyframes m-wait { from { scale: 0 1; } to { scale: 0.92 1; } }
+
+/* ---------- Titles whose bar sat in the wrong place (round 1625) ---------- */
+/* A title laid out in a row (a name and an icon): the bar goes under the row, not at the end of it. */
+:root[data-skin="melee"] h1.flex:not(.flex-col, .font-sans) {
+  position: relative;
+}
+:root[data-skin="melee"] h1.flex:not(.flex-col, .font-sans)::after {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  margin-top: 0.1em;
+}
+/* A centered title gets a centered bar. */
+:root[data-skin="melee"] :is(.text-center > h1, h1.text-center)::after {
+  margin-inline: auto;
+  transform-origin: 50% 50%;
+}
+
+/* Links inside a sentence are underlined, faintly: color alone doesn't tell everyone which words are links. */
+:is(p, li, dd, .text-muted) .link {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 0.2em;
+}
+:is(p, li, dd, .text-muted) .link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Wide screens: the home page and Play keep room for their right-hand column from the first paint, so the page
+   doesn't slide sideways when the column arrives (SideColumn.tsx can't be drawn on the server, round 1562).
+   Not for a page you've left: Next.js keeps it in <main>, hidden with an inline "display: none". */
+@media (width >= 80rem) {
+  body:has(main [data-side-space]:not([style*="display: none"])):not(:has(> .side-column)) > main {
+    margin-right: 20rem;
+  }
+}
+
+/* Windows high contrast removes our colors: mark what's picked with the system's own highlight. */
+@media (forced-colors: active) {
+  .plate-on,
+  .chip:is([aria-pressed="true"], [aria-current="page"]),
+  .chip:has(:checked),
+  button[aria-pressed="true"],
+  .app-dock [aria-current="page"] {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+}

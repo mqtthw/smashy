@@ -1,5 +1,6 @@
 "use client";
 // Small pieces the practice screens share (docs/practice-tool-plan.md).
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import NewTab from "@/components/ui/NewTab";
 import { useT } from "@/lib/i18n/client";
@@ -38,7 +39,7 @@ export function Cues({ goals, big = false }: { goals: Goal[]; big?: boolean }) {
     <ul className={`flex flex-col ${big ? "gap-3" : "gap-1.5"}`}>
       {cues.map((c) => (
         <li key={c.id} className={`flex gap-2 ${big ? "text-xl font-bold leading-snug sm:text-2xl" : "text-sm font-semibold"}`}>
-          <span aria-hidden="true" className="text-brand">▸</span>
+          <span aria-hidden="true" className="text-brand"><Icon name="chevronRight" /></span>
           <span className="min-w-0 break-words">{c.line}</span>
         </li>
       ))}

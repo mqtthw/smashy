@@ -20,13 +20,15 @@
 // Round 1162 (docs/arcade-games-plan.md game 7, Matthew: "could tie in with the games we have"): Guess the move's
 // "Hitboxes only" for Melee, where the question is the move's own hitboxes from the game playing on their own (no
 // character, no frame strip); the strip and the whole move show once answered. A best score of its own.
+import Icon from "@/components/ui/Icon";
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { challengeCode, newSeed, readChallenge, seededStream } from "@/lib/arcadeChallenge";
 import ArcadeBoard from "@/components/arcade/ArcadeBoard";
 import { GAUNTLET_LOOK, QUIZ_LOOK } from "@/components/arcade/ArcadeArt";
 import { AnswerKeys, Confetti, KeyNum, NextPuzzle, Pips, Reveal } from "@/components/arcade/ArcadeBits";
-import { showToast } from "@/components/ui/Toaster";
+import OtherDaily from "@/components/arcade/OtherDaily";
+import { Land, NextGame, shareResult } from "@/components/arcade/play";
 import { GAUNTLET, addResult, archiveDay, dayNumber, readStats, savedRun, setsRank, setsShare, type SetsRank } from "@/lib/arcade";
 import { characterName } from "@/lib/characters";
 import { passedTopAlive } from "@/lib/diSurvival";
@@ -34,6 +36,7 @@ import { QUIZ_LENGTH, REDRAWS, askedBefore, newDuel, newKillQuestion, newMoveGue
 import { hasGameFile } from "@/lib/gameFiles";
 import { GAMES, type GameKey } from "@/lib/games";
 import type { MessageKey } from "@/lib/i18n/base";
+import { hitSpark } from "@/lib/hitSpark";
 import { useT } from "@/lib/i18n/client";
 import { stockIconUrl } from "@/lib/mainBadge";
 import type { MoveChar, MoveData, MoveKey } from "@/lib/meleeMoves.data";
@@ -279,6 +282,8 @@ async function gauntletQuestion(day: number, i: number): Promise<Question> {
 
 export default function FrameQuiz({ kind, gauntlet = false }: { kind: QuizKind; gauntlet?: boolean }) {
   const total = gauntlet ? GAUNTLET.length : QUIZ_LENGTH;
+  const grid = useRef<HTMLDivElement>(null);
+  const said = useId();
   const t = useT();
   const [question, setQuestion] = useState<Question | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -319,12 +324,13 @@ export default function FrameQuiz({ kind, gauntlet = false }: { kind: QuizKind; 
   // Only Melee has the moves' hitboxes from the game.
   // Project+ too (round 1196, Matthew: "Hitboxes only for p+"), now that its moves have pictures (round 1194).
   const hitsOnly = kind === "move" && !ultimate && (forced ? forced.hits : hitsStored === "1");
+  const [answeredNow, setAnsweredNow] = useState(false); // on this visit
   const [loading, setLoading] = useState(false);
   // round 1351: endless, no question limit and three misses end the run; a best of its own (a count, not out of ten).
   const [endlessStored, setEndlessStored] = useStoredState(`arcade.fq.${kind}.endless`, "");
   const endless = !gauntlet && !forced && endlessStored === "1";
   // ... and what was got wrong, to read back on the end card.
-  const [missed, setMissed] = useState<{ q: string; lines: string[] }[]>([]);
+  const [missed, setMissed] = useState<{ q: string; lines: { right?: boolean; text: string }[] }[]>([]);
   const lives = ENDLESS_LIVES - answers.filter((a) => !a).length;
   const done = endless ? lives <= 0 : answers.length >= total;
   const [bestStored, setBest] = useStoredState(`arcade.fq.${kind}${ultimate && choosesGame ? ".ult" : pplus ? ".pp" : ""}${hard ? ".hard" : ""}${hitsOnly ? ".hits" : ""}${endless ? ".endless" : ""}.best`, "0");
@@ -411,7 +417,7 @@ export default function FrameQuiz({ kind, gauntlet = false }: { kind: QuizKind; 
     const score = answers.filter(Boolean).length;
     const rank = setsRank(score, total);
     return (
-      <div className="arcade-pop arcade-start relative" style={{ "--tile": look.color } as React.CSSProperties}>
+      <div className="arcade-pop arcade-start relative" style={{ "--tile": look.flat ?? look.color } as React.CSSProperties}>
         {over && (endless ? score >= total : rank === "perfect" || rank === "top8") && <Confetti />}
         <div className="arcade-start-art">
           {look.art}
@@ -421,7 +427,8 @@ export default function FrameQuiz({ kind, gauntlet = false }: { kind: QuizKind; 
           {over ? (
             <div className="flex flex-wrap items-end justify-between gap-3" role="status">
               <div>
-                <p className="text-5xl font-black italic tabular-nums leading-none"><span className="arcade-bump">{score}</span>{!endless && <span className="text-2xl text-muted">/{total}</span>}</p>
+                {/* The gauntlet's end has no Play again to take the focus. */}
+                <Land as="p" on={gauntlet && answeredNow} scroll={false} className="text-5xl font-black italic tabular-nums leading-none"><span className="arcade-bump">{score}</span>{!endless && <span className="text-2xl text-muted">/{total}</span>}</Land>
                 {!gauntlet && <p className="mt-1 text-lg font-bold">{endless ? t("history.arcade.fq.endless") : t(RANK[rank])}</p>}
               </div>
               {!endless && <Pips results={answers} total={total} />}
@@ -433,14 +440,14 @@ export default function FrameQuiz({ kind, gauntlet = false }: { kind: QuizKind; 
           {archived > 0 && <p className="text-sm text-muted">{t("history.arcade.gauntlet.archive")}</p>}
           {gauntlet && over && (
             <div className="flex flex-col gap-1 text-sm">
-              {kept && stats.streak > 0 && stats.last === day && <p className="font-semibold">🔥 {t("history.arcade.streak", { n: stats.streak })} <span className="font-normal text-muted">· {t("history.arcade.streakBest", { n: stats.best })}</span></p>}
+              {kept && stats.streak > 0 && stats.last === day && <p className="font-semibold"><Icon name="flame" filled /> {t("history.arcade.streak", { n: stats.streak })} <span className="font-normal text-muted">· {t("history.arcade.streakBest", { n: stats.best })}</span></p>}
               {kept && <p>{t("history.arcade.gauntlet.done")}</p>}
               {kept && <NextPuzzle />}
               <ArcadeBoard game="gauntlet" day={day} total={total} mine={kept ? score : null} />
               <p className="flex flex-wrap gap-x-4 font-semibold">
                 {/* Plain links: a full load, so the page reads the new day. */}
-                {day > 1 && <a href={`/arcade/gauntlet?day=${day - 1}`} className="text-brand">{t("history.arcade.gauntlet.prev", { n: day - 1 })}</a>}
-                {archived > 0 && <a href="/arcade/gauntlet" className="text-brand">{t("history.arcade.gauntlet.today")}</a>}
+                {day > 1 && <a href={`/arcade/gauntlet?day=${day - 1}`} className="text-brand"><Icon name="arrowLeft" /> {t("history.arcade.gauntlet.prev", { n: day - 1 })}</a>}
+                {archived > 0 && <a href="/arcade/gauntlet" className="text-brand">{t("history.arcade.gauntlet.today")} <Icon name="arrowRight" /></a>}
               </p>
             </div>
           )}
@@ -475,19 +482,13 @@ export default function FrameQuiz({ kind, gauntlet = false }: { kind: QuizKind; 
           {hitsOnly && <p className="-mt-2 text-sm text-muted">{t("history.arcade.fq.move.hitsHow")}</p>}
           {hard && <p className="-mt-2 text-sm text-muted">{t("history.arcade.fq.kill.hardHow")}</p>}
           <div className="flex flex-wrap items-center gap-3">
-            {!(gauntlet && over) && <button type="button" onClick={start} disabled={loading || (gauntlet && !day)} autoFocus className="arcade-promo-btn arcade-start-play">{t(over ? "history.arcade.hl.again" : "history.arcade.fq.play")} →</button>}
-            {!gauntlet && best > 0 && <span className="arcade-start-best">★ {endless ? t("history.arcade.hl.best", { n: best }) : t("history.arcade.sets.best", { n: best, total: total })}</span>}
+            {gauntlet && over && <OtherDaily here="gauntlet" day={today} />}
+            {!(gauntlet && over) && <button type="button" onClick={start} disabled={loading || (gauntlet && !day)} autoFocus={over} className="arcade-promo-btn arcade-start-play">{t(over ? "history.arcade.hl.again" : "history.arcade.fq.play")} <Icon name="arrowRight" /></button>}
+            {!gauntlet && best > 0 && <span className="arcade-start-best"><Icon name="star" filled /> {endless ? t("history.arcade.hl.best", { n: best }) : t("history.arcade.sets.best", { n: best, total: total })}</span>}
             {over && (
               <button
                 type="button"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(`${t(look.title)}${gauntlet ? ` #${day}` : ""}${hard ? ` (${t("history.arcade.fq.kill.hard")})` : ""}${hitsOnly ? ` (${t("history.arcade.fq.move.hits")})` : ""}\n${endless ? `${t("history.arcade.fq.endless")}: ${score}` : setsShare(answers)}\nhttps://smashy.gg/arcade/${gauntlet ? "gauntlet" : kind}`);
-                    showToast(t("ui.copied"));
-                  } catch {
-                    showToast(t("ui.shareFailed"));
-                  }
-                }}
+              onClick={() => shareResult(`${t(look.title)}${gauntlet ? ` #${day}` : ""}${hard ? ` (${t("history.arcade.fq.kill.hard")})` : ""}${hitsOnly ? ` (${t("history.arcade.fq.move.hits")})` : ""}\n${endless ? `${t("history.arcade.fq.endless")}: ${score}` : setsShare(answers)}\nhttps://smashy.gg/arcade/${gauntlet ? "gauntlet" : kind}`, t("ui.copied"), t("ui.shareFailed"))}
                 className="btn btn-md btn-outline"
               >
                 {t("history.arcade.share")}
@@ -496,20 +497,16 @@ export default function FrameQuiz({ kind, gauntlet = false }: { kind: QuizKind; 
             {over && !endless && !gauntlet && (
               <button
                 type="button"
-                onClick={async () => {
-                  try {
-                    const code = challengeCode({ game, hard, hits: hitsOnly, seed, score });
-                    await navigator.clipboard.writeText(`${t("history.arcade.ch.text", { title: t(look.title), n: score, total: total })}\nhttps://smashy.gg/arcade/${kind}?c=${code}`);
-                    showToast(t("history.arcade.ch.copied"));
-                  } catch {
-                    showToast(t("ui.shareFailed"));
-                  }
-                }}
+              onClick={() => {
+                const code = challengeCode({ game, hard, hits: hitsOnly, seed, score });
+                void shareResult(`${t("history.arcade.ch.text", { title: t(look.title), n: score, total: total })}\nhttps://smashy.gg/arcade/${kind}?c=${code}`, t("history.arcade.ch.copied"), t("ui.shareFailed"));
+              }}
                 className="btn btn-md btn-outline"
               >
                 {t("history.arcade.ch.send")}
               </button>
             )}
+            {over && !gauntlet && <NextGame after={`/arcade/${kind}`} />}
           </div>
           {over && missed.length > 0 && (
             <details className="arcade-start-how" open={missed.length <= 3}>
@@ -518,7 +515,7 @@ export default function FrameQuiz({ kind, gauntlet = false }: { kind: QuizKind; 
                 {missed.map((m, i) => (
                   <li key={i}>
                     <p className="font-semibold">{m.q}</p>
-                    {m.lines.map((l) => <p key={l} className="text-muted">{l}</p>)}
+                    {m.lines.map((l) => <p key={l.text} className="text-muted">{l.right !== undefined && <><Icon name={l.right ? "check" : "close"} /> </>}{l.text}</p>)}
                   </li>
                 ))}
               </ul>
@@ -597,38 +594,40 @@ export default function FrameQuiz({ kind, gauntlet = false }: { kind: QuizKind; 
   }
   const pick = (key: string) => {
     if (picked) return;
+    if (key === answer) hitSpark(grid.current?.querySelectorAll("button")[options.findIndex((o) => o.key === key)]);
     const next = [...answers, key === answer];
+    setAnsweredNow(true);
     setPicked(key);
     setAnswers(next);
     const score = next.filter(Boolean).length;
     if (!gauntlet && (endless || next.length >= total) && score > best) setBest(String(score));
     if (kept && next.length >= total) setStatsStored(JSON.stringify(addResult(stats, day, true)));
     if (key !== answer) {
-      const line = (mark: string, o?: (typeof options)[number]) => (o ? `${mark} ${o.label}${o.sub ? ` (${o.sub})` : ""}` : "");
-      setMissed((list) => [...list, { q: prompt, lines: [line("✓", options.find((o) => o.key === answer)), line("✗", options.find((o) => o.key === key)), explain].filter(Boolean) }]);
+      const line = (right: boolean, o?: (typeof options)[number]) => o && { right, text: `${o.label}${o.sub ? ` (${o.sub})` : ""}` };
+      setMissed((list) => [...list, { q: prompt, lines: [line(true, options.find((o) => o.key === answer)), line(false, options.find((o) => o.key === key)), explain ? { text: explain } : undefined].filter((l) => l !== undefined) }]);
     }
   };
   const right = picked === answer;
   const moveIcon = question.kind === "move" ? icon(question.q.char, question.game) : null;
 
   return (
-    <div className="arcade-quiz flex flex-col gap-4" style={{ "--tile": look.color } as React.CSSProperties}>
+    <div className="arcade-quiz flex flex-col gap-4" style={{ "--tile": look.flat ?? look.color } as React.CSSProperties}>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="arcade-game-title" style={{ color: look.color }}>{t(look.title)}</h1>
+          <h1 className="arcade-game-title">{t(look.title)}</h1>
           <p className="text-meta font-semibold text-muted">{endless ? t("history.arcade.fq.progressOpen", { n: answers.length + (picked ? 0 : 1) }) : t("history.arcade.fq.progress", { n: answers.length + (picked ? 0 : 1), total: total })}</p>
         </div>
-        {endless ? <p className="text-sm font-bold tabular-nums">★ {answers.filter(Boolean).length} · {t("history.arcade.tech.lives", { n: Math.max(0, lives) })}</p> : <Pips results={answers} total={total} />}
+        {endless ? <p className="text-sm font-bold tabular-nums"><Icon name="star" filled /> {answers.filter(Boolean).length} · {t("history.arcade.tech.lives", { n: Math.max(0, lives) })}</p> : <Pips results={answers} total={total} />}
       </div>
       <div key={answers.length - (picked ? 1 : 0)} className="flex flex-col gap-4">
-        <h2 className="arcade-pop flex items-center gap-2 text-lg font-bold">
+        <Land as="h2" className="arcade-pop flex items-center gap-2 text-lg font-bold">
           {/* eslint-disable-next-line @next/next/no-img-element -- a small stock icon */}
           {moveIcon && <img src={moveIcon} alt="" width={28} height={28} className="h-7 w-7 object-contain" />}
           {prompt}
-        </h2>
+        </Land>
         {extra}
         {/* Two a row on a phone too (round 980), so all the answers fit on the screen. */}
-        <div className="grid grid-cols-2 gap-2 sm:gap-3">
+        <div ref={grid} className="grid grid-cols-2 gap-2 sm:gap-3">
           {!picked && <AnswerKeys keys={options.map((o) => o.key)} pick={pick} />}
           {options.map((o, i) => {
             const state = !picked ? "" : o.key === answer ? "arcade-right" : o.key === picked ? "arcade-wrong" : "";
@@ -636,7 +635,7 @@ export default function FrameQuiz({ kind, gauntlet = false }: { kind: QuizKind; 
               <button key={o.key} type="button" onClick={() => pick(o.key)} disabled={picked !== null} className={`arcade-side arcade-pop card arcade-answer flex min-h-20 flex-col items-center justify-center gap-1.5 p-3 text-center sm:min-h-28 sm:gap-2 sm:p-4 ${state}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- a small stock icon */}
                 {o.icon && <img src={o.icon} alt="" width={48} height={48} className="h-12 w-12 object-contain" />}
-                <span className="text-base font-black italic leading-tight sm:text-lg">{picked && o.key === answer && <span className="text-success">✓ </span>}{o.label}</span>
+                <span className="text-base font-black italic leading-tight sm:text-lg">{o.label}</span>
                 {/* The numbers only show once answered: knowing them is the game. */}
                 {o.sub && picked && <span className="arcade-bump text-sm font-semibold">{o.sub}</span>}
                 {!picked && <KeyNum n={i + 1} />}
@@ -647,10 +646,10 @@ export default function FrameQuiz({ kind, gauntlet = false }: { kind: QuizKind; 
       </div>
       {picked && (
         <Reveal className="arcade-pop flex flex-wrap items-center gap-3" role="status">
-          <p className="text-sm font-semibold">{right ? t("history.arcade.hl.right") : t("history.arcade.sets.wrong")} {explain}</p>
+          <p id={said} className="text-sm font-semibold">{right ? t("history.arcade.hl.right") : t("history.arcade.sets.wrong")} {explain}</p>
           {overTop && <p className="basis-full text-sm text-muted">{overTop}</p>}
           {replay && <div className="basis-full">{replay}</div>}
-          <button type="button" onClick={next} disabled={loading} autoFocus className="btn btn-md btn-inverse">{t(done ? "history.arcade.sets.results" : "history.arcade.hl.next")}</button>
+          <button type="button" onClick={next} disabled={loading} autoFocus aria-describedby={said} className="btn btn-md btn-inverse">{t(done ? "history.arcade.sets.results" : "history.arcade.hl.next")}</button>
         </Reveal>
       )}
       {!gauntlet && (

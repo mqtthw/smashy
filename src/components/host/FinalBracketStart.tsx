@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { startFinal } from "@/app/host/actions";
+import { attempt } from "./attempt";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n/base";
 
@@ -19,7 +20,7 @@ export default function FinalBracketStart({ eventId, size, format, ready, first 
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
+    <div className="flex flex-col gap-2 card p-3">
       <p className="text-sm">
         <b>{t("hostbracket.final.title", { n: size, format: (FORMAT_KEYS[format] ? t(FORMAT_KEYS[format]) : format).toLowerCase() })}</b>{" "}
         {ready
@@ -32,7 +33,7 @@ export default function FinalBracketStart({ eventId, size, format, ready, first 
         onClick={() =>
           window.confirm(t("hostbracket.final.confirm", { n: size })) &&
           start(async () => {
-            const res = await startFinal(eventId);
+            const res = await attempt(() => startFinal(eventId), t("common.offline"));
             setError(res.error ?? null);
             if (!res.error) router.push(`/host/${eventId}/bracket`);
           })

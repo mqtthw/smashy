@@ -12,7 +12,7 @@ export function BreakBanner() {
   const p = usePractice();
   const [back, setBack] = useState<"" | "plain" | "remind">("");
   const b = onBreak(p.doc);
-  if (!b) return back ? <p className="card border-brand/50 p-3 text-sm font-semibold" role="status">{t("practice.break.welcome")}{back === "remind" ? ` ${t("practice.break.remindBack")}` : ""}</p> : null;
+  if (!b) return back ? <p className="card p-3 text-sm font-semibold" role="status">{t("practice.break.welcome")}{back === "remind" ? ` ${t("practice.break.remindBack")}` : ""}</p> : null;
   return (
     <div className="card flex flex-wrap items-center justify-between gap-2 p-3" role="status">
       <div className="min-w-0 text-sm">

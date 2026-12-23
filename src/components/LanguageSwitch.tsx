@@ -15,7 +15,7 @@ export default function LanguageSwitch({ className = "", selectClassName = "" }:
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
-    <label className={`flex items-center gap-1 text-meta text-muted ${className}`}>
+    <label className={`flex items-center gap-2 text-muted ${className}`}>
       <Icon name="globe" />
       <span className="sr-only">{t("lang.label")}</span>
       <select
@@ -30,7 +30,7 @@ export default function LanguageSwitch({ className = "", selectClassName = "" }:
             router.refresh();
           });
         }}
-        className={`max-w-28 cursor-pointer rounded-md bg-transparent py-0.5 pr-1 hover:text-foreground ${selectClassName}`}
+        className={`max-w-28 cursor-pointer rounded-[4px] bg-transparent py-1 pr-1 pointer-coarse:min-h-10 hover:text-foreground ${selectClassName}`}
       >
         {LANGS.map((l) => (
           <option key={l} value={l} lang={l}>{LANG_NAMES[l]}</option>

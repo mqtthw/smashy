@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { keepValuesOnSubmit } from "@/lib/forms";
 import { useT } from "@/lib/i18n/client";
 import { reportMistakeAction, type SuggestState } from "../actions";
 
@@ -15,9 +16,9 @@ export default function ReportForm({ options, selected, fill = null }: { options
   const [state, action, pending] = useActionState<SuggestState, FormData>(reportMistakeAction, {});
   const majors = options.filter((o) => o.group === "majors");
   const moments = options.filter((o) => o.group === "moments");
-  if (state.ok) return <p className="card p-4 text-sm text-success" aria-live="polite">{t("history.report.sent")}</p>;
+  if (state.ok) return <p ref={(el) => el?.focus()} tabIndex={-1} role="status" className="rise card p-4 text-sm text-success">{t("history.report.sent")}</p>;
   return (
-    <form action={action} className="card flex flex-col gap-3 p-4 text-sm">
+    <form action={action} onSubmit={keepValuesOnSubmit(action)} className="card flex flex-col gap-3 p-4 text-sm">
       <label className="flex flex-col gap-1">
         {t("history.report.what")}
         <select name="target" required defaultValue={selected ?? ""} className="field">

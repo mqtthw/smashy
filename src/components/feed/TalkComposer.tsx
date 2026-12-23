@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { answerOffline } from "@/lib/answerOffline";
 import { POST_MAX_LENGTH } from "@/lib/postConstants";
 import { useT } from "@/lib/i18n/client";
 
@@ -23,8 +24,9 @@ export default function TalkComposer({
 }) {
   const t = useT();
   const [body, setBody] = useState("");
+  const [sent, setSent] = useState<"feed" | "comment">("comment"); // which button was pressed: it's the one that says "Posting…"
   const [state, action, pending] = useActionState(async (prev: TalkState, fd: FormData) => {
-    const res = await serverAction(prev, fd);
+    const res = await answerOffline(serverAction, () => ({ error: t("common.offline") }))(prev, fd);
     if (res.ok) setBody("");
     return res;
   }, {});
@@ -39,21 +41,21 @@ export default function TalkComposer({
         name="body"
         value={body}
         onChange={(e) => setBody(e.target.value)}
-        maxLength={POST_MAX_LENGTH}
+        readOnly={pending}
         rows={3}
         placeholder={placeholder}
         className="field resize-y"
       />
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`text-meta ${remaining < 50 ? "text-danger" : "text-muted"}`}>{remaining}</span>
+        {remaining <= 100 && <span className={`text-meta tabular-nums ${remaining < 50 ? "text-danger" : "text-muted"}`}>{remaining}</span>}
         <span className="ml-auto flex gap-2">
-          <button name="mode" value="feed" disabled={pending || !body.trim()} className="btn btn-md btn-outline">{t("share.postToFeed")}</button>
-          <button name="mode" value="comment" disabled={pending || !body.trim()} className="btn btn-md btn-primary">{t("feed.talk.comment")}</button>
+          <button name="mode" value="feed" onClick={() => setSent("feed")} disabled={pending || !body.trim() || remaining < 0} aria-busy={pending && sent === "feed"} className="btn btn-md btn-outline">{pending && sent === "feed" ? t("share.posting") : t("share.postToFeed")}</button>
+          <button name="mode" value="comment" onClick={() => setSent("comment")} disabled={pending || !body.trim() || remaining < 0} aria-busy={pending && sent === "comment"} className="btn btn-md btn-primary">{pending && sent === "comment" ? t("share.posting") : t("feed.talk.comment")}</button>
         </span>
       </div>
-      {state.error && <p className="text-meta text-danger">{state.error}</p>}
+      {((!pending && state.error) || remaining < 0) && <p role="alert" className="text-meta text-danger">{remaining < 0 ? t("feed.err.tooLong", { n: POST_MAX_LENGTH }) : state.error}</p>}
       {state.ok && !state.error && (
-        <p className="text-meta text-success">{state.mode === "feed" ? t("feed.talk.posted", { thing }) : t("feed.talk.added")}</p>
+        <p role="status" className="text-meta text-success">{state.mode === "feed" ? t("feed.talk.posted", { thing }) : t("feed.talk.added")}</p>
       )}
     </form>
   );

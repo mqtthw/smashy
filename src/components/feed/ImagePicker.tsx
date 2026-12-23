@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { uploadImage } from "@/app/feed-actions";
 import { shrinkImage } from "@/lib/shrinkImage";
+import { showToast } from "@/components/ui/Toaster";
 import Icon from "@/components/ui/Icon";
 import { useT } from "@/lib/i18n/client";
 
@@ -14,6 +15,7 @@ export type DraftImage = {
   status: "uploading" | "ready" | "error";
   id?: string;
   error?: string;
+  retry?: () => void; // set when the connection dropped: sends the same photo again
   alt: string;
   at: number; // when it was added: photos and videos go on the post in this order
 };
@@ -42,25 +44,37 @@ export function useAddImages(images: DraftImage[], setImages: SetImages, reserve
     count.current = images.length;
   }, [images.length]);
 
-  return async function add(files: File[]) {
+  return async function add(all: File[]) {
+    const files = imageFiles(all);
     const room = Math.max(0, MAX_IMAGES - count.current - reserved); // videos share the 4 places
     const picked = files.slice(0, room).map((file) => ({ file, key: newKey(), preview: URL.createObjectURL(file) }));
     count.current += picked.length;
+    // Nothing picked is left out silently (round 1625).
+    if (files.length > room) showToast(t("feed.photo.max", { n: MAX_IMAGES }));
+    else if (files.length < all.length) showToast(t("feed.photo.readFailed"));
     if (!picked.length) return;
     const now = Date.now();
     setImages((cur) => [...cur, ...picked.map(({ key, preview }, i) => ({ key, preview, status: "uploading" as const, alt: "", at: now + i }))]);
     for (const { file, key } of picked) {
       const update = (patch: Partial<DraftImage>) => setImages((cur) => cur.map((i) => (i.key === key ? { ...i, ...patch } : i)));
-      try {
-        const small = await shrinkImage(file);
+      const small = await shrinkImage(file).catch(() => null);
+      if (!small) {
+        update({ status: "error", error: t("feed.photo.readFailed") });
+        continue;
+      }
+      const send = async () => {
+        update({ status: "uploading", error: undefined, retry: undefined });
         const fd = new FormData();
         fd.append("file", new File([small], "photo.jpg", { type: "image/jpeg" }));
-        const res = await uploadImage(fd);
-        if (res.image) update({ status: "ready", id: res.image.id });
-        else update({ status: "error", error: res.error ?? t("feed.photo.addFailed") });
-      } catch {
-        update({ status: "error", error: t("feed.photo.readFailed") });
-      }
+        try {
+          const res = await uploadImage(fd);
+          if (res.image) update({ status: "ready", id: res.image.id });
+          else update({ status: "error", error: res.error ?? t("feed.photo.addFailed") });
+        } catch {
+          update({ status: "error", error: t("common.offline"), retry: () => void send() });
+        }
+      };
+      await send();
     }
   };
 }
@@ -70,9 +84,10 @@ export function AddPhotoButton({ full, onFiles }: { full: boolean; onFiles: (fil
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
 
-  async function add(files: FileList | null) {
-    await onFiles(imageFiles(files));
-    if (input.current) input.current.value = "";
+  function add(files: FileList | null) {
+    const picked = Array.from(files ?? []);
+    if (input.current) input.current.value = ""; // right away, so the same photo can be picked again
+    void onFiles(picked);
   }
 
   return (
@@ -83,14 +98,13 @@ export function AddPhotoButton({ full, onFiles }: { full: boolean; onFiles: (fil
         accept="image/jpeg,image/png,image/webp,image/gif"
         multiple
         hidden
-        onChange={(e) => void add(e.target.files)}
+        onChange={(e) => add(e.target.files)}
       />
       <button
         type="button"
         onClick={() => input.current?.click()}
         disabled={full}
         className="btn btn-sm btn-ghost"
-        aria-label={full ? t("feed.photo.max", { n: MAX_IMAGES }) : t("feed.photo.add")}
         title={full ? t("feed.photo.max", { n: MAX_IMAGES }) : t("feed.photo.add")}
       >
         <Icon name="image" /> {t("feed.photo.button")}
@@ -120,19 +134,22 @@ export function DraftImages({ images, setImages }: { images: DraftImage[]; setIm
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={img.preview} alt="" className={`h-full w-full object-cover ${img.status === "ready" ? "" : "opacity-50"}`} />
             {img.status === "uploading" && (
-              <span className="absolute inset-0 flex items-center justify-center text-sm font-semibold">{t("feed.photo.checking")}</span>
+              <span role="status" className="absolute inset-0 flex items-center justify-center text-sm font-semibold">{t("feed.photo.checking")}</span>
             )}
             <button
               type="button"
               onClick={() => remove(img.key)}
               aria-label={t("feed.photo.remove", { n: n + 1 })}
-              className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white"
+              className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-[3px] bg-black/70 text-white"
             >
-              ✕
+              <Icon name="close" />
             </button>
           </div>
           {img.status === "error" ? (
-            <p className="text-xs text-danger">{img.error}</p>
+            <p role="alert" className="text-xs text-danger">
+              {img.error}{" "}
+              {img.retry && <button type="button" onClick={img.retry} className="py-1 font-semibold underline">{t("browse.tryAgain")}</button>}
+            </p>
           ) : (
             <input
               value={img.alt}

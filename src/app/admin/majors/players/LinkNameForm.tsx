@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import { useActionState } from "react";
 import { GAMES, isGameKey } from "@/lib/games";
 import { linkNameAction, linkSuggestedAction } from "../../actions";
@@ -17,7 +18,7 @@ export default function LinkNameForm({ name, games, suggestions }: { name: strin
             </button>
           </form>
         ))}
-        <a href={`/search?q=${encodeURIComponent(name)}`} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-ghost">Find a player ↗︎</a>
+        <a href={`/search?q=${encodeURIComponent(name)}`} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-ghost">Find a player <Icon name="external" /></a>
       </div>
       <form action={action} className="flex flex-wrap gap-2">
         <label className="sr-only" htmlFor={`player-${name}`}>start.gg player id or Smashy player page</label>

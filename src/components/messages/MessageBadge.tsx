@@ -53,8 +53,8 @@ export default function MessageBadge({ className = "" }: { className?: string })
   const t = useT();
   if (!count) return null;
   return (
-    <span className={`inline-flex min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold leading-5 text-on-brand ${className}`} aria-label={t("play.msg.unreadChats", { n: count })}>
-      {count > 99 ? "99+" : count}
+    <span className={`inline-flex min-w-5 items-center justify-center rounded-[3px] bg-[var(--action)] px-1.5 text-[11px] font-bold leading-5 text-white ${className}`} aria-label={t("play.msg.unreadChats", { n: count })}>
+      <span key={count} className="tick-in">{count > 99 ? "99+" : count}</span>
     </span>
   );
 }

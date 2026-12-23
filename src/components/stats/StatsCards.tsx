@@ -5,6 +5,9 @@ import GameBadge from "@/components/GameBadge";
 import LocalTime from "@/components/ui/LocalTime";
 import { useT } from "@/lib/i18n/client";
 import Hint from "@/components/ui/Hint";
+import CharacterIcon from "@/components/CharacterIcon";
+import Versus, { leadOf } from "@/components/stats/Versus";
+import { characterKey } from "@/lib/characters";
 import type { HeadToHead, PlayerSet, PlayerStats } from "@/lib/playerStats";
 
 const pct = (w: number, l: number) => (w + l ? Math.round((w / (w + l)) * 100) : 0);
@@ -19,9 +22,15 @@ export function PlayerStatsCard({ stats }: { stats: PlayerStats }) {
         <h2 id="stats-heading" className="font-bold">{t("people.stats.title")}</h2>
         <span className="text-meta text-muted">{t("people.stats.lastSets", { n: stats.sets })}</span>
       </div>
-      <div className="flex items-baseline gap-3">
-        <span className="font-mono text-display font-bold tabular-nums">{stats.wins}–{stats.losses}</span>
-        <span className="text-muted">{t("people.stats.won", { pct: pct(stats.wins, stats.losses) })}</span>
+      <div className="flex flex-col gap-2.5">
+        <div className="flex items-baseline gap-3">
+          <span className="text-display font-bold tabular-nums">{stats.wins}–{stats.losses}</span>
+          <span className="text-muted">{t("people.stats.won", { pct: pct(stats.wins, stats.losses) })}</span>
+        </div>
+        <div className="split" aria-hidden="true">
+          <span data-lead="" style={{ flexGrow: stats.wins }} />
+          <span style={{ flexGrow: stats.losses }} />
+        </div>
       </div>
 
       {stats.characters.length > 0 && (
@@ -30,11 +39,12 @@ export function PlayerStatsCard({ stats }: { stats: PlayerStats }) {
           <ul className="flex flex-col gap-1.5">
             {stats.characters.map((c) => (
               <li key={`${c.game}-${c.name}`} className="flex items-center gap-2 text-body">
-                <span className="w-28 shrink-0 truncate">{c.name}</span>
-                <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
-                  <span className="block h-full rounded-full bg-brand" style={{ width: `${Math.max(3, c.share)}%` }} />
+                <span className="flex w-6 shrink-0 justify-center">{c.game && <CharacterIcon game={c.game} character={characterKey(c.name)} size={24} />}</span>
+                <span className="w-24 shrink-0 truncate sm:w-32">{c.name}</span>
+                <span className="bar flex-1">
+                  <span style={{ width: `${Math.max(3, c.share)}%` }} />
                 </span>
-                <span className="w-10 shrink-0 text-right font-mono text-meta tabular-nums text-muted">{c.share}%</span>
+                <span className="w-10 shrink-0 text-right font-semibold tabular-nums">{c.share}%</span>
                 {c.game && <GameBadge game={c.game} />}
               </li>
             ))}
@@ -45,11 +55,11 @@ export function PlayerStatsCard({ stats }: { stats: PlayerStats }) {
       {stats.rivals.length > 0 && (
         <div className="flex flex-col gap-2">
           <h3 className="text-meta font-semibold uppercase tracking-wide text-muted">{t("people.stats.mostPlayed")}</h3>
-          <ul className="flex flex-col gap-1">
+          <ul className="grid gap-x-8 sm:grid-cols-2">
             {stats.rivals.map((r) => (
-              <li key={r.playerId} className="flex items-center justify-between gap-2 text-body">
+              <li key={r.playerId} className="flex min-h-9 items-center justify-between gap-2 border-t border-line text-body">
                 <Link href={`/players/${r.playerId}`} className="truncate hover:underline">{r.tag}</Link>
-                <span className={`font-mono tabular-nums ${r.wins > r.losses ? "text-success" : r.wins < r.losses ? "text-danger" : "text-muted"}`}>
+                <span className={`font-bold tabular-nums ${r.wins > r.losses ? "text-success" : r.wins < r.losses ? "text-danger" : "text-muted"}`}>
                   {r.wins}–{r.losses}
                 </span>
               </li>
@@ -71,7 +81,7 @@ export function RecentSetsCard({ sets, initial = 15, total, children }: { sets: 
   const games = new Set(sets.map((s) => s.game));
   const row = (s: PlayerSet) => (
     <li key={s.id} className="flex items-center gap-3 py-2 text-body">
-      <span className={`w-6 shrink-0 text-center font-bold ${s.dq ? "text-muted" : s.won ? "text-success" : "text-danger"}`}>{s.dq ? "DQ" : s.won ? t("people.sets.win") : t("people.sets.loss")}</span>
+      <span className="wl" data-r={s.dq ? undefined : s.won ? "w" : "l"}>{s.dq ? "DQ" : s.won ? t("people.sets.win") : t("people.sets.loss")}</span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className="min-w-0 truncate">
@@ -87,7 +97,7 @@ export function RecentSetsCard({ sets, initial = 15, total, children }: { sets: 
           {s.completedAt ? <> · <LocalTime iso={new Date(s.completedAt * 1000).toISOString()} style="date" /></> : null}
         </Link>
       </span>
-      {!s.dq && s.myScore !== null && s.oppScore !== null && <span className="shrink-0 font-mono tabular-nums">{s.myScore}–{s.oppScore}</span>}
+      {!s.dq && s.myScore !== null && s.oppScore !== null && <span className="shrink-0 font-bold tabular-nums">{s.myScore}–{s.oppScore}</span>}
     </li>
   );
   return (
@@ -124,16 +134,12 @@ export function HeadToHeadCard({ left, right, h2h, title: titleProp }: { left: s
   return (
     <section className="card flex flex-col gap-3 p-4">
       <h2 className="font-bold">{title}</h2>
-      <div className="flex items-center justify-center gap-4">
-        <span className="min-w-0 flex-1 truncate text-right font-semibold">{left}</span>
-        <span className="font-mono text-display font-bold tabular-nums">{h2h.wins}–{h2h.losses}</span>
-        <span className="min-w-0 flex-1 truncate font-semibold">{right}</span>
-      </div>
+      <Versus left={<span className="duel-name">{left}</span>} right={<span className="duel-name">{right}</span>} a={h2h.wins} b={h2h.losses} lead={leadOf(h2h.wins, h2h.losses)} bar />
       <ul className="flex flex-col divide-y divide-line">
         {h2h.sets.slice(0, 5).map((s) => (
           <li key={s.id}>
             <Link href={`/sets/startgg/${s.id}`} className="flex items-center gap-3 py-2 text-body hover:bg-surface">
-              <span className={`w-6 shrink-0 text-center font-bold ${s.dq ? "text-muted" : s.won ? "text-success" : "text-danger"}`}>{s.dq ? "DQ" : s.won ? t("people.sets.win") : t("people.sets.loss")}</span>
+              <span className="wl" data-r={s.dq ? undefined : s.won ? "w" : "l"}>{s.dq ? "DQ" : s.won ? t("people.sets.win") : t("people.sets.loss")}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{s.tournamentName}</span>
                 <span className="block truncate text-meta text-muted">
@@ -141,7 +147,7 @@ export function HeadToHeadCard({ left, right, h2h, title: titleProp }: { left: s
                   {s.myCharacters.length || s.oppCharacters.length ? ` · ${s.myCharacters.join("/") || "?"} vs ${s.oppCharacters.join("/") || "?"}` : ""}
                 </span>
               </span>
-              {!s.dq && <span className="font-mono tabular-nums">{s.myScore}–{s.oppScore}</span>}
+              {!s.dq && <span className="font-bold tabular-nums">{s.myScore}–{s.oppScore}</span>}
             </Link>
           </li>
         ))}

@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { answerPlayRequest, cancelPlayRequest, playRequestCodes, savePlayCode, setLooking } from "@/app/play/actions";
+import EmptyNote from "@/components/social/EmptyNote";
 import Avatar from "@/components/ui/Avatar";
 import CopyButton from "@/components/ui/CopyButton";
 import LocalTime from "@/components/ui/LocalTime";
@@ -11,8 +12,11 @@ import { GAMES } from "@/lib/games";
 import { LOOKING_MINUTES, type MyPlaySettings, type PlayFriend, type PlayGame, type PlayRequest } from "@/lib/playGames";
 import { subscribeAsUser } from "@/lib/supabase/realtime";
 import { useT } from "@/lib/i18n/client";
+import { hitSpark } from "@/lib/hitSpark";
 import AskToPlayButton from "./AskToPlayButton";
 import OpenSlippi from "./OpenSlippi";
+import { rememberCode } from "./savedCode";
+import { tryAction } from "./tryAction";
 import { useNow } from "./useNow";
 import Hint from "@/components/ui/Hint";
 
@@ -44,7 +48,13 @@ export default function PlayNow({
     [router, viewerId],
   );
 
-  const live = requests.filter((r) => r.status === "accepted" || Date.parse(r.expiresAt) > now);
+  // What needs an answer comes first, then the matches to go and play, then the ones you're waiting on (round 1625).
+  const order = (r: PlayRequest) => (r.status === "accepted" ? 1 : r.incoming ? 0 : 2);
+  const live = requests.filter((r) => r.status === "accepted" || Date.parse(r.expiresAt) > now).sort((a, b) => order(a) - order(b));
+  const asked = new Set(live.filter((r) => r.status === "pending" && !r.incoming).map((r) => r.other.id));
+  const news = live
+    .filter((r) => r.status === "accepted" || r.incoming)
+    .map((r) => t(r.status === "accepted" ? "playnow.req.ready" : "playnow.req.incoming", { who: r.other.tag, game: GAMES[r.game].short }));
   const looking = friends.filter((f) => f.lookingGame && f.lookingUntil && Date.parse(f.lookingUntil) > now);
   const others = friends.filter((f) => !looking.includes(f));
   const askGames = (f: PlayFriend): PlayGame[] => {
@@ -54,28 +64,31 @@ export default function PlayNow({
   };
 
   return (
-    <section id="requests" className="card mx-3 mt-3 flex scroll-mt-16 flex-col gap-4 px-4 py-4">
-      <h2 className="font-bold">{t("playnow.title")}</h2>
+    <section id="requests" className="lobby scroll-mt-16">
+      <h2 className="lobby-title">{t("playnow.title")}</h2>
 
+      {/* Read aloud when a request or a yes comes in; the rows themselves count down, so they aren't. */}
+      <p role="status" className="sr-only">{news.join(". ")}</p>
       {live.length > 0 && (
         <ul className="flex flex-col gap-2">
           {live.map((r) => <RequestRow key={r.id} r={r} now={now} />)}
         </ul>
       )}
 
-      <LookingSwitch game={game ?? myGames[0] ?? "melee"} settings={settings} />
-      {game && <MyCode game={game} saved={settings.codes[game] ?? ""} />}
-
+      <LookingSwitch game={game ?? myGames[0] ?? "melee"} settings={settings} now={now} />
       <div className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold">{t("playnow.friends.title")}</h3>
         {friends.length === 0 ? (
-          <p className="text-sm text-muted">{t("playnow.friends.none")}</p>
+          <EmptyNote icon="users">
+            {t("playnow.friends.none")}
+            <span className="mt-3 block"><Link href="/search?tab=players" className="btn btn-sm btn-outline">{t("playnow.friends.find")}</Link></span>
+          </EmptyNote>
         ) : (
-          <ul className="flex flex-col divide-y divide-line">
+          <ul className="seats">
             {[...looking, ...others].slice(0, 30).map((f) => (
-              <li key={f.id} className="flex flex-wrap items-center gap-2 py-2">
+              <li key={f.id} className="seat" data-on={looking.includes(f) || undefined}>
                 <Link href={`/u/${f.handle}`} className="flex min-w-0 flex-1 items-center gap-2">
-                  <Avatar name={f.tag} src={f.avatarUrl} size="sm" />
+                  <Avatar name={f.tag} src={f.avatarUrl} />
                   <span className="min-w-0">
                     <span className="block truncate font-semibold">{f.tag}</span>
                     {looking.includes(f) && f.lookingGame && (
@@ -86,12 +99,15 @@ export default function PlayNow({
                     )}
                   </span>
                 </Link>
-                {askGames(f).length > 0 && <AskToPlayButton to={f.id} games={askGames(f)} className={looking.includes(f) ? "btn btn-sm btn-primary" : "btn btn-sm btn-outline"} />}
+                {/* While your question is open they can't be asked again; the row above has the time left and Cancel. */}
+                {asked.has(f.id) ? <span className="text-sm text-muted">{t("playnow.ask.sent")}</span> : askGames(f).length > 0 && <AskToPlayButton to={f.id} games={askGames(f)} className={looking.includes(f) ? "btn btn-sm btn-inverse" : "btn btn-sm btn-outline"} />}
               </li>
             ))}
           </ul>
         )}
       </div>
+      {/* key: the code box belongs to its game (it kept showing Melee's code after moving to the Ultimate tab, round 1625). */}
+      {game && <MyCode key={game} game={game} saved={settings.codes[game] ?? ""} />}
     </section>
   );
 }
@@ -102,17 +118,18 @@ function RequestRow({ r, now }: { r: PlayRequest; now: number }) {
   const [error, setError] = useState<string | null>(null);
   const game = GAMES[r.game].short;
   const minsLeft = Math.min(15, Math.max(1, Math.round((Date.parse(r.expiresAt) - now) / 60000)));
-  const answer = (accept: boolean) =>
+  const run = (action: () => Promise<{ error?: string } | void>) =>
     startTransition(async () => {
-      const res = await answerPlayRequest(r.id, accept);
-      if (res.error) setError(res.error);
+      const res = await tryAction(action, t("common.offline"));
+      setError(res?.error ?? null);
     });
+  const answer = (accept: boolean) => run(() => answerPlayRequest(r.id, accept));
 
   return (
-    <li className="flex flex-col gap-2 rounded-xl border border-line p-3">
+    <li className="rise play-request" data-now={r.status === "accepted" || r.incoming || undefined}>
       <p className="flex items-center gap-2 text-sm">
         <Avatar name={r.other.tag} src={r.other.avatarUrl} size="sm" />
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-1 break-words">
           {r.status === "accepted"
             ? t("playnow.req.ready", { who: r.other.tag, game })
             : r.incoming
@@ -123,17 +140,17 @@ function RequestRow({ r, now }: { r: PlayRequest; now: number }) {
       </p>
       {r.status === "pending" && r.incoming && (
         <span className="flex gap-2">
-          <button type="button" disabled={pending} onClick={() => answer(true)} className="btn btn-sm btn-primary">{t("playnow.req.accept")}</button>
-          <button type="button" disabled={pending} onClick={() => answer(false)} className="btn btn-sm btn-outline">{t("playnow.req.decline")}</button>
+          <button type="button" disabled={pending} onClick={(e) => { hitSpark(e.currentTarget); answer(true); }} className="btn btn-md btn-primary">{t("playnow.req.accept")}</button>
+          <button type="button" disabled={pending} onClick={() => answer(false)} className="btn btn-md btn-outline">{t("playnow.req.decline")}</button>
         </span>
       )}
       {r.status === "pending" && !r.incoming && (
-        <button type="button" disabled={pending} onClick={() => startTransition(() => cancelPlayRequest(r.id))} className="self-start text-xs text-muted underline">
+        <button type="button" disabled={pending} onClick={() => run(() => cancelPlayRequest(r.id))} className="-my-1 self-start py-1 text-xs text-muted underline">
           {t("playnow.req.cancel")}
         </button>
       )}
       {r.status === "accepted" && <Codes r={r} />}
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </li>
   );
 }
@@ -151,7 +168,7 @@ function Codes({ r }: { r: PlayRequest }) {
       {codes.theirs ? (
         <span className="flex flex-wrap items-center gap-2">
           <span className="text-muted">{t("playnow.req.theirCode", { who: r.other.tag })}</span>
-          <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-base">{codes.theirs}</code>
+          <code className="code-plate text-base break-all">{codes.theirs}</code>
           <CopyButton text={codes.theirs} />
           {r.game === "melee" && <OpenSlippi code={codes.theirs} />}
         </span>
@@ -166,42 +183,56 @@ function Codes({ r }: { r: PlayRequest }) {
   );
 }
 
-function LookingSwitch({ game, settings }: { game: PlayGame; settings: MyPlaySettings }) {
+function LookingSwitch({ game, settings, now }: { game: PlayGame; settings: MyPlaySettings; now: number }) {
   const t = useT();
   const [minutes, setMinutes] = useState<number>(60);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const run = (g: string, m: number) =>
+  const button = useRef<HTMLButtonElement>(null);
+  const pressed = useRef(false);
+  const run = (g: string, m: number) => {
+    pressed.current = true;
     startTransition(async () => {
-      const res = await setLooking(g, m);
+      const res = await tryAction(() => setLooking(g, m), t("common.offline"));
       setError(res.error ?? null);
+      if (res.error) pressed.current = false;
     });
+  };
 
-  if (settings.lookingGame && settings.lookingUntil) {
-    return (
-      <p className="flex flex-wrap items-center gap-2 rounded-xl bg-success/10 p-3 text-sm">
-        <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-success" />
-        <span className="flex-1">
-          {t("playnow.looking.on", { game: GAMES[settings.lookingGame].short })} <LocalTime iso={settings.lookingUntil} style="time" />
-        </span>
-        <button type="button" disabled={pending} onClick={() => run("", 0)} className="btn btn-sm btn-outline">{t("playnow.looking.stop")}</button>
-      </p>
-    );
-  }
+  // It goes off on screen when its time is up, not at the next visit (round 1625).
+  const left = settings.lookingGame && settings.lookingUntil ? Date.parse(settings.lookingUntil) - now : 0;
+  const on = left > 0;
+  // The button you pressed gives way to the other one: keep the keyboard on it.
+  useEffect(() => {
+    if (pressed.current) button.current?.focus({ preventScroll: true });
+    pressed.current = false;
+  }, [on]);
+
   return (
     <div className="flex flex-col gap-1">
-      <p className="flex flex-wrap items-center gap-2 text-sm">
-        <button type="button" disabled={pending} onClick={() => run(game, minutes)} className="btn btn-sm btn-primary">
-          {t("playnow.looking.start", { game: GAMES[game].short })}
-        </button>
-        <span className="flex items-center gap-2">
-        <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} aria-label={t("playnow.looking.for")} className="rounded-full border border-line bg-field px-2 py-1 text-sm">
-          {LOOKING_MINUTES.map((m) => <option key={m} value={m}>{m < 60 ? t("playnow.looking.mins", { n: m }) : t("playnow.looking.hours", { n: m / 60 })}</option>)}
-        </select>
-        <Hint>{t("playnow.looking.note")}</Hint>
-        </span>
-      </p>
-      {error && <p className="text-xs text-danger">{error}</p>}
+      {on && settings.lookingGame && settings.lookingUntil ? (
+        <p className="rise looking-on">
+          <span aria-hidden="true" className="hit-pop inline-block h-2 w-2 rounded-full bg-success" />
+          <span id="looking-state" className="min-w-0 flex-1 basis-40">
+            {t("playnow.looking.on", { game: GAMES[settings.lookingGame].short })} <LocalTime iso={settings.lookingUntil} style="time" />
+            <span className="text-muted"> · {t("playnow.req.minsLeft", { n: Math.max(1, Math.round(left / 60000)) })}</span>
+          </span>
+          <button ref={button} type="button" disabled={pending} aria-describedby="looking-state" onClick={() => run("", 0)} className="btn btn-sm btn-outline">{t("playnow.looking.stop")}</button>
+        </p>
+      ) : (
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          <button ref={button} type="button" disabled={pending} onClick={() => run(game, minutes)} className="btn btn-lg btn-primary">
+            {t("playnow.looking.start", { game: GAMES[game].short })}
+          </button>
+          <span className="flex items-center gap-2">
+            <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} aria-label={t("playnow.looking.for")} className="field min-h-12 py-1">
+              {LOOKING_MINUTES.map((m) => <option key={m} value={m}>{m < 60 ? t("playnow.looking.mins", { n: m }) : t("playnow.looking.hours", { n: m / 60 })}</option>)}
+            </select>
+            <Hint>{t("playnow.looking.note")}</Hint>
+          </span>
+        </p>
+      )}
+      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
     </div>
   );
 }
@@ -216,7 +247,8 @@ function MyCode({ game, saved }: { game: PlayGame; saved: string }) {
       onSubmit={(e) => {
         e.preventDefault();
         startTransition(async () => {
-          const res = await savePlayCode(game, code);
+          const res = await tryAction(() => savePlayCode(game, code), t("common.offline"));
+          if (!res.error) rememberCode(game, code.trim());
           setMsg(res.error ? { ok: false, text: res.error } : { ok: true, text: t("playnow.code.saved") });
         });
       }}
@@ -232,12 +264,15 @@ function MyCode({ game, saved }: { game: PlayGame; saved: string }) {
           value={code}
           onChange={(e) => { setCode(e.target.value); setMsg(null); }}
           maxLength={40}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
           placeholder={t("playnow.code.placeholder")}
-          className="min-w-0 flex-1 rounded-full border border-line bg-field px-4 py-1.5 font-mono text-sm"
+          className="min-w-0 flex-1 field font-mono"
         />
-        <button disabled={pending || code.trim() === saved} className="btn btn-sm btn-outline">{t("playnow.code.save")}</button>
+        <button disabled={pending || code.trim() === saved} className="btn btn-md btn-outline">{t("playnow.code.save")}</button>
       </span>
-      {msg && <p className={`text-xs ${msg.ok ? "text-muted" : "text-danger"}`}>{msg.text}</p>}
+      <p role="status" className={`text-xs empty:hidden ${msg?.ok ? "text-muted" : "text-danger"}`}>{msg?.text}</p>
     </form>
   );
 }

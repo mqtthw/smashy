@@ -4,6 +4,7 @@
 import { cacheLife } from "next/cache";
 import { GAMES, GAME_KEYS, gameOfEvent, type GameKey } from "./games";
 import { HOME_REGION, regionFromGeo, startggRegionFilter } from "./regions";
+import { errorText, orThrow, unreadable, type Unreadable } from "./savedRead";
 
 const API_URL = "https://api.start.gg/gql/alpha";
 export const SUPPORTED_GAME_IDS = GAME_KEYS.flatMap((key) => GAMES[key].startggIds);
@@ -866,16 +867,35 @@ export type EventWinners = { first: string; second: string | null; eventName: st
  * from start.gg's own standings (right even when the bracket has several final phases).
  * `pending` lists events start.gg hasn't marked finished yet (scores not all reported).
  */
-export async function getTournamentResults(slug: string): Promise<{ winners: Record<string, EventWinners>; pending: string[] }> {
+export async function getTournamentResults(slug: string): Promise<TournamentResults> {
+  return orThrow(await keptTournamentResults(slug));
+}
+
+type TournamentResults = { winners: Record<string, EventWinners>; pending: string[] };
+type RawResults = {
+  tournament: { events: { id: number; name: string; state: string | null; standings: { nodes: { placement: number; entrant: { name: string } | null }[] | null } | null }[] | null } | null;
+};
+
+/** The kept part of `getTournamentResults`. start.gg not answering (a 15-second timeout, busy, no data) isn't thrown
+ *  in here (round 1629, as in rounds 1550 and 1617, lib/savedRead.ts): Next.js logs an error thrown inside a kept
+ *  answer as a page error, and this was the top line of Vercel's error list, though every caller (the event page,
+ *  weekly pages, recent winners) catches it and shows the page without winners. A result never has an `unreadable`
+ *  field, so it can't look like the failure marker. */
+async function keptTournamentResults(slug: string): Promise<TournamentResults | Unreadable> {
   "use cache: remote"; // shared by every server (round 524)
-  const data = await startggQuery<{
-    tournament: { events: { id: number; name: string; state: string | null; standings: { nodes: { placement: number; entrant: { name: string } | null }[] | null } | null }[] | null } | null;
-  }>(
-    `query Winners($slug: String!, $videogameIds: [ID]!) { tournament(slug: $slug) {
+  // Exactly one cacheLife call may run per call, so each path sets its own.
+  let data: RawResults;
+  try {
+    data = await startggQuery<RawResults>(
+      `query Winners($slug: String!, $videogameIds: [ID]!) { tournament(slug: $slug) {
       events(filter: { videogameId: $videogameIds }) { id name state standings(query: { perPage: 2, page: 1 }) { nodes { placement entrant { name } } } }
     } }`,
-    { slug, videogameIds: SUPPORTED_GAME_IDS },
-  );
+      { slug, videogameIds: SUPPORTED_GAME_IDS },
+    );
+  } catch (e) {
+    cacheLife("seconds"); // not kept: the next visitor tries again
+    return unreadable(`start.gg winners unreadable: ${errorText(e)}`);
+  }
   const winners: Record<string, EventWinners> = {};
   const pending: string[] = [];
   for (const e of data.tournament?.events ?? []) {

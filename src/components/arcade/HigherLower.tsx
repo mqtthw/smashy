@@ -1,4 +1,5 @@
 "use client";
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 // Higher or lower (the Arcade's endless game), as a chain since round 982 (Matthew: "needs to be relooked to be
 // more interesting"). The left card shows its number; the right card's is hidden, and the player says higher or
@@ -8,11 +9,12 @@ import Link from "next/link";
 // this browser.
 import { useEffect, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
-import { AnswerKeys, Confetti, CountUp, Reveal } from "@/components/arcade/ArcadeBits";
-import { showToast } from "@/components/ui/Toaster";
+import { AnswerKeys, Confetti, CountUp, KeyNum, Reveal } from "@/components/arcade/ArcadeBits";
+import { NextGame, shareResult } from "@/components/arcade/play";
 import { hlIsHigher, hlNext, hlStart, hlStats, hlTopic, hlValue, type HlCard, type HlStat } from "@/lib/arcade";
 import { GAMES } from "@/lib/games";
 import type { MessageKey } from "@/lib/i18n/base";
+import { hitSpark } from "@/lib/hitSpark";
 import { useT } from "@/lib/i18n/client";
 import { useStoredState } from "@/lib/useStoredState";
 
@@ -37,6 +39,16 @@ export default function HigherLower({ pool, first }: { pool: HlCard[]; first: St
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
+
+  // Round 1625: someone who pressed Higher or Lower with the keyboard finds the same button under it on the next card
+  // (the focus used to go back to the top of the page with every card).
+  const held = useRef<"higher" | "lower" | null>(null);
+  const calls = useRef<HTMLSpanElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (held.current) calls.current?.querySelector<HTMLElement>(`[data-call="${held.current}"]`)?.focus({ preventScroll: true });
+    held.current = null;
+  }, [turn]);
 
   const { stat, left, right } = deal;
   const word = t(WORD[stat]);
@@ -76,6 +88,7 @@ export default function HigherLower({ pool, first }: { pool: HlCard[]; first: St
       setPhase("lost");
       return;
     }
+    hitSpark(card.current);
     const n = streak + 1;
     setStreak(n);
     setPhase("right");
@@ -86,14 +99,7 @@ export default function HigherLower({ pool, first }: { pool: HlCard[]; first: St
     timer.current = setTimeout(() => advance(n), SLIDE_MS);
   };
 
-  const share = async () => {
-    try {
-      await navigator.clipboard.writeText(`${t("history.arcade.hl.shareText", { n: streak })}\nhttps://smashy.gg/arcade/higher-lower`);
-      showToast(t("ui.copied"));
-    } catch {
-      showToast(t("ui.shareFailed"));
-    }
-  };
+  const share = () => shareResult(`${t("history.arcade.hl.shareText", { n: streak })}\nhttps://smashy.gg/arcade/higher-lower`, t("ui.copied"), t("ui.shareFailed"));
 
   const sub = (c: HlCard) => (c.year === null ? t("history.arcade.hl.playerOf", { game: GAMES[c.game].short }) : `${GAMES[c.game].short} · ${c.year}`);
   const number = (c: HlCard, count: boolean) => (
@@ -107,10 +113,14 @@ export default function HigherLower({ pool, first }: { pool: HlCard[]; first: St
 
   return (
     <div className="relative flex flex-col gap-4" style={{ "--tile": GAME_LOOK.hl.color } as React.CSSProperties}>
-      {newBest && phase === "right" && <Confetti key={streak} />}
+      {/* Once, when the run ends on a new best (it fell on every right answer past the old one). */}
+      {newBest && phase === "lost" && <Confetti />}
+      <p className="sr-only" role="status">
+        {phase === "guess" ? turn > 0 && `${t(QUESTION[stat])} ${left.name}: ${hlValue(left, stat)} ${word}. ${right.name}?` : `${t(phase === "right" ? "history.arcade.hl.right" : "history.arcade.sets.wrong")} ${right.name}: ${hlValue(right, stat)} ${word}.`}
+      </p>
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold">
         <span className="text-base">
-          <span key={streak} className={streak > 0 ? "arcade-bump" : undefined}>{streak >= 3 ? "🔥" : "⚡"}</span> {t("history.arcade.hl.streak", { n: streak })}
+          <span key={streak} className={streak > 0 ? "arcade-bump" : undefined}>{streak >= 3 ? <Icon name="flame" filled /> : <Icon name="bolt" filled />}</span> {t("history.arcade.hl.streak", { n: streak })}
         </span>
         <span className="text-muted">{t("history.arcade.hl.best", { n: best })}</span>
         {newBest && <span className="arcade-pop badge border border-success text-success">{t("history.arcade.hl.newBest")}</span>}
@@ -126,32 +136,33 @@ export default function HigherLower({ pool, first }: { pool: HlCard[]; first: St
           {number(left, false)}
         </div>
         <span aria-hidden="true" className="arcade-vs">VS</span>
-        <div className={`arcade-side arcade-pop card flex min-h-40 min-w-0 flex-col items-center justify-center gap-2 p-2.5 text-center sm:p-4 ${rightState}`}>
+        <div ref={card} className={`arcade-side arcade-pop card flex min-h-40 min-w-0 flex-col items-center justify-center gap-2 p-2.5 text-center sm:p-4 ${rightState}`}>
           <span className="break-words text-base font-bold leading-tight sm:text-lg">{right.name}</span>
           <span className="text-meta text-muted">{sub(right)}</span>
           {revealed ? (
             number(right, true)
           ) : (
-            <span className="flex w-full flex-col gap-1.5 sm:max-w-40">
+            <span ref={calls} className="flex w-full flex-col gap-1.5 sm:max-w-40">
               <AnswerKeys keys={["higher", "lower"] as const} pick={pick} also={{ ArrowUp: "higher", ArrowDown: "lower" }} />
-              <button type="button" onClick={() => pick("higher")} className="btn btn-md btn-inverse w-full">▲ {t("history.arcade.hl.higher")}</button>
-              <button type="button" onClick={() => pick("lower")} className="btn btn-md btn-outline w-full">▼ {t("history.arcade.hl.lower")}</button>
+              <button type="button" data-call="higher" onClick={(e) => { held.current = e.detail === 0 ? "higher" : null; pick("higher"); }} className="btn btn-md btn-inverse w-full"><Icon name="triangleUp" /> {t("history.arcade.hl.higher")} <KeyNum n={1} /></button>
+              <button type="button" data-call="lower" onClick={(e) => { held.current = e.detail === 0 ? "lower" : null; pick("lower"); }} className="btn btn-md btn-outline w-full"><Icon name="triangleDown" /> {t("history.arcade.hl.lower")} <KeyNum n={2} /></button>
             </span>
           )}
           {guess && revealed && <span className="sr-only">{t(guess === "higher" ? "history.arcade.hl.higher" : "history.arcade.hl.lower")}</span>}
         </div>
       </div>
       {phase === "right" && (
-        <p className="arcade-pop text-sm font-semibold text-success" role="status">{t("history.arcade.hl.right")}</p>
+        <p aria-hidden="true" className="arcade-pop text-sm font-semibold text-success"><Icon name="check" /> {t("history.arcade.hl.right")}</p>
       )}
       {phase === "lost" && (
-        <Reveal className="arcade-pop flex flex-wrap items-center gap-3" role="status">
-          <p className="text-sm font-semibold">{streak > 0 ? t("history.arcade.hl.wrong", { n: streak }) : t("history.arcade.hl.wrongZero")}</p>
-          <button type="button" onClick={restart} autoFocus className="btn btn-md btn-inverse">{t("history.arcade.hl.again")}</button>
+        <Reveal className="arcade-pop flex flex-wrap items-center gap-3">
+          <p className="text-sm font-semibold"><Icon name="close" className="text-danger" /> {streak > 0 ? t("history.arcade.hl.wrong", { n: streak }) : t("history.arcade.hl.wrongZero")}</p>
+          <button type="button" onClick={(e) => { held.current = e.detail === 0 ? "higher" : null; restart(); }} autoFocus className="btn btn-md btn-inverse">{t("history.arcade.hl.again")}</button>
           {streak > 0 && <button type="button" onClick={share} className="btn btn-md btn-outline">{t("history.arcade.share")}</button>}
+          <NextGame after="/arcade/higher-lower" />
           {/* round 1364: the two cards' own pages, to read up on what was just asked. */}
           <span className="flex basis-full flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">
-            {[left, right].map((c) => c.href && <Link key={c.id} href={c.href} className="text-brand">{c.name} →</Link>)}
+            {[left, right].map((c) => c.href && <Link key={c.id} href={c.href} className="py-1 text-brand">{c.name} <Icon name="arrowRight" /></Link>)}
           </span>
         </Reveal>
       )}

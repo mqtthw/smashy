@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -58,7 +59,7 @@ async function ReelsAdmin() {
             {suggested.map((c) => (
               <li key={c.login} className="card flex items-center gap-3 p-3 text-sm">
                 <a href={channelUrl(c)} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate font-semibold hover:underline">
-                  {c.displayName ?? c.login} ↗︎
+                  {c.displayName ?? c.login} <Icon name="external" />
                 </a>
                 <form action={approveChannel.bind(null, c.login)}>
                   <button className="btn btn-sm btn-primary">Approve</button>
@@ -140,7 +141,7 @@ export default function AdminReelsPage() {
   return (
     <section className="flex flex-col gap-4 p-4">
       <header className="pt-2">
-        <Link href="/profile" className="text-sm text-muted hover:text-foreground">← Profile</Link>
+        <Link href="/profile" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> Profile</Link>
         <h1 className="mt-2 text-2xl font-bold">Site admin</h1>
       </header>
       <Suspense fallback={<CardListSkeleton />}>

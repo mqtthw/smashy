@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import { useEffect, useRef } from "react";
 import { useT } from "@/lib/i18n/client";
 import NewTab from "@/components/ui/NewTab";
@@ -49,7 +50,7 @@ export default function LiveStream({ streams, live, over = false, eventName, eve
   const button = (s: (typeof links)[number]) => (
     <li key={s.source + s.name}>
       <a href={s.href} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline">
-        {s.source === "TWITCH" ? "Twitch" : "YouTube"} · {s.name} ↗︎
+        {s.source === "TWITCH" ? "Twitch" : "YouTube"} · {s.name} <Icon name="external" />
       <NewTab /></a>
     </li>
   );
@@ -59,12 +60,12 @@ export default function LiveStream({ streams, live, over = false, eventName, eve
       <h2 className="font-bold">{live ? t("browse.stream.watchLive") : t("browse.stream.streams")}</h2>
       {live && main && (
         // The spot the layout's player is laid over.
-        <div ref={slot} className="aspect-video w-full rounded-xl bg-surface" />
+        <div ref={slot} className="aspect-video w-full rounded-[4px] bg-surface" />
       )}
       <ul className="flex flex-wrap gap-2">{links.slice(0, SHOWN).map(button)}</ul>
       {links.length > SHOWN && (
         <details>
-          <summary className="cursor-pointer text-sm text-muted hover:text-foreground">{t("browse.stream.more", { n: links.length - SHOWN })}</summary>
+          <summary className="cursor-pointer py-1 text-sm text-muted hover:text-foreground">{t("browse.stream.more", { n: links.length - SHOWN })}</summary>
           <ul className="mt-2 flex flex-wrap gap-2">{links.slice(SHOWN).map(button)}</ul>
         </details>
       )}

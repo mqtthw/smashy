@@ -1,3 +1,5 @@
+import Avatar from "@/components/ui/Avatar";
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -5,9 +7,9 @@ import { Suspense } from "react";
 import { getConversation, getMyBlockedIds } from "@/lib/messages";
 import { getUserId } from "@/lib/supabase/server";
 import { PageSkeleton } from "@/components/ui/Skeleton";
-import { acceptRequest, blockUser, leaveConversation } from "../actions";
 import ChatSettings from "./ChatSettings";
 import ChatView from "./ChatView";
+import RequestButtons from "./RequestButtons";
 import { LangProvider } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
 import { signInPath } from "@/lib/returnTo";
@@ -40,10 +42,11 @@ async function Chat({ params }: { params: PageProps<"/messages/[id]">["params"] 
   return (
     <LangProvider lang={lang}>
     <div className="flex h-above-dock flex-col">
-      <header className="relative flex items-center gap-3 border-b border-line px-4 py-3">
-        <Link href="/messages" className="text-muted hover:text-foreground" aria-label={t("play.msg.back")}>←</Link>
+      <header className="chat-head">
+        <Link href="/messages" className="btn btn-sm btn-ghost min-h-10 min-w-10 px-2 text-lg" aria-label={t("play.msg.back")}><Icon name="arrowLeft" /></Link>
+        {other ? <Avatar name={name} src={other.avatarUrl} /> : <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] bg-surface-2 text-lg"><Icon name="users" /></span>}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-bold">
+          <h1 className="title-plain truncate font-bold">
             {other ? <Link href={`/u/${other.handle}`} className="hover:underline">{name}</Link> : name}
           </h1>
           <p className="truncate text-meta text-muted">
@@ -58,19 +61,7 @@ async function Chat({ params }: { params: PageProps<"/messages/[id]">["params"] 
           <p>
             <b>{name}</b> {t("play.msg.wantsToMessage")}
           </p>
-          <div className="flex flex-wrap gap-2">
-            <form action={acceptRequest.bind(null, conv.id)}>
-              <button className="btn btn-sm btn-primary">{t("play.msg.accept")}</button>
-            </form>
-            <form action={leaveConversation.bind(null, conv.id)}>
-              <button className="btn btn-sm btn-outline">{t("play.msg.delete")}</button>
-            </form>
-            {other && (
-              <form action={async () => { "use server"; await blockUser(other.id, conv.id); }}>
-                <button className="btn btn-sm btn-danger">{t("play.msg.block")}</button>
-              </form>
-            )}
-          </div>
+          <RequestButtons conversationId={conv.id} name={name} otherId={other?.id ?? null} />
         </div>
       )}
       {conv.waitingOnThem && conv.myStatus === "active" && conv.canSend && (

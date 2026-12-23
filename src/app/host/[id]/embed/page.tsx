@@ -61,7 +61,7 @@ async function Embed({ params, searchParams }: PageProps<"/host/[id]/embed">) {
   const sets = event.status === "canceled" ? [] : await loadEngineSets(event.id);
   const title = (status: React.ReactNode) => (
     <header className="flex flex-col gap-1 px-4 pt-4">
-      <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold">
+      <h1 className="title-plain flex flex-wrap items-center gap-2 text-xl font-bold">
         <a href={`/host/${event.id}`} target="_blank" rel="noopener" className="hover:underline">
           {event.name}
         <NewTab /></a>
@@ -84,7 +84,7 @@ async function Embed({ params, searchParams }: PageProps<"/host/[id]/embed">) {
         <div className="flex flex-col items-start gap-3 p-4">
           <p className="text-muted">{event.status === "canceled" ? t("event.screen.wasCanceled") : t("event.embed.waiting")}</p>
           {open && (
-            <a href={`/host/${event.id}`} target="_blank" rel="noopener" className="btn btn-primary">
+            <a href={`/host/${event.id}`} target="_blank" rel="noopener" className="btn btn-md btn-primary">
               {t("event.embed.signUp")}
             <NewTab /></a>
           )}

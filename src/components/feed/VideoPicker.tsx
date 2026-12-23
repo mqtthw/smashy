@@ -36,8 +36,11 @@ function fileSeconds(url: string): Promise<number | null> {
   });
 }
 
+/** Uploads on their way, by preview, so taking a video off the post also stops sending it (round 1625). */
+const sending = new Map<string, XMLHttpRequest>();
+
 /** Sends the file to the one-time upload link, reporting progress. */
-function sendFile(start: { path: string; token: string; uploadUrl?: string }, file: File, onProgress: (pct: number) => void): Promise<boolean> {
+function sendFile(start: { path: string; token: string; uploadUrl?: string }, file: File, key: string, onProgress: (pct: number) => void): Promise<boolean> {
   return new Promise((resolve) => {
     const xhr = new XMLHttpRequest();
     if (start.uploadUrl) {
@@ -53,7 +56,9 @@ function sendFile(start: { path: string; token: string; uploadUrl?: string }, fi
     }
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
     xhr.onload = () => resolve(xhr.status >= 200 && xhr.status < 300);
-    xhr.onerror = () => resolve(false);
+    xhr.onerror = xhr.onabort = () => resolve(false);
+    xhr.onloadend = () => sending.delete(key);
+    sending.set(key, xhr);
     xhr.send(file);
   });
 }
@@ -78,7 +83,7 @@ export function AddVideoButton({ setVideos, full }: { setVideos: SetVideos; full
 
     const start = await startVideo(file.size, file.type).catch(() => ({ error: t("feed.video.saveFailed") }));
     if ("error" in start) return update({ status: "error", error: start.error });
-    if (!(await sendFile(start, file, (progress) => update({ progress })))) return update({ status: "error", error: t("feed.video.notUploaded") });
+    if (!(await sendFile(start, file, key, (progress) => update({ progress })))) return update({ status: "error", error: t("feed.video.notUploaded") });
 
     update({ status: "processing", progress: 100 });
     try {
@@ -108,7 +113,7 @@ export function DraftVideosView({ videos, setVideos }: { videos: DraftVideo[]; s
   if (!videos.length) return null;
   return (
     <div className="flex flex-col gap-2">
-      {videos.map((v) => <DraftVideoView key={v.key} video={v} onRemove={() => setVideos((cur) => cur.filter((x) => x.key !== v.key))} />)}
+      {videos.map((v) => <DraftVideoView key={v.key} video={v} onRemove={() => { sending.get(v.key)?.abort(); setVideos((cur) => cur.filter((x) => x.key !== v.key)); }} />)}
     </div>
   );
 }
@@ -134,14 +139,14 @@ function DraftVideoView({ video, onRemove }: { video: DraftVideo; onRemove: () =
           <span className="absolute inset-x-3 bottom-3 flex flex-col gap-1 rounded-lg bg-black/70 p-2 text-sm text-white" role="status">
             {video.status === "uploading" ? t("feed.video.uploading", { pct: video.progress }) : t("feed.video.processing")}
             {video.status === "uploading" && (
-              <span className="h-1.5 overflow-hidden rounded-full bg-white/20">
+              <span className="h-1.5 overflow-hidden rounded-[1px] bg-white/20">
                 <span className="block h-full bg-white" style={{ width: `${video.progress}%` }} />
               </span>
             )}
           </span>
         )}
-        <button type="button" onClick={onRemove} className="absolute right-2 top-2 rounded-full bg-black/70 px-2 py-1 text-sm text-white" aria-label={t("feed.video.remove")}>
-          ✕
+        <button type="button" onClick={onRemove} className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-[3px] bg-black/70 text-sm text-white" aria-label={t("feed.video.remove")}>
+          <Icon name="close" />
         </button>
       </div>
       {video.status === "error" && <p className="text-sm text-danger" role="alert">{video.error}</p>}

@@ -6,9 +6,12 @@ import { connection } from "next/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { Fragment, Suspense, type ReactNode } from "react";
 import GameBadge from "@/components/GameBadge";
+import LoadFailed from "@/components/brackets/LoadFailed";
+import Hint from "@/components/ui/Hint";
 import PickForm from "@/components/pickem/PickForm";
+import CheckSets from "@/components/pickem/CheckSets";
 import SetPicks from "@/components/pickem/SetPicks";
 import Avatar from "@/components/ui/Avatar";
 import LocalTime from "@/components/ui/LocalTime";
@@ -41,7 +44,7 @@ async function Pickem({ params, searchParams }: PageProps<"/pickem/[eventId]">) 
   const event = await getPickemEvent(eventId).catch(() => undefined);
   if (event === null) notFound();
   const [t, lang] = await Promise.all([getT(), getLang()]);
-  if (!event) return <p className="card p-4 text-sm text-muted">{t("play.pickem.cantReach")}</p>;
+  if (!event) return <LoadFailed text={t("play.pickem.cantReach")} again={t("browse.tryAgain")} />;
   if (!event.game || !event.singles) notFound();
   await connection(); // whether picks are locked depends on the current time
   const now = unixNow() * 1000;
@@ -53,7 +56,7 @@ async function Pickem({ params, searchParams }: PageProps<"/pickem/[eventId]">) 
       <p className="flex flex-wrap items-center gap-2 text-meta text-muted">
         <GameBadge game={event.game} /> {t("play.pickem.headerEntrants", { n: event.entrants })}
       </p>
-      <h1 className="text-2xl font-bold">
+      <h1 className="title-plain text-2xl font-bold">
         {event.tournament}: {event.name}
       </h1>
       <p className="text-sm text-muted">
@@ -134,19 +137,28 @@ async function Pickem({ params, searchParams }: PageProps<"/pickem/[eventId]">) 
           </p>
           {me.sheet && (
             <p className="text-sm text-muted">
-              {t("play.pickem.champion")} <b className={placements ? (me.championRight ? "text-success" : "text-foreground") : "text-foreground"}>{tagOf(me.champion, me.tags)}</b> · {t("play.pickem.top8")} {me.top8.map((id) => tagOf(id, me.tags)).join(", ")}
+              {t("play.pickem.champion")} <b className={placements ? (me.championRight ? "text-success" : "text-foreground") : "text-foreground"}>{me.championRight && <><Icon name="check" /> </>}{tagOf(me.champion, me.tags)}</b> · {t("play.pickem.top8")}{" "}
+              {/* Once the standings are in, the ones who made it carry a ✓ (round 1625). */}
+              {me.top8.map((id, i) => (
+                <Fragment key={id}>
+                  {i > 0 && ", "}
+                  {me.inTop8.includes(id) ? <b className="text-success"><Icon name="check" /> {tagOf(id, me.tags)}</b> : tagOf(id, me.tags)}
+                </Fragment>
+              ))}
             </p>
           )}
         </section>
       )}
       <section className="flex flex-col gap-2" aria-labelledby="sets">
-        <h2 id="sets" className="font-bold">{t("play.pickem.sets.title")}</h2>
-        <p className="text-sm text-muted">{t("play.pickem.sets.intro")}</p>
+        <div className="flex items-center gap-2">
+          <h2 id="sets" className="font-bold">{t("play.pickem.sets.title")}</h2>
+          <Hint>{t("play.pickem.sets.intro")}</Hint>
+          {event.state !== "COMPLETED" && sets && <CheckSets label={t("play.pickem.sets.refresh")} />}
+        </div>
         {mySetScore && mySetScore.right + mySetScore.wrong + mySetScore.pending > 0 && (
           <p className="text-sm">{t("play.pickem.sets.score", { right: mySetScore.right, picked: mySetScore.right + mySetScore.wrong, points: mySetScore.points })}</p>
         )}
-        {sets ? <SetPicks eventId={event.id} sets={sets} mine={mySets} crowd={setCrowd} signedIn={!!userId} /> : <p className="card p-4 text-sm text-muted">{t("play.pickem.cantReach")}</p>}
-        <p className="text-meta text-muted">{t("play.pickem.sets.refresh")}</p>
+        {sets ? <SetPicks eventId={event.id} sets={sets} mine={mySets} crowd={setCrowd} signedIn={!!userId} /> : <LoadFailed text={t("play.pickem.cantReach")} again={t("browse.tryAgain")} />}
       </section>
       {crowd.length > 0 && (
         <section className="card flex flex-col gap-1 p-4" aria-labelledby="crowd">
@@ -168,15 +180,15 @@ async function Pickem({ params, searchParams }: PageProps<"/pickem/[eventId]">) 
           <h2 id="board" className="font-bold">{scored ? t("play.pickem.leaderboard") : t("play.pickem.everyonesPicks")}</h2>
           {userId && (
             <nav aria-label={t("play.pickem.whose")} className="flex gap-2 text-sm">
-              <Link href={`/pickem/${event.id}`} aria-current={!following ? "page" : undefined} className="chip">{t("play.pickem.everyone")}</Link>
-              <Link href={`/pickem/${event.id}?who=following`} aria-current={following ? "page" : undefined} className="chip">{t("play.pickem.following")}</Link>
+              <Link href={`/pickem/${event.id}`} scroll={false} aria-current={!following ? "page" : undefined} className="chip">{t("play.pickem.everyone")}</Link>
+              <Link href={`/pickem/${event.id}?who=following`} scroll={false} aria-current={following ? "page" : undefined} className="chip">{t("play.pickem.following")}</Link>
             </nav>
           )}
         </div>
         {shown.length ? (
           <ol className="card divide-y divide-line">
             {shown.slice(0, 100).map((r) => (
-              <li key={r.userId} className={`flex items-center gap-3 px-4 py-2 text-sm ${r.me ? "bg-brand/5" : ""}`}>
+              <li key={r.userId} className={`flex items-center gap-3 px-4 py-2 text-sm ${r.me ? "bg-[var(--plane-2)]" : ""}`}>
                 {scored && <span className="w-6 shrink-0 text-right font-mono tabular-nums text-muted">{r.rank}</span>}
                 <Avatar name={r.tag} src={r.avatarUrl} size="sm" />
                 <span className="min-w-0 flex-1">
@@ -210,7 +222,7 @@ async function Pickem({ params, searchParams }: PageProps<"/pickem/[eventId]">) 
 export default function PickemEventPage(props: PageProps<"/pickem/[eventId]">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <Link href="/pickem" className="text-sm text-muted hover:text-foreground"><T k="play.pickem.back" /></Link>
+      <Link href="/pickem" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="play.pickem.back" /></Link>
       <Suspense fallback={<PageSkeleton />}>
         <Pickem params={props.params} searchParams={props.searchParams} />
       </Suspense>

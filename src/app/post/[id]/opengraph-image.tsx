@@ -1,11 +1,11 @@
 // Link preview for a post: who wrote it and what they said.
-// Drawn in the menu-skin frame of lib/ogCard.tsx (round 1244). Next names the picture by a fingerprint of THIS file, so
-// after a look change in ogCard, edit this note too (CARD_LOOK below) or Discord keeps showing its old copy.
-// CARD_LOOK: 2
 // Read as a guest, so teen posts (signed-in only) and removed posts get the generic card instead,
 // the same card as a post that doesn't exist (a preview never reveals that a teen posted).
+// Drawn in the frame of lib/ogCard.tsx. Next names the picture by a fingerprint of THIS file, so after a look
+// change in ogCard, edit this note too (CARD_LOOK below) or Discord keeps showing its old copy.
+// CARD_LOOK: 4 (the visual overhaul: a slanted plane in the section's color)
 import { GAMES, isGameKey } from "@/lib/games";
-import { BRAND, clip, fitSize, GAME_COLOR, LetterAvatar, MUTED, OG_SIZE, OG_TYPE, NO_STORE, renderOg, SHORT_CARD, siteCard } from "@/lib/ogCard";
+import { BRAND, clip, GAME_COLOR, Letter, MUTED, OG_SIZE, OG_TYPE, NO_STORE, oneLine, renderOg, SHORT_CARD, siteCard, Title } from "@/lib/ogCard";
 import { createGuestClient, hasSupabase } from "@/lib/supabase/guest";
 import { isUuid } from "@/lib/siteMeta";
 import { postImageForCard } from "@/lib/postImages";
@@ -43,7 +43,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
 
   const game = isGameKey(post.game) ? post.game : null;
   const accent = game ? GAME_COLOR[game] : BRAND;
-  // The first photo (read as a guest above, so only photos anyone may see) goes behind the words.
+  // The first photo (read as a guest above, so only photos anyone may see) fills the plane beside the words.
   const first = [...(post.images ?? [])].sort((a, b) => a.position - b.position)[0];
   // Spoilers stay hidden in link previews too (no text, no photo); ||hidden bits|| are blacked out.
   // A video post (no photos) uses the video's still picture; the guest read only sees finished videos.
@@ -63,25 +63,25 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   // Raw links read badly on the card: the words around them, else the clip's title.
   const words = post.spoiler ? "" : withoutLinks(hideInlineSpoilers(post.title ?? post.body));
   const text = post.spoiler ? "Spoiler: tap to read on Smashy" : preview ? (words || `${preview.title} · ${preview.channel}`) : words || hideInlineSpoilers(post.title ?? post.body);
-  const body = clip(text, background ? 140 : 220);
+  // Words get most of the card, unless there's a picture to show beside them.
+  const edge = background ? 690 : 900;
+    const body = clip(text, background ? 120 : 190);
   const where = [`@${post.author.handle}`, post.author.home_city].filter(Boolean).join(" · ");
 
   return renderOg({
     cacheControl: SHORT_CARD,
     label: [game ? GAMES[game].short : null, preview ? "Twitch clip" : post.parent_id ? "Reply" : "Post"].filter(Boolean).join(" · "),
     accent,
-    background,
+    section: post.title ? "discuss" : "feed",
+    edge,
+    picture: background,
+    subject: background ? null : <Letter name={post.author.tag} size={260} />,
     children: (
-      <div style={{ display: "flex", flexDirection: "column", gap: 36 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
-          <LetterAvatar name={post.author.tag} size={88} />
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <div style={{ display: "flex", fontSize: 44, color: "#ffffff" }}>{clip(post.author.tag, 30)}</div>
-            <div style={{ display: "flex", fontSize: 28, color: MUTED }}>{where}</div>
-          </div>
-        </div>
-        <div style={{ display: "flex", fontSize: fitSize(body, [[60, 60], [120, 50], [180, 42], [220, 38]]), lineHeight: 1.3, color: "#ffffff" }}>
-          {body}
+      <div style={{ display: "flex", flexDirection: "column", gap: 26 }}>
+        <Title text={body} width={edge - 150} height={290} max={76} min={34} />
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <div style={{ ...oneLine, fontSize: 38, fontWeight: 700 }}>{clip(post.author.tag, 30)}</div>
+          <div style={{ ...oneLine, fontSize: 32, color: MUTED }}>{where}</div>
         </div>
       </div>
     ),

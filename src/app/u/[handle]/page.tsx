@@ -8,8 +8,8 @@ import { isConnectCode } from "@/lib/lunarBrowse";
 import { memberKey, startggKey } from "@/lib/seasonsMath";
 import { SeasonRanks } from "@/components/seasons/SeasonParts";
 import LocalTime from "@/components/ui/LocalTime";
-import MainBadge from "@/components/MainBadge";
-import { badgeMain } from "@/lib/mainBadge";
+import PlayerCard, { MainSlots } from "@/components/profile/PlayerCard";
+import EmptyNote from "@/components/social/EmptyNote";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { after } from "next/server";
@@ -25,15 +25,14 @@ import AskToPlayButton from "@/components/play/AskToPlayButton";
 import { isPlayGame } from "@/lib/playGames";
 import ProfileMessageActions from "@/components/messages/ProfileMessageActions";
 import { avatarUrl } from "@/lib/avatarLinks";
-import { GAMES } from "@/lib/games";
-import { characterName, parseMains } from "@/lib/characters";
+import { parseMains } from "@/lib/characters";
 import { getMessagingRelation } from "@/lib/messages";
 import { getFollowCounts, getFollowState } from "@/lib/follows";
 import { getAuthorHighlights } from "@/lib/highlights";
 import { getProfileTimeline, getPostsByIds, getProfilePosts, type TimelineEntry } from "@/lib/posts";
 import { clip, ownPictureMeta } from "@/lib/siteMeta";
 import { createClient, getUserId } from "@/lib/supabase/server";
-import Avatar from "@/components/ui/Avatar";
+import SavedNote from "@/components/profile/SavedNote";
 import TabBar from "@/components/ui/TabBar";
 import ImportHistory from "@/components/stats/ImportHistory";
 import PlayerResultsCard from "@/components/stats/PlayerResultsCard";
@@ -44,7 +43,7 @@ import { getPlayerResults } from "@/lib/startggPlayers";
 import { computeStats, getLinkedPlayer, getRecentSets, getVisibleRecentSets, headToHead } from "@/lib/playerStats";
 import { CardListSkeleton, ProfileSkeleton } from "@/components/ui/Skeleton";
 import ProfileEvents from "@/components/host/ProfileEvents";
-import ProfileBadges from "@/components/profile/ProfileBadges";
+import ProfileBadges, { loadBadges } from "@/components/profile/ProfileBadges";
 import Icon from "@/components/ui/Icon";
 import { LangProvider } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
@@ -61,11 +60,12 @@ type PublicProfile = { id: string; tag: string; handle: string; home_city: strin
 async function loadProfile(handle: string): Promise<PublicProfile | null> {
   if (!/^[a-z0-9_]{3,20}$/.test(handle)) return null;
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("profiles")
     .select("id, tag, handle, home_city, games, bio, created_at, protected, avatar_path, pinned_post_id, mains, crew, lfg_doubles, region, social_twitch, social_youtube, social_x, social_instagram, social_bluesky, social_reddit, social_slippi")
     .eq("handle", handle)
     .maybeSingle();
+  if (error) throw new Error(`profile: ${error.message}`); // a slow database said "Page not found" for a player who exists (round 1625)
   return data as PublicProfile | null;
 }
 
@@ -82,13 +82,14 @@ export async function generateMetadata({ params }: PageProps<"/u/[handle]">): Pr
 }
 
 async function ProfileView({ params, searchParams }: Pick<PageProps<"/u/[handle]">, "params" | "searchParams">) {
-  const [{ handle }, { before, tab }] = await Promise.all([params, searchParams]);
+  const [{ handle }, { before, tab, saved }] = await Promise.all([params, searchParams]);
   const wantedTab = tab === "highlights" || tab === "stats" || tab === "replies" || tab === "media" || tab === "events" ? tab : "posts";
   const userId = await getUserId();
   const profile = await profileOnce(handle.toLowerCase());
   // Same message whether the profile doesn't exist or is a teen's (hidden from guests),
   // so guests can't learn who's under 18.
   if (!profile) notFound();
+  void loadBadges(profile.id).catch(() => {}); // started now, so they come with the header instead of pushing the tabs down later
 
   const cursor = typeof before === "string" && !Number.isNaN(Date.parse(before)) ? before : undefined;
   // One tab's posts. Started as soon as the profile is known (round 672): only the Stats tab has to wait
@@ -144,13 +145,21 @@ async function ProfileView({ params, searchParams }: Pick<PageProps<"/u/[handle]
 
   return (
     <LangProvider lang={lang}>
-      <header className="flex flex-col gap-3 border-b border-line p-4">
-        <div className="flex items-start gap-4">
-          <Avatar name={profile.tag} src={avatarUrl(profile.avatar_path)} size="lg" />
-          <div className="min-w-0 flex-1">
-            <h1 className="flex items-center gap-2 text-2xl font-bold"><span className="truncate">{profile.tag}</span><MainBadge main={badgeMain(profile.mains)} size="md" /></h1>
-            <p className="text-muted">@{profile.handle}{profile.protected && <span title={t("people.u.protectedTitle")}> <Icon name="lock" label={t("people.u.protected")} /></span>}</p>
-          </div>
+      {isMe && saved && <SavedNote text={t("people.edit.savedNote")} />}
+      <PlayerCard
+        tag={profile.tag}
+        picture={avatarUrl(profile.avatar_path)}
+        handle={<>@{profile.handle}{profile.protected && <span title={t("people.u.protectedTitle")}> <Icon name="lock" label={t("people.u.protected")} /></span>}</>}
+        line={
+          <p className="player-line">
+            {(profile.home_city || isRegion(profile.region)) && (
+              <span><Icon name="pin" /> {[profile.home_city, isRegion(profile.region) ? regionName(profile.region) : null].filter(Boolean).join(", ")}</span>
+            )}
+            <span>{t("people.u.joined")} <LocalTime iso={profile.created_at} style="monthYear" /></span>
+            {games.length > 0 && <span className="flex flex-wrap gap-1.5">{games.map((g) => <GameBadge key={g} game={g} />)}</span>}
+          </p>
+        }
+        actions={<>
           {relation && <ProfileMessageActions profileId={profile.id} tag={profile.tag} canMessage={relation.canMessage} blocked={relation.blocked} muted={relation.muted} />}
           {!isMe && !relation?.blocked && <FollowButton profileId={profile.id} state={followState} isProtected={profile.protected} signedIn={!!userId} />}
           {isMe && (
@@ -158,11 +167,27 @@ async function ProfileView({ params, searchParams }: Pick<PageProps<"/u/[handle]
               {t("people.profile.edit")}
             </Link>
           )}
+        </>}
+      >
+        <div className="player-row">
+          <MainSlots mains={parseMains(profile.mains)} label={t("people.u.mains")} />
+          <div className="player-nums">
+            {profile.protected && !isMe ? (
+              <span className="text-meta text-muted">{t("people.u.privateLists")}</span>
+            ) : (
+              <>
+                <Link href={`/u/${profile.handle}/following`}><b>{counts.following}</b> <span>{t("people.u.following")}</span></Link>
+                <Link href={`/u/${profile.handle}/followers`}><b>{counts.followers}</b> <span>{t("people.u.followers", { n: counts.followers })}</span></Link>
+              </>
+            )}
+          </div>
         </div>
+      </PlayerCard>
+      <div className="flex flex-col gap-3 px-4 py-4 empty:hidden">
+        {profile.bio && <p className="whitespace-pre-wrap break-words">{profile.bio}</p>}
         {relation && !relation.blocked && games.some(isPlayGame) && (
           <div><AskToPlayButton to={profile.id} games={games.filter(isPlayGame)} className="btn btn-sm btn-outline" /></div>
         )}
-        {profile.bio && <p className="whitespace-pre-wrap break-words">{profile.bio}</p>}
         {profileSocials(profile).length > 0 && (
           <ul className="flex flex-wrap gap-2 text-sm" aria-label={t("people.u.socials")}>
             {profileSocials(profile).map((s) => (
@@ -195,40 +220,11 @@ async function ProfileView({ params, searchParams }: Pick<PageProps<"/u/[handle]
             )}
           </p>
         )}
-        {parseMains(profile.mains).length > 0 && (
-          <p className="flex flex-wrap items-center gap-1.5 text-sm">
-            <span className="text-muted">{t("people.u.mains")}</span>
-            {parseMains(profile.mains).map((m) => (
-              <Link key={`${m.game}-${m.character}`} href={`/games/${m.game}/${m.character}`} className="badge flex items-center gap-1 border border-line font-normal hover:bg-surface">
-                <MainBadge main={m} /> {characterName(m.game, m.character)} <span className="text-muted">({GAMES[m.game].short})</span>
-              </Link>
-            ))}
-          </p>
-        )}
-        <Suspense fallback={null}>
-          <ProfileBadges userId={profile.id} isMe={isMe} />
-        </Suspense>
+        <ProfileBadges userId={profile.id} isMe={isMe} />
         <Suspense fallback={null}>
           <SeasonRanks keys={[memberKey(profile.id), ...(linked ? [startggKey(linked.playerId)] : [])]} viewerId={userId} />
         </Suspense>
-        <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
-          {games.map((g) => <GameBadge key={g} game={g} />)}
-          {(profile.home_city || isRegion(profile.region)) && (
-            <span><Icon name="pin" /> {[profile.home_city, isRegion(profile.region) ? regionName(profile.region) : null].filter(Boolean).join(", ")}</span>
-          )}
-          <span>{t("people.u.joined")} <LocalTime iso={profile.created_at} style="monthYear" /></span>
-        </div>
-        <div className="flex gap-4 text-sm">
-          {profile.protected && !isMe ? (
-            <span className="text-muted">{t("people.u.privateLists")}</span>
-          ) : (
-            <>
-              <Link href={`/u/${profile.handle}/following`} className="hover:underline"><b>{counts.following}</b> <span className="text-muted">{t("people.u.following")}</span></Link>
-              <Link href={`/u/${profile.handle}/followers`} className="hover:underline"><b>{counts.followers}</b> <span className="text-muted">{t("people.u.followers", { n: counts.followers })}</span></Link>
-            </>
-          )}
-        </div>
-      </header>
+      </div>
 
       <TabBar
         scroll
@@ -268,22 +264,22 @@ async function ProfileView({ params, searchParams }: Pick<PageProps<"/u/[handle]
         </>
       ) : activeTab === "highlights" ? (
         <section className="flex flex-col gap-3 p-4">
-          {!isMe && <FollowButton profileId={profile.id} state={followState} isProtected={profile.protected} signedIn={!!userId} />}
-          {isMe && (
+          {isMe && highlights!.length > 0 && (
             <Link href="/highlights/new" className="self-start btn btn-md btn-primary">
               {t("people.u.addHighlight")}
             </Link>
           )}
           {highlights!.length === 0 ? (
-            <p className="text-muted">
+            <EmptyNote icon="video">
               {isMe ? t("people.u.highlightsMine") : t("people.u.noHighlights")}
-            </p>
+              {isMe && <span className="mt-4 block"><Link href="/highlights/new" className="btn btn-md btn-primary">{t("people.u.addHighlight")}</Link></span>}
+            </EmptyNote>
           ) : (
             highlights!.map((h) => <HighlightCard key={h.id} h={h} viewerId={userId} />)
           )}
         </section>
       ) : entries.length === 0 ? (
-        <p className="p-6 text-muted">
+        <EmptyNote icon={activeTab === "media" ? "image" : "chat"}>
           {cursor
             ? t("people.u.noOlder")
             : activeTab === "replies"
@@ -291,7 +287,16 @@ async function ProfileView({ params, searchParams }: Pick<PageProps<"/u/[handle]
               : activeTab === "media"
                 ? isMe ? t("people.u.mediaMine") : t("people.u.noPhotos")
                 : isMe ? t("people.u.postsMine") : t("people.u.noPosts")}
-        </p>
+          {(isMe || cursor) && (
+            <span className="mt-4 block">
+              {cursor ? (
+                <Link href={`/u/${profile.handle}${activeTab === "posts" ? "" : `?tab=${activeTab}`}`} className="btn btn-md btn-outline">{t("people.u.newest")}</Link>
+              ) : (
+                <Link href="/" className="btn btn-md btn-outline">{activeTab === "replies" ? t("nav.feed") : t("feed.compose.writePost")}</Link>
+              )}
+            </span>
+          )}
+        </EmptyNote>
       ) : (
         <div className="divide-y divide-line">
           {pinned && (

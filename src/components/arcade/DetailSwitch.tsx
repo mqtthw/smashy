@@ -5,8 +5,8 @@
 // phone or computer, and nothing to download); Detailed, both as the game draws them (lib/stageDraw.ts,
 // lib/outlines.ts). It replaced two small separate switches ("Stage details", "Fighter details") that only some
 // games showed. Saved for this browser; a browser that had only one of the two on shows neither side lit until picked.
-// Round 1165 (Matthew: "the switch is kind of hard to notice"): a gold-edged bar with bigger sides, and until this
-// browser has picked a side it glows, with a line saying what Detailed shows.
+// Round 1165 (Matthew: "the switch is kind of hard to notice"): bigger sides, and until this browser has picked a side
+// a line says what Detailed shows.
 import { useEffect } from "react";
 import { useT } from "@/lib/i18n/client";
 import { FIGHTER_DETAIL_KEY, setFighterDetail } from "@/lib/outlines";
@@ -25,9 +25,8 @@ export default function DetailSwitch({ disabled = false, className = "" }: { dis
     setFighter(on ? "1" : "0");
   };
   return (
-    <div className={`detail-bar self-start ${fresh ? "detail-new" : ""} ${className}`} title={t("play.watch.graphicsHow")}>
+    <div className={`detail-bar self-start ${className}`} title={t("play.watch.graphicsHow")}>
       <span className="detail-label">
-        <span aria-hidden="true">✦ </span>
         {t("play.watch.graphics")}
       </span>
       <div className="arcade-seg detail-seg" role="group" aria-label={t("play.watch.graphics")}>

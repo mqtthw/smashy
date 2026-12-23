@@ -120,14 +120,17 @@ export async function createPost(_prev: ComposeState, formData: FormData): Promi
     if (!isRuleRefusal(error.code)) console.error("createPost failed", error.code, error.message);
     return { error: friendlyError(error) };
   }
+  // A thread opens its page next, also when something below goes wrong: the form used to stay filled in, one press
+  // away from posting it twice (round 1625).
+  const thread = title ? { postId: post.id as string } : {};
   if (images.length && !(await attachImages(userId, post.id, images))) {
     refresh();
-    return { ok: Date.now(), error: t("feed.err.photoFailed") };
+    return { ok: Date.now(), ...thread, error: t("feed.err.photoFailed") };
   }
   for (const v of videos) {
     if (!(await attachVideo(userId, post.id, v.id, v.position))) {
       refresh();
-      return { ok: Date.now(), error: t("feed.err.videoFailed") };
+      return { ok: Date.now(), ...thread, error: t("feed.err.videoFailed") };
     }
   }
   if (poll) {
@@ -136,7 +139,7 @@ export async function createPost(_prev: ComposeState, formData: FormData): Promi
     if (pollError) {
       console.error("poll insert failed", pollError.code, pollError.message);
       refresh();
-      return { ok: Date.now(), error: t("feed.err.pollFailed") };
+      return { ok: Date.now(), ...thread, error: t("feed.err.pollFailed") };
     }
   }
   // "Also share to Reels" (round 460): the clip waits for a site admin, as from the Reels share page.
@@ -146,11 +149,11 @@ export async function createPost(_prev: ComposeState, formData: FormData): Promi
     const shared = await submitClip(userId, reelLink, game).catch((): { error: ShareProblem } => ({ error: { key: "feed.compose.toReelsFailed" } }));
     if (shared.error) {
       refresh();
-      return { ok: Date.now(), error: `${t("feed.compose.toReelsNot")} ${t(shared.error.key, shared.error.values)}` };
+      return { ok: Date.now(), ...thread, error: `${t("feed.compose.toReelsNot")} ${t(shared.error.key, shared.error.values)}` };
     }
   }
   refresh();
-  return { ok: Date.now(), ...(title ? { postId: post.id as string } : {}) };
+  return { ok: Date.now(), ...thread };
 }
 
 
@@ -387,14 +390,16 @@ export async function setPinnedPost(postId: string | null): Promise<ActionResult
   return {};
 }
 
-export async function deletePost(postId: string, redirectTo?: string) {
+export async function deletePost(postId: string, redirectTo?: string): Promise<ActionResult> {
   const userId = await requireUser();
   const supabase = await createClient();
-  await supabase.from("posts").delete().eq("id", postId).eq("author_id", userId);
+  const { error } = await supabase.from("posts").delete().eq("id", postId).eq("author_id", userId);
+  if (error) return actionError(error);
   after(() => cleanupPostImages().catch((e) => console.error("Image cleanup failed", e))); // its photos go too
   after(() => cleanupPostVideos().catch((e) => console.error("Video cleanup failed", e))); // and its video
   if (redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")) redirect(redirectTo);
   refresh();
+  return {};
 }
 
 const REPORT_REASONS = ["spam", "harassment", "inappropriate", "off_topic", "other"];

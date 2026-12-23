@@ -4,6 +4,7 @@
 // how strong a character is.
 import Link from "next/link";
 import CharacterStocks from "@/components/history/CharacterStocks";
+import Figure from "@/components/stats/Figure";
 import { characterName } from "@/lib/characters";
 import { GAMES, type GameKey } from "@/lib/games";
 import { majorHref } from "@/lib/handMajors";
@@ -34,17 +35,19 @@ export default async function YearCharacters({ year, game, t }: { year: number; 
       {top.length > 0 && year_ && (
         <section aria-labelledby="history-year-characters" className="flex flex-col gap-2">
           <h2 id="history-year-characters" className="font-bold">{t("history.yearChars.title", { game: GAMES[game].short, year })}</h2>
-          <ol className="card divide-y divide-line text-sm">
+          <ol className="card rec rec-lead">
             {top.map((c, i) => (
-              <li key={c.key} className="flex items-center gap-3 px-4 py-2">
-                <span className="w-6 shrink-0 text-right tabular-nums text-muted">{i + 1}</span>
-                <CharacterStocks game={game} names={[c.name]} size={20} />
-                {characterName(game, c.key) ? (
-                  <Link href={`/games/${game}/${c.key}`} className="min-w-0 flex-1 truncate font-semibold hover:underline">{nameOf(c.key, c.name)}</Link>
-                ) : (
-                  <span className="min-w-0 flex-1 truncate font-semibold">{c.name}</span>
-                )}
-                <span className="shrink-0 text-right tabular-nums">{t("history.yearChars.count", { n: c.n })}</span>
+              <li key={c.key} className="rec-bar" style={{ "--v": `${Math.round((c.n / top[0].n) * 100)}%` } as React.CSSProperties}>
+                <span className="rec-row">
+                  <span className="rec-n" data-n={i + 1}>{i + 1}</span>
+                  <CharacterStocks game={game} names={[c.name]} size={i ? 24 : 36} />
+                  {characterName(game, c.key) ? (
+                    <Link href={`/games/${game}/${c.key}`} className="rec-name flex-1 truncate hover:underline">{nameOf(c.key, c.name)}</Link>
+                  ) : (
+                    <span className="rec-name flex-1 truncate">{c.name}</span>
+                  )}
+                  <Figure n={c.n} text={t("history.yearChars.count", { n: c.n })} className="shrink-0 text-right" />
+                </span>
               </li>
             ))}
           </ol>
@@ -54,10 +57,10 @@ export default async function YearCharacters({ year, game, t }: { year: number; 
       {shownFirsts.length > 0 && (
         <section aria-labelledby="history-year-char-firsts" className="flex flex-col gap-2">
           <h2 id="history-year-char-firsts" className="font-bold">{t("history.yearChars.firstsTitle", { game: GAMES[game].short, year })}</h2>
-          <ul className="card divide-y divide-line text-sm">
+          <ul className="card rec">
             {shownFirsts.map(([key, w]) => (
               <li key={key} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-4 py-2">
-                <CharacterStocks game={game} names={[w.characters.find((c) => startggCharacterKey(c) === key) ?? key]} size={20} />
+                <CharacterStocks game={game} names={[w.characters.find((c) => startggCharacterKey(c) === key) ?? key]} size={24} />
                 <span className="font-semibold">{nameOf(key, key)}</span>
                 <span className="text-muted">·</span>
                 <Link href={w.playerId ? `/players/${w.playerId}` : nameHref(w.name)} className="hover:underline">{w.name}</Link>

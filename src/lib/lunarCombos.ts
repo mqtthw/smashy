@@ -171,6 +171,31 @@ export function comboReelRow(c: LunarCombo) {
   };
 }
 
+/** What makes two combos the same one: the game and the moment in it. Not Lunar's id: it gives every combo a new id each time it rebuilds its list. */
+export const comboKey = (c: Pick<LunarCombo, "replayId" | "startFrame" | "endFrame">) => `${c.replayId}|${c.startFrame}|${c.endFrame}`;
+
+export type SavedCombo = { clip_id: string; hidden: boolean; like_count: number; lunar: unknown };
+
+/**
+ * What a refresh should do, given the combos already saved (oldest first): `fresh` are the fetched ones not saved yet, and
+ * `repeats` the clip ids of saved copies to hide. The most liked copy stays, else the oldest. If an admin hid the one
+ * that would stay, the rest are hidden with it, so it can't come back as a copy.
+ */
+export function sortCombos(saved: SavedCombo[], fetched: LunarCombo[]): { fresh: LunarCombo[]; repeats: string[] } {
+  const kept = new Map<string, SavedCombo>();
+  const repeats: string[] = [];
+  for (const row of [...saved].sort((a, b) => b.like_count - a.like_count)) {
+    const combo = readStoredCombo(row.lunar);
+    if (!combo) continue;
+    const key = comboKey(combo);
+    if (!kept.has(key)) kept.set(key, row);
+    else if (!row.hidden) repeats.push(row.clip_id);
+  }
+  const seen = new Set(kept.keys());
+  const fresh = fetched.filter((c) => !seen.has(comboKey(c)) && seen.add(comboKey(c)));
+  return { fresh, repeats };
+}
+
 const sideOf = (v: unknown): ComboSide | null => {
   const r = obj(v);
   if (!r) return null;

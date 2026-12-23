@@ -16,7 +16,8 @@ import { drawFrameAt } from "@/lib/frameLoop";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
 import DetailSwitch from "@/components/arcade/DetailSwitch";
-import { Confetti, Pips, Reveal } from "@/components/arcade/ArcadeBits";
+import { Pips, Reveal } from "@/components/arcade/ArcadeBits";
+import { EndCard, GoButton, SAID, StartCard, useBackFromAway } from "@/components/arcade/TrainerCards";
 import { usePad } from "@/components/arcade/usePad";
 import { showToast } from "@/components/ui/Toaster";
 import { characterName } from "@/lib/characters";
@@ -200,13 +201,20 @@ export default function Parry() {
   const [asked, setAsked] = useState(0);
   const [results, setResults] = useState<{ pick: ParryPick; verdict: Verdict }[]>([]);
   const [over, setOver] = useState(false);
-  const [half, setHalf] = useState(false);
+  const [before, setBefore] = useState(0); // the best when this round began (round 1625: "New best!")
+  const [halfStored, setHalfStored] = useStoredState("arcade.parry.half", "");
+  const half = halfStored === "1";
   const rate = useRef(1);
   useEffect(() => {
     rate.current = half ? 0.5 : 1;
   }, [half]);
   const [bestStored, setBest] = useStoredState("arcade.parry.best", "0");
   const best = Number(bestStored) || 0;
+  // Read through a ref (round 1625): saving a new best must not run the last try's effect again, which dealt an 11th try.
+  const bestNow = useRef(best);
+  useEffect(() => {
+    bestNow.current = best;
+  });
   const canvas = useRef<HTMLCanvasElement>(null);
   const live = useRef<Live>(fresh());
   const waitMs = useRef(WAIT_MIN);
@@ -228,10 +236,10 @@ export default function Parry() {
     setResults((list) => {
       const next = [...list, { pick: p, verdict: s.verdict! }];
       const got = next.filter((x) => x.verdict.result === "parry").length;
-      if (next.length >= PARRY_ROUND && rate.current === 1 && got > Number(bestStored)) setBest(String(got));
+      if (next.length >= PARRY_ROUND && rate.current === 1 && got > bestNow.current) setBest(String(got));
       return next;
     });
-  }, [bestStored, setBest]);
+  }, [setBest]);
 
   /** The shield button goes down (any key, the picture, a controller button). */
   const down = useCallback((at: number) => {
@@ -327,11 +335,15 @@ export default function Parry() {
     window.addEventListener("keyup", onUp);
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerUp);
+    // Leaving the window lets go: the key's own release never arrives, and the shield stayed up.
+    const onBlur = () => up(performance.now());
+    window.addEventListener("blur", onBlur);
     return () => {
       window.removeEventListener("keydown", onDown);
       window.removeEventListener("keyup", onUp);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);
+      window.removeEventListener("blur", onBlur);
     };
   }, [started, over, down, up]);
 
@@ -342,7 +354,14 @@ export default function Parry() {
     else if (!is && had) up(at);
   });
 
+  useBackFromAway(() => {
+    if (!pick || live.current.phase !== "attack" || live.current.verdict) return;
+    setPick(nextAttack(Math.random, pick));
+    setPhase("loading");
+  });
+
   const restart = () => {
+    setBefore(best);
     setResults([]);
     setOver(false);
     begin(null);
@@ -366,48 +385,43 @@ export default function Parry() {
 
   const style = { "--tile": look.color } as React.CSSProperties;
   const speed = (locked: boolean) => (
-    <button type="button" className="arcade-toggle" aria-pressed={half} disabled={locked} onClick={() => setHalf(!half)} title={t("history.arcade.tech.half")}>
+    <button type="button" className="arcade-toggle" aria-pressed={half} disabled={locked} onClick={() => setHalfStored(half ? "" : "1")} title={t("history.arcade.tech.half")}>
       <span aria-hidden="true" className="arcade-toggle-dot" />
       {t("history.arcade.tech.halfShort")}
     </button>
   );
+  const practice = (
+    <>
+      {speed(false)}
+      {half && <p className="basis-full text-meta text-muted">{t("history.arcade.tech.half")}</p>}
+    </>
+  );
   if (!started) {
     return (
-      <div className="arcade-start flex flex-col gap-3 p-4 sm:p-5" style={style}>
-        <p className="text-sm">{t("history.arcade.pa.how", { n: PARRY_WINDOW })}</p>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => { setStarted(true); begin(null); }} className="arcade-promo-btn arcade-start-play">{t("history.arcade.play")} →</button>
-          {best > 0 && <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: best, total: PARRY_ROUND })}</span>}
-          {speed(false)}
-        </div>
-      </div>
+      <StartCard style={style} how={t("history.arcade.pa.how", { n: PARRY_WINDOW })} best={best} total={PARRY_ROUND} onPlay={() => { setStarted(true); begin(null); setBefore(best); }}>
+        {practice}
+      </StartCard>
     );
   }
   if (over) {
     return (
-      <div className="arcade-pop arcade-start relative flex flex-col gap-4 p-4 sm:p-5" role="status" style={style}>
-        {score >= 8 && <Confetti />}
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-5xl font-black italic tabular-nums leading-none"><span className="arcade-bump">{score}</span><span className="text-2xl text-muted">/{results.length}</span></p>
-            <p className="mt-1 text-lg font-bold">{t(score >= 8 ? "history.arcade.lc.rank.top" : score >= 5 ? "history.arcade.lc.rank.good" : "history.arcade.pa.rank.low")}</p>
-          </div>
-          <Pips results={hits} total={results.length} />
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={restart} autoFocus className="arcade-promo-btn arcade-start-play">{t("history.arcade.hl.again")} →</button>
-          <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: half ? best : Math.max(best, score), total: PARRY_ROUND })}</span>
-          <button type="button" onClick={share} className="btn btn-md btn-outline">{t("history.arcade.share")}</button>
-        </div>
-        <ul className="flex flex-col gap-0.5 text-sm">
-          {results.map(({ pick: p, verdict: v }, i) => (
-            <li key={i} className="flex justify-between gap-3">
-              <span>{name(p.attacker)} · {moveName(p)}</span>
-              <span className={`tabular-nums font-semibold ${v.result === "parry" ? "text-success" : "text-danger"}`}>{t(`history.arcade.pa.r.${v.result}`)}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <EndCard
+        style={style}
+        results={hits}
+        rank={t(score >= 8 ? "history.arcade.lc.rank.top" : score >= 5 ? "history.arcade.lc.rank.good" : "history.arcade.pa.rank.low")}
+        best={best}
+        before={before}
+        onAgain={restart}
+        onShare={share}
+        actions={practice}
+      >
+        {results.map(({ pick: p, verdict: v }, i) => (
+          <li key={i} className="flex justify-between gap-3">
+            <span>{name(p.attacker)} · {moveName(p)}</span>
+            <span className={`tabular-nums font-semibold ${v.result === "parry" ? "text-success" : "text-danger"}`}>{t(`history.arcade.pa.r.${v.result}`)}</span>
+          </li>
+        ))}
+      </EndCard>
     );
   }
 
@@ -426,28 +440,30 @@ export default function Parry() {
       <button
         type="button"
         onPointerDown={(e) => down(e.timeStamp)}
-        onKeyDown={(e) => e.preventDefault()}
+        onMouseDown={(e) => e.preventDefault()} // the focus stays on Next
+        onKeyDown={(e) => (e.key === " " || e.key === "Enter") && e.preventDefault()}
         onContextMenu={(e) => e.preventDefault()}
-        disabled={phase === "done" || phase === "loading"}
+        aria-disabled={phase === "done" || phase === "loading"}
         aria-label={t("history.arcade.pa.press")}
         data-phase={phase}
-        className="arcade-stage-screen relative block w-full touch-none select-none overflow-hidden rounded-lg border border-white/15 bg-[#0d0b2a] disabled:cursor-default"
+        className="arcade-stage-screen relative block w-full touch-none select-none overflow-hidden rounded border border-white/15 bg-(--inset) aria-disabled:cursor-default"
       >
         <canvas ref={canvas} width={W} height={H} className="block h-auto w-full" />
         <span className="pointer-events-none absolute left-3 top-2 text-sm font-bold text-white/80">{label}</span>
         {phase === "ready" && <span className="pointer-events-none absolute inset-x-0 top-10 text-center text-sm font-bold text-white">{t("history.arcade.pa.hold")}</span>}
       </button>
-      <DetailSwitch />
       {phase !== "done" && <p className="text-meta text-muted">{t("history.arcade.pa.hint")}</p>}
       {last && (
         <Reveal className="arcade-pop flex flex-wrap items-center gap-3" role="status">
-          <p className="text-sm font-semibold">{verdictText(last.pick, last.verdict)}</p>
-          <button type="button" onClick={() => (results.length >= PARRY_ROUND ? setOver(true) : begin(last.pick))} autoFocus className="btn btn-md btn-inverse">
+          <p id={SAID} className="text-sm font-semibold">{verdictText(last.pick, last.verdict)}</p>
+          <GoButton onGo={() => (results.length >= PARRY_ROUND ? setOver(true) : begin(last.pick))} stage describedBy={SAID} className="btn btn-md btn-inverse">
             {t(results.length >= PARRY_ROUND ? "history.arcade.sets.results" : "history.arcade.hl.next")}
-          </button>
+          </GoButton>
         </Reveal>
       )}
       {half && <p className="text-meta text-muted">{t("history.arcade.tech.half")}</p>}
+      {/* Under the result (as the replay quizzes since round 1347): above it, it pushed Next off a laptop's screen. */}
+      <DetailSwitch />
       {padOn && <p className="text-meta text-muted">{t("history.arcade.pa.pad")} {t("history.arcade.pad.start")}</p>}
       <p className="text-meta text-muted">{t("history.arcade.pa.note", { n: PARRY_WINDOW })}</p>
     </GameStage>

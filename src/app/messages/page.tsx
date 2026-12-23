@@ -1,12 +1,16 @@
 import InboxTime from "@/components/messages/InboxTime";
 import { unixNow } from "@/lib/format";
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signInPath } from "@/lib/returnTo";
 import { Suspense } from "react";
 import InboxLive from "@/components/messages/InboxLive";
+import EmptyNote from "@/components/social/EmptyNote";
+import PageHeader from "@/components/ui/PageHeader";
 import Avatar from "@/components/ui/Avatar";
+import EmptyState from "@/components/ui/EmptyState";
 import { conversationName, getInbox, type InboxEntry } from "@/lib/messages";
 import { getUserId } from "@/lib/supabase/server";
 import { hasBirthday } from "@/lib/viewer";
@@ -42,11 +46,11 @@ function Row({ c, t }: { c: InboxEntry; t: TFn }) {
   const name = chatName(c, t);
   return (
     <li>
-      <Link href={`/messages/${c.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface">
+      <Link href={`/messages/${c.id}`} className="inbox-row" data-unread={c.unread > 0 && !c.muted ? "" : undefined}>
         {c.kind === "direct" ? (
           <Avatar name={name} src={c.members[0]?.avatarUrl} className="h-11 w-11" />
         ) : (
-          <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-lg font-bold text-brand"><Icon name="users" /></span>
+          <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[4px] bg-surface-2 text-xl"><Icon name="users" /></span>
         )}
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
@@ -58,7 +62,7 @@ function Row({ c, t }: { c: InboxEntry; t: TFn }) {
           <span className={`block truncate text-sm ${c.unread ? "font-semibold text-foreground" : "text-muted"}`}>{preview(c, t)}</span>
         </span>
         {c.unread > 0 && (
-          <span className={`flex min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold leading-5 ${c.muted ? "bg-surface-2 text-muted" : "bg-brand text-on-brand"}`} aria-label={t("play.msg.unread", { n: c.unread })}>
+          <span className={`flex min-w-5 items-center justify-center rounded-[3px] px-1.5 text-[11px] font-bold leading-5 ${c.muted ? "bg-surface-2 text-muted" : "bg-[var(--action)] text-white"}`} aria-label={t("play.msg.unread", { n: c.unread })}>
             {c.unread > 99 ? "99+" : c.unread}
           </span>
         )}
@@ -87,31 +91,39 @@ async function Inbox({ tab, q }: { tab: "chats" | "requests"; q: string }) {
           <AddBirthday currentYear={new Date().getFullYear()} next="/messages" title={t("people.birthday.toMessageTitle")} body={t("people.birthday.toMessageBody")} />
         </div>
       )}
-      <form role="search" className="px-4 pb-2">
+      <Form action="/messages" role="search" className="search-bar mx-4 mb-2">
         {tab === "requests" && <input type="hidden" name="tab" value="requests" />}
         <label htmlFor="inbox-q" className="sr-only">{t("play.msg.search")}</label>
-        <input id="inbox-q" name="q" defaultValue={q} placeholder={t("play.msg.search")} className="field w-full" autoComplete="off" />
-      </form>
-      <nav aria-label={t("play.msg.inbox")} className="flex border-b border-line">
+        <Icon name="search" className="search-bar-icon" />
+        <input key={q} id="inbox-q" name="q" defaultValue={q} placeholder={t("play.msg.search")} className="field w-full" autoComplete="off" enterKeyHint="search" />
+      </Form>
+      <nav aria-label={t("play.msg.inbox")} className="subtabs border-b border-line px-4">
         {(["chats", "requests"] as const).map((k) => (
           <Link
             key={k}
             href={k === "chats" ? "/messages" : "/messages?tab=requests"}
             aria-current={tab === k ? "page" : undefined}
-            className={`flex-1 py-3 text-center text-sm ${tab === k ? "border-b-2 border-brand font-bold" : "text-muted"}`}
+            className="subtab"
           >
             {k === "chats" ? t("play.msg.chats") : requests.length ? t("play.msg.requestsCount", { n: requests.length }) : t("play.msg.requests")}
           </Link>
         ))}
       </nav>
       {list.length === 0 ? (
-        <p className="p-6 text-center text-sm text-muted">
-          {tab === "requests"
-            ? needle ? t("play.msg.noRequestsMatch") : t("play.msg.noRequests")
-            : needle ? t("play.msg.noChatsMatch") : t("play.msg.noChats")}
-        </p>
+        needle ? (
+          <EmptyNote icon="search">
+            {tab === "requests" ? t("play.msg.noRequestsMatch") : t("play.msg.noChatsMatch")}{" "}
+            <Link href={tab === "requests" ? "/messages?tab=requests" : "/messages"} className="link">{t("media.reels.searchClear")}</Link>
+          </EmptyNote>
+        ) : (
+          <div className="p-4">
+            {tab === "requests"
+              ? <EmptyState title={t("play.msg.noRequests")} body={t("play.msg.noRequestsBody")} />
+              : <EmptyState title={t("play.msg.noChats")} body={t("play.msg.noChatsBody")} action={<Link href="/messages/new" className="btn btn-md btn-outline">{t("play.msg.new")}</Link>} />}
+          </div>
+        )
       ) : (
-        <ul className="divide-y divide-line">{list.map((c) => <Row key={c.id} c={c} t={t} />)}</ul>
+        <ul className="card mx-4 my-3 divide-y divide-line overflow-hidden">{list.map((c) => <Row key={c.id} c={c} t={t} />)}</ul>
       )}
     </LangProvider>
   );
@@ -120,10 +132,9 @@ async function Inbox({ tab, q }: { tab: "chats" | "requests"; q: string }) {
 export default async function MessagesPage(props: PageProps<"/messages">) {
   return (
     <section className="flex flex-col">
-      <header className="flex items-center justify-between gap-3 px-4 py-3">
-        <h1 className="text-2xl font-bold"><T k="play.msg.title" /></h1>
-        <Link href="/messages/new" className="btn btn-md btn-primary"><T k="play.msg.new" /></Link>
-      </header>
+      <div className="px-4 pt-4 pb-3">
+        <PageHeader title={<T k="play.msg.title" />} action={<Link href="/messages/new" className="btn btn-md btn-primary"><T k="play.msg.new" /></Link>} />
+      </div>
       <Suspense fallback={<CardListSkeleton />}>
         <InboxWithTab searchParams={props.searchParams} />
       </Suspense>

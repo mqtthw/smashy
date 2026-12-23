@@ -16,7 +16,9 @@ import { detectedRegion } from "@/lib/viewerRegion";
 import Fold from "@/components/ui/Fold";
 import RotatingCharacterIcon from "@/components/RotatingCharacterIcon";
 import LiveTicker, { tickerItems } from "@/components/LiveTicker";
+import Icon from "@/components/ui/Icon";
 import HomePlay from "@/components/HomePlay";
+import GamePhoto from "@/components/arcade/GamePhoto";
 import NextOnlineCard from "@/components/host/NextOnlineCard";
 
 // The "start here" links at the top (round 654, for visitors from the Reddit posts): Smashy's
@@ -35,12 +37,14 @@ const START: { title: MessageKey; href: string }[] = [
 ];
 
 // The menu skin's first steps for someone new to Smash (round 908), in the order people take them.
-const STEPS: { title: MessageKey; text: MessageKey; href: string }[] = [
-  { title: "ui.guest.new.s.start", text: "ui.guest.new.s.startText", href: "/new" },
+// `art`: a scene painted from the game (the Arcade's card pictures, GamePhoto), cropped by `.menu-art-<name>` in
+// look/home.css; the other two show something live instead.
+const STEPS: { title: MessageKey; text: MessageKey; href: string; art?: string }[] = [
+  { title: "ui.guest.new.s.start", text: "ui.guest.new.s.startText", href: "/new", art: "l-cancel" },
   { title: "ui.guest.new.s.character", text: "ui.guest.new.s.characterText", href: "/games" },
   { title: "ui.guest.new.s.local", text: "ui.guest.new.s.localText", href: "/events" },
-  { title: "ui.guest.new.s.watch", text: "ui.guest.new.s.watchText", href: "/reels" },
-  { title: "ui.guest.new.s.history", text: "ui.guest.new.s.historyText", href: "/history" },
+  { title: "ui.guest.new.s.watch", text: "ui.guest.new.s.watchText", href: "/reels", art: "exchange" },
+  { title: "ui.guest.new.s.history", text: "ui.guest.new.s.historyText", href: "/history", art: "major" },
 ];
 
 // The fighters on the "Pick a character" entry: four icons that each keep changing (round 914, Matthew:
@@ -88,62 +92,65 @@ export default async function GuestWelcome({ majors = [] }: { majors?: Major[] }
           get their links in a quiet row under it. */}
       <div className="flex flex-col gap-4">
         {/* What's on, running across the top (round 909; its own component since round 915). */}
-        <LiveTicker items={ticker} className="-mx-4 -mt-2" />
+        <LiveTicker items={ticker} className="-mx-4 -mt-6" />
         {/* The headline alone (round 1053, Matthew: the "Start here." after it and the "free home for the Smash
             community. Five ways in, no account needed." line under it went; the numbered steps say it). */}
         {/* Round 1552 (Matthew, opening Smashy as a newcomer: "it seems useless"): the first screen was only links to
             other pages. Now one line says what Smashy is, and a game plays right here; the steps come after it. */}
-        <p className="text-lg leading-snug font-semibold">{t("ui.guest.lead")}</p>
-        <HomePlay />
+        <HomePlay lead={t("ui.guest.lead")} />
         {/* Smashy's own next online bracket, while it's taking sign-ups (round 1615). */}
         <Suspense fallback={null}><NextOnlineCard /></Suspense>
-        <h2 id="guest-welcome" className="text-3xl leading-none">{t("ui.guest.new.headline")}</h2>
-        <ol className="menu-list flex flex-col gap-2">
+        <h2 id="guest-welcome" className="home-title mt-2">{t("ui.guest.new.headline")}</h2>
+        <ol className="menu-list">
           {STEPS.map((s, i) => (
             <li key={s.href}>
               <IntentLink href={s.href} className="menu-bar">
-                <span className="menu-bar-num" aria-hidden="true">{i + 1}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-lg leading-tight font-black tracking-wide uppercase italic">{t(s.title)}</span>
+                <span className="menu-bar-count" aria-hidden="true">{i + 1}</span>
+                <span className="menu-bar-text">
+                  <span className="menu-bar-title">{t(s.title)}</span>
                   <span className="menu-bar-sub">{t(s.text)}</span>
                 </span>
+                {s.art && <span aria-hidden="true" className={`menu-art menu-art-${s.art}`}><GamePhoto name={s.art} fallback={null} /></span>}
                 {/* Something real on the entry: fighters to pick from, how many tournaments are coming up. */}
                 {s.href === "/games" && (
-                  <span aria-hidden="true" className="menu-icons mr-3 flex shrink-0 gap-1">
+                  <span aria-hidden="true" className="menu-icons">
                     {/* Two on a phone (round 1053: four squeezed "Pick a character" onto two lines). */}
                     {MENU_FIGHTERS.map((icons, pile) => (
                       <span key={pile} className={pile >= 2 ? "max-sm:hidden" : undefined}>
-                        <RotatingCharacterIcon icons={icons} size={24} />
+                        <RotatingCharacterIcon icons={icons} size={40} />
                       </span>
                     ))}
                   </span>
                 )}
+                {s.href === "/events" && comingUp === 0 && <span aria-hidden="true" className="menu-icons text-4xl"><Icon name="pin" /></span>}
                 {s.href === "/events" && comingUp > 0 && (
-                  <span className="mr-3 flex shrink-0 flex-col items-center leading-none">
-                    <span className="text-2xl font-black italic">{comingUp}</span>
-                    <span className="text-[0.625rem] font-bold tracking-wide uppercase">{t("ui.guest.new.s.localCount", { region: regionName(region) })}</span>
+                  <span className="menu-bar-local">
+                    <span className="menu-bar-local-n">{comingUp}</span>
+                    <span className="menu-bar-local-where">{t("ui.guest.new.s.localCount", { region: regionName(region) })}</span>
                   </span>
                 )}
               </IntentLink>
             </li>
           ))}
         </ol>
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <span className="font-bold text-muted uppercase italic">{t("ui.guest.new.already")}</span>
-          {START.filter((f) => f.href !== "/new" && f.href !== "/reels" && f.href !== "/history").map((f) => (
-            <IntentLink key={f.href} href={f.href} className="link font-semibold">{t(f.title)}</IntentLink>
-          ))}
-          <IntentLink href="/brackets" className="link font-semibold">{t("browse.events.openAnyBracket")}</IntentLink>
-        </p>
-        {/* Look up your own tag right here (round 1601): a plain form to the Players search, no script. A player
-            who finds their own page has a reason to join: claiming it. */}
-        <form action="/search" method="get" className="flex max-w-md gap-2">
-          <input type="hidden" name="tab" value="players" />
-          <input name="q" required maxLength={40} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={t("ui.guest.tag.placeholder")} aria-label={t("ui.guest.tag.placeholder")} className="field min-w-0 flex-1" />
-          <button className="btn btn-md btn-outline shrink-0">{t("ui.guest.tag.go")}</button>
-        </form>
+        <div className="compete">
+          <p className="compete-links">
+            <span className="compete-title">{t("ui.guest.new.already")}</span>
+            {START.filter((f) => f.href !== "/new" && f.href !== "/reels" && f.href !== "/history").map((f) => (
+              <IntentLink key={f.href} href={f.href} className="link font-semibold">{t(f.title)}</IntentLink>
+            ))}
+            <IntentLink href="/brackets" className="link font-semibold">{t("browse.events.openAnyBracket")}</IntentLink>
+          </p>
+          {/* Look up your own tag right here (round 1601): a plain form to the Players search, no script. A player
+              who finds their own page has a reason to join: claiming it. */}
+          <form action="/search" method="get" className="flex gap-2">
+            <input type="hidden" name="tab" value="players" />
+            <input name="q" required maxLength={40} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={t("ui.guest.tag.placeholder")} aria-label={t("ui.guest.tag.placeholder")} className="field min-w-0 flex-1" />
+            <button className="btn btn-md btn-outline shrink-0">{t("ui.guest.tag.go")}</button>
+          </form>
+        </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <IntentLink href="/signin" className="btn btn-md btn-primary btn-hero">{t("ui.guest.join")}</IntentLink>
+          <IntentLink href="/signin" className="btn btn-md btn-primary">{t("ui.guest.join")}</IntentLink>
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <IntentLink href="/signin" className="font-semibold text-foreground hover:underline">{t("ui.guest.signIn")}</IntentLink>
             <IntentLink href="/about" className="text-muted hover:text-foreground hover:underline">{t("ui.guest.whatIs")}</IntentLink>
@@ -167,7 +174,7 @@ export default async function GuestWelcome({ majors = [] }: { majors?: Major[] }
         <Fold id="home-coming-up" heading={<h3 className="font-bold">{t("ui.guest.comingUp", { region: regionName(region) })}</h3>}>
           {live && (
             <IntentLink href={`/events/${live.slug}`} className="hero-card flex flex-col gap-2 p-4">
-              <span className="relative inline-flex w-fit items-center gap-1.5 rounded-full border border-white/35 bg-black/25 px-2.5 py-0.5 text-meta font-bold">
+              <span className="relative text-meta font-bold">
                 {whenLabel(live, undefined, lang)}{live.city ? ` · ${live.city}` : ""}
               </span>
               <span className="relative text-2xl leading-tight font-bold">{live.name}</span>

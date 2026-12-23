@@ -8,12 +8,14 @@
 //    (arrow keys, the stick, or the buttons). The time is from the landing frame to the answer.
 // Drawn from the game: the outlines are traced from Ultimate's own models and animations (tools/ultimate-files), the
 // tumble, the tech in place, both rolls, the missed tech's bounce and lying there, at the game's 60 frames a second.
+import Icon from "@/components/ui/Icon";
 import GameStage from "@/components/arcade/GameStage";
 import { drawFrameAt } from "@/lib/frameLoop";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
 import DetailSwitch from "@/components/arcade/DetailSwitch";
-import { Confetti, Pips, Reveal } from "@/components/arcade/ArcadeBits";
+import { Pips, Reveal } from "@/components/arcade/ArcadeBits";
+import { EndCard, GoButton, SAID, StartCard, useBackFromAway } from "@/components/arcade/TrainerCards";
 import { usePad } from "@/components/arcade/usePad";
 import { showToast } from "@/components/ui/Toaster";
 import { characterName } from "@/lib/characters";
@@ -151,13 +153,20 @@ export default function UltTech({ mode }: { mode: Mode }) {
   const [asked, setAsked] = useState(0);
   const [results, setResults] = useState<{ fall: TechFall; verdict: Verdict }[]>([]);
   const [over, setOver] = useState(false);
-  const [half, setHalf] = useState(false);
+  const [before, setBefore] = useState(0); // the best when this round began (round 1625: "New best!")
+  const [halfStored, setHalfStored] = useStoredState("arcade.utech.half", "");
+  const half = halfStored === "1";
   const rate = useRef(1);
   useEffect(() => {
     rate.current = half && mode === "tech" ? 0.5 : 1;
   }, [half, mode]);
   const [bestStored, setBest] = useStoredState(mode === "tech" ? "arcade.utech.best" : "arcade.techread.best", "0");
   const best = Number(bestStored) || 0;
+  // Read through a ref (round 1625): saving a new best must not run the last try's effect again, which dealt an 11th try.
+  const bestNow = useRef(best);
+  useEffect(() => {
+    bestNow.current = best;
+  });
   const canvas = useRef<HTMLCanvasElement>(null);
   const live = useRef<Live>(fresh());
   const hits = useMemo(() => results.map((r) => won(mode, r.verdict)), [results, mode]);
@@ -175,10 +184,10 @@ export default function UltTech({ mode }: { mode: Mode }) {
     setResults((list) => {
       const next = [...list, { fall: f, verdict }];
       const got = next.filter((x) => won(mode, x.verdict)).length;
-      if (next.length >= TECH_ROUND && rate.current === 1 && got > Number(bestStored)) setBest(String(got));
+      if (next.length >= TECH_ROUND && rate.current === 1 && got > bestNow.current) setBest(String(got));
       return next;
     });
-  }, [mode, bestStored, setBest]);
+  }, [mode, setBest]);
 
   /** A press: the tech trainer's shield press (with the way to roll), or read the tech's answer. */
   const press = useCallback((at: number, way: TechWay) => {
@@ -291,7 +300,15 @@ export default function UltTech({ mode }: { mode: Mode }) {
     }
   });
 
+  useBackFromAway(() => {
+    const s = live.current;
+    if (!fall || (s.phase !== "ready" && s.phase !== "fall" && s.phase !== "after") || s.pressAt !== null || s.said || s.verdict) return;
+    setFall(nextFall(Math.random, fall));
+    setPhase("loading");
+  });
+
   const restart = () => {
+    setBefore(best);
     setResults([]);
     setOver(false);
     begin(null);
@@ -322,49 +339,44 @@ export default function UltTech({ mode }: { mode: Mode }) {
   const style = { "--tile": look.color } as React.CSSProperties;
   const speed = (locked: boolean) =>
     mode === "tech" && (
-      <button type="button" className="arcade-toggle" aria-pressed={half} disabled={locked} onClick={() => setHalf(!half)} title={t("history.arcade.tech.half")}>
+      <button type="button" className="arcade-toggle" aria-pressed={half} disabled={locked} onClick={() => setHalfStored(half ? "" : "1")} title={t("history.arcade.tech.half")}>
         <span aria-hidden="true" className="arcade-toggle-dot" />
         {t("history.arcade.tech.halfShort")}
       </button>
     );
+  const practice = (
+    <>
+      {speed(false)}
+      {half && mode === "tech" && <p className="basis-full text-meta text-muted">{t("history.arcade.tech.half")}</p>}
+    </>
+  );
   if (!started) {
     return (
-      <div className="arcade-start flex flex-col gap-3 p-4 sm:p-5" style={style}>
-        <p className="text-sm">{t(`history.arcade.${p}.how`, { n: TECH_WINDOW })}</p>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => { setStarted(true); begin(null); }} className="arcade-promo-btn arcade-start-play">{t("history.arcade.play")} →</button>
-          {best > 0 && <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: best, total: TECH_ROUND })}</span>}
-          {speed(false)}
-        </div>
-      </div>
+      <StartCard style={style} how={t(`history.arcade.${p}.how`, { n: TECH_WINDOW })} best={best} total={TECH_ROUND} onPlay={() => { setStarted(true); begin(null); setBefore(best); }}>
+        {practice}
+      </StartCard>
     );
   }
   if (over) {
     return (
-      <div className="arcade-pop arcade-start relative flex flex-col gap-4 p-4 sm:p-5" role="status" style={style}>
-        {score >= 8 && <Confetti />}
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-5xl font-black italic tabular-nums leading-none"><span className="arcade-bump">{score}</span><span className="text-2xl text-muted">/{results.length}</span></p>
-            <p className="mt-1 text-lg font-bold">{t(score >= 8 ? "history.arcade.lc.rank.top" : score >= 5 ? "history.arcade.lc.rank.good" : `history.arcade.${p}.rank.low`)}</p>
-            {mode === "read" && avg !== null && <p className="mt-1 text-sm text-muted">{t("history.arcade.tr.avg", { ms: avg })}</p>}
-          </div>
-          <Pips results={hits} total={results.length} />
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={restart} autoFocus className="arcade-promo-btn arcade-start-play">{t("history.arcade.hl.again")} →</button>
-          <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: half && mode === "tech" ? best : Math.max(best, score), total: TECH_ROUND })}</span>
-          <button type="button" onClick={share} className="btn btn-md btn-outline">{t("history.arcade.share")}</button>
-        </div>
-        <ul className="flex flex-col gap-0.5 text-sm">
-          {results.map(({ fall: f, verdict: v }, i) => (
-            <li key={i} className="flex justify-between gap-3">
-              <span>{name(f.who)}{mode === "read" ? ` · ${wayName(f.way)}` : ""}</span>
-              <span className={`tabular-nums font-semibold ${won(mode, v) ? "text-success" : "text-danger"}`}>{resultName(v)}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <EndCard
+        style={style}
+        results={hits}
+        rank={t(score >= 8 ? "history.arcade.lc.rank.top" : score >= 5 ? "history.arcade.lc.rank.good" : `history.arcade.${p}.rank.low`)}
+        detail={mode === "read" && avg !== null && <p className="mt-1 text-sm text-muted">{t("history.arcade.tr.avg", { ms: avg })}</p>}
+        best={best}
+        before={before}
+        onAgain={restart}
+        onShare={share}
+        actions={practice}
+      >
+        {results.map(({ fall: f, verdict: v }, i) => (
+          <li key={i} className="flex justify-between gap-3">
+            <span>{name(f.who)}{mode === "read" ? ` · ${wayName(f.way)}` : ""}</span>
+            <span className={`tabular-nums font-semibold ${won(mode, v) ? "text-success" : "text-danger"}`}>{resultName(v)}</span>
+          </li>
+        ))}
+      </EndCard>
     );
   }
 
@@ -383,24 +395,24 @@ export default function UltTech({ mode }: { mode: Mode }) {
       <button
         type="button"
         onPointerDown={(e) => mode === "tech" && press(e.timeStamp, "in")}
-        onKeyDown={(e) => e.preventDefault()}
+        onMouseDown={(e) => e.preventDefault()} // the focus stays on Next
+        onKeyDown={(e) => (e.key === " " || e.key === "Enter") && e.preventDefault()}
         onContextMenu={(e) => e.preventDefault()}
-        disabled={phase === "done" || phase === "loading"}
+        aria-disabled={phase === "done" || phase === "loading"}
         tabIndex={mode === "read" ? -1 : 0}
         aria-label={t(`history.arcade.${p}.press`)}
         data-phase={phase}
-        className="arcade-stage-screen relative block w-full touch-none select-none overflow-hidden rounded-lg border border-white/15 bg-[#0d0b2a] disabled:cursor-default"
+        className="arcade-stage-screen relative block w-full touch-none select-none overflow-hidden rounded border border-white/15 bg-(--inset) aria-disabled:cursor-default"
       >
         <canvas ref={canvas} width={W} height={H} className="block h-auto w-full" />
         <span className="pointer-events-none absolute left-3 top-2 text-sm font-bold text-white/80">{label}</span>
-        {phase === "ready" && <span className="pointer-events-none absolute inset-x-0 top-10 text-center text-sm font-bold text-white">{t("history.arcade.ut.ready")}</span>}
+        {phase === "ready" && <span className="pointer-events-none absolute inset-x-3 top-10 text-center text-sm font-bold text-white">{t(mode === "tech" ? "history.arcade.ut.hint" : "history.arcade.ut.ready")}</span>}
       </button>
-      <DetailSwitch />
       {mode === "read" && phase !== "done" && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {(["left", "in", "right", "miss"] as const).map((w) => (
-            <button key={w} type="button" className="btn btn-md btn-outline" onPointerDown={(e) => press(e.timeStamp, w)} onKeyDown={(e) => e.key === " " && press(e.timeStamp, w)}>
-              <span aria-hidden="true">{w === "left" ? "←" : w === "right" ? "→" : w === "in" ? "↓" : "↑"}</span> {wayName(w)}
+            <button key={w} type="button" className="btn btn-md btn-outline touch-manipulation select-none" onPointerDown={(e) => press(e.timeStamp, w)} onKeyDown={(e) => e.key === " " && press(e.timeStamp, w)} onClick={(e) => e.detail === 0 && press(e.timeStamp, w)}>
+              <span aria-hidden="true">{w === "left" ? <Icon name="arrowLeft" /> : w === "right" ? <Icon name="arrowRight" /> : w === "in" ? <Icon name="arrowDown" /> : <Icon name="arrowUp" />}</span> {wayName(w)}
             </button>
           ))}
         </div>
@@ -408,13 +420,15 @@ export default function UltTech({ mode }: { mode: Mode }) {
       {phase !== "done" && <p className="text-meta text-muted">{t(`history.arcade.${p}.hint`)}</p>}
       {last && (
         <Reveal className="arcade-pop flex flex-wrap items-center gap-3" role="status">
-          <p className="text-sm font-semibold">{verdictText(last.fall, last.verdict)}</p>
-          <button type="button" onClick={() => (results.length >= TECH_ROUND ? setOver(true) : begin(last.fall))} autoFocus className="btn btn-md btn-inverse">
+          <p id={SAID} className="text-sm font-semibold">{verdictText(last.fall, last.verdict)}</p>
+          <GoButton onGo={() => (results.length >= TECH_ROUND ? setOver(true) : begin(last.fall))} stage describedBy={SAID} className="btn btn-md btn-inverse">
             {t(results.length >= TECH_ROUND ? "history.arcade.sets.results" : "history.arcade.hl.next")}
-          </button>
+          </GoButton>
         </Reveal>
       )}
       {half && mode === "tech" && <p className="text-meta text-muted">{t("history.arcade.tech.half")}</p>}
+      {/* Under the result (as the replay quizzes since round 1347): above it, it pushed Next off a laptop's screen. */}
+      <DetailSwitch />
       {padOn && <p className="text-meta text-muted">{t(`history.arcade.${p}.pad`)} {t("history.arcade.pad.start")}</p>}
       <p className="text-meta text-muted">{t(`history.arcade.${p}.note`, { n: TECH_WINDOW })} {t("history.arcade.ultIntangible")}</p>
     </GameStage>

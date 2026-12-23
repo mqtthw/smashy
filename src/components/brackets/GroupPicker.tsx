@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { bracketPath, type BracketGroup, type BracketSource } from "@/lib/brackets/types";
 import { useT } from "@/lib/i18n/client";
 
@@ -17,10 +18,19 @@ const AS_BUTTONS = 6;
 export default function GroupPicker({ source, eventId, groups, current, mine = [] }: { source: BracketSource; eventId: string; groups: BracketGroup[]; current: string; mine?: string[] }) {
   const router = useRouter();
   const t = useT();
+  // The pool just picked shows in the list while its page loads (it used to jump back to the old one, round 1625).
+  const [picked, setPicked] = useState(current);
+  const [loading, start] = useTransition();
+  // The bracket you're on is in view in the row of buttons, however far along it is.
+  const row = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const on = row.current?.querySelector<HTMLElement>("[aria-current]");
+    if (on && row.current) row.current.scrollLeft = on.offsetLeft - row.current.offsetLeft - (row.current.clientWidth - on.offsetWidth) / 2;
+  }, [current]);
   if (groups.length < 2) return null;
   if (groups.length <= AS_BUTTONS) {
     return (
-      <nav aria-label={t("hostbracket.page.parts")} className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1">
+      <nav ref={row} aria-label={t("hostbracket.page.parts")} className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1">
         {groups.map((g, i) => (
           <Link key={g.id} href={bracketPath(source, eventId, g.id)} prefetch={false} aria-current={g.id === current ? "page" : undefined} className="chip shrink-0 py-1 text-meta">
             <span aria-hidden className="mr-1.5 font-mono opacity-60">{i + 1}</span>
@@ -35,8 +45,13 @@ export default function GroupPicker({ source, eventId, groups, current, mine = [
       <span className="shrink-0 font-semibold">{t("hostbracket.round.poolOnly")}</span>
       <select
         id="bracket-group"
-        value={current}
-        onChange={(e) => router.push(bracketPath(source, eventId, e.target.value))}
+        value={loading ? picked : current}
+        aria-busy={loading}
+        onChange={(e) => {
+          const to = e.target.value;
+          setPicked(to);
+          start(() => router.push(bracketPath(source, eventId, to)));
+        }}
         className="field min-w-0 flex-1 py-1.5"
       >
         {groups.map((g) => <option key={g.id} value={g.id}>{g.label}{mine.includes(g.id) ? t("browse.bracket.you") : ""}</option>)}

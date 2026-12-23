@@ -7,6 +7,8 @@ import { standingRowId } from "@/lib/seasonsMath";
 import { currentSeasonsIn, seasonRanksFor, seasonsCounting, seasonsToAdd } from "@/lib/seasons";
 import { addSeasonEvent } from "@/app/seasons/actions";
 import GameBadge from "@/components/GameBadge";
+import { SEASON_ERRORS } from "./errors";
+import KeepForm from "./KeepForm";
 import { memberId } from "@/lib/viewer";
 
 /** Where this player is ranked (keys: their Smashy member key and/or start.gg player key). */
@@ -70,14 +72,14 @@ export async function AddToSeasons({ event, userId }: { event: Parameters<typeof
   const seasons = await seasonsToAdd(event, userId).catch(() => []);
   if (!seasons.length) return null;
   const t = await getT();
+  const errors = Object.fromEntries(Object.entries(SEASON_ERRORS).map(([code, key]) => [code, t(key)]));
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       {seasons.map((s) => (
-        <form key={s.id} action={addSeasonEvent}>
+        <KeepForm key={s.id} action={addSeasonEvent} errors={errors} button="btn btn-sm btn-outline" submit={<><Icon name="trophy" /> {t("season.addTo", { season: s.name })}</>}>
           <input type="hidden" name="id" value={s.id} />
           <input type="hidden" name="hosted" value={event.id} />
-          <button className="btn btn-sm btn-outline"><Icon name="trophy" /> {t("season.addTo", { season: s.name })}</button>
-        </form>
+        </KeepForm>
       ))}
     </div>
   );

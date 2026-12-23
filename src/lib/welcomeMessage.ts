@@ -6,7 +6,7 @@ import "server-only";
 // teen chats after this one message.
 import { ADULT_AGE, ageFromBirthdate } from "./age";
 import { DISCORD_INVITE } from "./contact";
-import type { MessageKey, Values } from "./i18n/core";
+import { DEFAULT_LANG, isLang, translate, type MessageKey, type Values } from "./i18n/core";
 import { OFFICIAL_HANDLE } from "./officialHost";
 import { createAdminClient } from "./supabase/admin";
 
@@ -49,4 +49,37 @@ export async function sendWelcomeMessage(userId: string, tag: string, birthdate:
     // one chat key, so the member could never open a chat with the official account.
     if (made) await db.from("conversations").delete().eq("id", made).then(({ error }) => error && console.error("welcome message: cleanup failed", error.message), () => {});
   }
+}
+
+/**
+ * The same hello for new accounts that stopped before the birthday step (round 1628), where it's normally sent.
+ * Runs with the daily job: accounts an hour to three days old that have no chat with @smashyhq yet.
+ */
+export async function sendMissedWelcomes(now = Date.now()): Promise<number> {
+  const db = createAdminClient();
+  const { data: official } = await db.from("profiles").select("id").eq("handle", OFFICIAL_HANDLE).maybeSingle();
+  if (!official) return 0;
+  const { data: people, error } = await db
+    .from("profiles")
+    .select("id, tag, lang")
+    .gte("created_at", new Date(now - 3 * 86_400_000).toISOString())
+    .lte("created_at", new Date(now - 3_600_000).toISOString())
+    .neq("id", official.id)
+    .limit(200);
+  if (error) throw new Error(`new accounts: ${error.message}`);
+  if (!people.length) return 0;
+  const key = (id: string) => [official.id, id].sort().join(":");
+  const [{ data: chats, error: chatsError }, { data: births }] = await Promise.all([
+    db.from("conversations").select("direct_key").in("direct_key", people.map((p) => key(p.id))),
+    db.from("private_profile_data").select("user_id, date_of_birth").in("user_id", people.map((p) => p.id)),
+  ]);
+  if (chatsError) throw new Error(`welcome chats: ${chatsError.message}`);
+  const greeted = new Set(chats.map((c) => c.direct_key));
+  const born = new Map((births ?? []).map((b) => [b.user_id, b.date_of_birth]));
+  const missed = people.filter((p) => !greeted.has(key(p.id)));
+  for (const p of missed) {
+    const lang = isLang(p.lang) ? p.lang : DEFAULT_LANG;
+    await sendWelcomeMessage(p.id, p.tag, born.get(p.id) ?? null, (k, v) => translate(lang, k, v));
+  }
+  return missed.length;
 }

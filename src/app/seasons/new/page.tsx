@@ -1,14 +1,17 @@
 // Start a season: name, game, region and dates. The points table starts from the ready-made one.
+import Icon from "@/components/ui/Icon";
 import PageHeader from "@/components/ui/PageHeader";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { GAMES, GAME_KEYS } from "@/lib/games";
 import type { MessageKey } from "@/lib/i18n/core";
 import { getT } from "@/lib/i18n/server";
 import { getUserId } from "@/lib/supabase/server";
 import { T } from "@/lib/i18n/client";
+import KeepForm from "@/components/seasons/KeepForm";
 import { createSeason } from "../actions";
 import { RegionField } from "../parts";
 
@@ -20,8 +23,8 @@ const ERRORS: Record<string, MessageKey> = {
   name: "season.err.name", game: "season.err.game", dates: "season.err.dates", tooMany: "season.err.tooMany", save: "season.err.save",
 };
 
-async function NewSeasonForm({ searchParams }: { searchParams: PageProps<"/seasons/new">["searchParams"] }) {
-  const [{ err }, userId, t] = await Promise.all([searchParams, getUserId(), getT()]);
+async function NewSeasonForm() {
+  const [userId, t] = await Promise.all([getUserId(), getT()]);
   if (!userId) {
     return (
       <div className="card flex flex-col gap-3 p-4">
@@ -35,10 +38,14 @@ async function NewSeasonForm({ searchParams }: { searchParams: PageProps<"/seaso
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   const end = new Date(today);
   end.setUTCMonth(end.getUTCMonth() + 3);
-  const error = typeof err === "string" ? ERRORS[err] : undefined;
   return (
-    <form action={createSeason} className="flex flex-col gap-4">
-      {error && <p role="alert" className="rounded-lg bg-surface p-3 text-sm text-danger">{t(error)}</p>}
+    <KeepForm
+      action={createSeason}
+      errors={Object.fromEntries(Object.entries(ERRORS).map(([code, key]) => [code, t(key)]))}
+      submit={t("season.new.create")}
+      button="btn btn-lg btn-primary self-start"
+      className="flex flex-col gap-4"
+    >
       <label className="flex flex-col gap-1">
         <span className="font-semibold">{t("season.field.name")}</span>
         <input name="name" required minLength={3} maxLength={80} placeholder={t("season.field.namePlaceholder")} className="field" />
@@ -61,21 +68,20 @@ async function NewSeasonForm({ searchParams }: { searchParams: PageProps<"/seaso
         </label>
       </div>
       <p className="text-meta text-muted">{t("season.new.next")}</p>
-      <button className="btn btn-lg btn-primary self-start">{t("season.new.create")}</button>
-    </form>
+    </KeepForm>
   );
 }
 
-export default function NewSeasonPage(props: PageProps<"/seasons/new">) {
+export default function NewSeasonPage() {
   return (
     <section className="flex flex-col gap-4 p-4">
       <PageHeader
-        back={<Link href="/seasons" className="text-sm text-muted hover:underline">← <T k="season.title" /></Link>}
+        back={<Link href="/seasons" className="text-sm text-muted hover:underline"><Icon name="arrowLeft" /> <T k="season.title" /></Link>}
         title={<T k="season.start" />}
         hint={<T k="season.new.intro" />}
       />
-      <Suspense fallback={null}>
-        <NewSeasonForm searchParams={props.searchParams} />
+      <Suspense fallback={<CardListSkeleton count={3} />}>
+        <NewSeasonForm />
       </Suspense>
     </section>
   );

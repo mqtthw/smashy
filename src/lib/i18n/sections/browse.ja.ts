@@ -3,13 +3,14 @@ import type { browseEn } from "./browse.en";
 
 export const browseJa: Record<keyof typeof browseEn, string> = {
   // Shared
-  "browse.live": "● ライブ",
+  "browse.live": "ライブ",
   "browse.expected": "開催予定",
+  "browse.expectedHoliday": "開催予定・休みの可能性あり",
   "browse.locationTba": "会場未定",
   "browse.tba": "未定",
   "browse.tryAgain": "再試行",
   "browse.openMaps": "マップで開く",
-  "browse.allEvents": "← すべての大会",
+  "browse.allEvents": "すべての大会",
   "browse.results": "結果",
   "browse.bracket": "トーナメント表",
   "browse.bracketArrow": "トーナメント表",
@@ -80,6 +81,10 @@ export const browseJa: Record<keyof typeof browseEn, string> = {
   "browse.list.city": "都市",
   "browse.list.allOf": "{region}全域",
   "browse.list.noMatch": "条件に合う今後の大会はありません。別のゲームや都市でお試しください。",
+  "browse.list.clear": "絞り込みを解除",
+  "browse.list.nearBlocked": "このブラウザではSmashyの位置情報がオフになっています。ブラウザの設定で許可するか、都市を選んでください。",
+  "browse.list.none": "{region}で今後の大会はまだありません",
+  "browse.list.seeOnline": "オンライン大会を見る",
   "browse.cal.toggle": "カレンダー",
   "browse.cal.label": "大会カレンダー",
   "browse.cal.prev": "前の月",
@@ -94,10 +99,10 @@ export const browseJa: Record<keyof typeof browseEn, string> = {
 
   // Who's going
   "browse.going.label": "参加予定の人",
-  "browse.going.youreGoing": "✓ 参加予定",
+  "browse.going.youreGoing": "参加予定",
   "browse.going.imGoing": "行きます",
   "browse.going.interested": "興味あり",
-  "browse.going.youreInterested": "✓ 興味あり",
+  "browse.going.youreInterested": "興味あり",
   "browse.going.interestedCount": "1人が興味ありです。|{n}人が興味ありです。",
   "browse.going.nobody": "Smashyでまだ参加表明している人はいません。",
   "browse.going.youFirst": "Smashyで最初に参加表明しました。",
@@ -158,7 +163,7 @@ export const browseJa: Record<keyof typeof browseEn, string> = {
   "browse.event.timesLocal": "開始時刻は会場の現地時間（{zone}）です。",
   "browse.event.signedUp": "{n}人がエントリー",
   "browse.event.noSignups": "エントリーはまだありません",
-  "browse.event.pending": "⏳ 結果待ち：start.ggにまだ報告されていません。",
+  "browse.event.pending": "結果待ち：start.ggにまだ報告されていません。",
   "browse.event.earlier": "以前のトーナメント表（{n}）",
 
   // An expected weekly
@@ -173,10 +178,16 @@ export const browseJa: Record<keyof typeof browseEn, string> = {
   "browse.weekly.about": "約{n}人",
   "browse.weekly.small": "小規模",
   "browse.weekly.lastTime": "前回",
+  "browse.weekly.holiday": "年末年始やクリスマスにあたるため、開催されない可能性があります。",
+  "browse.weekly.holidayBody": "行く前に主催者に確認してください。",
+  "browse.weekly.first": "はじめての参加ですか？",
+  "browse.weekly.first.normal": "ダブルエリミネーションで枠がすべて埋まっている場合、4人に1人は2連敗で終わります。形式上そうなるもので、あなたのせいではありません。",
+  "browse.weekly.first.goal": "「1ゲーム取る」「誰かをフリー対戦に誘う」など、小さな目標を立てましょう。",
+  "browse.weekly.first.more": "ローカル大会の流れ",
 
   // Brackets page
   "browse.brackets.title": "トーナメント表",
-  "browse.brackets.back": "← トーナメント表",
+  "browse.brackets.back": "トーナメント表",
   "browse.brackets.intro": "トーナメント表をもっと手軽に追えます。プレイヤーを探して、セットをタップすると試合ごとの詳細が見られ、話題にもできます。",
   "browse.brackets.footer": "Smashyの大会ページにはすべてトーナメント表があります。start.ggとparry.ggに対応しています。",
   "browse.brackets.pastePlaceholder": "start.ggかparry.ggのリンクを貼り付け",
@@ -194,7 +205,7 @@ export const browseJa: Record<keyof typeof browseEn, string> = {
   "browse.bracket.loadFailed": "現在{source}からこのトーナメント表を読み込めません。少し待ってからもう一度お試しください。",
   "browse.bracket.via": "{source}より",
   "browse.bracket.share": "トーナメント表をシェア",
-  "browse.openOn": "{source}で開く ↗︎",
+  "browse.openOn": "{source}で開く",
   "browse.bracket.pending": "結果待ち：{source}にまだスコアが報告されていません。大会後に入力する主催者もいます。入力されるとこのページも更新されます。",
   "browse.bracket.starts": "{when}開始。それまではシードが変わる可能性があります。",
   "browse.bracket.scheduled": "{time}開始予定。主催者の開始を待っています。",
@@ -218,7 +229,7 @@ export const browseJa: Record<keyof typeof browseEn, string> = {
   "browse.set.onChannel": "{channel}の{title}",
   "browse.set.fromStream": "{channel}の配信より。",
   "browse.set.fromStreamEstimated": "{channel}の配信より。開始時刻はセットの終了時刻から推定しているため、少し進める必要があるかもしれません。",
-  "browse.set.openTwitch": "Twitchで開く ↗︎",
+  "browse.set.openTwitch": "Twitchで開く",
   "browse.set.streamedOn": "このセットは{link}で配信されました。",
   "browse.set.streamedGone": "このセットは{link}で配信されましたが、アーカイブはもう見られません。Twitchの保存期間は7〜60日です。",
   "browse.set.viewInBracket": "トーナメント表で見る",
@@ -238,7 +249,7 @@ export const browseJa: Record<keyof typeof browseEn, string> = {
   "browse.set.err.postFailed": "投稿できませんでした。もう一度お試しください。",
 
   // Rulesets
-  "browse.ruleset.backScenes": "← シーン",
+  "browse.ruleset.backScenes": "シーン",
   "browse.ruleset.scene": "{scene}シーン",
   "browse.ruleset.version": "バージョン{n}",
   "browse.ruleset.published": "公開日",

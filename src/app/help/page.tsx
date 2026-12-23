@@ -1,6 +1,7 @@
 // "Help build Smashy" (round 653, Matthew): where the Reddit posts send people who want to help. Character
 // resources, missing locals, history fixes and feedback, in one form anyone can use (no account needed).
 // Site admins read them on Admin → Suggestions.
+import Icon from "@/components/ui/Icon";
 import PageHeader from "@/components/ui/PageHeader";
 import Hint from "@/components/ui/Hint";
 import Link from "next/link";
@@ -12,6 +13,7 @@ import { pageMeta } from "@/lib/siteMeta";
 import { SUGGESTION_KINDS, type SuggestionKind } from "@/lib/suggestionForm";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import HelpForm from "./HelpForm";
+import KindLink from "./KindLink";
 
 export const metadata = pageMeta(
   "Help build Smashy",
@@ -31,11 +33,11 @@ async function Help({ searchParams }: { searchParams: PageProps<"/help">["search
   const [t, lang] = await Promise.all([getT(), getLang()]);
   return (
     <LangProvider lang={lang}>
-      <ul className="grid gap-2 sm:grid-cols-2">
+      <ul className="card divide-y divide-line">
         {CARDS.map((c) => (
-          <li key={c.kind} className="card flex flex-col gap-1 p-4">
-            <h2 className="flex items-center gap-2 font-bold">{t(c.title)}<Hint>{t(c.body)}</Hint></h2>
-            <Link href={`/help?kind=${c.kind}#send`} scroll={false} className="text-sm font-semibold text-brand">{t("ui.help.tell")}</Link>
+          <li key={c.kind} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5">
+            <h2 className="flex items-center gap-2 font-bold"><span id={`help-${c.kind}`}>{t(c.title)}</span><Hint>{t(c.body)}</Hint></h2>
+            <KindLink kind={c.kind} aria-describedby={`help-${c.kind}`} className="-my-1 shrink-0 py-2 text-sm font-semibold text-brand">{t("ui.help.tell")} <Icon name="arrowDown" /></KindLink>
           </li>
         ))}
       </ul>

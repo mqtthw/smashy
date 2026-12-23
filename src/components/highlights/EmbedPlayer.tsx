@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import { useState, useSyncExternalStore } from "react";
 import type { Embed } from "@/lib/embeds";
 import { useT } from "@/lib/i18n/client";
@@ -20,12 +21,12 @@ export default function EmbedPlayer({ embed }: { embed: Embed }) {
 
   if (embed.kind === "link") {
     return (
-      <a href={embed.href} target="_blank" rel="nofollow ugc noopener noreferrer" className="flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2.5 hover:bg-surface">
+      <a href={embed.href} target="_blank" rel="nofollow ugc noopener noreferrer" className="flex items-center justify-between gap-3 post-embed px-3 py-2.5 hover:bg-surface">
         <span className="min-w-0">
           <span className="block text-xs text-muted">{embed.provider}</span>
           <span className="block truncate text-sm text-brand">{embed.href.replace(/^https:\/\//, "")}</span>
         </span>
-        <span className="shrink-0 text-sm">{t("media.hl.open")}</span>
+        <span className="shrink-0 text-sm">{t("media.hl.open")}&nbsp;<Icon name="external" /></span>
       <NewTab /></a>
     );
   }
@@ -40,13 +41,13 @@ export default function EmbedPlayer({ embed }: { embed: Embed }) {
   const src = base && youtubeId ? withAutoplay(base) : base;
   return (
     <div className="flex flex-col gap-1">
-      <div className="aspect-video w-full overflow-hidden rounded-xl bg-surface">
+      <div className="aspect-video w-full overflow-hidden rounded-[4px] bg-[#06070f]">
         {waiting ? (
           <button type="button" onClick={() => setStarted(true)} aria-label={t("media.hl.playVideo")} className="group relative block h-full w-full bg-black">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
             <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center">
-              <span className="flex size-14 items-center justify-center rounded-full bg-black/60 pl-1 text-2xl text-white group-hover:bg-black/75">▶</span>
+              <span className="flex size-14 items-center justify-center rounded-[4px] bg-black/60 pl-1 text-2xl text-white group-hover:bg-black/75"><Icon name="triangleRight" /></span>
             </span>
           </button>
         ) : shown && src && (
@@ -63,7 +64,7 @@ export default function EmbedPlayer({ embed }: { embed: Embed }) {
         )}
       </div>
       <a href={embed.href} target="_blank" rel="nofollow ugc noopener noreferrer" className="self-end text-xs text-muted hover:text-foreground">
-        {t("media.hl.watchOn", { provider: embed.provider })}
+        {t("media.hl.watchOn", { provider: embed.provider })}&nbsp;<Icon name="external" />
       <NewTab /></a>
     </div>
   );

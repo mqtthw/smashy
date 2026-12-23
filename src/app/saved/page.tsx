@@ -3,6 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signInPath } from "@/lib/returnTo";
 import { Suspense } from "react";
+import EmptyNote from "@/components/social/EmptyNote";
+import PageHeader from "@/components/ui/PageHeader";
 import PostCard from "@/components/feed/PostCard";
 import { unixNow } from "@/lib/format";
 import { getSavedPosts } from "@/lib/posts";
@@ -34,25 +36,36 @@ async function Saved() {
   const clips = ((clipRows ?? []) as unknown as { clip_id: string; reel: { title: string; channel_name: string | null; thumbnail_url: string | null } | null }[]).filter((c) => c.reel);
   const now = unixNow();
   if (!posts.length && !clips.length) {
-    return <p className="p-6 text-muted">{t("feed.saved.empty")}</p>;
+    return (
+      <EmptyNote icon="bookmark">
+        <b className="block text-title text-foreground">{t("feed.saved.emptyTitle")}</b>
+        {t("feed.saved.empty")}
+        <span className="mt-4 block"><Link href="/" className="btn btn-md btn-primary">{t("feed.discuss.seeFeed")}</Link></span>
+      </EmptyNote>
+    );
   }
   return (
     <LangProvider lang={lang}>
       {clips.length > 0 && (
         <section aria-labelledby="saved-clips" className="border-b border-line p-4">
-          <h2 id="saved-clips" className="mb-2 text-meta font-semibold uppercase tracking-wide text-muted">{t("feed.saved.clips")}</h2>
+          <h2 id="saved-clips" className="mb-2 font-bold">{t("feed.saved.clips")}</h2>
           <ul className="flex gap-3 overflow-x-auto pb-1">
             {clips.map((c) => (
-              <li key={c.clip_id} className="w-36 shrink-0">
-                <Link href={`/reels/${encodeURIComponent(c.clip_id)}`} className="flex flex-col gap-1 hover:opacity-90">
+              <li key={c.clip_id} className="clip-tile-li">
+                <Link href={`/reels/${encodeURIComponent(c.clip_id)}`} className="clip-tile">
+                  <span className="clip-tile-pic">
                   {c.reel!.thumbnail_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.reel!.thumbnail_url} alt="" loading="lazy" className="aspect-video w-full rounded-lg bg-surface object-cover" />
+                    <img src={c.reel!.thumbnail_url} alt="" loading="lazy" className="clip-tile-img" />
                   ) : (
-                    <span className="flex aspect-video w-full items-center justify-center rounded-lg bg-surface text-2xl" aria-hidden="true"><Icon name="play" /></span>
+                    null
                   )}
-                  <span className="line-clamp-2 text-sm font-semibold">{c.reel!.title || t("feed.clips.clip")}</span>
-                  {c.reel!.channel_name && <span className="truncate text-meta text-muted">{c.reel!.channel_name}</span>}
+                  <span className="clip-tile-play" aria-hidden="true"><Icon name="triangleRight" /></span>
+                  </span>
+                  <span className="clip-tile-text">
+                    <span className="clip-tile-title">{c.reel!.title || t("feed.clips.clip")}</span>
+                    {c.reel!.channel_name && <span className="truncate text-meta text-muted">{c.reel!.channel_name}</span>}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -67,11 +80,13 @@ async function Saved() {
 export default function SavedPage() {
   return (
     <section className="flex flex-col">
-      <header className="flex flex-col gap-1 border-b border-line p-4">
-        <Link href="/profile" className="text-meta text-muted hover:text-foreground"><T k="feed.saved.back" /></Link>
-        <h1 className="text-2xl font-bold"><T k="feed.saved.title" /></h1>
-        <p className="text-sm text-muted"><T k="feed.saved.intro" /></p>
-      </header>
+      <div className="border-b border-line p-4 pt-2">
+        <PageHeader
+          back={<Link href="/profile" className="back-link text-meta text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="feed.saved.back" /></Link>}
+          title={<T k="feed.saved.title" />}
+          hint={<T k="feed.saved.intro" />}
+        />
+      </div>
       <Suspense fallback={<FeedSkeleton />}>
         <Saved />
       </Suspense>

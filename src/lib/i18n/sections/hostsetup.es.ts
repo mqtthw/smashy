@@ -94,10 +94,10 @@ export const hostsetupEs: Record<keyof typeof hostsetupEn, string> = {
   "hostsetup.mine.checkInNow": "Haz check-in ahora",
   "hostsetup.mine.hosting": "Tú organizas",
   "hostsetup.mine.cohost": "Eres co-TO",
-  "hostsetup.mine.checkedIn": "✓ Check-in hecho",
+  "hostsetup.mine.checkedIn": "Check-in hecho",
   "hostsetup.mine.signedUp": "Inscrito",
   "hostsetup.mine.youreUp": "¡Te toca!",
-  "hostsetup.mine.pending": "⏳ Resultados pendientes",
+  "hostsetup.mine.pending": "Resultados pendientes",
   "hostsetup.mine.startgg": "Inscrito en start.gg",
 
   // A profile's Events tab
@@ -158,7 +158,7 @@ export const hostsetupEs: Record<keyof typeof hostsetupEn, string> = {
   "hostsetup.about.resultsFile": "El archivo de resultados",
 
   // "Your first night" (a checklist for organizers)
-  "hostsetup.guide.back": "← Organiza tu weekly en Smashy",
+  "hostsetup.guide.back": "Organiza tu weekly en Smashy",
   "hostsetup.guide.title": "Tu primera noche",
   "hostsetup.guide.print": "Imprimir esta checklist",
   "hostsetup.guide.intro": "Una checklist para organizar tu primer bracket en Smashy. Los nombres de los botones están escritos como aparecen en la página de tu evento.",
@@ -200,7 +200,7 @@ export const hostsetupEs: Record<keyof typeof hostsetupEn, string> = {
   "hostsetup.guide.trouble.leaveFix": "Abre su próximo set y dale DQ. Queda fuera del bracket y su rival avanza.",
   "hostsetup.guide.host": "Organiza un evento",
   "hostsetup.guide.tryDemo": "Prueba un bracket de demo",
-  "hostsetup.rf.back": "← Organiza tu weekly en Smashy",
+  "hostsetup.rf.back": "Organiza tu weekly en Smashy",
   "hostsetup.rf.title": "El archivo de resultados",
   "hostsetup.rf.introBefore": "Cada bracket organizado en Smashy tiene un archivo de resultados público: sus jugadores, seeds, puestos y todos los sets. Está escrito en el",
   "hostsetup.rf.introAfter": "(versión 1.0), un formato JSON compartido para datos de brackets, así que un sitio de rankings o cualquier otra herramienta puede leer los resultados directamente de Smashy.",
@@ -283,7 +283,7 @@ export const hostsetupEs: Record<keyof typeof hostsetupEn, string> = {
   "hostsetup.demo.winnersSide": "Lado de winners",
   "hostsetup.demo.losersSide": "Lado de losers",
   "hostsetup.demo.title": "Prueba un bracket",
-  "hostsetup.demo.back": "← Organiza tu semanal en Smashy",
+  "hostsetup.demo.back": "Organiza tu semanal en Smashy",
   "hostsetup.demo.intro": "Un bracket inventado de Melee con 8 jugadores: doble eliminación, round robin o suizo, al mejor de 3. Tú eres uno de los jugadores. Elimina escenarios y reporta tus partidas como lo harías en tu móvil en un local; luego cambia a la pantalla del TO para ver cómo se lleva, o a inscripciones y seeding para marcar presentes y empezarlo a tu manera.",
   "hostsetup.demo.nothingSaved": "Aquí no se guarda nada y no necesitas cuenta. Recarga la página para empezar de nuevo.",
   "hostsetup.error.title": "Esta página no cargó",

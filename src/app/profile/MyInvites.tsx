@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import { useState, useTransition, useSyncExternalStore } from "react";
 import { showToast } from "@/components/ui/Toaster";
 import { makeMyInvite } from "./actions";
@@ -28,7 +29,7 @@ export default function MyInvites({ codes, max }: { codes: Code[]; max: number }
       <p className="text-sm text-muted">{t("people.invites.body", { n: max })}</p>
       <ul className="flex flex-col gap-1 text-sm">
         {codes.map((c) => (
-          <li key={c.code} className="flex items-center gap-2">
+          <li key={c.code} className="flex flex-wrap items-center gap-x-2">
             <span className="font-mono">{c.code}</span>
             <span className="text-muted">
               {c.disabled ? (
@@ -36,10 +37,10 @@ export default function MyInvites({ codes, max }: { codes: Code[]; max: number }
               ) : c.joined?.length ? (
                 (() => {
                   const [before, after = ""] = t("people.invites.usedBy", { who: "\u0001" }).split("\u0001");
-                  return <>{before}<Link href={`/u/${c.joined[0]}`} className="hover:underline">@{c.joined[0]}</Link>{after}</>;
+                  return <>{before}<Link href={`/u/${c.joined[0]}`} className="hover:underline">@{c.joined[0]}</Link>{after} <Icon name="check" /></>;
                 })()
               ) : c.uses >= c.maxUses ? (
-                t("people.invites.used")
+                <>{t("people.invites.used")} <Icon name="check" /></>
               ) : (
                 t("people.invites.notUsed")
               )}

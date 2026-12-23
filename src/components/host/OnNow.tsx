@@ -24,13 +24,13 @@ export default async function OnNow({ sets, tagOf, scores = {}, stations = {}, c
           <li key={s.key}>
             <Link href={`/host/set/${s.key}`} className="flex items-center gap-2 py-2.5 text-sm hover:underline">
               <span className="w-8 shrink-0 font-mono text-muted">{s.identifier}</span>
-              <span className="min-w-0 flex-1 truncate font-semibold">
+              <span className="min-w-0 flex-1 font-semibold wrap-anywhere sm:truncate">
                 {streamed(s) && <Icon name="video" label={t("event.onStream")} className="mr-1.5 text-muted" />}
                 {tagOf(s.p[0].id)} <span className="font-normal text-muted">vs</span> {tagOf(s.p[1].id)}
               </span>
               {s.state === "live" ? (
                 <span className="flex shrink-0 items-center gap-1.5">
-                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-brand" />
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-[1px] bg-[var(--action-hi)]" />
                   {scores[s.key] ? <span className="font-mono text-base font-bold tabular-nums">{scores[s.key][0]}–{scores[s.key][1]}</span> : <span className="text-meta font-semibold">{t("event.playing")}</span>}
                 </span>
               ) : (

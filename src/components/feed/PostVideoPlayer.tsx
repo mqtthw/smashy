@@ -14,7 +14,7 @@ export default function PostVideoPlayer({ video }: { video: PostVideo }) {
   const player = useRef<HTMLVideoElement>(null);
   usePageShown(() => player.current?.pause());
   return (
-    <div className="mt-2 overflow-hidden rounded-xl border border-line bg-black">
+    <div className="mt-2 overflow-hidden rounded-[4px] bg-black">
       <video
         ref={player}
         src={video.url}

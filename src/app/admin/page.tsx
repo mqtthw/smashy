@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -75,7 +76,7 @@ async function Queue() {
             )}
             <div className="min-w-0 flex-1 basis-48">
               <a href={clipUrl(c)} target="_blank" rel="noopener noreferrer" className="block truncate font-semibold hover:underline">
-                {c.title || "Untitled clip"} ↗︎
+                {c.title || "Untitled clip"} <Icon name="external" />
               </a>
               <p className="text-muted">
                 {platformName(c.platform)} · {c.channelName} · {c.views.toLocaleString("en-US")} views · shared by{" "}
@@ -134,7 +135,7 @@ async function Queue() {
                 <button className="btn btn-sm btn-inverse">Approve</button>
               </form>
               <form action={decideScene.bind(null, s.id, false)}>
-                <button className="rounded-full border border-line px-3 py-1">Reject</button>
+                <button className="btn btn-sm btn-outline">Reject</button>
               </form>
             </div>
           </div>
@@ -155,7 +156,7 @@ async function Queue() {
                 <button className="btn btn-sm btn-inverse">Approve</button>
               </form>
               <form action={decideSceneAdmin.bind(null, r.sceneId, r.userId, false)}>
-                <button className="rounded-full border border-line px-3 py-1">Reject</button>
+                <button className="btn btn-sm btn-outline">Reject</button>
               </form>
             </div>
           </div>
@@ -169,7 +170,7 @@ export default function AdminPage() {
   return (
     <section className="flex flex-col gap-4 p-4">
       <header className="pt-2">
-        <Link href="/profile" className="text-sm text-muted hover:text-foreground">← Profile</Link>
+        <Link href="/profile" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> Profile</Link>
         <h1 className="mt-2 text-2xl font-bold">Site admin</h1>
       </header>
       <Suspense fallback={<CardListSkeleton />}>

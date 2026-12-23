@@ -90,7 +90,7 @@ const nextConfig: NextConfig = {
       // (each one a billed CDN request; one player's DI survival select screen made ~150k in a day). Icons change
       // rarely, so browsers keep them a week and refresh in the background after that.
       {
-        source: "/stock/:path*",
+        source: "/:dir(stock|look)/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
       },
     ];

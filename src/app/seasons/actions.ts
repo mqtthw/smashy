@@ -1,5 +1,6 @@
 "use server";
-// Seasons: creating one and everything its admins change. Every action checks who's asking (the
+// Seasons: creating one and everything its admins change. (Creating, the settings and adding an event answer with an
+// error code instead, so the form keeps what was typed: components/seasons/KeepForm.tsx, round 1625.) Every action checks who's asking (the
 // season tables are server-only), then goes back to the manage page with a note or an error.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -20,7 +21,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function back(id: string, note: { err?: string; msg?: string }, hash = ""): never {
   const q = note.err ? `?err=${note.err}` : note.msg ? `?msg=${note.msg}` : "";
-  redirect(`/seasons/${id}/manage${q}${hash}`);
+  // `at`: the part of the page it's about, so the note shows there and not above the fold (round 1625).
+  redirect(`/seasons/${id}/manage${q}${q && hash ? `&at=${hash.slice(1)}` : ""}${hash}`);
 }
 
 /** A public name (season or player): no contact details, nothing the word filter hides. */
@@ -53,32 +55,31 @@ const touch = async (id: string) => {
   revalidatePath(`/seasons/${id}`);
 };
 
-export async function createSeason(formData: FormData) {
+export async function createSeason(formData: FormData): Promise<{ err: string }> {
   const userId = await getVerifiedUserId();
   if (!userId) redirect("/signin?next=/seasons/new");
-  const fail = (err: string) => redirect(`/seasons/new?err=${err}`);
   const name = cleanName(str(formData, "name", 120), 3, 80);
   const game = str(formData, "game");
   const region = str(formData, "region");
   const startsOn = str(formData, "starts_on", 10);
   const endsOn = str(formData, "ends_on", 10);
-  if (!name) fail("name");
-  if (!isGameKey(game)) fail("game");
-  if (!datesOk(startsOn, endsOn)) fail("dates");
-  if ((await countOwnedSeasons(userId)) >= SEASON_LIMITS.seasonsPerMember) fail("tooMany");
+  if (!name) return { err: "name" };
+  if (!isGameKey(game)) return { err: "game" };
+  if (!datesOk(startsOn, endsOn)) return { err: "dates" };
+  if ((await countOwnedSeasons(userId)) >= SEASON_LIMITS.seasonsPerMember) return { err: "tooMany" };
   const { data, error } = await createAdminClient()
     .from("seasons")
-    .insert({ owner_id: userId, name: name as string, game, region: isRegion(region) ? region : null, starts_on: startsOn, ends_on: endsOn, points: DEFAULT_POINTS })
+    .insert({ owner_id: userId, name, game, region: isRegion(region) ? region : null, starts_on: startsOn, ends_on: endsOn, points: DEFAULT_POINTS })
     .select("id")
     .single();
   if (error || !data) {
     console.error("createSeason failed", error?.code, error?.message);
-    fail("save");
+    return { err: "save" };
   }
-  redirect(`/seasons/${data!.id}/manage?msg=created`);
+  redirect(`/seasons/${data.id}/manage?msg=created`);
 }
 
-export async function saveSeasonSettings(formData: FormData) {
+export async function saveSeasonSettings(formData: FormData): Promise<{ err: string }> {
   const id = str(formData, "id", 40);
   const { season } = await managed(id);
   const name = cleanName(str(formData, "name", 120), 3, 80);
@@ -90,16 +91,16 @@ export async function saveSeasonSettings(formData: FormData) {
   const bestOf = bestRaw ? Number(bestRaw) : null;
   const minEvents = Number(str(formData, "min_events", 3) || "1");
   const visibility = str(formData, "visibility") === "unlisted" ? "unlisted" : "public";
-  if (!name) back(id, { err: "name" }, "#settings");
-  if (!datesOk(startsOn, endsOn)) back(id, { err: "dates" }, "#settings");
-  if (!points) back(id, { err: "points" }, "#settings");
-  if (bestOf !== null && !(Number.isInteger(bestOf) && bestOf >= 1 && bestOf <= 200)) back(id, { err: "bestOf" }, "#settings");
-  if (!(Number.isInteger(minEvents) && minEvents >= 1 && minEvents <= 50)) back(id, { err: "minEvents" }, "#settings");
+  if (!name) return { err: "name" };
+  if (!datesOk(startsOn, endsOn)) return { err: "dates" };
+  if (!points) return { err: "points" };
+  if (bestOf !== null && !(Number.isInteger(bestOf) && bestOf >= 1 && bestOf <= 200)) return { err: "bestOf" };
+  if (!(Number.isInteger(minEvents) && minEvents >= 1 && minEvents <= 50)) return { err: "minEvents" };
   const { error } = await createAdminClient()
     .from("seasons")
     .update({ name, region: isRegion(region) ? region : null, starts_on: startsOn, ends_on: endsOn, points, best_of: bestOf, min_events: minEvents, visibility, updated_at: new Date().toISOString() })
     .eq("id", season.id);
-  if (error) back(id, { err: "save" }, "#settings");
+  if (error) return { err: "save" };
   revalidatePath(`/seasons/${id}`);
   back(id, { msg: "saved" }, "#settings");
 }
@@ -109,12 +110,12 @@ const EVENT_ERRORS: Record<EventInError, string> = {
 };
 
 /** Add an event: a Smashy bracket (picked, or its link pasted) or a start.gg event link. Its final standings are saved now. */
-export async function addSeasonEvent(formData: FormData) {
+export async function addSeasonEvent(formData: FormData): Promise<{ err: string }> {
   const id = str(formData, "id", 40);
   const { season, userId } = await managed(id);
   const db = createAdminClient();
   const { count } = await db.from("season_events").select("id", { count: "exact", head: true }).eq("season_id", id);
-  if ((count ?? 0) >= SEASON_LIMITS.eventsPerSeason) back(id, { err: "tooManyEvents" }, "#events");
+  if ((count ?? 0) >= SEASON_LIMITS.eventsPerSeason) return { err: "tooManyEvents" };
 
   const picked = str(formData, "hosted", 40);
   const sggEvent = str(formData, "sgg_event", 20);
@@ -125,20 +126,20 @@ export async function addSeasonEvent(formData: FormData) {
   else if (/^\d{1,15}$/.test(sggEvent)) found = await resultsFromStartgg({ id: sggEvent }, season.game);
   else {
     const sgg = readStartggLink(link);
-    if (!sgg) back(id, { err: "badLink" }, "#events");
-    if (sgg!.kind !== "event") back(id, { err: "pickEvent" }, "#events");
-    found = await resultsFromStartgg(sgg!.slug, season.game);
+    if (!sgg) return { err: "badLink" };
+    if (sgg.kind !== "event") return { err: "pickEvent" };
+    found = await resultsFromStartgg(sgg.slug, season.game);
   }
-  if (typeof found === "string") back(id, { err: EVENT_ERRORS[found] }, "#events");
+  if (typeof found === "string") return { err: EVENT_ERRORS[found] };
   const weight = Number(str(formData, "weight", 5) || "1");
   const { error } = await db.from("season_events").insert({
     season_id: id, source: found.source, ref: found.ref, name: found.name, held_on: found.heldOn, entrants: found.entrants,
     weight: Number.isFinite(weight) && weight >= 0.25 && weight <= 5 ? weight : 1, results: found.results, added_by: userId,
   });
-  if (error?.code === "23505") back(id, { err: "already" }, "#events");
+  if (error?.code === "23505") return { err: "already" };
   if (error) {
     console.error("addSeasonEvent failed", error.code, error.message);
-    back(id, { err: "save" }, "#events");
+    return { err: "save" };
   }
   await touch(id);
   back(id, { msg: "eventAdded" }, "#events");

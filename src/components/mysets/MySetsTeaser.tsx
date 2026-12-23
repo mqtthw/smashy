@@ -31,14 +31,14 @@ export default async function MySetsTeaser({ userId }: { userId: string | null }
           <Icon name="gamepad" className={up ? "text-3xl" : "text-2xl"} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className={`block font-bold ${up ? "text-lg leading-tight font-black tracking-wide uppercase italic" : ""}`}>
+          <span className={`block font-bold ${up ? "text-lg leading-tight" : ""}`}>
             {hosted.state === "live" ? t("entering.mysets.playingNow") : up ? t("play.teaser.strike") : t("play.teaser.next", { name: hosted.opponent ?? t("entering.mysets.tbd") })}
           </span>
           <span className={`block truncate text-meta ${up ? "font-semibold opacity-80" : "text-muted"}`}>
             {up ? `${t("play.teaser.vs", { name: hosted.opponent ?? t("entering.mysets.tbd") })}${hosted.identifier ? ` · ${t("entering.mysets.setId", { id: hosted.identifier })}` : ""}` : hosted.eventName}
           </span>
         </span>
-        <span aria-hidden="true" className="teaser-arrow">→</span>
+        <span aria-hidden="true" className="teaser-arrow"><Icon name="arrowRight" /></span>
       </Link>
       </DismissableTeaser>
     );
@@ -65,12 +65,12 @@ export default async function MySetsTeaser({ userId }: { userId: string | null }
         <Icon name="gamepad" className={up ? "text-3xl" : "text-2xl"} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className={`block font-bold ${up ? "text-lg leading-tight font-black tracking-wide uppercase italic" : ""}`}>{up ? (set.called ? t("entering.mysets.calledNow") : t("entering.mysets.playingNow")) : t("play.teaser.next", { name: vs })}</span>
+        <span className={`block font-bold ${up ? "text-lg leading-tight" : ""}`}>{up ? (set.called ? t("entering.mysets.calledNow") : t("entering.mysets.playingNow")) : t("play.teaser.next", { name: vs })}</span>
         <span className={`block truncate text-meta ${up ? "font-semibold opacity-80" : "text-muted"}`}>
           {up ? `${t("play.teaser.vs", { name: vs })}${set.station ? ` · ${t("entering.mysets.station", { station: set.station })}` : ""}` : `${set.roundLabel} · ${ev.tournamentName}`}
         </span>
       </span>
-      <span aria-hidden="true" className="teaser-arrow">→</span>
+      <span aria-hidden="true" className="teaser-arrow"><Icon name="arrowRight" /></span>
     </Link>
     </DismissableTeaser>
   );

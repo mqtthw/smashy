@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import LocalTime from "@/components/ui/LocalTime";
 import { placeIn } from "@/lib/i18n/core";
 import type { Metadata } from "next";
@@ -10,6 +11,8 @@ import { getMySets, isActiveSoon, type MyEvent, type MySet } from "@/lib/bracket
 import { bracketPath, playerName, setPath } from "@/lib/brackets/types";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { getMyActiveHostedSets, type MyHostedSet } from "@/lib/hostedEvents";
+import EmptyState from "@/components/ui/EmptyState";
+import PageHeader from "@/components/ui/PageHeader";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { scoreLine } from "@/lib/brackets/score";
 import { LangProvider, T } from "@/lib/i18n/client";
@@ -40,14 +43,14 @@ function SetRow({ s, t }: { s: MySet; t: Tr }) {
   const score = done && mine && theirs ? scoreLine(mine.score, theirs.score) : null;
   const body = (
     <div className="flex items-center gap-3 px-3 py-2">
-      <span className={`w-8 shrink-0 text-center text-meta font-bold ${done ? (mine?.won ? "text-success" : "text-danger") : "text-muted"}`}>
+      <span className="wl" data-r={done ? (mine?.won ? "w" : "l") : undefined}>
         {done ? (mine?.won ? t("entering.mysets.win") : t("entering.mysets.loss")) : "·"}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate">vs {opponent(s, t)}</span>
+        <span className="block truncate font-semibold"><span className="font-normal text-muted">vs</span> {opponent(s, t)}</span>
         <span className="block truncate text-meta text-muted">{localRound(s.roundLabel, t)}{s.pool ? ` · ${s.pool}` : ""}</span>
       </span>
-      {score && <span className="font-mono tabular-nums">{score}</span>}
+      {score && <span className="font-bold tabular-nums">{score}</span>}
     </div>
   );
   return /^\d+$/.test(s.id) && theirs ? (
@@ -65,9 +68,9 @@ function StatusBanner({ ev, t, lang }: { ev: MyEvent; t: Tr; lang: Lang }) {
       st.set.stream ? t("entering.mysets.onStream", { stream: st.set.stream }) : null,
     ].filter(Boolean).join(" · ");
     return (
-      <div className="banner-up flex flex-col gap-1 rounded-xl p-4" role="status">
-        <p className="text-title font-bold">{st.set.called ? t("entering.mysets.calledNow") : t("entering.mysets.playingNow")}</p>
-        <p>vs {opponent(st.set, t)} · {localRound(st.set.roundLabel, t)}</p>
+      <div className="banner-up rise flex flex-col gap-1 rounded-xl p-4" role="status">
+        <p className="font-display text-xl font-bold uppercase italic">{st.set.called ? t("entering.mysets.calledNow") : t("entering.mysets.playingNow")}</p>
+        <p className="text-lg font-semibold">vs {opponent(st.set, t)} · {localRound(st.set.roundLabel, t)}</p>
         {where && <p className="font-semibold">{where}</p>}
       </div>
     );
@@ -77,7 +80,7 @@ function StatusBanner({ ev, t, lang }: { ev: MyEvent; t: Tr; lang: Lang }) {
     return (
       <div className="rounded-xl bg-surface-2 p-4">
         <p className="text-meta font-semibold uppercase tracking-wide text-muted">{t("entering.mysets.next")}</p>
-        <p className="text-title font-bold">vs {opponent(st.set, t)}</p>
+        <p className="text-xl font-bold"><span className="font-normal text-muted">vs</span> {opponent(st.set, t)}</p>
         <p className="text-meta text-muted">{localRound(st.set.roundLabel, t)}{them ? "" : ` · ${t("entering.mysets.waitingOnSet")}`}</p>
       </div>
     );
@@ -118,7 +121,7 @@ function EventCard({ ev, t, lang }: { ev: MyEvent; t: Tr; lang: Lang }) {
           {ev.state === "live" && <LiveDot />}
           {ev.game && <GameBadge game={ev.game} />}
         </div>
-        <h2 className="text-title font-bold">{ev.tournamentName}</h2>
+        <h2 className="title-plain text-title font-bold">{ev.tournamentName}</h2>
         <p className="text-meta text-muted">{ev.eventName} · <LocalTime iso={new Date(ev.startAt * 1000).toISOString()} style="dayDateTime" zone /></p>
       </header>
       <StatusBanner ev={ev} t={t} lang={lang} />
@@ -146,7 +149,7 @@ function SmashySets({ sets, t }: { sets: MyHostedSet[]; t: Tr }) {
           <li key={s.id}>
             <Link href={s.state === "waiting" ? `/host/${s.eventId}` : `/host/set/${s.id}`} className="flex items-center gap-3 px-3 py-2 hover:bg-surface">
               <span className={`shrink-0 text-meta font-bold ${s.state === "waiting" ? "text-muted" : "text-brand"}`}>
-                {s.state === "live" ? t("entering.mysets.playing") : s.state === "ready" ? t("entering.mysets.youreUp") : t("entering.mysets.next")}
+                {s.state === "live" ? <><Icon name="dot" /> {t("entering.mysets.playing")}</> : s.state === "ready" ? t("entering.mysets.youreUp") : t("entering.mysets.next")}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate">vs {s.opponent ?? t("entering.mysets.tbd")}{s.identifier ? ` · ${t("entering.mysets.setId", { id: s.identifier })}` : ""}</span>
@@ -162,31 +165,41 @@ function SmashySets({ sets, t }: { sets: MyHostedSet[]; t: Tr }) {
 
 async function MySets() {
   const [lang, t] = await Promise.all([getLang(), getT()]);
+  const sets = await getMyActiveHostedSets(await getUserId()).catch(() => []);
   return (
     <LangProvider lang={lang}>
-      <SmashySets sets={await getMyActiveHostedSets(await getUserId()).catch(() => [])} t={t} />
-      <StartggSets />
+      {/* A bracket on Smashy keeps this page up to date too; only start.gg events did (round 1625). */}
+      {sets.length > 0 && <AutoRefresh />}
+      <SmashySets sets={sets} t={t} />
+      <StartggSets refreshing={sets.length > 0} />
     </LangProvider>
   );
 }
 
-async function StartggSets() {
+async function StartggSets({ refreshing }: { refreshing: boolean }) {
   const [lang, t] = await Promise.all([getLang(), getT()]);
   const userId = await getUserId();
   if (!userId) {
     return (
-      <p className="p-6 text-muted">
-        <Link prefetch={false} href={signInPath("/my-sets")} className="link">{t("entering.mysets.signIn")}</Link> {t("entering.mysets.signInAfter")}
-      </p>
+      <div className="p-4">
+        <EmptyState
+          title={t("entering.mysets.linkTitle")}
+          body={t("entering.mysets.linkPitch")}
+          action={<Link prefetch={false} href={signInPath("/my-sets")} className="btn btn-md btn-primary">{t("entering.mysets.signIn")}</Link>}
+        />
+      </div>
     );
   }
   const supabase = await createClient();
   const { data: link } = await supabase.from("startgg_links").select("startgg_user_id, startgg_player_id").eq("user_id", userId).maybeSingle();
   if (!link) {
     return (
-      <div className="flex flex-col gap-3 p-6">
-        <p>{t("entering.mysets.linkPitch")}</p>
-        <Link href="/link/startgg" className="btn btn-md btn-primary self-start">{t("entering.mysets.linkStartgg")}</Link>
+      <div className="p-4">
+        <EmptyState
+          title={t("entering.mysets.linkTitle")}
+          body={t("entering.mysets.linkPitch")}
+          action={<Link href="/link/startgg" className="btn btn-md btn-primary">{t("entering.mysets.linkStartgg")}</Link>}
+        />
       </div>
     );
   }
@@ -198,17 +211,19 @@ async function StartggSets() {
   if (!events) {
     return (
       <>
-        <AutoRefresh />
+        {!refreshing && <AutoRefresh />}
         <p className="p-6 text-muted">{t("entering.mysets.startggDown")}</p>
       </>
     );
   }
   if (!events.length) {
     return (
-      <div className="flex flex-col gap-2 p-6">
-        <p className="font-bold">{t("entering.mysets.noEvents")}</p>
-        <p className="text-muted">{t("entering.mysets.noEventsNote")}</p>
-        <Link href="/events" className="link self-start">{t("entering.mysets.findEvent")}</Link>
+      <div className="p-4">
+        <EmptyState
+          title={t("entering.mysets.noEvents")}
+          body={t("entering.mysets.noEventsNote")}
+          action={<Link href="/events" className="btn btn-md btn-primary">{t("entering.mysets.findEvent")}</Link>}
+        />
       </div>
     );
   }
@@ -220,7 +235,7 @@ async function StartggSets() {
   const upSet = up && up.status.kind === "up" ? up.status.set : null;
   return (
     <>
-      {watching && <AutoRefresh />}
+      {watching && !refreshing && <AutoRefresh />}
       <CalledAlert
         calledKey={upSet ? upSet.id : null}
         text={
@@ -247,10 +262,9 @@ async function StartggSets() {
 export default function MySetsPage() {
   return (
     <section>
-      <header className="px-4 pt-6 pb-2">
-        <h1 className="text-2xl font-bold"><T k="entering.mysets.title" /></h1>
-        <p className="text-meta text-muted"><T k="entering.mysets.intro" /></p>
-      </header>
+      <div className="px-4 pt-4 pb-2">
+        <PageHeader title={<T k="entering.mysets.title" />} hint={<T k="entering.mysets.intro" />} />
+      </div>
       <Suspense fallback={<CardListSkeleton count={4} label="Loading your sets…" className="p-4" />}>
         <MySets />
       </Suspense>

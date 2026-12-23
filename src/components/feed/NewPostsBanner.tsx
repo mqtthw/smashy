@@ -1,8 +1,9 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import { useRouter, useSearchParams } from "next/navigation";
 import { urlGame } from "./FeedPanes";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { loadBrowserClient } from "@/lib/supabase/lazy";
 import { useT } from "@/lib/i18n/client";
 
@@ -15,6 +16,7 @@ export default function NewPostsBanner({ since, game, following = false, viewerI
   const t = useT();
   const [count, setCount] = useState(0);
   const [from, setFrom] = useState(since);
+  const [loading, startLoading] = useTransition(); // the button stays, busy, until the new posts are here
   // Game tabs switch without a server trip (round 559): read the tab from the address (round 630).
   const tab = urlGame(useSearchParams());
   const shown = tab ? (tab === "all" ? undefined : tab) : game;
@@ -59,20 +61,26 @@ export default function NewPostsBanner({ since, game, following = false, viewerI
     };
   }, [from, shown, following, viewerId]);
 
-  if (!count) return null;
+  // Always there, empty until there's news: screen readers only announce what changes inside a live region.
+  if (!count) return <div role="status" />;
   return (
-    <div className="sticky top-12 z-10 flex justify-center py-1">
+    <div role="status" className="rise sticky top-12 z-10 flex justify-center py-1">
       <button
         type="button"
+        disabled={loading}
+        aria-busy={loading}
         onClick={() => {
-          setCount(0);
-          setFrom(new Date().toISOString());
-          window.scrollTo({ top: 0, behavior: "smooth" });
-          router.refresh();
+          const asked = new Date().toISOString();
+          window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+          startLoading(() => {
+            router.refresh();
+            setCount(0);
+            setFrom(asked);
+          });
         }}
         className="btn btn-sm btn-primary shadow"
       >
-        {t("feed.newPosts", { n: count })}
+        <Icon name="arrowUp" /> {t("feed.newPosts", { n: count })}
       </button>
     </div>
   );

@@ -1,7 +1,9 @@
 // Other accounts saved on this device, at the bottom of the side menu on wider screens (round 701; phones have
 // them in the Feed's side panel, round 700). One tap switches; ⋯ opens Profile → Accounts. Reads only the
 // saved-accounts cookie (no database call), and shows nothing when no account is saved, so every page stays cheap.
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
+import PendingButton from "./PendingButton";
 import Avatar from "@/components/ui/Avatar";
 import { avatarUrl } from "@/lib/avatarLinks";
 import { getT } from "@/lib/i18n/server";
@@ -22,18 +24,18 @@ export default async function SideAccounts() {
           <form key={a.id} action={switchAccount}>
             <input type="hidden" name="id" value={a.id} />
             <input type="hidden" name="next" value="/" />
-            <button className="block rounded-full" aria-label={t("people.accounts.switchTo", { handle: a.handle })} title={`@${a.handle}`}>
+            <PendingButton className="block rounded-[4px]" aria-label={t("people.accounts.switchTo", { handle: a.handle })} title={`@${a.handle}`}>
               <Avatar name={a.tag} src={avatarUrl(a.avatar)} className="h-9 w-9" />
-            </button>
+            </PendingButton>
           </form>
         ))}
         <Link
           href="/profile#accounts"
           aria-label={t("people.accounts.switchLink")}
           title={t("people.accounts.switchLink")}
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-line-strong text-lg font-bold leading-none hover:bg-surface"
+          className="flex h-9 w-9 items-center justify-center rounded-[4px] bg-surface-2 text-lg font-bold leading-none hover:bg-[var(--btn-quiet-hi)]"
         >
-          ⋯
+          <Icon name="more" />
         </Link>
       </div>
     </div>

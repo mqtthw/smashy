@@ -12,17 +12,19 @@ const input = "field";
 function FieldInput({ field, game, value }: { field: RuleField; game: GameKey; value: FieldValue | undefined }) {
   const t = useT();
   const name = `f_${field.key}`;
+  // The rule's name and its explanation, both drawn by the editor above the field.
+  const names = { "aria-labelledby": `${name}-label`, "aria-describedby": `${name}-help` };
   switch (field.type) {
     case "number":
       return (
         <div className="flex items-center gap-2">
-          <input type="number" name={name} min={field.min} max={field.max} defaultValue={typeof value === "number" ? value : ""} className={`${input} w-24`} />
+          <input type="number" {...names} name={name} min={field.min} max={field.max} defaultValue={typeof value === "number" ? value : ""} className={`${input} w-24`} />
           {field.unit && <span className="text-sm text-muted">{field.unit}</span>}
         </div>
       );
     case "boolean":
       return (
-        <select name={name} defaultValue={value === true ? "true" : value === false ? "false" : ""} className={input}>
+        <select {...names} name={name} defaultValue={value === true ? "true" : value === false ? "false" : ""} className={input}>
           <option value="">{t("media.rs.notSpecified")}</option>
           <option value="true">{field.yes ?? t("common.yes")}</option>
           <option value="false">{field.no ?? t("common.no")}</option>
@@ -30,7 +32,7 @@ function FieldInput({ field, game, value }: { field: RuleField; game: GameKey; v
       );
     case "select":
       return (
-        <select name={name} defaultValue={typeof value === "string" ? value : ""} className={input}>
+        <select {...names} name={name} defaultValue={typeof value === "string" ? value : ""} className={input}>
           <option value="">{t("media.rs.notSpecified")}</option>
           {field.options.map((o) => (
             <option key={o.value} value={o.value}>{o.label}</option>
@@ -41,7 +43,7 @@ function FieldInput({ field, game, value }: { field: RuleField; game: GameKey; v
       const chosen = Array.isArray(value) ? value : [];
       const custom = chosen.filter((s) => !STAGES[game].includes(s));
       return (
-        <div className="flex flex-col gap-2">
+        <div role="group" {...names} className="flex flex-col gap-2">
           <div className="flex flex-wrap gap-1.5">
             {STAGES[game].map((stage) => (
               <label key={stage} className="flex cursor-pointer items-center chip">
@@ -50,12 +52,12 @@ function FieldInput({ field, game, value }: { field: RuleField; game: GameKey; v
               </label>
             ))}
           </div>
-          <input name={`${name}_custom`} defaultValue={custom.join(", ")} placeholder={t("media.rs.otherStages")} className={`${input} text-sm`} />
+          <input name={`${name}_custom`} defaultValue={custom.join(", ")} placeholder={t("media.rs.otherStages")} aria-label={t("media.rs.otherStages")} className={`${input} text-sm`} />
         </div>
       );
     }
     default:
-      return <input name={name} maxLength={200} defaultValue={typeof value === "string" ? value : ""} placeholder={field.placeholder} className={input} />;
+      return <input {...names} name={name} maxLength={200} defaultValue={typeof value === "string" ? value : ""} placeholder={field.placeholder} className={input} />;
   }
 }
 
@@ -94,11 +96,11 @@ export default function RulesetEditor(
       <div key={game} className="flex flex-col gap-6">
         {RULESET_FIELDS[game].map((group) => (
           <fieldset key={group.title} className="flex flex-col gap-4 card p-4">
-            <legend className="px-1 font-bold">{group.title}</legend>
+            <legend className="float-left font-bold">{group.title}</legend>
             {group.fields.map((f) => (
               <div key={f.key} className="flex flex-col gap-1">
-                <span className="text-sm font-semibold">{f.label}</span>
-                <span className="text-xs text-muted">{f.help}</span>
+                <span id={`f_${f.key}-label`} className="text-sm font-semibold">{f.label}</span>
+                <span id={`f_${f.key}-help`} className="text-xs text-muted">{f.help}</span>
                 <FieldInput field={f} game={game} value={rules[f.key]} />
               </div>
             ))}
@@ -120,7 +122,7 @@ export default function RulesetEditor(
         </label>
       )}
 
-      {state.error && <p className="text-sm text-danger">{state.error}</p>}
+      {state.error && <p role="alert" className="text-sm text-danger">{state.error}</p>}
       <button disabled={pending} className="btn btn-lg btn-primary">
         {pending ? t("media.rs.publishing") : t(props.mode === "create" ? "media.rs.publish" : "media.rs.publishVersion")}
       </button>

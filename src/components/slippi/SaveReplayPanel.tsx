@@ -14,6 +14,7 @@ export default function SaveReplayPanel({ summary, signedIn, saved: initial, han
   const [saved, setSaved] = useState<SavedState>(initial);
   const [show, setShow] = useState(initial?.shown ?? false);
   const [note, setNote] = useState<string | null>(null);
+  const [bad, setBad] = useState(false);
   const [pending, start] = useTransition();
 
   if (!signedIn) {
@@ -24,13 +25,18 @@ export default function SaveReplayPanel({ summary, signedIn, saved: initial, han
     ) : null;
   }
 
-  const run = (work: () => Promise<{ ok?: boolean; error?: string }>, done: () => void, okNote: string) =>
+  const run = (work: () => Promise<{ ok?: boolean; error?: string }>, done: () => void, okNote: string, undo?: () => void) =>
     start(async () => {
+      setNote(null);
       const res: { ok?: boolean; error?: string } = await work().catch(() => ({ error: "save" }));
+      setBad(!res.ok);
       if (res.ok) {
         done();
         setNote(okNote);
-      } else setNote(t("play.replays.save.err"));
+      } else {
+        undo?.();
+        setNote(t("play.replays.save.err"));
+      }
     });
 
   return (
@@ -57,7 +63,7 @@ export default function SaveReplayPanel({ summary, signedIn, saved: initial, han
           onChange={(e) => {
             const next = e.target.checked;
             setShow(next);
-            if (saved) run(() => setReplayStatsShown(next), () => setSaved({ ...saved, shown: next }), t("play.replays.save.saved"));
+            if (saved) run(() => setReplayStatsShown(next), () => setSaved({ ...saved, shown: next }), t("play.replays.save.saved"), () => setShow(!next)); // a switch that didn't save goes back (round 1625)
           }}
         />
         <span>{t("play.replays.save.show")}</span>
@@ -74,12 +80,12 @@ export default function SaveReplayPanel({ summary, signedIn, saved: initial, han
           </button>
         )}
         {saved && (
-          <button type="button" disabled={pending} className="btn btn-md btn-outline" onClick={() => run(removeReplayStats, () => setSaved(null), t("play.replays.save.removed"))}>
+          <button type="button" disabled={pending} className="btn btn-md btn-outline" onClick={() => window.confirm(t("play.replays.save.removeAsk")) && run(removeReplayStats, () => setSaved(null), t("play.replays.save.removed"))}>
             {t("play.replays.save.remove")}
           </button>
         )}
       </div>
-      {note && <p role="status" className="text-sm">{note}</p>}
+      {note && <p role={bad ? "alert" : "status"} className={`text-sm ${bad ? "text-danger" : ""}`}>{note}</p>}
     </section>
   );
 }

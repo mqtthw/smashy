@@ -1,6 +1,7 @@
 // A printable poster for the venue: the event's name and time, and a big QR code that opens its
 // page, where players sign up and check in on their phones. One sheet of paper on the door or the
 // TO desk gets a whole room signed up. Only shows what the event page already shows to everyone.
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -42,15 +43,15 @@ async function Poster({ params }: { params: PageProps<"/host/[id]/poster">["para
   return (
     <div className="flex flex-col gap-4 p-4 print:max-w-none print:p-0">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <Link href={`/host/${event.id}`} className="text-sm text-muted hover:text-foreground">← {event.name}</Link>
+        <Link href={`/host/${event.id}`} className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> {event.name}</Link>
         <PrintButton />
       </div>
       <p className="text-sm text-muted print:hidden">{t("event.poster.help")}</p>
 
       {/* Always black on white, whatever the theme: it's going on paper. */}
-      <section className="flex flex-col items-center gap-5 rounded-2xl border border-line bg-white px-6 py-8 text-center text-black print:rounded-none print:border-0 print:py-0">
+      <section className="flex flex-col items-center gap-5 rounded-[4px] border border-line bg-white px-6 py-8 text-center text-black print:rounded-none print:border-0 print:py-0">
         <p className="text-sm font-semibold uppercase tracking-widest text-neutral-600">{GAMES[event.game].name}</p>
-        <h1 className="text-4xl font-black leading-tight print:text-5xl">{event.name}</h1>
+        <h1 className="title-plain text-4xl font-black leading-tight print:text-5xl">{event.name}</h1>
         <p className="text-lg">
           {when}
           {!event.online && event.location ? <><br />{event.location}</> : null}

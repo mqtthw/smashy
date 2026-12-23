@@ -4,6 +4,7 @@
 // opens it in the player above (the address gets ?lunar=, which LunarLoader reads), and the page goes back up to it.
 // The browser asks Lunar itself, and only once the panel is scrolled near: a visitor who only drops in their own file
 // never asks Lunar anything.
+import Icon from "@/components/ui/Icon";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import CharacterIcon from "@/components/CharacterIcon";
@@ -169,7 +170,7 @@ export default function LunarBrowser() {
         <>
           <div className="flex items-center gap-2">
             <button type="button" className="btn btn-sm btn-outline" onClick={() => setOpen(null)}>
-              ← {t("play.watch.browse.back")}
+              <Icon name="arrowLeft" /> {t("play.watch.browse.back")}
             </button>
             <p className="min-w-0 truncate font-semibold">{open.title}</p>
           </div>
@@ -182,7 +183,7 @@ export default function LunarBrowser() {
                   aria-current={g.replayId === playing ? "true" : undefined}
                   className="flex w-full items-center gap-3 px-1 py-2 text-left text-sm hover:bg-surface aria-[current=true]:bg-surface"
                 >
-                  <span aria-hidden="true" className="shrink-0 text-brand">▶</span>
+                  <span aria-hidden="true" className="shrink-0 text-brand"><Icon name="triangleRight" /></span>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="flex min-w-0 items-center gap-2 font-semibold">
                       {side(g.sides[0])}

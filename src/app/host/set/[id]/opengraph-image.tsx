@@ -1,14 +1,14 @@
 // Link preview for a set in a bracket hosted on Smashy: a scoreboard (both players, the score, who
-// Drawn in the menu-skin frame of lib/ogCard.tsx (round 1244). Next names the picture by a fingerprint of THIS file, so
-// after a look change in ogCard, edit this note too (CARD_LOOK below) or Discord keeps showing its old copy.
-// CARD_LOOK: 2
 // won), the round and the event. A link-preview bot isn't signed in, so names come from the same
 // guest-safe read as the page (players hidden from guests show as "Player"). Removed events and
 // unknown sets get the generic card.
+// Drawn in the frame of lib/ogCard.tsx. Next names the picture by a fingerprint of THIS file, so after a look
+// change in ogCard, edit this note too (CARD_LOOK below) or Discord keeps showing its old copy.
+// CARD_LOOK: 4 (the visual overhaul: a slanted plane in the section's color)
 import { GAMES } from "@/lib/games";
 import { bracketPlayers, loadEngineSets, toBracket } from "@/lib/hostedBracket";
 import { getHostedEvent } from "@/lib/hostedEvents";
-import { BRAND, clip, GAME_COLOR, LINE, MUTED, NO_STORE, OG_SIZE, OG_TYPE, renderOg, siteCard, SURFACE } from "@/lib/ogCard";
+import { BRAND, clip, GAME_COLOR, lines, MUTED, NO_STORE, OG_SIZE, OG_TYPE, renderOg, ScoreRows, siteCard } from "@/lib/ogCard";
 import { isUuid } from "@/lib/siteMeta";
 import { scoreText } from "@/lib/brackets/score";
 import { liveScore, type LiveState } from "@/lib/liveSet";
@@ -17,15 +17,6 @@ import { createGuestClient, hasSupabase } from "@/lib/supabase/guest";
 export const alt = "A set on Smashy";
 export const size = OG_SIZE;
 export const contentType = OG_TYPE;
-
-function Row({ name, score, won, dim }: { name: string; score: string | null; won: boolean; dim: boolean }) {
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 24, padding: "18px 32px", background: SURFACE, borderRadius: 20, border: `2px solid ${won ? BRAND : LINE}` }}>
-      <div style={{ display: "flex", flex: 1, fontSize: 52, color: dim ? MUTED : "#ffffff" }}>{clip(name, 26)}</div>
-      {score !== null && <div style={{ display: "flex", fontSize: 60, color: dim ? MUTED : "#ffffff", minWidth: 60, justifyContent: "flex-end" }}>{score}</div>}
-    </div>
-  );
-}
 
 /**
  * Everything the card shows, null for the generic card, or "failed" when a read failed (round 1257): then the
@@ -46,10 +37,9 @@ async function load(id: string) {
     const done = set.state === "done";
     const live = (row?.live as LiveState | null)?.games ? liveScore(row!.live as LiveState) : [0, 0];
     const rows = ([0, 1] as const).map((i) => ({
-      name: set.p[i].id ? (players.get(set.p[i].id!)?.tag ?? "Player") : (shown?.waitingOn[i] ?? "TBD"),
+      name: clip(set.p[i].id ? (players.get(set.p[i].id!)?.tag ?? "Player") : (shown?.waitingOn[i] ?? "TBD"), 26),
       // While it's played, games won so far (the final score is only saved at the end).
       score: done ? scoreText(set.score[i], set.score[1 - i], "0") : set.state === "live" ? String(live[i]) : null,
-      won: done && set.winner === i + 1,
       dim: done && set.winner !== i + 1,
     }));
     const state = set.state === "live" ? "Live" : set.state === "ready" ? "Up next" : done ? null : "Upcoming";
@@ -58,7 +48,6 @@ async function load(id: string) {
       accent: GAME_COLOR[event.game] ?? BRAND,
       heading: `${shown?.roundLabel ?? `Set ${set.identifier ?? ""}`} · ${event.name}`,
       rows,
-      bestOf: set.bestOf,
     };
   } catch {
     return "failed" as const;
@@ -73,13 +62,13 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   return renderOg({
     label: card.label,
     accent: card.accent,
+    section: "events",
+    edge: 860,
+    wide: true,
     children: (
-      <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-        <div style={{ display: "flex", fontSize: 34, color: MUTED }}>{clip(card.heading, 60)}</div>
-        {card.rows.map((r, i) => (
-          <Row key={i} {...r} />
-        ))}
-        <div style={{ display: "flex", fontSize: 28, color: MUTED }}>Best of {card.bestOf} · Follow it live on Smashy</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+        <ScoreRows rows={card.rows} />
+        <div style={{ ...lines(1), width: 700, fontSize: 36, color: MUTED }}>{clip(card.heading, 44)}</div>
       </div>
     ),
   });

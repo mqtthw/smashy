@@ -3,6 +3,7 @@
 // preview of a clip being cut. It loops, with play and pause, a frame back or forward, slow motion, a slider, and the
 // replay player's review layers (controllers, what each character is doing, trails, the camera); full screen; and a
 // video of it to download for sharing outside Smashy. The damage and stocks are drawn on the picture.
+import Icon from "@/components/ui/Icon";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useT } from "@/lib/i18n/client";
 import { onCostumes } from "@/lib/costume";
@@ -25,7 +26,7 @@ export function ViewSwitches({ opts, setOpts }: { opts: DrawOptions; setOpts: Re
   const t = useT();
   const sw = (key: "inputs" | "actions" | "trails" | "hitboxes", label: string) => (
     <button type="button" aria-pressed={opts[key]} onClick={() => setOpts((o) => ({ ...o, [key]: !o[key] }))} className={`chip py-1 ${opts[key] ? "" : "opacity-70"}`}>
-      {opts[key] ? "✓ " : ""}
+      {opts[key] ? <><Icon name="check" /> </> : ""}
       {label}
     </button>
   );
@@ -129,7 +130,7 @@ export default function ClipPlayer({ watch, title, autoPlay = true, compact = fa
   };
 
   return (
-    <div ref={box} className="arcade-play-area flex flex-col gap-2 bg-[#0d0b2a] [&:fullscreen]:justify-center [&:fullscreen]:p-3" style={{ "--tile": "#ffd447" } as React.CSSProperties} data-no-swipe>
+    <div ref={box} className="arcade-play-area flex flex-col gap-2 bg-(--inset) [&:fullscreen]:justify-center [&:fullscreen]:p-3" style={{ "--tile": "#ffd447" } as React.CSSProperties} data-no-swipe>
       <div className="relative overflow-hidden rounded-lg border border-white/15">
         <canvas
           ref={canvas}
@@ -155,11 +156,11 @@ export default function ClipPlayer({ watch, title, autoPlay = true, compact = fa
       />
       {!compact && (<>
       <div className="flex flex-wrap items-center gap-1.5">
-        <button type="button" className="btn btn-sm btn-outline" aria-label={t("play.watch.back")} onClick={() => step(-1)}>‹</button>
+        <button type="button" className="btn btn-sm btn-outline" aria-label={t("play.watch.back")} onClick={() => step(-1)}><Icon name="chevronLeft" /></button>
         <button type="button" className="btn btn-sm btn-primary min-w-20" onClick={() => setPlaying((p) => !p)}>
           {playing ? t("play.watch.pause") : t("play.watch.play")}
         </button>
-        <button type="button" className="btn btn-sm btn-outline" aria-label={t("play.watch.forward")} onClick={() => step(1)}>›</button>
+        <button type="button" className="btn btn-sm btn-outline" aria-label={t("play.watch.forward")} onClick={() => step(1)}><Icon name="chevronRight" /></button>
         <div className="arcade-seg" role="group" aria-label={t("play.watch.speed")}>
           {SPEEDS.map((v) => (
             <button key={v} type="button" aria-pressed={speed === v} onClick={() => setSpeed(v)}>
@@ -168,14 +169,14 @@ export default function ClipPlayer({ watch, title, autoPlay = true, compact = fa
           ))}
         </div>
         <span className="text-meta tabular-nums text-muted">{t("play.clip.at", { s: (frame / 60).toFixed(2), total: (watch.frames / 60).toFixed(1) })}</span>
-        <button type="button" className="btn btn-sm btn-outline ml-auto" onClick={fullScreen} aria-label={t("play.watch.fullScreen")} title={t("play.watch.fullScreen")}>⛶</button>
+        <button type="button" className="btn btn-sm btn-outline ml-auto" onClick={fullScreen} aria-label={t("play.watch.fullScreen")} title={t("play.watch.fullScreen")}><Icon name="expand" /></button>
       </div>
       <ViewSwitches opts={opts} setOpts={setOpts} />
       {canRecord && (
         <div className="flex flex-wrap items-center gap-2">
           {recording === null ? (
             <button type="button" className="btn btn-sm btn-outline" onClick={record} disabled={!ready}>
-              ⤓ {t("play.clip.video")}
+              <Icon name="download" /> {t("play.clip.video")}
             </button>
           ) : (
             <>

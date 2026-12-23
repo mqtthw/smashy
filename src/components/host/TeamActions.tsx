@@ -1,7 +1,10 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { attempt } from "./attempt";
+import { useLanded } from "./useLanded";
 import { checkInHostedTeam, joinHostedTeam, leaveHostedTeam } from "@/app/host/actions";
 import { useT } from "@/lib/i18n/client";
 import { signInPath } from "@/lib/returnTo";
@@ -35,25 +38,29 @@ export default function TeamActions({
   const [partner, setPartner] = useState("");
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const run = (fn: () => Promise<{ error?: string }>, after?: () => void) =>
+  const { box, expect } = useLanded(`${team}:${checkedIn}`);
+  const run = (fn: () => Promise<{ error?: string }>, yes = false) =>
     start(async () => {
       setError(null);
-      const res = await fn();
-      if (res.error) setError(res.error);
-      else after?.();
+      expect(yes ? "yes" : "quiet");
+      const res = await attempt(fn, t("common.offline"));
+      if (res.error) {
+        expect(null);
+        setError(res.error);
+      } else setPartner("");
     });
 
   if (!signedIn) {
     return canJoin ? <Link prefetch={false} href={signInPath(`/host/${eventId}`)} className="btn btn-lg btn-primary">{t("entering.signInToEnter")}</Link> : null;
   }
   return (
-    <div className="flex flex-col gap-2">
+    <div ref={box} tabIndex={-1} className="flex flex-col gap-2 outline-none">
       {!team && canJoin && (
         <form
           className="card flex flex-col gap-2 p-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (partner.trim()) run(() => joinHostedTeam(eventId, partner), () => setPartner(""));
+            if (partner.trim()) run(() => joinHostedTeam(eventId, partner), true);
           }}
         >
           <label htmlFor="team-partner" className="font-semibold">
@@ -79,27 +86,28 @@ export default function TeamActions({
         </form>
       )}
       {team && checkInOpen && !checkedIn && (
-        <button type="button" disabled={pending} onClick={() => run(() => checkInHostedTeam(eventId))} className="btn btn-lg btn-primary">
+        <button type="button" disabled={pending} onClick={() => run(() => checkInHostedTeam(eventId), true)} className="btn btn-lg btn-primary">
           {pending ? t("entering.checkingIn") : t("entering.checkTeamIn")}
         </button>
       )}
       {team && (
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span className="font-semibold">
-            {checkedIn ? t("entering.teamCheckedIn", { team }) : t("entering.teamSignedUp", { team })}
+        <div className="flex flex-wrap items-center gap-x-4 text-sm">
+          <span data-landed className="min-w-0 text-lg font-bold wrap-anywhere">
+            <Icon name="check" /> {checkedIn ? t("entering.teamCheckedIn", { team }) : t("entering.teamSignedUp", { team })}
           </span>
           {canWithdraw && (
             <button
               type="button"
               disabled={pending}
               onClick={() => window.confirm(t("entering.leaveTeamConfirm")) && run(() => leaveHostedTeam(eventId))}
-              className="text-muted underline"
+              className="py-2 text-muted underline"
             >
               {t("entering.leaveTeam")}
             </button>
           )}
         </div>
       )}
+      {checkedIn && canWithdraw && <p className="-mt-1 text-sm text-muted">{t("entering.checkedInNext")}</p>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>
   );

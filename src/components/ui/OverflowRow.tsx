@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n/client";
 
@@ -65,7 +66,7 @@ export default function OverflowRow({ label, labelledBy, className = "", childre
   }, [open]);
 
   const moreButton = (props: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
-    <button type="button" className="chip shrink-0 font-semibold" {...props}>{t("ui.more.title")} ▾</button>
+    <button type="button" className="chip shrink-0 font-semibold" {...props}>{t("ui.more.title")} <Icon name="chevronDown" /></button>
   );
   const visible = shown.filter((i) => i < items.length).map((i) => items[i]);
   const hidden = items.filter((_, i) => !shown.includes(i));
@@ -78,7 +79,7 @@ export default function OverflowRow({ label, labelledBy, className = "", childre
           {moreButton({ tabIndex: -1 })}
         </div>
       </div>
-      <nav aria-label={label} aria-labelledby={labelledBy} className="flex gap-2 overflow-hidden whitespace-nowrap [&>*]:shrink-0">
+      <nav aria-label={label} aria-labelledby={labelledBy} className="-my-1 flex gap-2 overflow-hidden py-1 whitespace-nowrap [&>*]:shrink-0">
         {visible}
         {hidden.length > 0 && (
           <div className="relative">
@@ -88,7 +89,7 @@ export default function OverflowRow({ label, labelledBy, className = "", childre
       </nav>
       {open && hidden.length > 0 && (
         <div
-          className={`card absolute top-full right-0 z-20 mt-1 flex gap-1 bg-background p-1.5 shadow-xl ${hidden.length > 6 ? "w-72 flex-wrap" : "min-w-44 flex-col [&>*]:justify-start"}`}
+          className={`overflow-menu absolute top-full right-0 z-20 mt-1.5 flex gap-1 p-1.5 ${hidden.length > 6 ? "w-72 flex-wrap" : "min-w-44 flex-col [&>*]:justify-start"}`}
           onClick={() => setOpen(false)}
         >
           {hidden}

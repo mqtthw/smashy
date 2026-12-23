@@ -1,6 +1,7 @@
 // "What is Smashy?": a short page for someone who has never seen the site, to share in a group chat
 // or link from the home page. Public and static (no data). It only says what the site does today,
 // and every card goes to the real thing, most of which works without an account.
+import Icon from "@/components/ui/Icon";
 import Hint from "@/components/ui/Hint";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -19,7 +20,7 @@ export const metadata: Metadata = pageMeta(
 
 type Card = { key: string; href: string };
 
-/** Open to anyone, no account. (Seven cards: the last one sits alone on a wide screen, which is fine.) Phrases: ui.about.c.<key>, <key>Text, <key>Go. */
+/** Open to anyone, no account. Phrases: ui.about.c.<key>, <key>Text, <key>Go. */
 const TRY_NOW: Card[] = [
   { key: "events", href: "/events" },
   { key: "strike", href: "/strike" },
@@ -62,15 +63,16 @@ export default function AboutPage() {
 
       <section aria-labelledby="try-now" className="flex flex-col gap-2">
         <h2 id="try-now" className="font-bold"><T k="ui.about.tryNow" /></h2>
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="card divide-y divide-line">
           {TRY_NOW.map((c) => (
             <li key={c.key}>
-              <Link href={c.href} className="card flex h-full gap-3 p-3 hover:bg-surface">
-                <span className="flex min-w-0 flex-col gap-1">
+              <Link href={c.href} className="flex items-center gap-4 px-4 py-3">
+                <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-semibold"><T k={cardKey(c, "")} /></span>
                   <span className="text-sm text-muted"><T k={cardKey(c, "Text")} /></span>
-                  <span className="mt-auto text-sm font-semibold text-brand"><T k={cardKey(c, "Go")} /></span>
                 </span>
+                <span className="shrink-0 text-sm font-semibold text-brand max-sm:sr-only"><T k={cardKey(c, "Go")} /></span>
+                <Icon name="chevronRight" className="shrink-0 text-brand" />
               </Link>
             </li>
           ))}
@@ -89,9 +91,9 @@ export default function AboutPage() {
         </span>
         <ul className="grid grid-cols-3 gap-2" aria-labelledby="sample-stages">
           {SAMPLE_STAGES.map((stage) => (
-            <li key={stage} className="flex flex-col items-center gap-1 rounded-xl border-2 border-line-strong px-2 pt-2 pb-2.5 text-center text-sm font-semibold">
-              <StageDiagram name={stage} className="h-12 w-24" />
-              <span className="leading-tight">{stage}</span>
+            <li key={stage} className="flex flex-col items-center gap-1 rounded-[4px] bg-(--card-bg) px-2 pt-2 pb-2.5 text-center text-sm font-semibold">
+              <StageDiagram name={stage} className="h-12 w-full max-w-24" />
+              <span className="max-w-full leading-tight wrap-anywhere">{stage}</span>
             </li>
           ))}
         </ul>
@@ -100,9 +102,9 @@ export default function AboutPage() {
         </Link>
       </section>
 
-      <details className="card p-4">
-        <summary className="cursor-pointer font-bold"><T k="ui.about.withAccount" /></summary>
-        <ul className="mt-2 divide-y divide-line">
+      <details className="card">
+        <summary className="cursor-pointer p-4 font-bold"><T k="ui.about.withAccount" /></summary>
+        <ul className="divide-y divide-line px-4 pb-2">
           {WITH_ACCOUNT.map((w) => (
             <li key={w.text} className="flex gap-3 py-2 text-sm">
               <span><T k={w.text} /></span>
@@ -129,7 +131,7 @@ export default function AboutPage() {
         <h2 id="discord" className="font-bold"><T k="ui.about.discordTitle" /></h2>
         <p className="text-sm text-muted"><T k="ui.about.discordBody" /></p>
         <a href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer" className="btn btn-md btn-outline self-start">
-          <T k="ui.about.discordJoin" /> ↗︎
+          <T k="ui.about.discordJoin" /> <Icon name="external" />
         </a>
         <p className="mt-2 text-sm text-muted">
           <T k="ui.about.api" /> <Link href="/developers" className="link"><T k="ui.about.apiLink" /></Link>

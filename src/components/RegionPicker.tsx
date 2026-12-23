@@ -28,7 +28,7 @@ export default function RegionPicker({ current, path, label: labelProp }: { curr
             router.push(`${path}?region=${encodeURIComponent(next)}`);
           });
         }}
-        className="field min-w-0 max-w-48 px-2 py-1 text-sm font-semibold"
+        className="field min-w-0 max-w-48 px-2 py-1 text-sm font-semibold max-sm:min-h-10 max-sm:text-base"
         aria-label={label}
         aria-busy={pending}
       >

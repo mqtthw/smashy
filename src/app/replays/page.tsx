@@ -1,5 +1,6 @@
 // Slippi replay stats: drop in your replays and see your own numbers. Read in the browser; a signed-in
 // member can save the summary to their profile (never the replays themselves).
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -30,11 +31,11 @@ export default function ReplaysPage() {
         <p className="text-sm text-muted"><T k="play.replays.subtitle" /></p>
         {/* Round 1040: the replay player; round 1043: the clips cut in it. */}
         <div className="mt-2 flex flex-wrap gap-2">
-          <Link href="/replays/watch" className="btn btn-md btn-outline rounded-full">
-            <span aria-hidden="true">▶</span> <T k="play.watch.open" />
+          <Link href="/replays/watch" className="btn btn-md btn-outline">
+            <span aria-hidden="true"><Icon name="triangleRight" /></span> <T k="play.watch.open" />
           </Link>
-          <Link href="/replays/clips" className="btn btn-md btn-outline rounded-full">
-            <span aria-hidden="true">✂</span> <T k="play.watch.myClips" />
+          <Link href="/replays/clips" className="btn btn-md btn-outline">
+            <span aria-hidden="true"><Icon name="scissors" /></span> <T k="play.watch.myClips" />
           </Link>
         </div>
       </header>

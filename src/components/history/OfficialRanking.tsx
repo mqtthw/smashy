@@ -4,6 +4,7 @@
 // later for the years before any ranking, gets its own note (round 766).
 // Names link to a player's page when that name placed at the year's majors with a start.gg id (or an admin
 // linked it).
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import NewTab from "@/components/ui/NewTab";
 import { GAMES, type GameKey } from "@/lib/games";
@@ -45,7 +46,7 @@ export default async function OfficialRanking({ year, game, byMajor, t }: { year
   };
   const source = (page: string, label: string) => (
     <a href={SMASHWIKI + page} target="_blank" rel="noopener noreferrer" className="link">
-      {label} ↗︎<NewTab />
+      {label}&nbsp;<Icon name="external" /><NewTab />
     </a>
   );
   const body = (r: Ranking) => (
@@ -58,7 +59,7 @@ export default async function OfficialRanking({ year, game, byMajor, t }: { year
               {g.region && <p className="font-semibold">{g.region}</p>}
               {g.tiers.map(([tier, names]) => (
                 <p key={tier} className="flex flex-wrap gap-x-2">
-                  <span className="w-6 shrink-0 font-bold">{tier}</span>
+                  <span className="w-6 shrink-0 font-display font-bold">{tier}</span>
                   {names.map((n, i) => <span key={n}>{who(n)}{i < names.length - 1 && ","}</span>)}
                 </p>
               ))}
@@ -66,11 +67,11 @@ export default async function OfficialRanking({ year, game, byMajor, t }: { year
           ))}
         </div>
       ) : (
-        <ol className="card divide-y divide-line text-sm">
+        <ol className="card rec sm:columns-2 sm:gap-0">
           {r.top.map(([rank, name]) => (
-            <li key={`${rank}|${name}`} className="flex items-baseline gap-3 px-4 py-1.5">
-              <span className="w-6 shrink-0 text-right tabular-nums text-muted">{rank}</span>
-              <span className="min-w-0 flex-1 truncate font-semibold">{who(name)}</span>
+            <li key={`${rank}|${name}`} className="rec-row break-inside-avoid">
+              <span className="rec-n" data-n={rank}>{rank}</span>
+              <span className="rec-name flex-1 truncate">{who(name)}</span>
             </li>
           ))}
         </ol>
@@ -102,9 +103,9 @@ export default async function OfficialRanking({ year, game, byMajor, t }: { year
           ))}
         </>
       ) : (
-        <ul className="card divide-y divide-line text-sm">
+        <ul className="card rec">
           {all.map((r) => (
-            <li key={r.page} className="flex flex-wrap items-baseline gap-x-2 px-4 py-2">
+            <li key={r.page} className="flex flex-wrap items-baseline gap-x-3 px-4 py-2">
               <span className="font-semibold">{firsts(r).map((name, i) => <span key={name}>{i > 0 && " · "}{who(name)}</span>)}</span>
               <span className="text-meta text-muted">
                 {t("history.ranking.first", { name: r.name })} ({GAMES[r.game].short}) · {source(r.page, "SmashWiki")}

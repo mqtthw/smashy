@@ -6,6 +6,7 @@
 // vulnerable Fox; on the floor he has to be hit. After a missed tech he gets up with a roll or a getup attack,
 // which hits you if you're standing on him. Colours say what he is: flashing white = intangible, blue = open,
 // purple = on the floor (hit, don't grab), green = got away. Three lives; the best score is kept in the browser.
+import Icon from "@/components/ui/Icon";
 import GameStage, { GameOptions } from "@/components/arcade/GameStage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
@@ -320,10 +321,14 @@ function draw(ctx: CanvasRenderingContext2D, g: Game, now: number, figs: Figures
   ctx.restore();
 }
 
+/** After the last life, how long before a key or a controller button starts again. */
+const OVER_WAIT_MS = 700;
+
 export default function TechChase() {
   const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [half, setHalf] = useState(false);
+  const [halfStored, setHalf] = useStoredState("arcade.tech.half", "");
+  const half = halfStored === "1";
   const [played, setPlayed] = useState(1);
   // Practice settings (round 1031), kept in the browser.
   const [drillStored, setDrill] = useStoredState("arcade.tech.drill", "all");
@@ -335,7 +340,9 @@ export default function TechChase() {
   const player: Chaser = (CHASERS as readonly string[]).includes(playerStored) ? (playerStored as Chaser) : "marth";
   const mine = CHASER_MOVES[player];
   const hitName = t(HIT_NAME[mine.move]);
-  const [victim, setVictim] = useState<TechVictim>("fox");
+  // Round 1625: remembered in this browser, as the tech chase remembers who you play.
+  const [victimStored, setVictim] = useStoredState("arcade.tech.victim", "fox");
+  const victim: TechVictim = (TECH_VICTIMS as readonly string[]).includes(victimStored) ? (victimStored as TechVictim) : "fox";
   const game = useRef<Game>(fresh(1));
   // The opponent's and Marth's outlines, fetched when the opponent is picked (round 973).
   const figs = useRef<Figures>({ who: "fox", victim: null, playerWho: "marth", player: null });
@@ -373,6 +380,8 @@ export default function TechChase() {
     game.current.crouch = on;
     setCrouching(on);
   }, []);
+  // When the last score appeared (round 1625): a grab pressed a moment too late mustn't start a new game over it.
+  const overAt = useRef(0);
   const playArea = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const c = canvas.current;
@@ -396,7 +405,7 @@ export default function TechChase() {
     (what: "left" | "right" | "centre" | "spotLeft" | "spotRight" | Move) => {
       const g = game.current;
       if (g.phase === "idle" || g.phase === "over") {
-        if (what === "grab") start();
+        if (what === "grab" && (g.phase === "idle" || performance.now() - overAt.current > OVER_WAIT_MS)) start();
         return;
       }
       if (g.phase !== "round") return;
@@ -496,6 +505,7 @@ export default function TechChase() {
         if (g.lives > 0) nextRound(now);
         else {
           g.phase = "over";
+          overAt.current = now;
           // The best counts only full speed against everything (a drill is practice).
           // Round 1357: a best for each character you chase as, and the highest of them for the Arcade page.
           const newBest = g.speed === 1 && g.drill === "all" && g.points > bestRef.current;
@@ -590,6 +600,7 @@ export default function TechChase() {
         if (e.pointerType === "touch") navigator.vibrate?.(8);
         act(what);
       }}
+      onClick={(e) => e.detail === 0 && act(what)} // a press from a screen reader or a switch
       onContextMenu={(e) => e.preventDefault()}
       className={`arcade-pad ${look}`}
     >
@@ -621,7 +632,7 @@ export default function TechChase() {
           Options (round 1534). */}
       <GameOptions>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="arcade-toggle" aria-pressed={half} disabled={playing} onClick={() => setHalf(!half)} title={t("history.arcade.tech.half")}>
+        <button type="button" className="arcade-toggle" aria-pressed={half} disabled={playing} onClick={() => setHalf(half ? "" : "1")} title={t("history.arcade.tech.half")}>
           <span aria-hidden="true" className="arcade-toggle-dot" />
           {t("history.arcade.tech.halfShort")}
         </button>
@@ -663,14 +674,14 @@ export default function TechChase() {
             {hud.phase === "over" && hud.newBest && <Confetti />}
             {hud.phase === "over" && (
               <>
-                <p className="arcade-pop text-3xl font-black italic tabular-nums">{t("history.arcade.tech.points", { n: hud.points })}</p>
+                <p id="arcade-said" className="arcade-pop text-3xl font-black italic tabular-nums">{t("history.arcade.tech.points", { n: hud.points })}</p>
                 <p className="text-sm">{t("history.arcade.tech.punishes", { n: hud.punishes })}</p>
                 {hud.average !== null && <p className="text-sm">{t("history.arcade.tech.reactAvg", { f: hud.average, ms: reactMs(hud.average) })}</p>}
                 {hud.newBest && <p className="arcade-pop badge border border-success text-success">{t("history.arcade.hl.newBest")}</p>}
               </>
             )}
             <div className="flex flex-wrap items-center justify-center gap-3">
-              <button type="button" onClick={start} className="arcade-promo-btn arcade-start-play">{t(hud.phase === "over" ? "history.arcade.hl.again" : "history.arcade.fq.play")} →</button>
+              <button type="button" onClick={() => act("grab")} autoFocus={hud.phase === "over"} aria-describedby={hud.phase === "over" ? "arcade-said" : undefined} className="arcade-promo-btn arcade-start-play">{t(hud.phase === "over" ? "history.arcade.hl.again" : "history.arcade.fq.play")} <Icon name="arrowRight" /></button>
               {hud.phase === "over" && hud.points > 0 && <button type="button" onClick={share} className="btn btn-md btn-outline">{t("history.arcade.share")}</button>}
             </div>
             {hud.phase !== "over" && half && <p className="text-meta">{t("history.arcade.tech.half")}</p>}
@@ -697,7 +708,7 @@ export default function TechChase() {
           the right, Grab the biggest. */}
       <div className="arcade-pads" data-no-swipe>
         <div className="arcade-pads-move">
-          {pad("left", t("history.arcade.tech.left"), "◀︎", "A", "arcade-pad-dir")}
+          {pad("left", t("history.arcade.tech.left"), <Icon name="triangleLeft" />, "A", "arcade-pad-dir")}
           {/* Crouch (round 1023): held, like holding down on the stick. */}
           <button
             type="button"
@@ -719,10 +730,10 @@ export default function TechChase() {
             onContextMenu={(e) => e.preventDefault()}
             className="arcade-pad arcade-pad-dir arcade-pad-crouch"
           >
-            ▼︎
+            <Icon name="triangleDown" />
             <span className="keys-only arcade-pad-key">S</span>
           </button>
-          {pad("right", t("history.arcade.tech.right"), "▶︎", "D", "arcade-pad-dir")}
+          {pad("right", t("history.arcade.tech.right"), <Icon name="triangleRight" />, "D", "arcade-pad-dir")}
         </div>
         <div className="arcade-pads-act">
           {pad("tilt", hitName, hitName, "W", "arcade-pad-hit")}

@@ -108,7 +108,7 @@ export default function HostAboutPage() {
       <div className="flex flex-wrap gap-2">
         <Link href="/host/new" className="btn btn-md btn-primary"><T k="hostsetup.about.host" /></Link>
         <Link href="/host/demo" className="btn btn-md btn-outline"><T k="hostsetup.about.tryDemo" /></Link>
-        <Link href="/rulesets" className="btn btn-md btn-ghost"><T k="hostsetup.about.rulesets" /></Link>
+        <Link href="/scenes" className="btn btn-md btn-ghost"><T k="hostsetup.about.rulesets" /></Link>
         <Link href="/host/guide" className="btn btn-md btn-ghost"><T k="hostsetup.about.checklist" /></Link>
         <Link href="/host/results-file" className="btn btn-md btn-ghost"><T k="hostsetup.about.resultsFile" /></Link>
       </div>

@@ -2,8 +2,10 @@ import KeyboardShortcuts from "@/components/KeyboardShortcuts";
 import PadNav from "@/components/pad/PadNav";
 import JoinDialogMount from "@/components/accounts/JoinDialogMount";
 import type { Metadata, Viewport } from "next";
-import { Barlow, Chakra_Petch, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Instrument_Sans, Tomorrow } from "next/font/google";
 import AppNav from "@/components/AppNav";
+import Room from "@/components/Room";
+import { ROOM_SCRIPT } from "@/lib/room";
 import SideAccounts from "@/components/accounts/SideAccounts";
 import { PageCounter } from "@/components/ui/BackLink";
 import { Suspense } from "react";
@@ -28,37 +30,39 @@ import ServiceWorker from "@/components/push/ServiceWorker";
 import SpeedInsightsFiltered from "@/components/SpeedInsightsFiltered";
 import { siteUrl } from "@/lib/siteMeta";
 import { T } from "@/lib/i18n/client";
+import PageMotion from "@/components/PageMotion";
 import "./globals.css";
+import "./motion.css";
+// The visual overhaul, one file per area (docs/visual-overhaul.md); after globals.css so they win.
+import "./look/background.css";
+import "./look/type.css";
+import "./look/surfaces.css";
+import "./look/nav.css";
+import "./look/home.css";
+import "./look/events.css";
+import "./look/stats.css";
+import "./look/learn.css";
+import "./look/social.css";
+import "./look/arcade.css";
+import "./look/icons.css";
+import "./look/pages.css";
 
-// Text: Barlow, a sporty grotesque (round 1133, Matthew chose it on 2026-12-02). Titles, buttons and the menu skin's
-// slanted headings: Chakra Petch (round 1554; Matthew, 2026-12-15, found the heavy Barlow titles ugly and picked it
-// from five shown on real pages: squared-off and lighter, closer to a game menu). Titles were Barlow Condensed and
-// Barlow 900 italic before. Neither is a variable font, so the weights the site uses are listed (and italics).
-const bodyFont = Barlow({
-  variable: "--font-body-face",
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700", "800", "900"],
-  style: ["normal", "italic"],
-  // Round 1237: not preloaded. Preloading made every visit fetch all 24 files (6 weights, italics, two alphabets),
-  // about 400 KB ahead of the page itself on a phone; now the browser fetches only the few the page uses.
-  preload: false,
-});
-const displayFont = Chakra_Petch({
-  variable: "--font-display-face",
-  subsets: ["latin", "latin-ext"],
-  weight: ["600", "700"], // 700 is its heaviest
-  style: ["normal", "italic"],
-  preload: false, // only titles use it; the text face loads first
-});
-
-// Round 1491: the two faces the Feed's first screen leans on (plain text, and the slanted heavy headings such as
-// "New to Smash?", its largest text) are preloaded on their own, so a phone starts them with the page instead of
-// after the stylesheet (they were arriving at about 3 s on a slow phone). Same family and files as bodyFont above,
-// so the browser reuses these downloads; nothing uses these two objects directly.
-const preloadBodyText = Barlow({ weight: "400", style: "normal", subsets: ["latin"], preload: true });
-const preloadHeadings = Chakra_Petch({ weight: "700", style: "italic", subsets: ["latin"], preload: true }); // was Barlow 900 italic
-void preloadBodyText;
-void preloadHeadings;
+// Text: Instrument Sans; titles, buttons and labels: Tomorrow, whose letters have the same clipped corners as the
+// panels (the visual overhaul, 2026-12-23; the pair was picked from twelve on real pages). Before: Barlow (round 1133)
+// and Chakra Petch (round 1554), Barlow Condensed before that. The sizes and rules are in look/type.css.
+//
+// What a page downloads first: only the plain alphabet of the text face (one variable file, about 30 KB, holds every
+// weight) and the slanted title face (two files of 8 KB). Preloading everything once made each visit fetch 24 files,
+// about 400 KB, ahead of the page itself (round 1237), and preloading nothing made the first words late on a slow
+// phone (round 1491). `subsets` only says what is preloaded: accented letters (latin-ext) still load when a page uses
+// them, and so do the slanted text face and the upright title face below.
+const bodyFont = Instrument_Sans({ variable: "--font-body-face", subsets: ["latin"], style: "normal" });
+const displayFont = Tomorrow({ variable: "--font-display-face", subsets: ["latin"], weight: ["600", "700"], style: "italic" });
+// More faces of the same two families, fetched only by a page that uses them; nothing uses these objects directly.
+const bodyItalic = Instrument_Sans({ subsets: ["latin"], style: "italic", preload: false });
+const displayUpright = Tomorrow({ subsets: ["latin"], weight: ["600", "700"], style: "normal", preload: false });
+void bodyItalic;
+void displayUpright;
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -90,12 +94,13 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover", // installed app: draw under the phone's notch/home bar (the nav pads for it)
   // Browser/phone bar color follows the theme.
-  themeColor: "#0d0b2a", // the menu skin's indigo, day and night (round 912)
+  themeColor: "#0b0d20", // the menu skin's page color (--plane-0), day and night
 };
 
 // Applies a saved Light/Dark choice before the page paints, so it never flashes the wrong theme.
 // The menu skin is the one look (data-skin on <html> below); its ?skin=off switch went in round 1307.
 const themeScript = `try{var t=localStorage.getItem("smashy-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);if(localStorage.getItem("smashy-hide-mains")==="1")document.documentElement.setAttribute("data-hide-mains","");if(localStorage.getItem("smashy-spoiler-mode")==="1")document.documentElement.setAttribute("data-spoiler-mode","")}catch(e){}
+${ROOM_SCRIPT}
 try{var m=document.cookie.match(/(?:^|; )lang=(en|es|ja|fr)(?:;|$)/),l=m?m[1]:"en";if(!m){var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||"en"];for(var i=0;i<ls.length;i++){var c=String(ls[i]).slice(0,2).toLowerCase();if(c==="en"||c==="es"||c==="ja"||c==="fr"){l=c;break}}document.cookie="lang="+l+"; path=/; max-age=31536000; samesite=lax"}document.documentElement.lang=l}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -116,10 +121,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full md:flex md:justify-center">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-foreground focus:px-4 focus:py-2 focus:font-bold focus:text-background"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-[4px] focus:bg-foreground focus:px-4 focus:py-2 focus:font-bold focus:text-background"
         >
           <T k="nav.skip" />
         </a>
+        {/* The grid and the turning shape behind every page (look/background.css). */}
+        <Room />
         <AppNav accounts={<Suspense fallback={null}><SideAccounts /></Suspense>} />
         <Suspense fallback={null}>
           <PageCounter />
@@ -158,6 +165,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* The Feed, Arcade, Events and Play keep their place when you come back (round 1018). It reads the path. */}
         <Suspense fallback={null}>
           <ScrollMemory />
+        </Suspense>
+        {/* A soft fade between pages, and a thin bar while a slow one loads (round 1625). */}
+        <Suspense fallback={null}>
+          <PageMotion />
         </Suspense>
         <ServiceWorker />
         <KeyboardShortcuts />

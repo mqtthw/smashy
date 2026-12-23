@@ -1,12 +1,15 @@
 "use client";
 // Goals (docs/practice-tool-plan.md): free-form, in the player's words, each with an optional cue and link. Ideas
 // fill a blank page; once added they're ordinary goals the player edits.
+import Icon from "@/components/ui/Icon";
 import { useState } from "react";
 import { useT } from "@/lib/i18n/client";
 import { cleanGoal, GOAL_IDEAS, LIMITS, newId, type Goal } from "@/lib/practice";
 import { focusGoal, laterGoals, setFocus } from "@/lib/practiceFocus";
 import { updateDoc, usePractice } from "@/lib/practiceStore";
 import { FocusCard } from "./Focus";
+import { hitSpark } from "@/lib/hitSpark";
+import { useDraft } from "./practiceHooks";
 import { PracticeLink } from "./shared";
 
 /** Adds a goal (from an idea, a replay stat or a matchup page). False when the list is full. */
@@ -26,9 +29,9 @@ export function addGoal(g: { text: string; cue?: string; link?: string }): boole
 
 function GoalForm({ initial, onDone }: { initial?: Goal; onDone: () => void }) {
   const t = useT();
-  const [text, setText] = useState(initial?.text ?? "");
-  const [cue, setCue] = useState(initial?.cue ?? "");
-  const [link, setLink] = useState(initial?.link ?? "");
+  const [text, setText] = useDraft(initial ? null : "goal.text", initial?.text);
+  const [cue, setCue] = useDraft(initial ? null : "goal.cue", initial?.cue);
+  const [link, setLink] = useDraft(initial ? null : "goal.link", initial?.link);
   const [full, setFull] = useState(false);
   return (
     <form
@@ -69,38 +72,49 @@ function GoalForm({ initial, onDone }: { initial?: Goal; onDone: () => void }) {
   );
 }
 
-function GoalRow({ g, i, count, isFocus = false }: { g: Goal; i: number; count: number; isFocus?: boolean }) {
+function GoalRow({ g, i, count, before, after, isFocus = false }: { g: Goal; i: number; count: number; before?: string; after?: string; isFocus?: boolean }) {
   const t = useT();
   const [editing, setEditing] = useState(false);
-  const move = (by: -1 | 1) =>
+  // Swaps with the goal shown next to it (round 1625): the one next to it in the plan could be a finished goal, and the
+  // arrow then seemed to do nothing. The cursor stays on the goal that moved.
+  const move = (by: -1 | 1) => {
+    const other = by < 0 ? before : after;
     updateDoc((d) => {
       const goals = [...d.goals];
       const at = goals.findIndex((x) => x.id === g.id);
-      const to = at + by;
-      if (at < 0 || to < 0 || to >= goals.length) return d;
+      const to = goals.findIndex((x) => x.id === other);
+      if (at < 0 || to < 0) return d;
       [goals[at], goals[to]] = [goals[to], goals[at]];
       return { ...d, goals };
     });
+    requestAnimationFrame(() => {
+      const row = document.querySelector(`[data-goal="${g.id}"]`);
+      (row?.querySelector<HTMLElement>(`[data-move="${by}"]`) ?? row?.querySelector<HTMLElement>("[data-move]"))?.focus();
+    });
+  };
   if (editing) return <li className="py-3"><GoalForm initial={g} onDone={() => setEditing(false)} /></li>;
   return (
-    <li className="flex items-start gap-3 py-3">
+    <li data-goal={g.id} className="flex items-start gap-3 py-3">
       <input
         type="checkbox"
-        className="mt-1 size-5 shrink-0 accent-[var(--brand)]"
+        className="mt-1 size-5 shrink-0"
         checked={g.done}
-        aria-label={g.done ? t("practice.goals.reopen") : t("practice.goals.done")}
-        onChange={() => updateDoc((d) => ({ ...d, goals: d.goals.map((x) => (x.id === g.id ? { ...x, done: !x.done } : x)) }))}
+        aria-label={`${g.done ? t("practice.goals.reopen") : t("practice.goals.done")}: ${g.text}`}
+        onChange={(e) => {
+          if (!g.done) hitSpark(e.currentTarget);
+          updateDoc((d) => ({ ...d, goals: d.goals.map((x) => (x.id === g.id ? { ...x, done: !x.done } : x)) }));
+        }}
       />
       <div className="min-w-0 flex-1">
         <p className={`break-words font-semibold ${g.done ? "text-muted line-through" : ""}`}>{g.text}</p>
-        {g.cue && <p className="break-words text-sm text-brand">▸ {g.cue}</p>}
-        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-meta">
+        {g.cue && <p className="break-words text-sm text-brand"><Icon name="chevronRight" /> {g.cue}</p>}
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta [&>*]:min-h-6 [&>*]:min-w-6">
           {g.link && <PracticeLink href={g.link}>{t("practice.goals.open")}</PracticeLink>}
           {!g.done && !isFocus && <button type="button" className="link font-semibold" onClick={() => updateDoc((d) => setFocus(d, g.id))}>{t("practice.focus.pick")}</button>}
           <button type="button" className="link" onClick={() => setEditing(true)}>{t("practice.goals.edit")}</button>
-          {!g.done && i > 0 && <button type="button" className="link" onClick={() => move(-1)}>↑ <span className="sr-only">{t("practice.goals.up")}</span></button>}
-          {!g.done && i < count - 1 && <button type="button" className="link" onClick={() => move(1)}>↓ <span className="sr-only">{t("practice.goals.down")}</span></button>}
-          <button type="button" className="link text-danger" onClick={() => updateDoc((d) => ({ ...d, goals: d.goals.filter((x) => x.id !== g.id) }))}>
+          {!g.done && i > 0 && <button type="button" className="link" data-move={-1} onClick={() => move(-1)}><Icon name="arrowUp" /> <span className="sr-only">{t("practice.goals.up")}</span></button>}
+          {!g.done && i < count - 1 && <button type="button" className="link" data-move={1} onClick={() => move(1)}><Icon name="arrowDown" /> <span className="sr-only">{t("practice.goals.down")}</span></button>}
+          <button type="button" className="link text-danger" onClick={() => window.confirm(t("practice.routines.deleteAsk", { name: g.text })) && updateDoc((d) => ({ ...d, goals: d.goals.filter((x) => x.id !== g.id) }))}>
             {t("practice.goals.delete")}
           </button>
         </div>
@@ -137,7 +151,7 @@ export function GoalIdeas({ limit }: { limit?: number }) {
                     disabled={added}
                     onClick={() => addGoal({ text: t(i.text), cue: t(i.cue), link: i.link })}
                   >
-                    {added ? `✓ ${t("practice.goals.have")}` : `+ ${t("practice.goals.add")}`}
+                    {added ? <><Icon name="check" /> {t("practice.goals.have")}</> : <><Icon name="plus" /> {t("practice.goals.add")}</>}
                   </button>
                 </li>
               );
@@ -155,7 +169,7 @@ export default function GoalsTab() {
   const focus = focusGoal(p.doc);
   const later = laterGoals(p.doc);
   const done = p.doc.goals.filter((g) => g.done);
-  const toLater = () => document.getElementById("goals")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const toLater = () => document.getElementById("goals")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   return (
     <div className="flex flex-col gap-4">
       <FocusCard
@@ -176,7 +190,7 @@ export default function GoalsTab() {
         <p className="text-sm text-muted">{t("practice.focus.laterBody")}</p>
         {later.length ? (
           <ul className="flex flex-col divide-y divide-line">
-            {later.map((g, i) => <GoalRow key={g.id} g={g} i={i} count={later.length} />)}
+            {later.map((g, i) => <GoalRow key={g.id} g={g} i={i} count={later.length} before={later[i - 1]?.id} after={later[i + 1]?.id} />)}
           </ul>
         ) : (
           !focus && <p className="text-sm text-muted">{t("practice.goals.empty")}</p>

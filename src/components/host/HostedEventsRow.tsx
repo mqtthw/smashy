@@ -36,7 +36,7 @@ export default function HostedEventsRow({ events, friends = {} }: { events: Host
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <Link href="/host/new" className="btn btn-md btn-primary"><T k="hostsetup.row.host" /></Link>
               <Link href="/host/demo" className="btn btn-md btn-outline"><T k="hostsetup.row.demo" /></Link>
-              <Link href="/host/about" className="px-2 text-sm text-brand hover:underline"><T k="hostsetup.row.how" /></Link>
+              <Link href="/host/about" className="py-1 text-sm text-brand hover:underline sm:px-2"><T k="hostsetup.row.how" /></Link>
             </div>
           </div>
         </div>
@@ -44,8 +44,8 @@ export default function HostedEventsRow({ events, friends = {} }: { events: Host
         <ul className="scroll-fade flex gap-3 overflow-x-auto px-4 pt-3 pb-1">
           {events.map((e) => (
             <li key={e.id} className="w-60 shrink-0">
-              <Link href={`/host/${e.id}`} className="card flex h-full flex-col gap-1.5 p-3 hover:bg-surface">
-                <span className="text-meta font-semibold uppercase tracking-wide text-brand">{e.status === "in_progress" ? <>● <T k="event.status.liveNow" /></> : <LocalTime iso={e.startsAt} style="dayDateTime" />}</span>
+              <Link href={`/host/${e.id}`} className="ev-ticket" data-live={e.status === "in_progress" ? "" : undefined}>
+                <span className="ev-when">{e.status === "in_progress" ? <><Icon name="dot" /> <T k="event.status.liveNow" /></> : <LocalTime iso={e.startsAt} style="dayDateTime" />}</span>
                 <span className="line-clamp-2 font-bold">{e.name}</span>
                 <span className="truncate text-meta text-muted"><Icon name={e.online ? "globe" : "pin"} /> {e.online ? <><T k="event.online" />{e.region ? ` · ${e.region}` : ""}</> : (e.location ?? <T k="event.inPerson" />)}</span>
                 {friends[e.id] && <span className="truncate text-meta text-muted"><Icon name="user" /> {friends[e.id]}</span>}

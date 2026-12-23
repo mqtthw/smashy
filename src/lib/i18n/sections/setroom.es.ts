@@ -3,7 +3,7 @@ import type { setroomEn } from "./setroom.en";
 
 export const setroomEs: Record<keyof typeof setroomEn, string> = {
   // The set page (/host/set/[id])
-  "setroom.backToBracket": "← Bracket",
+  "setroom.backToBracket": "Bracket",
   "setroom.eventSet": "{event} · Set {id}",
   "setroom.share": "Comparte este set",
   "setroom.bestOf": "Al mejor de {n}",
@@ -17,7 +17,7 @@ export const setroomEs: Record<keyof typeof setroomEn, string> = {
   "setroom.noShow.overdueHost": "Se acabó el tiempo de espera: puedes descalificar a un jugador que no esté aquí.",
   "setroom.noShow.overdue": "Se acabó el tiempo de espera: el TO puede descalificar a un jugador que no esté aquí.",
   "setroom.noShow.deadline": "El TO puede descalificar a un jugador que no esté aquí a las {time}.",
-  "setroom.noShow.here": "{name}: presente ✓",
+  "setroom.noShow.here": "{name}: presente",
   "setroom.noShow.notHere": "{name}: todavía no llega",
   "setroom.feederLive": "Este set empieza cuando ese termine.",
   "setroom.feederNext": "Este set va después de ese.",
@@ -73,6 +73,8 @@ export const setroomEs: Record<keyof typeof setroomEn, string> = {
   "setroom.final.theyReported": "{name} reportó {result}. Si es correcto, reporta lo mismo para que el TO lo confirme rápido.",
   "setroom.final.checked": "El TO revisa cada resultado reportado antes de que cuente.",
   "setroom.final.didYouWin": "¿Ganaste?",
+  "setroom.final.send": "Reportar: {result}",
+  "setroom.final.different": "Otro resultado",
   "setroom.final.score": "Resultado final",
 
   // Server messages (live-actions.ts)
@@ -90,7 +92,7 @@ export const setroomEs: Record<keyof typeof setroomEn, string> = {
   "setroom.err.noReport": "No tienes ningún reporte que retirar.",
 
   // Stage striking on one phone (/strike)
-  "setroom.strike.backToPicker": "← Elige un ruleset",
+  "setroom.strike.backToPicker": "Elige un ruleset",
   "setroom.strike.quickTitle": "Stage striking rápido",
   "setroom.strike.quickIntro": "Elige tus starters y luego banea. 2 bans después de cada game. Para las reglas exactas de tu escena, mejor elige su ruleset.",
   "setroom.strike.quickRules": "reglas rápidas",
@@ -105,7 +107,7 @@ export const setroomEs: Record<keyof typeof setroomEn, string> = {
   "setroom.strike.struck": " (baneado)",
   "setroom.strike.banned": "baneado",
   "setroom.strike.blocked": "no se puede elegir (DSR)",
-  "setroom.strike.undo": "↶ Deshacer",
+  "setroom.strike.undo": "Deshacer",
   "setroom.strike.agree": "Acordamos un stage",
   "setroom.strike.newSet": "Nuevo set",
   "setroom.strike.starters": "Starters",
@@ -137,8 +139,11 @@ export const setroomEs: Record<keyof typeof setroomEn, string> = {
   "setroom.notif.requests": "Solicitudes de seguimiento",
   "setroom.notif.accept": "Aceptar",
   "setroom.notif.decline": "Rechazar",
-  "setroom.notif.emptyEvents": "Aún no tienes notificaciones de eventos. Aquí aparecen los llamados a tus sets, recordatorios de check-in y resultados.",
-  "setroom.notif.empty": "Aún no tienes notificaciones. Cuando alguien te siga, le dé like, responda o repostee tus posts, aparecerá aquí.",
+  "setroom.notif.emptyEvents": "Aún no tienes notificaciones de eventos",
+  "setroom.notif.emptyEventsBody": "Aquí aparecen los llamados a tus sets, recordatorios de check-in y resultados.",
+  "setroom.notif.empty": "Aún no tienes notificaciones",
+  "setroom.notif.emptyBody": "Cuando alguien te siga, le dé like, responda o repostee tus posts, aparecerá aquí.",
+  "setroom.notif.new": "Nueva",
   "setroom.notif.someone": "Alguien",
   "setroom.notif.andOthers": "{name} y 1 persona más|{name} y {n} personas más",
   "setroom.notif.follow": "{who} empezó a seguirte",

@@ -1,13 +1,18 @@
 "use client";
 // League forms and buttons (step L1): the new-league form, join/leave, and the organizer's remove.
+import Icon from "@/components/ui/Icon";
 import { useActionState, useState, useTransition } from "react";
 import GameOptions from "@/components/GameOptions";
+import { attempt } from "@/components/host/attempt";
+import { useLanded } from "@/components/host/useLanded";
+import { showToast } from "@/components/ui/Toaster";
+import { keepValuesOnSubmit } from "@/lib/forms";
 import { useT } from "@/lib/i18n/client";
 import { createLeague, joinLeague, leaveLeague, removeLeaguePlayer, type LeagueFormState } from "./actions";
 
 export function NewLeagueForm() {
   const t = useT();
-  const [state, action, pending] = useActionState<LeagueFormState, FormData>(createLeague, {});
+  const [state, action, pending] = useActionState<LeagueFormState, FormData>((prev, data) => attempt(() => createLeague(prev, data), t("common.offline")), {});
   const [online, setOnline] = useState(true);
   const [playoffs, setPlayoffs] = useState(true);
   const [day, setDay] = useState(() => new Date().toLocaleDateString("en-CA"));
@@ -15,7 +20,8 @@ export function NewLeagueForm() {
   const iso = day ? new Date(`${day}T00:00:00`).toISOString() : "";
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Chicago";
   return (
-    <form action={action} className="flex flex-col gap-4">
+    // keepValuesOnSubmit: an error used to come back with every field emptied (round 1625).
+    <form action={action} onSubmit={keepValuesOnSubmit(action)} className="flex flex-col gap-4">
       <input type="hidden" name="starts_at_iso" value={iso} />
       <input type="hidden" name="timezone" value={tz} />
       <label className="flex flex-col gap-1">
@@ -32,7 +38,7 @@ export function NewLeagueForm() {
           <label className="chip cursor-pointer"><input type="radio" name="online" value="online" checked={online} onChange={() => setOnline(true)} className="sr-only" />{t("league.field.online")}</label>
           <label className="chip cursor-pointer"><input type="radio" name="online" value="in_person" checked={!online} onChange={() => setOnline(false)} className="sr-only" />{t("league.field.inPerson")}</label>
         </div>
-        {!online && <input name="location" required minLength={2} maxLength={120} placeholder={t("league.field.locationPlaceholder")} className="field" />}
+        {!online && <input name="location" aria-label={t("league.field.locationPlaceholder")} required minLength={2} maxLength={120} placeholder={t("league.field.locationPlaceholder")} className="field" />}
       </fieldset>
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1">
@@ -80,15 +86,19 @@ export function JoinLeagueButton({ id, joined }: { id: string; joined: boolean }
   const t = useT();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const { box, expect } = useLanded(String(joined));
   const run = () =>
     start(async () => {
-      const res = joined ? await leaveLeague(id) : await joinLeague(id);
+      expect(joined ? "quiet" : "yes");
+      const res = await attempt(() => (joined ? leaveLeague(id) : joinLeague(id)), t("common.offline"));
+      if (res.error) expect(null);
       setError(res.error ?? null);
     });
   return (
-    <div className="flex flex-col gap-1">
+    <div ref={box} tabIndex={-1} className="flex flex-col gap-1 outline-none">
+      {joined && <p data-landed className="self-start text-lg font-bold"><Icon name="check" /> {t("entering.signedUp")}</p>}
       <button type="button" onClick={run} disabled={pending} className={`btn btn-md self-start ${joined ? "btn-outline" : "btn-primary"}`}>
-        {joined ? t("league.leave") : t("league.join")}
+        {pending ? t("common.saving") : joined ? t("league.leave") : t("league.join")}
       </button>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>
@@ -102,11 +112,17 @@ export function RemovePlayerButton({ id, person, tag }: { id: string; person: st
     <button
       type="button"
       disabled={pending}
-      onClick={() => confirm(t("league.removeConfirm", { tag })) && start(async () => void (await removeLeaguePlayer(id, person)))}
+      onClick={() =>
+        confirm(t("league.removeConfirm", { tag })) &&
+        start(async () => {
+          const res = await attempt(() => removeLeaguePlayer(id, person), t("common.offline"));
+          if (res.error) showToast(res.error); // it used to fail without a word
+        })
+      }
       className="btn btn-sm btn-ghost"
       aria-label={t("league.removeLabel", { tag })}
     >
-      ✕
+      <Icon name="close" />
     </button>
   );
 }

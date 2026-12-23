@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import Form from "next/form";
 import Link from "next/link";
@@ -20,6 +21,9 @@ import SignInLink from "@/components/ui/SignInLink";
 import NewTab from "@/components/ui/NewTab";
 import { seenCookieString } from "@/lib/reelSeenCookie";
 import { LunarComboDetails, LunarComboPlayer, lunarComboTitle } from "./LunarCombo";
+import { hitSpark } from "@/lib/hitSpark";
+import { wheelStart, wheelStep } from "./wheelStep";
+import "./reels.css";
 
 type TFn = (key: MessageKey, values?: Values) => string;
 
@@ -118,7 +122,7 @@ function Action({ label, count, children }: { label: string; count?: string; chi
     </span>
   );
 }
-const roundBtn = "flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 active:scale-95";
+const roundBtn = "flex h-11 w-11 items-center justify-center rounded-[4px] bg-white/10 text-white transition hover:bg-white/20 active:scale-95";
 
 /** The ⋯ menu: watch the full set, open on Twitch/YouTube, report. */
 function MoreMenu({ reel, signedIn, active }: { reel: Reel; signedIn: boolean; active: boolean }) {
@@ -133,28 +137,39 @@ function MoreMenu({ reel, signedIn, active }: { reel: Reel; signedIn: boolean; a
     const onDown = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) ref.current.open = false;
     };
+    // Escape closes it and puts the keyboard back on the button (round 1625).
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !ref.current) return;
+      const inside = ref.current.contains(document.activeElement);
+      ref.current.open = false;
+      if (inside) ref.current.querySelector("summary")?.focus();
+    };
     document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
   return (
     <details ref={ref} className="relative" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
       <summary className={`${roundBtn} cursor-pointer list-none [&::-webkit-details-marker]:hidden`} aria-label={t("media.reels.more")}>
-        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-current"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+        <Icon name="more" className="h-5 w-5" />
       </summary>
-      <div className="absolute bottom-12 right-0 z-30 flex w-56 flex-col gap-1 rounded-xl border border-white/10 bg-neutral-900 p-2 text-sm text-white shadow-xl">
+      <div className="menu-pop menu-pop-up absolute bottom-12 right-0 z-30 flex w-56 flex-col gap-1 rounded-[4px] border border-white/20 bg-neutral-900 p-2 text-sm text-white shadow-xl">
         {reel.post ? (
           // A video from a post: everything (replies, reporting) happens on the post.
-          <Link href={`/post/${reel.post.id}`} className="rounded-lg px-3 py-2 hover:bg-white/10">{t("media.reels.openPost")}</Link>
+          <Link href={`/post/${reel.post.id}`} className="rounded-[2px] px-3 py-2 hover:bg-white/10">{t("media.reels.openPost")}</Link>
         ) : (<>
         {reel.videoId && reel.vodOffset !== null && (
-          <a href={`https://www.twitch.tv/videos/${reel.videoId}?t=${vodTime(Math.max(0, reel.vodOffset - 60))}`} target="_blank" rel="noopener noreferrer" className="rounded-lg px-3 py-2 hover:bg-white/10">
-            {t("media.reels.watchFullSet")}
+          <a href={`https://www.twitch.tv/videos/${reel.videoId}?t=${vodTime(Math.max(0, reel.vodOffset - 60))}`} target="_blank" rel="noopener noreferrer" className="rounded-[2px] px-3 py-2 hover:bg-white/10">
+            {t("media.reels.watchFullSet")}&nbsp;<Icon name="external" />
           <NewTab /></a>
         )}
-        <a href={clipUrl({ platform: reel.platform === "youtube" ? "youtube" : "twitch", clipId: reel.clipId })} target="_blank" rel="noopener noreferrer" className="rounded-lg px-3 py-2 hover:bg-white/10">
-          {t(reel.platform === "youtube" ? "media.reels.openYouTube" : "media.reels.openTwitch")}
+        <a href={clipUrl({ platform: reel.platform === "youtube" ? "youtube" : "twitch", clipId: reel.clipId })} target="_blank" rel="noopener noreferrer" className="rounded-[2px] px-3 py-2 hover:bg-white/10">
+          {t(reel.platform === "youtube" ? "media.reels.openYouTube" : "media.reels.openTwitch")}&nbsp;<Icon name="external" />
         <NewTab /></a>
-        {!reel.fromYouTubeSearch && <Link href={`/reels/${encodeURIComponent(reel.clipId)}`} className="rounded-lg px-3 py-2 hover:bg-white/10">{t("media.reels.clipPage")}</Link>}
+        {!reel.fromYouTubeSearch && <Link href={`/reels/${encodeURIComponent(reel.clipId)}`} className="rounded-[2px] px-3 py-2 hover:bg-white/10">{t("media.reels.clipPage")}</Link>}
         {reel.fromYouTubeSearch && <p className="px-3 py-2 text-xs text-white/60">{t("media.reels.fromYouTubeSearchNote")}</p>}
         {signedIn && !reel.fromYouTubeSearch && (
           <span className="px-3 py-2">
@@ -181,15 +196,30 @@ type ItemProps = {
   sound: boolean;
   soundPress: number; // goes up each time someone presses the sound button / "Tap for sound"
   onEnded?: () => void; // a post's video finished playing
+  near: boolean; // on screen or one away: its still picture is fetched ahead, so it's there when you arrive
+  soundHint: boolean; // "Tap for sound"
+  nextHint: boolean; // "Swipe up for the next clip"
+  onSoundHint: () => void;
+  onNextHint: () => void;
 };
 
 /** A video from a post, played by the browser itself (Smashy stores the file). */
 function PostVideoPlayer({ src, poster, sound, title, onEnded }: { src: string; poster: string | null; sound: boolean; title: string; onEnded?: () => void }) {
+  const t = useT();
   const ref = useRef<HTMLVideoElement>(null);
+  const [failed, setFailed] = useState(false);
   // React only sets "muted" when the element is created, so keep it in step with the sound button here.
   useEffect(() => {
     if (ref.current) ref.current.muted = !sound;
-  }, [sound]);
+  }, [sound, failed]);
+  if (failed) {
+    return (
+      <div role="alert" className="flex h-full w-full flex-col items-center justify-center gap-3 p-4 text-center text-sm text-white/80">
+        {t("media.reels.videoFailed")}
+        <button type="button" onClick={() => setFailed(false)} className="btn btn-sm btn-primary">{t("browse.tryAgain")}</button>
+      </div>
+    );
+  }
   return (
     <video
       ref={ref}
@@ -201,6 +231,7 @@ function PostVideoPlayer({ src, poster, sound, title, onEnded }: { src: string; 
       controls
       preload="auto"
       onEnded={onEnded}
+      onError={() => setFailed(true)}
       aria-label={title}
       className="h-full w-full bg-black object-contain"
     />
@@ -216,7 +247,7 @@ const FILL_FRAME = "max-md:absolute max-md:left-1/2 max-md:top-0 max-md:aspect-v
  * One clip, full screen: the player on a blurred copy of its own thumbnail, then the title and the
  * action row. Only the clip on screen loads a player (muted, autoplay); the rest show a still.
  */
-function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtLoad: clipLikedAtLoad, saved, onLike, onSave, frameRef, sound, soundPress, onEnded }: ItemProps) {
+function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtLoad: clipLikedAtLoad, saved, onLike, onSave, frameRef, sound, soundPress, onEnded, near, soundHint, nextHint, onSoundHint, onNextHint }: ItemProps) {
   const t = useT();
   const compact = compactFor(useLang());
   const post = reel.post;
@@ -256,8 +287,12 @@ function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtL
     return () => clearTimeout(id);
   }, [frameSrc]);
   const likes = reel.likes + (liked ? 1 : 0) - (likedAtLoad ? 1 : 0);
-  const like = async () => {
+  // The heart and the bookmark pop only for a tap here, not when they arrive already filled.
+  const [tapped, setTapped] = useState<{ like?: boolean; save?: boolean }>({});
+  const like = async (e: React.MouseEvent) => {
     const next = !liked;
+    setTapped((cur) => ({ ...cur, like: true }));
+    if (next) hitSpark(e.currentTarget.querySelector("svg"));
     if (post) {
       setPostLiked(next);
       if (!(await runAction(() => toggleLike(post.id, next)))) setPostLiked(!next);
@@ -268,32 +303,39 @@ function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtL
   };
   const save = async () => {
     const next = !saved;
+    setTapped((cur) => ({ ...cur, save: true }));
     onSave(next);
     if (!(await runAction(() => toggleSavedClip(reel.clipId, next)))) onSave(!next);
   };
+  // The two first-visit hints sit in the layout, under the clip (round 1625): laid over it they covered tall clips. Once
+  // answered they turn invisible but keep their place until the next clip. Any tap answers the sound hint, and buttons
+  // that moved as a finger came down would be missed.
+  const [kept, setKept] = useState({ sound: soundHint, next: nextHint });
+  const keep = { sound: soundHint || (active && kept.sound), next: nextHint || (active && kept.next) };
+  if (keep.sound !== kept.sound || keep.next !== kept.next) setKept(keep);
 
   return (
     // overflow-clip, not -hidden: the blurred backdrop is drawn 25% larger, and a "hidden" box can still be
     // scrolled by the browser, so tapping a report reason slid the whole clip sideways.
-    <article className={`relative flex h-full flex-col overflow-clip bg-neutral-950 text-white ${canFill && whole ? "max-md:justify-center" : ""}`} aria-label={title || t("media.reels.clip")}>
+    <article className={`reel relative flex h-full flex-col overflow-clip bg-neutral-950 text-white ${canFill && whole ? "max-md:justify-center" : ""}`} aria-label={title || t("media.reels.clip")}>
       {combo && <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,#2a1f6b_0%,transparent_70%)] opacity-60" aria-hidden="true" />}
       {/* Blurred backdrop from the clip's own thumbnail, so wide clips don't float in empty space. Stronger on
           phones (round 827): at 35% the bands above and below a whole wide clip read as flat grey. */}
       {reel.thumbnailUrl && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={reel.thumbnailUrl} alt="" aria-hidden="true" loading="lazy" decoding="async" className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-35 blur-2xl max-md:opacity-60" />
+        <img src={reel.thumbnailUrl} alt="" aria-hidden="true" loading={near ? "eager" : "lazy"} decoding="async" className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-35 blur-2xl max-md:opacity-60" />
       )}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/80" aria-hidden="true" />
 
       {/* A whole wide clip on a phone (round 818): its area is only as tall as the clip, so the clip and the
           details below it sit together in the middle, instead of the clip floating with empty space around it. */}
-      <div className={`relative flex min-h-0 flex-1 items-center justify-center px-2 pt-14 md:px-16 ${fill ? "max-md:px-0" : ""} ${canFill && whole ? "max-md:flex-none" : ""}`}>
+      <div className={`reel-player relative flex min-h-0 flex-1 items-center justify-center px-2 pt-14 md:px-16 ${fill ? "max-md:px-0" : ""} ${canFill && whole ? "max-md:flex-none" : ""}`}>
         {combo ? (
-          <div className="w-full max-w-3xl">
+          <div className="reel-frame-combo w-full max-w-3xl">
             <LunarComboPlayer combo={combo} active={active} />
           </div>
         ) : (
-        <div className={`relative overflow-hidden rounded-xl bg-black shadow-2xl ring-1 ring-white/10 ${tall ? "aspect-[9/16] h-full max-h-[62dvh] max-w-full" : fill ? `aspect-video w-full ${FILL_BOX}` : "aspect-video w-full"}`}>
+        <div className={`relative overflow-hidden rounded-[4px] bg-black ${tall ? "reel-frame-tall aspect-[9/16] h-full max-h-[62dvh] max-w-full" : fill ? `reel-frame-wide aspect-video w-full ${FILL_BOX}` : "reel-frame-wide aspect-video w-full"}`}>
           {active && post ? (
             <PostVideoPlayer src={post.videoUrl} poster={reel.thumbnailUrl} sound={sound} title={reel.title || t("media.reels.clip")} onEnded={onEnded} />
           ) : frameSrc ? (
@@ -320,23 +362,44 @@ function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtL
           ) : reel.thumbnailUrl ? (
             // Twitch's or YouTube's own thumbnail (a plain image request, not optimized through Next)
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={reel.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+            <img src={reel.thumbnailUrl} alt="" loading={near ? "eager" : "lazy"} className="h-full w-full object-cover" />
           ) : null}
         </div>
         )}
       </div>
 
-      <div className="relative flex flex-col gap-3 px-4 pb-4 pt-3 md:px-16">
+      <div className="reel-details relative flex flex-col gap-3 px-4 pb-4 pt-3 md:px-16">
+        {(keep.sound || keep.next) && (
+          <div className="rise flex flex-wrap gap-2">
+            {keep.sound && (
+              <button type="button" data-reel-sound onClick={onSoundHint} className={`${soundHint ? "" : "invisible"} flex min-h-10 items-center gap-1.5 rounded-[4px] bg-white/15 px-4 py-2 text-left text-sm font-semibold text-white hover:bg-white/25`}>
+                <Icon name="volumeOff" className="h-4 w-4" />
+                {t("media.reels.tapForSound")}
+              </button>
+            )}
+            {keep.next && (
+              <button type="button" onClick={onNextHint} className={`${nextHint ? "" : "invisible"} flex min-h-10 items-center gap-1.5 rounded-[4px] bg-white px-4 py-2 text-left text-sm font-semibold text-black`}>
+                {/* With a mouse there's nothing to swipe: say what works there instead (round 1625). */}
+                <Icon name="chevronUp" className="h-4 w-4 [@media(hover:hover)_and_(pointer:fine)]:rotate-180" />
+                <span className="[@media(hover:hover)_and_(pointer:fine)]:hidden">{t("media.reels.swipeHint")}</span>
+                <span className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline">{t("media.reels.nextHint")}</span>
+              </button>
+            )}
+          </div>
+        )}
         <div className="flex min-w-0 flex-col gap-1">
           {/* Twitch's player shows the clip's title and view count on the clip itself (round 815): here the
               title gets one line and the view count is left out, so they aren't said twice. */}
           {/* One line for Twitch clips (their player shows the title too) and for YouTube Shorts (round 816: a
               tall Short needs the room more than a second line of title). */}
-          <h2 className={`${!post && (reel.platform === "twitch" || reel.platform === "youtube") ? "line-clamp-1" : "line-clamp-2"} text-lg font-bold leading-snug drop-shadow`}>{title || t("media.reels.untitled")}</h2>
-          {reel.title && !live && !combo && <TranslateButton text={reel.title} source={{ kind: "reel", id: reel.clipId }} tone="dark" />}
+          <h2 className={`title-plain ${!post && (reel.platform === "twitch" || reel.platform === "youtube") ? "line-clamp-1" : "line-clamp-2"} text-lg font-bold leading-snug drop-shadow`}>{title || t("media.reels.untitled")}</h2>
+          {reel.title && !live && !combo && (
+            // The word alone was an 18px-tall target (round 1625): taller here, taking up no more room.
+            <div className="empty:hidden [&_button]:-my-1 [&_button]:py-1.5"><TranslateButton text={reel.title} source={{ kind: "reel", id: reel.clipId }} tone="dark" /></div>
+          )}
           {combo ? <LunarComboDetails combo={combo} /> : (
           <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-white/75">
-            <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs font-semibold text-white">{GAMES[reel.game].short}</span>
+            <span className="rounded-[4px] bg-white/15 px-2 py-0.5 text-xs font-semibold text-white">{GAMES[reel.game].short}</span>
             {post ? (
               <>
                 <Link href={`/u/${post.authorHandle}`} className="font-semibold text-white/90 hover:underline">{reel.channelName ?? reel.channelLogin}</Link>
@@ -356,7 +419,7 @@ function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtL
               <button
                 type="button"
                 onClick={() => setWhole(!whole)}
-                className="ml-auto rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white hover:bg-white/25 md:hidden"
+                className="reel-fit tap-over ml-auto min-h-6 rounded-[4px] bg-white/15 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/25 md:hidden"
               >
                 {t(whole ? "media.reels.fillScreen" : "media.reels.wholeClip")}
               </button>
@@ -374,31 +437,27 @@ function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtL
           {!live && <><Action label={t("media.reels.like")} count={likes > 0 ? compact.format(likes) : t("media.reels.like")}>
             {signedIn ? (
               <button type="button" onClick={like} aria-pressed={liked} aria-label={t(liked ? "media.reels.unlike" : "media.reels.like")} className={roundBtn}>
-                <svg viewBox="0 0 24 24" aria-hidden="true" className={`h-6 w-6 ${liked ? "fill-like stroke-like" : "fill-none stroke-current"}`} strokeWidth={2}>
-                  <path d="M12 21s-7.5-4.6-9.5-9.3C1.2 8.4 3.3 5 6.8 5c2 0 3.4 1.1 4.2 2.4C11.8 6.1 13.2 5 15.2 5c3.5 0 5.6 3.4 4.3 6.7C19.5 16.4 12 21 12 21z" />
-                </svg>
+                <Icon name="heart" filled={liked} className={`h-6 w-6 ${liked ? `text-like ${tapped.like ? "hit-pop" : ""}` : ""}`} />
               </button>
             ) : (
               <SignInLink aria-label={t("media.reels.signInToLike")} className={roundBtn}>
-                <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6 fill-none stroke-current" strokeWidth={2}>
-                  <path d="M12 21s-7.5-4.6-9.5-9.3C1.2 8.4 3.3 5 6.8 5c2 0 3.4 1.1 4.2 2.4C11.8 6.1 13.2 5 15.2 5c3.5 0 5.6 3.4 4.3 6.7C19.5 16.4 12 21 12 21z" />
-                </svg>
+                <Icon name="heart" className="h-6 w-6" />
               </SignInLink>
             )}
           </Action>
           <Action label={t("media.reels.comment")} count={reel.comments > 0 ? compact.format(reel.comments) : t("media.reels.comment")}>
             <Link href={pagePath} aria-label={t("media.reels.commentsCount", { n: reel.comments })} className={roundBtn}>
-              <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6 fill-none stroke-current" strokeWidth={2}><path d="M4 5h16v11H8l-4 4z" /></svg>
+              <Icon name="chat" className="h-6 w-6" />
             </Link>
           </Action></>}
           {!post && !live && <Action label={t(saved ? "media.reels.saved" : "media.reels.save")}>
             {signedIn ? (
               <button type="button" onClick={save} aria-pressed={saved} aria-label={t(saved ? "media.reels.unsave" : "media.reels.saveClip")} className={roundBtn}>
-                <svg viewBox="0 0 24 24" aria-hidden="true" className={`h-6 w-6 stroke-current ${saved ? "fill-current" : "fill-none"}`} strokeWidth={2}><path d="M6 3h12v18l-6-4-6 4z" /></svg>
+                <Icon name="bookmark" filled={saved} className={`h-6 w-6 ${saved && tapped.save ? "hit-pop" : ""}`} />
               </button>
             ) : (
               <SignInLink aria-label={t("media.reels.signInToSave")} className={roundBtn}>
-                <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6 fill-none stroke-current" strokeWidth={2}><path d="M6 3h12v18l-6-4-6 4z" /></svg>
+                <Icon name="bookmark" className="h-6 w-6" />
               </SignInLink>
             )}
           </Action>}
@@ -428,11 +487,19 @@ function GameTabs({ games, current, query, t }: { games: GameKey[]; current: Gam
     const qs = p.toString();
     return qs ? `/reels?${qs}` : "/reels";
   };
+  // The chosen game can be past the edge on a phone: bring its tab into the row (only the row moves).
+  const row = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const on = row.current?.querySelector<HTMLElement>("[aria-current]");
+    if (!row.current || !on) return;
+    const past = on.getBoundingClientRect().right - row.current.getBoundingClientRect().right + 32;
+    if (past > 0) row.current.scrollLeft += past;
+  }, [current]);
   const tab = (active: boolean) =>
-    `shrink-0 rounded-full px-3 py-1 text-sm font-semibold backdrop-blur transition ${active ? "bg-white text-black" : "bg-black/40 text-white/85 hover:bg-black/60"}`;
+    `shrink-0 rounded-[4px] px-3 py-2.5 text-sm leading-5 md:py-2 font-semibold transition ${active ? "bg-[var(--select)] text-[var(--on-select)]" : "bg-black/70 text-white/90 hover:bg-black"}`;
   return (
     // The last tab fades out at the edge (instead of being cut off) to show the row scrolls.
-    <nav aria-label={t("media.reels.chooseGame")} className="flex min-w-0 gap-1.5 overflow-x-auto pr-4 [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] [scrollbar-width:none]">
+    <nav ref={row} aria-label={t("media.reels.chooseGame")} className="flex min-w-0 gap-1.5 overflow-x-auto pr-4 [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] [scrollbar-width:none]">
       <Link href={href(null)} className={tab(current === null)} aria-current={current === null ? "page" : undefined}>{t(query ? "media.reels.allGames" : "media.reels.forYou")}</Link>
       {games.map((g) => (
         <Link key={g} href={href(g)} className={tab(current === g)} aria-current={current === g ? "page" : undefined}>
@@ -466,23 +533,30 @@ export default function ReelFeed({
 }) {
   const t = useT();
   const [searchOpen, setSearchOpen] = useState(false);
+  const searchButton = useRef<HTMLButtonElement>(null);
   const [reels, setReels] = useState<Reel[]>(initial);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
   // Likes already counted in each clip's number when it loaded (so the count doesn't jump).
   const [likedAtLoad, setLikedAtLoad] = useState<Set<string>>(new Set());
+  const likesRead = useRef(false);
   useEffect(() => {
     if (!signedIn) return;
     void mySavedClipIds().then((ids) => setSavedIds(new Set(ids))).catch(() => {});
     void myLikedClipIds()
       .then((ids) => {
-        setLikedAtLoad(new Set(ids));
+        // Only the first time: this runs again when you come back to Reels, and a like given in between would have been
+        // taken off the count (round 1625).
+        if (!likesRead.current) setLikedAtLoad(new Set(ids));
+        likesRead.current = true;
         setLikedIds(new Set(ids));
       })
       .catch(() => {});
   }, [signedIn]);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [active, setActive] = useState(0);
+  const activeRef = useRef(0);
+  const box = useRef<HTMLDivElement>(null);
   // Next.js keeps a page you leave alive but hidden (React Activity), so a playing clip kept its sound
   // going after you left Reels (round 503). Hidden = no clip is active: its player goes away, and the
   // clip loads again when you come back. The cleanup runs as the page is hidden; the setup runs again
@@ -494,6 +568,8 @@ export default function ReelFeed({
     // them on the page being in the document, and Next keeps a page you leave alive but hidden, so the Feed
     // stayed dark after a visit to Reels (round 819).
     document.body.classList.add("reels-open");
+    // Back on the clip you left: some browsers forget how far a hidden list was scrolled (round 1625).
+    if (activeRef.current > 0) box.current?.querySelector(`[data-index="${activeRef.current}"]`)?.scrollIntoView({ behavior: "instant", block: "start" });
     return () => {
       setShown(false);
       document.body.classList.remove("reels-open");
@@ -516,7 +592,8 @@ export default function ReelFeed({
   // cut from the same order (clips watched during this visit are already on screen anyway).
   const seenAtStart = useRef<string[]>([]);
   const loading = useRef(false);
-  const box = useRef<HTMLDivElement>(null);
+  const settled = useRef(false); // the first batch is decided
+  const [loadFailed, setLoadFailed] = useState(false);
   const frame = useRef<HTMLIFrameElement | null>(null);
   // Twitch only plays embeds when told which site they're on ("parent"); that's known in the browser.
   const hostname = useSyncExternalStore(noop, () => window.location.hostname, () => null);
@@ -552,9 +629,17 @@ export default function ReelFeed({
   useEffect(() => {
     if (activated) return; // known: nothing left to watch for (the timer used to run for the whole visit)
     const check = () => {
+      if (document.querySelector("[data-reel-sound]:active")) return; // being pressed right now: its own click decides
       if ((navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive) setActivated(true);
     };
-    const on = () => setActivated(true);
+    // Not for the two sound buttons (round 1625): the press counted as "sound is on" before the click arrived, so the first
+    // press on the speaker turned sound off, and "Tap for sound" was gone before its click could do anything.
+    const on = (e: Event) => {
+      if (!(e.target instanceof Element && e.target.closest("[data-reel-sound]"))) setActivated(true);
+    };
+    // Arriving from another Smashy page, the tap that opened Reels already counts (round 1625): the first clip used to
+    // start muted and stay muted while the button said "Sound on".
+    check();
     // A tap inside the player counts too, but only shows up through navigator.userActivation.
     const t = setInterval(check, 700);
     window.addEventListener("pointerdown", on);
@@ -580,10 +665,53 @@ export default function ReelFeed({
   // the first batch is swapped for a reordered one of the same length).
   const reelIds = items.map((r) => r.clipId).join(",");
 
+  const slidAt = useRef(-Infinity); // when Reels last started sliding to a clip by itself
   const goTo = useCallback((i: number) => {
     const el = box.current?.querySelector<HTMLElement>(`[data-index="${i}"]`);
-    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+    slidAt.current = performance.now();
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el?.scrollIntoView({ behavior: still ? "instant" : "smooth", block: "start" });
   }, []);
+  // Clips move on by themselves when one ends, but not from under someone using the ⋯ menu or writing a report in it.
+  const menuOpen = useCallback(() => !!box.current?.querySelector("details[open]"), []);
+
+  // The mouse wheel: one turn, one clip (wheelStep.ts).
+  useEffect(() => {
+    const root = box.current;
+    if (!root) return;
+    const wheel = wheelStart();
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // zooming, or sideways
+      if (e.target instanceof Element && e.target.closest("details[open], textarea")) return;
+      e.preventDefault();
+      const px = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * 800 : e.deltaY;
+      const step = wheelStep(wheel, px, performance.now());
+      if (step) goTo(Math.max(0, activeRef.current + step));
+    };
+    // With the mouse over the video, its player gets the wheel and this page only sees itself start to move. Finish that
+    // move, instead of letting it slide back. Only with a mouse: a finger decides for itself where to let go.
+    let was = 0;
+    const onScroll = () => {
+      const off = root.scrollTop - activeRef.current * root.clientHeight;
+      const away = Math.abs(off) > Math.abs(was);
+      was = off;
+      if (!away || Math.abs(off) < 30 || Math.abs(off) > 300 || performance.now() - slidAt.current < 900) return;
+      if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+      goTo(Math.max(0, activeRef.current + Math.sign(off)));
+    };
+    root.addEventListener("wheel", onWheel, { passive: false });
+    root.addEventListener("scroll", onScroll, { passive: true });
+    // A window changing size moves the list too, without anyone scrolling.
+    const onResize = () => {
+      slidAt.current = performance.now();
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      root.removeEventListener("wheel", onWheel);
+      root.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [goTo]);
 
   // Which clip is on screen: the one at least 60% visible.
   useEffect(() => {
@@ -595,6 +723,7 @@ export default function ReelFeed({
           if (!e.isIntersecting) continue;
           const i = Number((e.target as HTMLElement).dataset.index);
           setActive(i);
+          activeRef.current = i;
           if (i > 0) setMoved(true);
         }
       },
@@ -605,6 +734,9 @@ export default function ReelFeed({
   }, [reelIds]);
 
   useEffect(() => {
+    // Once only. This runs again when you come back to Reels, and it used to swap in a new first batch then (you had
+    // watched some of the old one), so you landed on a different clip than the one you left (round 1625).
+    if (settled.current) return;
     const seen = readSeen();
     seenAtStart.current = seen;
     const seenSet = new Set(seen);
@@ -624,8 +756,10 @@ export default function ReelFeed({
       })
       .catch(() => {}) // keep the original order
       .finally(() => {
+        if (cancelled) return;
         loading.current = false;
-        if (!cancelled) setReady(true);
+        settled.current = true;
+        setReady(true);
       });
     return () => {
       cancelled = true;
@@ -654,12 +788,12 @@ export default function ReelFeed({
   const ytCommand = (func: string, args: unknown[] = []) =>
     frame.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*");
   const onShortEnded = useCallback(() => {
-    if (active + 1 < items.length) goTo(active + 1);
+    if (active + 1 < items.length && !menuOpen()) goTo(active + 1);
     else {
       ytCommand("seekTo", [0, true]);
       ytCommand("playVideo");
     }
-  }, [active, items.length, goTo]);
+  }, [active, items.length, goTo, menuOpen]);
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin) || typeof e.data !== "string") return;
@@ -690,10 +824,10 @@ export default function ReelFeed({
     // Safety net: no word from the player at all -> move on once the Short should be over.
     const length = (current.duration && current.duration > 0 ? current.duration : 60) + 5;
     timers.push(setTimeout(() => {
-      if (!heard.current && active + 1 < items.length) goTo(active + 1);
+      if (!heard.current && active + 1 < items.length && !menuOpen()) goTo(active + 1);
     }, length * 1000));
     return () => timers.forEach(clearTimeout);
-  }, [current, active, items.length, goTo]);
+  }, [current, active, items.length, goTo, menuOpen]);
   // Also say hello as soon as the player has loaded.
   const listenToYouTube = useCallback((el: HTMLIFrameElement | null) => {
     frame.current = el;
@@ -724,22 +858,31 @@ export default function ReelFeed({
     loading.current = true;
     try {
       const next = await loadMore(reels.length, seenAtStart.current, game, query);
-      setReels((cur) => [...cur, ...next.reels.filter((r) => !cur.some((c) => c.clipId === r.clipId))]);
-      setHasMore(next.hasMore);
+      const fresh = next.reels.filter((r) => !reels.some((c) => c.clipId === r.clipId));
+      setReels((cur) => [...cur, ...fresh.filter((r) => !cur.some((c) => c.clipId === r.clipId))]);
+      setHasMore(next.hasMore && fresh.length > 0); // nothing new: the end, not "loading" for good
+      setLoadFailed(false);
     } catch {
+      setLoadFailed(true); // the card after the last clip offers to try again
       showToast(t("media.reels.loadMoreFailed"));
     } finally {
       loading.current = false;
     }
-  }, [hasMore, loadMore, reels.length, ready, game, query, t]);
+  }, [hasMore, loadMore, reels, ready, game, query, t]);
 
   // Load the next batch a few clips before the end.
   useEffect(() => {
     if (active >= items.length - 3) void more();
   }, [active, items.length, more]);
 
-  const roundTop = "pointer-events-auto shrink-0 rounded-full bg-white/15 p-1.5 text-white backdrop-blur hover:bg-white/25";
-  const searchIcon = <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth={2}><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>;
+  const closeSearch = () => {
+    setSearchOpen(false);
+    // The keyboard goes back to the search button, which is only there once the box has closed.
+    requestAnimationFrame(() => searchButton.current?.focus());
+  };
+  // 40px to touch: drawn that size on a phone, 36px and a little around it (the ::after is part of the button) on a computer.
+  const roundTop = "relative pointer-events-auto shrink-0 rounded-[4px] bg-black/70 p-2.5 text-white hover:bg-black md:p-2 md:after:absolute md:after:-inset-0.5";
+  const searchIcon = <Icon name="search" className="h-5 w-5" />;
   const clearHref = game ? `/reels?game=${game}` : "/reels";
   const topBar = (
     <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-2 bg-gradient-to-b from-black/70 to-transparent px-3 pb-6 pt-3">
@@ -747,7 +890,7 @@ export default function ReelFeed({
       <h1 className="sr-only">{t("media.reels.heading")}</h1>
       {searchOpen ? (
         // Search: player tags, characters, channels (the words in clip titles and channel names).
-        <Form action="/reels" role="search" className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1.5 rounded-full bg-black/60 py-1 pl-3 pr-1 ring-1 ring-white/25 backdrop-blur" onSubmit={() => setSearchOpen(false)}>
+        <Form action="/reels" role="search" className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1.5 rounded-[4px] bg-black py-1 pl-3 pr-1" onSubmit={() => setSearchOpen(false)}>
           {game && <input type="hidden" name="game" value={game} />}
           <input
             name="q"
@@ -759,18 +902,21 @@ export default function ReelFeed({
             enterKeyHint="search"
             placeholder={t("media.reels.searchPlaceholder")}
             aria-label={t("media.reels.searchLabel")}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") closeSearch();
+            }}
             className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/50"
           />
-          <button type="submit" aria-label={t("media.reels.searchGo")} className="shrink-0 rounded-full bg-white/15 p-1 text-white hover:bg-white/25">{searchIcon}</button>
-          <button type="button" onClick={() => setSearchOpen(false)} aria-label={t("media.reels.searchClose")} className="shrink-0 rounded-full p-1 text-white/80 hover:bg-white/15">
-            <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth={2}><path d="M6 6l12 12M18 6L6 18" /></svg>
+          <button type="submit" aria-label={t("media.reels.searchGo")} className="shrink-0 rounded-[4px] bg-white/15 p-1 text-white hover:bg-white/25">{searchIcon}</button>
+          <button type="button" onClick={closeSearch} aria-label={t("media.reels.searchClose")} className="shrink-0 rounded-[4px] p-1 text-white/80 hover:bg-white/15">
+            <Icon name="close" className="h-5 w-5" />
           </button>
         </Form>
       ) : (<>
       <div className="pointer-events-auto min-w-0 flex-1">
         <GameTabs games={games} current={game} query={query} t={t} />
       </div>
-      <button type="button" onClick={() => setSearchOpen(true)} aria-label={t("media.reels.searchLabel")} title={t("media.reels.searchLabel")} className={roundTop}>
+      <button ref={searchButton} type="button" onClick={() => setSearchOpen(true)} aria-label={t("media.reels.searchLabel")} title={t("media.reels.searchLabel")} className={roundTop}>
         {searchIcon}
       </button>
       <button
@@ -783,33 +929,34 @@ export default function ReelFeed({
             setSoundPref(true);
           }
         }}
+        data-reel-sound
         aria-pressed={sound}
         aria-label={t(sound ? "media.reels.soundOnAria" : "media.reels.soundOffAria")}
         title={t(sound ? "media.reels.soundOn" : "media.reels.soundOff")}
         className={roundTop}
       >
         {sound ? (
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth={2}><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /></svg>
+          <Icon name="volume" className="h-5 w-5" />
         ) : (
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth={2}><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6" /></svg>
+          <Icon name="volumeOff" className="h-5 w-5" />
         )}
       </button>
       {/* Phones: just a round "+" (the top bar was crowded, round 714); wider screens keep the words. */}
       <Link href="/reels/share" aria-label={t("media.reels.shareAClip")} title={t("media.reels.shareAClip")} className={`${roundTop} sm:hidden`}>
-        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth={2.5}><path d="M12 5v14M5 12h14" /></svg>
+        <Icon name="plus" className="h-5 w-5" />
       </Link>
-      <Link href="/reels/share" className="pointer-events-auto hidden shrink-0 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold text-white backdrop-blur hover:bg-white/25 sm:block">
+      <Link href="/reels/share" className="pointer-events-auto hidden shrink-0 rounded-[4px] bg-black/70 px-3 py-2 text-sm font-semibold leading-5 text-white hover:bg-black sm:block">
         {t("media.reels.shareButton")}
       </Link>
       </>)}
     </div>
     {query && !searchOpen && (
-      <div className="pointer-events-auto flex max-w-full items-center gap-2 self-start rounded-full bg-black/60 py-1 pl-3 pr-1 text-sm text-white ring-1 ring-white/20 backdrop-blur">
+      <div className="pointer-events-auto flex max-w-full items-center gap-2 self-start rounded-[4px] bg-black py-1 pl-3 pr-1 text-sm text-white">
         <button type="button" onClick={() => setSearchOpen(true)} className="min-w-0 truncate text-left">
           {t("media.reels.searchResults", { q: query })}
         </button>
-        <Link href={clearHref} aria-label={t("media.reels.searchClear")} className="shrink-0 rounded-full p-1 text-white/80 hover:bg-white/15">
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-none stroke-current" strokeWidth={2.5}><path d="M6 6l12 12M18 6L6 18" /></svg>
+        <Link href={clearHref} aria-label={t("media.reels.searchClear")} className="shrink-0 rounded-[4px] p-1 text-white/80 hover:bg-white/15">
+          <Icon name="close" className="h-4 w-4" />
         </Link>
       </div>
     )}
@@ -840,7 +987,7 @@ export default function ReelFeed({
         ref={box}
         tabIndex={0}
         aria-label={t("media.reels.feedAria")}
-        className="h-above-dock snap-y snap-mandatory overflow-y-scroll overscroll-contain outline-none [scrollbar-width:none]"
+        className="h-above-dock snap-y snap-mandatory overflow-y-scroll overscroll-contain outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/70 [scrollbar-width:none]"
       >
         {items.map((r, i) => (
           // The slot is keyed by its place and the clip inside by its id (round 803). The first clips are
@@ -861,7 +1008,19 @@ export default function ReelFeed({
               frameRef={ready && i === active ? listenToYouTube : undefined}
               sound={sound}
               soundPress={soundPress}
-              onEnded={() => (i + 1 < items.length ? goTo(i + 1) : undefined)}
+              onEnded={() => (i + 1 < items.length && !menuOpen() ? goTo(i + 1) : undefined)}
+              near={Math.abs(i - active) <= 1}
+              soundHint={soundPref && !activated}
+              nextHint={hint && i === 0 && items.length > 1}
+              onSoundHint={() => {
+                setActivated(true);
+                setSoundPress((n) => n + 1);
+                box.current?.focus({ preventScroll: true }); // the button goes away: keep the keyboard on the clips
+              }}
+              onNextHint={() => {
+                goTo(1);
+                box.current?.focus({ preventScroll: true });
+              }}
               onLike={(on) => setLikedIds((cur) => {
                 const next = new Set(cur);
                 if (on) next.add(r.clipId);
@@ -876,52 +1035,35 @@ export default function ReelFeed({
               })}
             />
           </div>
-        ))}
-        {!hasMore && (
-          <div className="flex h-full snap-start flex-col items-center justify-center gap-2 px-6 text-center text-white">
+        )).concat(
+          // The card after the last clip (round 1625): it counts as a place of its own, so the last clip stops playing when
+          // you reach it and the arrows go there. While more clips are on their way it says so, or offers to try again. Its
+          // key is the next clip's place, so that clip appears right where you're waiting.
+          <div key={items.length} data-index={items.length} className="flex h-full snap-start snap-always flex-col items-center justify-center gap-2 px-6 text-center text-white">
+            {hasMore ? (loadFailed ? (
+              <button type="button" onClick={() => void more()} className="btn btn-md btn-primary">{t("browse.tryAgain")}</button>
+            ) : (
+              <p role="status" className="text-sm text-white/70">{t("ui.loading.clip")}</p>
+            )) : (<>
             <p className="text-lg font-bold">{t(query ? "media.reels.searchEnd" : "media.reels.caughtUp")}</p>
             <p className="text-sm text-white/70">{t("media.reels.caughtUpBody")}</p>
             <Link href={query ? clearHref : "/reels/share"} className="btn btn-sm btn-primary mt-2">{t(query ? "media.reels.searchBack" : "media.reels.shareAClip")}</Link>
-          </div>
+            </>)}
+          </div>,
         )}
       </div>
+      {/* Says which clip you moved to, for screen readers (the buttons and arrow keys move the picture, not the focus). */}
+      <p className="sr-only" aria-live="polite">{moved && current ? (current.lunar ? lunarComboTitle(t, current.lunar) : current.title || t("media.reels.untitled")) : ""}</p>
 
       {/* Desktop: previous / next buttons beside the clip. */}
       <div className="absolute right-3 top-1/2 z-20 hidden -translate-y-1/2 flex-col gap-2 md:flex">
-        <button type="button" onClick={() => goTo(Math.max(0, active - 1))} disabled={active === 0} aria-label={t("media.reels.prev")} className="rounded-full bg-white/15 p-2 text-white backdrop-blur hover:bg-white/25 disabled:opacity-30">
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth={2.5}><path d="M6 15l6-6 6 6" /></svg>
+        <button type="button" onClick={() => goTo(Math.max(0, active - 1))} aria-disabled={active === 0} aria-label={t("media.reels.prev")} className="rounded-[4px] bg-black/70 p-2.5 text-white hover:bg-black aria-disabled:opacity-30">
+          <Icon name="chevronUp" className="h-5 w-5" />
         </button>
-        <button type="button" onClick={() => goTo(active + 1)} aria-label={t("media.reels.next")} className="rounded-full bg-white/15 p-2 text-white backdrop-blur hover:bg-white/25">
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth={2.5}><path d="M6 9l6 6 6-6" /></svg>
+        <button type="button" onClick={() => goTo(active + 1)} aria-disabled={active >= items.length} aria-label={t("media.reels.next")} className="rounded-[4px] bg-black/70 p-2.5 text-white hover:bg-black aria-disabled:opacity-30">
+          <Icon name="chevronDown" className="h-5 w-5" />
         </button>
       </div>
-
-      {soundPref && !activated && ready && (
-        <button
-          type="button"
-          onClick={() => {
-            setActivated(true);
-            setSoundPress((n) => n + 1);
-          }}
-          className={`absolute left-1/2 ${query ? "top-28" : "top-16"} z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/70 px-4 py-2 text-sm font-semibold text-white shadow-lg ring-1 ring-white/20 backdrop-blur`}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-none stroke-current" strokeWidth={2}><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6" /></svg>
-          {t("media.reels.tapForSound")}
-        </button>
-      )}
-
-      {/* Near the top, under the tabs (round 827): low down it covered Comment, Save and Share. Below the "Tap for
-          sound" pill when that's showing. */}
-      {hint && ready && reels.length > 1 && (
-        <button
-          type="button"
-          onClick={() => goTo(1)}
-          className={`absolute ${soundPref && !activated ? (query ? "top-40" : "top-28") : query ? "top-28" : "top-16"} left-1/2 z-20 flex -translate-x-1/2 animate-bounce items-center gap-1.5 rounded-full bg-white/90 px-4 py-2 text-sm font-semibold text-black shadow-lg`}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-none stroke-current" strokeWidth={2.5}><path d="M6 15l6-6 6 6" /></svg>
-          {t("media.reels.swipeHint")}
-        </button>
-      )}
     </div>
   );
 }

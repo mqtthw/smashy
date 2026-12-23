@@ -90,7 +90,7 @@ export default function DevelopersPage() {
         Open <a href="/api/v1" className="link">smashy.gg/api/v1</a> in your browser to see every endpoint. In
         JavaScript:
       </p>
-      <pre className="overflow-x-auto rounded-xl bg-surface p-3 font-mono text-xs leading-relaxed">{EXAMPLE}</pre>
+      <pre tabIndex={0} aria-label="Example in JavaScript" className="overflow-x-auto p-3 font-mono text-xs leading-relaxed">{EXAMPLE}</pre>
 
       {ENDPOINTS.map((group) => (
         <section key={group.title} className="flex flex-col gap-2">

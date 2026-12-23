@@ -99,7 +99,7 @@ export const uiEn = {
   "ui.guest.f.mySetsText": "Link start.gg and see who you play next, with an alert when you're called.",
 
   // Legal pages (the frame around them; the documents themselves stay English)
-  "ui.legal.back": "← Profile",
+  "ui.legal.back": "Profile",
   "ui.legal.updated": "Last updated {date}",
   "ui.legal.draft": "Draft.",
   "ui.legal.draftBody": "This is a plain-language draft that hasn't had a legal review yet.",
@@ -220,7 +220,7 @@ export const uiEn = {
   "ui.help.kind.historyBody": "A missing major, a wrong top 8, a moment that belongs on the timeline.",
   "ui.help.kind.feedback": "Feedback",
   "ui.help.kind.feedbackBody": "Something broken or confusing, or an idea. Honest feedback helps the most.",
-  "ui.help.tell": "Tell us ↓",
+  "ui.help.tell": "Tell us",
   "ui.help.formTitle": "Your suggestion",
   "ui.help.game": "Game",
   "ui.help.anyGame": "Any game",

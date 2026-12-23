@@ -19,6 +19,7 @@ import { sendEventReminders } from "@/lib/rsvps";
 import { sendWeeklyDigests } from "@/lib/digest";
 import { sendHostedReminders } from "@/lib/hostedPromotion";
 import { sendFollowedSignups } from "@/lib/playerFollows";
+import { sendMissedWelcomes } from "@/lib/welcomeMessage";
 import { postClipsOfWeek } from "@/lib/clipsOfWeekPostRun";
 
 export const maxDuration = 300; // the majors scan can take a minute; give it room
@@ -34,7 +35,7 @@ export async function GET(request: Request) {
   if (!allowed(request)) return new Response("Not allowed", { status: 401 });
   const started = Date.now();
   // Slightly under the visitor-triggered intervals (6h / 3h / 3h), so the schedule does the work.
-  const [majors, reels, events, images, chats, reminders, regionsAndDigest] = await Promise.all([
+  const [majors, reels, events, images, chats, reminders, regionsAndDigest, welcomes] = await Promise.all([
     runRefresh("majors", 5 * 60, syncMajors),
     runRefresh("reels", 2 * 60, syncReels),
     runRefresh("events", 2 * 60 + 30, syncTexasEvents),
@@ -53,6 +54,8 @@ export async function GET(request: Request) {
       const digest = await sendWeeklyDigests().catch((e) => (console.error("Weekly digest failed", e), "failed"));
       return { regions, digest };
     })(),
+    // The hello from @smashyhq for new accounts that stopped partway through joining (round 1628).
+    sendMissedWelcomes().catch((e) => (console.error("Missed welcome messages failed", e), "failed")),
   ]);
   // "MkLeo signed up for …" for people who follow a player (round 799): up to a minute, before the history
   // fill takes what's left of start.gg's room.
@@ -66,5 +69,5 @@ export async function GET(request: Request) {
   const sets = await fillMajorSets({ until: started + 270_000 }).catch((e) => (console.error("Smash history sets failed", e), "failed"));
   // ...and keeps filling in the quiet hours after this, a few minutes per run (round 583), until it's all saved.
   after(() => startHistoryFill(1).catch((e) => console.error(e instanceof Error ? e.message : e)));
-  return Response.json({ majors, reels, events, images, chats, reminders, ...regionsAndDigest, clipsPost, follows, archive, sets });
+  return Response.json({ majors, reels, events, images, chats, reminders, ...regionsAndDigest, welcomes, clipsPost, follows, archive, sets });
 }

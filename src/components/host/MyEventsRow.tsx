@@ -27,9 +27,9 @@ export default function MyEventsRow({ events, startgg = [], now = 0 }: { events:
             e.status === "completed"
               ? { ...(e.placement ? placed(e.placement) : { k: "hostsetup.mine.resultsIn" }), cls: "border border-line text-foreground" }
               : e.status === "in_progress"
-              ? { k: "event.status.liveNow", cls: "bg-brand text-white" }
+              ? { k: "event.status.liveNow", cls: "bg-[var(--action)] text-white" }
               : e.checkInOpen && !e.checkedIn
-                ? { k: "hostsetup.mine.checkInNow", cls: "bg-brand text-white" }
+                ? { k: "hostsetup.mine.checkInNow", cls: "bg-[var(--action)] text-white" }
                 : e.role === "host"
                   ? { k: "hostsetup.mine.hosting", cls: "border border-line text-muted" }
                   : e.role === "cohost"
@@ -37,13 +37,15 @@ export default function MyEventsRow({ events, startgg = [], now = 0 }: { events:
                   : { k: e.checkedIn ? "hostsetup.mine.checkedIn" : "hostsetup.mine.signedUp", cls: "border border-line text-muted" };
           return (
             <li key={e.id} className="w-60 shrink-0">
-              <Link href={`/host/${e.id}`} className="card flex h-full flex-col gap-1.5 p-3 hover:bg-surface">
-                <span className={`badge w-fit font-semibold ${tag.cls}`}><T k={tag.k} values={tag.v} /></span>
+              <Link href={`/host/${e.id}`} className="ev-ticket">
+                <span className="ev-when">
+                  <span className="min-w-0 flex-1 truncate"><LocalTime iso={e.startsAt} style="dayDateTime" /></span>
+                  <span className={`badge shrink-0 font-semibold ${tag.cls}`}>{tag.k === "hostsetup.mine.checkedIn" && <Icon name="check" />}{tag.k === "hostsetup.mine.pending" && <Icon name="clock" />}<T k={tag.k} values={tag.v} /></span>
+                </span>
                 <span className="line-clamp-2 font-bold">{e.name}</span>
-                <span className="text-meta text-muted">
-                  <LocalTime iso={e.startsAt} style="dayDateTime" />
+                <span className="text-meta text-muted empty:hidden">
                   {e.status !== "in_progress" && e.status !== "completed" && (
-                    <StartsIn iso={e.startsAt} within={24 * 3600_000} prefix="in" className="ml-1 font-semibold text-brand" />
+                    <StartsIn iso={e.startsAt} within={24 * 3600_000} prefix="in" className="font-semibold text-foreground" />
                   )}
                 </span>
                 <span className="mt-auto flex items-center gap-2 text-meta text-muted">
@@ -64,17 +66,19 @@ export default function MyEventsRow({ events, startgg = [], now = 0 }: { events:
                 : e.state === "live" && e.status.kind === "waiting" && now - e.startAt > BRACKET_HOURS
                   ? { k: "hostsetup.mine.pending", cls: "border border-line text-foreground" }
                   : e.state === "live"
-                  ? { k: "event.status.liveNow", cls: "bg-brand text-white" }
+                  ? { k: "event.status.liveNow", cls: "bg-[var(--action)] text-white" }
                   : { k: "hostsetup.mine.startgg", cls: "border border-line text-muted" };
           const href = e.state === "upcoming" ? `/events/${e.tournamentSlug}` : `/brackets/startgg/${e.eventId}`;
           return (
             <li key={`sgg-${e.eventId}`} className="w-60 shrink-0">
-              <Link href={href} className="card flex h-full flex-col gap-1.5 p-3 hover:bg-surface">
-                <span className={`badge w-fit font-semibold ${tag.cls}`}><T k={tag.k} values={tag.v} /></span>
+              <Link href={href} className="ev-ticket">
+                <span className="ev-when">
+                  <span className="min-w-0 flex-1 truncate"><LocalTime iso={new Date(e.startAt * 1000).toISOString()} style="dayDateTime" /></span>
+                  <span className={`badge shrink-0 font-semibold ${tag.cls}`}>{tag.k === "hostsetup.mine.checkedIn" && <Icon name="check" />}{tag.k === "hostsetup.mine.pending" && <Icon name="clock" />}<T k={tag.k} values={tag.v} /></span>
+                </span>
                 <span className="line-clamp-2 font-bold">{e.tournamentName}</span>
-                <span className="text-meta text-muted">
-                  <LocalTime iso={new Date(e.startAt * 1000).toISOString()} style="dayDateTime" />
-                  {e.state === "upcoming" && <StartsIn iso={new Date(e.startAt * 1000).toISOString()} within={24 * 3600_000} prefix="in" className="ml-1 font-semibold text-brand" />}
+                <span className="text-meta text-muted empty:hidden">
+                  {e.state === "upcoming" && <StartsIn iso={new Date(e.startAt * 1000).toISOString()} within={24 * 3600_000} prefix="in" className="font-semibold text-foreground" />}
                 </span>
                 <span className="mt-auto flex items-center gap-2 text-meta text-muted">
                   {e.game && <GameBadge game={e.game} />}

@@ -9,6 +9,7 @@
 // freeze holds both there with you in the hit pose the game picks; then you tumble along the launch in that pose
 // while the attacker finishes the move (lib/diVisuals.ts). The camera is close for the move and pulls back for the
 // flight. Where the outlines aren't served (the public copy), the plain shapes are drawn instead.
+import Icon from "@/components/ui/Icon";
 import GameStage, { GameOptions } from "@/components/arcade/GameStage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
@@ -263,19 +264,32 @@ function draw(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   }
 }
 
+/** After the last life, how long before a key or a controller button starts again. */
+const OVER_WAIT_MS = 700;
+
 export default function DiSurvival() {
   const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [victim, setVictim] = useState<Victim>("fox");
-  const [stage, setStage] = useState<StageKey>("fd");
+  // Round 1625: remembered in this browser, as the tech chase remembers who you play.
+  const [victimStored, setVictim] = useStoredState("arcade.di.victim", "fox");
+  const victim: Victim = (DI_VICTIMS as readonly string[]).includes(victimStored) ? (victimStored as Victim) : "fox";
+  const [stageStored, setStage] = useStoredState("arcade.di.stage", "fd");
+  const stage: StageKey = (STAGE_KEYS as readonly string[]).includes(stageStored) ? (stageStored as StageKey) : "fd";
   // Set to go on from a result early (round 1019); the frame loop reads it.
   const skip = useRef(false);
+  // When the last score appeared (round 1625): a press meant for the game a moment before mustn't start a new one.
+  const overAt = useRef(0);
+  const canStart = () => game.current.phase === "idle" || (game.current.phase === "over" && performance.now() - overAt.current > OVER_WAIT_MS);
   const goOn = () => {
     const g = game.current;
     if (g.phase === "result" && performance.now() - g.at > SKIP_AFTER_MS) skip.current = true;
   };
   const game = useRef<Game>({ phase: "idle", hit: null, scene: null, at: 0, solved: null, stick: { x: 0, y: 0 }, analog: false, used: { x: 0, y: 0 }, lives: LIVES, survived: 0, victim: "fox", stage: STAGES.fd });
   useEffect(() => need(victim), [victim]);
+  // The stage remembered from last time is the one drawn before Play.
+  useEffect(() => {
+    if (game.current.phase === "idle") game.current.stage = STAGES[stage];
+  }, [stage]);
   const held = useRef(new Set<string>());
   // Round 1357: a best for each character, and the highest of them for the Arcade page.
   const [allBestStored, setAllBest] = useStoredState("arcade.di.best", "0");
@@ -384,6 +398,7 @@ export default function DiSurvival() {
         if (g.lives > 0) nextHit(now);
         else {
           g.phase = "over";
+          overAt.current = now;
           const newBest = g.survived > bestRef.current;
           if (newBest) setBest(String(g.survived));
           if (g.survived > allBestRef.current) setAllBest(String(g.survived));
@@ -419,7 +434,7 @@ export default function DiSurvival() {
           goOn();
         } else if (e.key === " ") {
           e.preventDefault();
-          if (p === "idle" || p === "over") start();
+          if (canStart()) start();
         }
       }
     };
@@ -474,7 +489,7 @@ export default function DiSurvival() {
     if (padEdges(now, was).any) {
       const p = game.current.phase;
       if (p === "result") goOn();
-      else if (p === "idle" || p === "over") start();
+      else if (canStart()) start();
     }
   });
   // The on-screen stick (round 985, Matthew: "a DI joystick", any angle), read as the game reads a controller. Since
@@ -588,7 +603,7 @@ export default function DiSurvival() {
             {hud.phase === "over" && hud.newBest && <Confetti />}
             {hud.phase === "over" && (
               <>
-                <p className="arcade-pop text-3xl font-black italic tabular-nums">{t("history.arcade.di.survived", { n: hud.survived })}</p>
+                <p id="arcade-said" className="arcade-pop text-3xl font-black italic tabular-nums">{t("history.arcade.di.survived", { n: hud.survived })}</p>
                 {hud.newBest && <p className="arcade-pop badge border border-success text-success">{t("history.arcade.hl.newBest")}</p>}
                 {/* round 1367: what took each stock, and the DI that would have lived. */}
                 <ul className="flex max-w-md flex-col gap-1 text-left text-meta">
@@ -599,7 +614,7 @@ export default function DiSurvival() {
               </>
             )}
             <div className="flex flex-wrap items-center justify-center gap-3">
-              <button type="button" onClick={start} className="arcade-promo-btn arcade-start-play">{t(hud.phase === "over" ? "history.arcade.hl.again" : "history.arcade.fq.play")} →</button>
+              <button type="button" onClick={() => canStart() && start()} autoFocus={hud.phase === "over"} aria-describedby={hud.phase === "over" ? "arcade-said" : undefined} className="arcade-promo-btn arcade-start-play">{t(hud.phase === "over" ? "history.arcade.hl.again" : "history.arcade.fq.play")} <Icon name="arrowRight" /></button>
               {hud.phase === "over" && hud.survived > 0 && <button type="button" onClick={share} className="btn btn-md btn-outline">{t("history.arcade.share")}</button>}
             </div>
           </div>

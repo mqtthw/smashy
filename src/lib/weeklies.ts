@@ -131,6 +131,15 @@ function zonedToUnix(dayNum: number, hour: number, minute: number, tz: string): 
   return guess;
 }
 
+/**
+ * Christmas Eve and Day, New Year's Eve and Day, by the venue's own calendar. Many locals skip these, so a
+ * predicted date on one comes with "check with the organizer first" (round 1621).
+ */
+export function onHoliday(unix: number, tz: string | null): boolean {
+  const { m, d } = localParts(unix, tz ?? FALLBACK_TZ);
+  return (m === 12 && (d === 24 || d === 25 || d === 31)) || (m === 1 && d === 1);
+}
+
 // ---------- Detection ----------
 
 function maxEntrants(t: SmashyTournament, game?: GameKey) {

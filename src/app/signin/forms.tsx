@@ -1,65 +1,11 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
-import { keepValuesOnSubmit } from "@/lib/forms";
-import { signInWithAppleToken, signInWithDiscord, signInWithEmail, signInWithGoogle, verifyEmailCode, type CodeState, type FormState } from "./actions";
+import { useEffect, useState } from "react";
+import { useFormStatus } from "react-dom";
+import { signInWithAppleToken, signInWithDiscord, signInWithGoogle, type FormState } from "./actions";
 import { SIGNIN_TAB_EVENT, openSignInTab, type SignInProvider } from "@/lib/signinTab";
 import { appPlatform } from "@/lib/nativePush";
-import { SIGNIN_SENDER } from "@/lib/contact";
 import { useT } from "@/lib/i18n/client";
-
-const field = "field";
-
-export function EmailForm({ next = "" }: { next?: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(signInWithEmail, {});
-  const [email, setEmail] = useState("");
-  // "Use a different email" hides this answer (compared by identity, so the next send shows again).
-  const [dismissed, setDismissed] = useState<FormState | null>(null);
-  const t = useT();
-
-  if (state.sentTo && dismissed !== state) {
-    return (
-      <div className="rounded-2xl bg-surface p-4 text-sm">
-        <p className="font-semibold">{t("signin.checkEmail")}</p>
-        <p className="mt-1 text-muted">{t("signin.sentTo", { email: state.sentTo })}</p>
-        <CodeForm email={state.sentTo} />
-        <p className="mt-3 text-muted">
-          <b className="text-foreground">{t("signin.cantFind")}</b> {t("signin.spamHelp", { from: SIGNIN_SENDER })}
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <ResendButton sent={state} email={state.sentTo} next={next} action={action} pending={pending} />
-          <button type="button" onClick={() => setDismissed(state)} className="btn btn-sm btn-outline">
-            {t("signin.otherEmail")}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <form action={action} onSubmit={keepValuesOnSubmit(action)} className="flex flex-col gap-2">
-      <input type="hidden" name="next" value={next} />
-      <label htmlFor="email" className="text-sm text-muted">{t("signin.emailLabel")}</label>
-      <div className="flex gap-2">
-        <input
-          id="email"
-          name="email"
-          type="email"
-          required
-          autoComplete="email"
-          placeholder="you@example.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className={`${field} min-w-0 flex-1`}
-        />
-        <button disabled={pending} className="shrink-0 btn btn-md btn-outline">
-          {t("signin.sendLink")}
-        </button>
-      </div>
-      {state.error && <p className="text-sm text-danger">{state.error}</p>}
-    </form>
-  );
-}
 
 /**
  * A Discord or Google button's form. On a computer the click opens Discord or Google in a new tab, so
@@ -74,9 +20,15 @@ export function ProviderForm({ provider, next = "", children }: { provider: Sign
       }}
     >
       <input type="hidden" name="next" value={next} />
-      {children}
+      <WhileLeaving>{children}</WhileLeaving>
     </form>
   );
+}
+
+/** Greys the button out from the tap until Discord or Google opens: on a phone nothing showed for a second or two. */
+function WhileLeaving({ children }: { children: React.ReactNode }) {
+  const { pending } = useFormStatus();
+  return <fieldset disabled={pending} aria-busy={pending} className="contents">{children}</fieldset>;
 }
 
 /** Says so while a sign-in tab opened from this tab is open (the join window, on every page, waits for it). */
@@ -116,35 +68,6 @@ export function ResendButton({ sent, email, next, action, pending }: {
   );
 }
 
-/** Typing the code from the sign-in email instead of opening its link (the way in from the store apps). */
-function CodeForm({ email }: { email: string }) {
-  const [state, action, pending] = useActionState<CodeState, FormData>(verifyEmailCode, {});
-  const t = useT();
-  return (
-    <form action={action} className="mt-3 flex flex-col gap-2 border-t border-line pt-3">
-      <input type="hidden" name="email" value={email} />
-      <label htmlFor="code" className="text-muted">{t("signin.codeLabel")}</label>
-      <div className="flex gap-2">
-        <input
-          id="code"
-          name="code"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          pattern="[0-9 ]*"
-          maxLength={12}
-          required
-          placeholder="12345678"
-          className="field min-w-0 flex-1 tracking-widest tabular-nums"
-        />
-        <button disabled={pending} className="shrink-0 btn btn-md btn-primary">
-          {t("signin.codeSubmit")}
-        </button>
-      </div>
-      {state.error && <p role="alert" className="text-danger">{state.error}</p>}
-    </form>
-  );
-}
-
 /** Shown on the website only, not inside the store apps (Google sign-in doesn't work there). */
 export function WebOnly({ children }: { children: React.ReactNode }) {
   const [inApp, setInApp] = useState(false);
@@ -167,6 +90,15 @@ export function GoogleMark() {
   );
 }
 
+/** Discord's logo (the Simple Icons drawing, CC0). */
+export function DiscordMark() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" className="shrink-0" fill="currentColor">
+      <path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.009c.12.1.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.331c-1.182 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
+    </svg>
+  );
+}
+
 type AppleSignInPlugin = { authorize: (o: { nonce: string }) => Promise<{ identityToken: string; authorizationCode?: string }> };
 const applePlugin = () =>
   (window as Window & { Capacitor?: { Plugins?: { AppleSignIn?: AppleSignInPlugin } } }).Capacitor?.Plugins?.AppleSignIn ?? null;
@@ -182,7 +114,7 @@ async function nonces(): Promise<{ raw: string; hashed: string }> {
  * Sign in with Apple, shown only inside the iPhone app (builds from round 431 on carry the native
  * part). Apple requires it next to Discord sign-in there (guideline 4.8).
  */
-export function AppleSignInButton({ next = "", compact = false }: { next?: string; compact?: boolean }) {
+export function AppleSignInButton({ next = "" }: { next?: string }) {
   const [plugin, setPlugin] = useState<AppleSignInPlugin | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -213,17 +145,6 @@ export function AppleSignInButton({ next = "", compact = false }: { next?: strin
     }
   };
 
-  // The join window (components/accounts/JoinDialog.tsx) shows it as a small round icon, like Discord and Google.
-  if (compact) {
-    return (
-      <>
-        <button type="button" onClick={() => void signIn()} disabled={busy} aria-label={t("signin.apple")} title={t("signin.apple")} className="join-icon bg-black text-white dark:bg-white dark:text-black">
-          <span aria-hidden className="text-2xl leading-none">{""}</span>
-        </button>
-        {error && <p role="alert" className="basis-full text-center text-sm text-danger">{error}</p>}
-      </>
-    );
-  }
   return (
     <div className="flex flex-col gap-2">
       <button type="button" onClick={() => void signIn()} disabled={busy} className="btn btn-lg w-full bg-black text-white hover:opacity-90 dark:bg-white dark:text-black">

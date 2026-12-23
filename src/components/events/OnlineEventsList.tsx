@@ -10,6 +10,7 @@ import StartsIn from "@/components/host/StartsIn";
 import { GAMES, GAME_KEYS, type GameKey } from "@/lib/games";
 import { useStoredState } from "@/lib/useStoredState";
 import { useViewerLocale, useViewerTimeZone } from "@/lib/viewerTimeZone";
+import EmptyState from "@/components/ui/EmptyState";
 import Icon from "@/components/ui/Icon";
 import NewTab from "@/components/ui/NewTab";
 import { useT } from "@/lib/i18n/client";
@@ -34,11 +35,11 @@ const ALL = "all";
 
 /** A row's link: a page on Smashy, or (a series listed by hand) its own site in a new tab. */
 function RowLink({ row, children }: { row: OnlineRow; children: React.ReactNode }) {
-  const className = "flex gap-3 px-4 py-3 hover:bg-surface";
+  const className = "sched-row sched-row-online";
   return row.elsewhere ? (
-    <a href={row.href} target="_blank" rel="noopener noreferrer" className={className}>{children}</a>
+    <a href={row.href} target="_blank" rel="noopener noreferrer" className={className} data-live={row.live ? "" : undefined}>{children}</a>
   ) : (
-    <Link href={row.href} className={className}>{children}</Link>
+    <Link href={row.href} className={className} data-live={row.live ? "" : undefined}>{children}</Link>
   );
 }
 
@@ -113,23 +114,36 @@ export default function OnlineEventsList({ rows }: { rows: OnlineRow[] }) {
         </button>
         </OverflowRow>
       </div>
+      <p role="status" className="sr-only">{t("browse.online.bracketCount", { n: visible.length })}</p>
       <p className="px-4 pt-2 text-meta text-muted">
         {t("browse.online.count", { n: visible.length })}
       </p>
       {visible.length === 0 ? (
-        <p className="p-6 text-muted">{smashyOnly === "yes" ? t("browse.online.emptySmashy") : openOnly === "yes" ? t("browse.online.emptyOpen") : t("browse.online.empty")}</p>
+        <div className="p-3">
+          <EmptyState
+            game={gameNow}
+            title={smashyOnly === "yes" ? t("browse.online.emptySmashy") : openOnly === "yes" ? t("browse.online.emptyOpen") : t("browse.online.empty")}
+            action={
+              smashyOnly !== "yes" && (openOnly === "yes" || gameNow !== ALL) && rows.length > 0 ? (
+                <button type="button" onClick={() => { setGame(ALL); setOpenOnly("no"); }} className="btn btn-md btn-primary">{t("browse.list.clear")}</button>
+              ) : (
+                <Link href="/host/new" className="btn btn-md btn-primary">{t("browse.events.hostIt")}</Link>
+              )
+            }
+          />
+        </div>
       ) : (
         days.map((d) => (
           <section key={d.key} aria-label={d.label}>
-            <h2 style={{ top: barHeight }} className="sticky z-[4] border-b border-line glass-sticky px-4 py-1.5 text-meta font-semibold uppercase tracking-wide text-muted">{d.label}</h2>
-            <ul>
+            <h2 style={{ top: barHeight }} className="sched-head glass-sticky">{d.label}</h2>
+            <ul className="card mx-3 divide-y divide-line sm:mx-4">
               {d.rows.map((r) => (
-                <li key={r.key} className="border-b border-line">
+                <li key={r.key}>
                   <RowLink row={r}>
-                    <span className="w-[4.75rem] shrink-0 whitespace-nowrap text-sm font-bold tabular-nums">
+                    <span className="whitespace-nowrap text-sm font-bold tabular-nums">
                       <LocalTime iso={new Date(r.startAt * 1000).toISOString()} style="time" />
                       {r.live ? (
-                        <span className="block text-meta font-semibold text-brand">{t("browse.live")}</span>
+                        <span className="badge mt-1 flex w-fit bg-[var(--action)] text-white">{t("browse.live")}</span>
                       ) : r.finished ? (
                         // "Finished · Results" is wider than the time column and ran into the game badge
                         // (round 767): one word per line.
@@ -139,18 +153,18 @@ export default function OnlineEventsList({ rows }: { rows: OnlineRow[] }) {
                             <span key={word} className="block text-meta font-normal leading-tight text-muted">{word}</span>
                           ))
                       ) : (
-                        <StartsIn iso={new Date(r.startAt * 1000).toISOString()} within={24 * 3600_000} prefix={t("event.in")} className="block text-meta font-semibold text-brand" />
+                        <StartsIn iso={new Date(r.startAt * 1000).toISOString()} within={24 * 3600_000} prefix={t("event.in")} className="block text-meta font-semibold text-muted" />
                       )}
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2">
-                        <span className="truncate font-bold">{r.name}</span>
-                        {r.onSmashy && <span className="shrink-0 rounded-full border border-brand px-2 text-xs text-brand">{t("browse.online.onSmashy")}</span>}
-                        {r.elsewhere && <span className="shrink-0 rounded-full border border-line px-2 text-xs text-muted">{r.elsewhere} <NewTab /></span>}
+                    <span className="min-w-0">
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="line-clamp-2 min-w-0 font-bold wrap-anywhere">{r.name}</span>
+                        {r.onSmashy && <span className="shrink-0 badge border border-line">{t("browse.online.onSmashy")}</span>}
+                        {r.elsewhere && <span className="shrink-0 badge border border-line font-normal">{r.elsewhere} <NewTab /></span>}
                       </span>
                       <span className="mt-1 flex flex-wrap items-center gap-1.5 text-meta">
                         {r.games.map((g) => <GameBadge key={g.game} game={g.game} entrants={g.entrants} />)}
-                        {r.signupsOpen && <span className="font-semibold text-brand">{t("event.status.open")}</span>}
+                        {r.signupsOpen && <span className="font-semibold text-success">{t("event.status.open")}</span>}
                         {r.friends && <span className="text-muted"><Icon name="user" /> {r.friends}</span>}
                       </span>
                       {/* Only the part of each bracket's name after the tournament's, and just a count for a

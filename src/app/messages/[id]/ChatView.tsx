@@ -2,15 +2,18 @@
 
 import { useViewerLocale, useViewerTimeZone } from "@/lib/viewerTimeZone";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
-import LiveReportButton from "@/components/play/LiveReportButton";
+import { useRouter } from "next/navigation";
+import MessageActions from "./MessageActions";
+import { tryAction } from "@/lib/actionTry";
+import { mergeMessage, readDraft, saveDraft, unsentText, withoutSent, type ShownMessage } from "@/lib/chatOutbox";
 import type { ChatMessage, Person } from "@/lib/messages";
 import { shrinkImage } from "@/lib/shrinkImage";
 import { createClient } from "@/lib/supabase/client";
 import { subscribeAsUser } from "@/lib/supabase/realtime";
 import { loadMessage, loadNewerMessages, loadOlderMessages, markRead, reactToMessage, sendMessage, unsendMessage } from "../actions";
-import { MESSAGE_REACTIONS } from "@/lib/messageReactions";
+import EmptyNote from "@/components/social/EmptyNote";
 import Avatar from "@/components/ui/Avatar";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import Icon from "@/components/ui/Icon";
@@ -20,6 +23,8 @@ import { OFFICIAL_HANDLE } from "@/lib/officialHost";
 import { linkParts } from "@/lib/linkParts";
 
 const MAX = 1000;
+const PHOTO_TALLEST = 320; // px on screen
+type Outgoing = { text: string; photo: { file: Blob; preview: string; width: number; height: number } | null; reply: ChatMessage | null };
 // In the reader's own time zone.
 const time = (iso: string, timeZone: string, locale = "en-US") => new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone }).format(new Date(iso));
 const day = (iso: string, timeZone: string, locale = "en-US") => new Intl.DateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric", timeZone }).format(new Date(iso));
@@ -61,7 +66,8 @@ export default function ChatView({
   const tz = useViewerTimeZone();
   const locale = useViewerLocale();
   const composer = useRef<HTMLTextAreaElement>(null);
-  const [picker, setPicker] = useState<string | null>(null); // message showing the reaction picker
+  const router = useRouter();
+  const [picked, setPicked] = useState<string | null>(null); // the reaction you just added, for its small bump
   // The "New messages" line goes above the first unread message from someone else (fixed on open).
   const [firstUnreadId] = useState(() =>
     myLastReadAt ? initial.find((m) => m.senderId !== viewerId && Date.parse(m.createdAt) > Date.parse(myLastReadAt))?.id ?? null : null,
@@ -75,12 +81,18 @@ export default function ChatView({
   const [typing, setTyping] = useState<Record<string, number>>({}); // who's typing -> until when
   const signals = useRef<RealtimeChannel | null>(null);
   const lastTypingSent = useRef(0);
-  const [canSend, setCanSend] = useState(canSendAtFirst);
-  const [messages, setMessages] = useState(initial);
+  // A request allows one message until they accept. Worked out from the page each time (round 1625): kept in state,
+  // the box to write in stayed away after you accepted someone's request, until you reloaded.
+  const [requestUsed, setRequestUsed] = useState(false);
+  const canSend = canSendAtFirst && !(waitingOnThem && requestUsed);
+  const [messages, setMessages] = useState<ShownMessage[]>(initial);
   const [text, setText] = useState("");
-  const [photo, setPhoto] = useState<{ file: Blob; preview: string } | null>(null);
+  const [photo, setPhoto] = useState<Outgoing["photo"]>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [below, setBelow] = useState(false); // something new arrived under what you're reading
+  const here = useRef(true); // false once you have left this chat
+  const outgoing = useRef(new Map<string, Outgoing>()); // what each unsent bubble holds, for "Try again"
+  const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -90,14 +102,11 @@ export default function ChatView({
   const refreshPhoto = (id: string) => {
     if (refetched.current.has(id)) return;
     refetched.current.add(id);
-    void loadMessage(id).then((m) => m && upsert(m));
+    void loadMessage(id).then((m) => m && upsert(m), () => {});
   };
   const nameOf = (id: string | null) => (id === viewerId ? t("play.msg.youName") : people.find((p) => p.id === id)?.tag ?? t("play.msg.formerMember"));
 
-  const upsert = useCallback(
-    (m: ChatMessage) => setMessages((cur) => (cur.some((x) => x.id === m.id) ? cur.map((x) => (x.id === m.id ? m : x)) : [...cur, m])),
-    [],
-  );
+  const upsert = useCallback((m: ChatMessage, how: { localKey?: string; fresh?: boolean } = {}) => setMessages((cur) => mergeMessage(cur, m, viewerId, how)), [viewerId]);
 
   const read = useCallback(() => {
     // Looking at a message request doesn't mark it read or tell the sender ("They won't know you've seen this").
@@ -106,7 +115,7 @@ export default function ChatView({
       window.dispatchEvent(new Event("smashy:messages-read"));
       // Tell the others in the chat (for "Seen"). Signals carry no message content.
       void signals.current?.send({ type: "broadcast", event: "signal", payload: { kind: "read", userId: viewerId, at: new Date().toISOString() } });
-    });
+    }, () => {}); // offline: the next message or visit marks it
   }, [conversationId, viewerId, isRequest]);
 
   // Typing and "seen" signals: a live channel just for this chat, never stored.
@@ -131,7 +140,7 @@ export default function ChatView({
         if (p.kind === "reaction" && typeof p.messageId === "string") {
           const id = p.messageId;
           void loadMessage(id).then((m) => {
-            if (m) setMessages((cur) => (cur.some((x) => x.id === id) ? cur.map((x) => (x.id === id ? m : x)) : cur));
+            if (m) setMessages((cur) => (cur.some((x) => x.id === id) ? mergeMessage(cur, m, viewerId) : cur));
           });
         }
       })
@@ -147,7 +156,7 @@ export default function ChatView({
     };
   }, [conversationId, viewerId]);
 
-  const lastMineId = isGroup ? null : [...messages].reverse().find((m) => m.senderId === viewerId && !m.deleted)?.id ?? null;
+  const lastMineId = isGroup ? null : [...messages].reverse().find((m) => m.senderId === viewerId && !m.deleted && !m.local)?.id ?? null;
   const typingNow = Object.entries(typing).filter(([, until]) => until > 0).map(([id]) => nameOf(id)); // expired ones are dropped by the tick
   const sayTyping = () => {
     if (Date.now() - lastTypingSent.current < 2500) return;
@@ -159,23 +168,23 @@ export default function ChatView({
     const first = messages[0];
     if (!first || loadingOlder) return;
     setLoadingOlder(true);
-    stick.current = false;
-    const el = list.current;
-    const fromBottom = el ? el.scrollHeight - el.scrollTop : 0;
     try {
       const res = await loadOlderMessages(conversationId, first.createdAt);
       setMessages((cur) => [...res.messages.filter((m) => !cur.some((c) => c.id === m.id)), ...cur]);
       setHasOlder(res.hasOlder);
+      setError(null);
     } catch {
       setError(t("play.msg.loadError"));
     } finally {
       setLoadingOlder(false); // never stuck on "Loading..." (round 624)
     }
-    // Keep the same message in view after adding older ones above it.
-    requestAnimationFrame(() => {
-      if (el) el.scrollTop = el.scrollHeight - fromBottom;
-    });
   };
+
+  // In a ref, so being accepted doesn't drop and reopen the live feed below just as they start writing.
+  const waiting = useRef(waitingOnThem);
+  useEffect(() => {
+    waiting.current = waitingOnThem;
+  }, [waitingOnThem]);
 
   // Opening the chat marks it read; new messages arrive live (and are marked read while you're here).
   useEffect(() => {
@@ -188,17 +197,20 @@ export default function ChatView({
           // Photos are private: fetch the message again to get a link. Text shows right away.
           if (row.image_path) {
             const m = await loadMessage(row.id);
-            if (m) upsert(m);
+            if (m) upsert(m, { fresh: true });
           } else {
             const r2 = row as typeof row & { reply_to_id?: string | null };
             if (r2.reply_to_id) {
               const m = await loadMessage(row.id); // to show what it replies to
-              if (m) upsert(m);
+              if (m) upsert(m, { fresh: true });
             } else {
-              upsert({ id: row.id, senderId: row.sender_id, body: row.body, image: null, deleted: false, createdAt: row.created_at, replyTo: null, reactions: [] });
+              upsert({ id: row.id, senderId: row.sender_id, body: row.body, image: null, deleted: false, createdAt: row.created_at, replyTo: null, reactions: [] }, { fresh: true });
             }
           }
-          if (row.sender_id !== viewerId && document.visibilityState === "visible") read();
+          if (row.sender_id === viewerId) return;
+          if (!stick.current) setBelow(true);
+          if (waiting.current) router.refresh(); // they wrote back, so they accepted: bring the box back
+          if (document.visibilityState === "visible") read();
         })
         // Reactions arrive over the chat's private signal channel (above), not the database's live
         // feed: that feed can't keep "reaction removed" events to the chat's members.
@@ -207,13 +219,13 @@ export default function ChatView({
           if (row.deleted_at) setMessages((cur) => cur.map((x) => (x.id === row.id ? { ...x, body: "", image: null, deleted: true } : x)));
         }),
     );
-  }, [conversationId, viewerId, upsert, read]);
+  }, [conversationId, viewerId, upsert, read, router]);
 
   // Catch up on messages sent while the chat wasn't live: on open (the screen may be a kept copy) and
   // when the app or tab comes back to the front, or the connection returns (round 624).
   const newest = useRef<string | null>(null);
   useEffect(() => {
-    newest.current = messages.at(-1)?.createdAt ?? null;
+    newest.current = messages.findLast((m) => !m.local)?.createdAt ?? null; // an unsent one only has this device's clock
   }, [messages]);
   useEffect(() => {
     let busy = false;
@@ -222,7 +234,10 @@ export default function ChatView({
       busy = true;
       try {
         const fresh = await loadNewerMessages(conversationId, newest.current);
-        fresh.forEach(upsert);
+        fresh.forEach((m) => upsert(m));
+        // Words kept from last time that turn out to have arrived leave the box.
+        const mine = fresh.filter((m) => m.senderId === viewerId);
+        if (mine.length) setText((cur) => mine.reduce((words, m) => withoutSent(words, m.body), cur));
         if (fresh.some((m) => m.senderId !== viewerId)) read();
       } catch {
         // offline: the next return to the front tries again
@@ -239,25 +254,92 @@ export default function ChatView({
     };
   }, [conversationId, viewerId, upsert, read]);
 
-  useEffect(() => {
+  // The list is laid out from the bottom up (flex-col-reverse), so the browser itself opens it on the newest message
+  // and keeps it there when a photo loads, the box grows or the keyboard opens, and holds your place when older ones
+  // load above (round 1625; it used to be drawn at the top and then jump). While you're reading further up, a new
+  // message at the bottom would push the page along: this takes its height back out.
+  const seen = useRef({ last: "", height: 0 });
+  useLayoutEffect(() => {
     const el = list.current;
-    if (el && stick.current) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    const end = messages.at(-1);
+    const last = end ? end.key ?? end.id : "";
+    if (stick.current) el.scrollTop = 0;
+    else if (last !== seen.current.last) el.scrollTop -= el.scrollHeight - seen.current.height;
+    seen.current = { last, height: el.scrollHeight };
   }, [messages]);
+  const toNewest = () => {
+    stick.current = true;
+    setBelow(false);
+    if (list.current) list.current.scrollTop = 0;
+  };
 
   // The message box grows with what you type (up to about 6 lines).
   useEffect(() => {
     const ta = composer.current;
     if (!ta) return;
     ta.style.height = "auto";
-    ta.style.height = `${Math.min(ta.scrollHeight, 160)}px`;
-  }, [text]);
+    ta.style.height = `${Math.min(ta.scrollHeight + ta.offsetHeight - ta.clientHeight, 160)}px`;
+  }, [text, canSend]);
+
+  // What you were typing (and anything not sent yet) is still in the box when you come back to this chat
+  // (round 1625). Kept in this browser tab only.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return; // once per visit, not each time the page's data refreshes
+    const timer = setTimeout(() => {
+      // Less anything that did arrive just as the page was closed or reloaded.
+      const kept = initial.slice(-5).reduce((words, m) => (m.senderId === viewerId ? withoutSent(words, m.body) : words), readDraft(viewerId, conversationId));
+      restored.current = true;
+      if (kept) setText((cur) => cur || kept.slice(0, MAX));
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [viewerId, conversationId, initial]);
+  useEffect(() => {
+    if (restored.current) saveDraft(viewerId, conversationId, unsentText(messages, text));
+  }, [viewerId, conversationId, messages, text]);
+  useEffect(() => {
+    // Photo previews aren't revoked here: the page is kept when you leave, and its bubbles still use them.
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+
+  // Phones draw the keyboard over the page instead of shrinking it: while it's open, the chat ends at its top edge,
+  // so the name above and the newest messages stay in view while you type (round 1625). Not while zoomed in.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const frame = root.current?.parentElement;
+    if (!vv || !frame) return;
+    const fit = () => {
+      const typingHere = document.activeElement === composer.current;
+      const open = typingHere && vv.scale < 1.05 && window.innerHeight - vv.height > 120;
+      if (!open) {
+        frame.style.height = "";
+        return;
+      }
+      frame.style.height = `${Math.round(vv.height - (frame.getBoundingClientRect().top + window.scrollY))}px`;
+      window.scrollTo(0, 0);
+    };
+    vv.addEventListener("resize", fit);
+    return () => {
+      vv.removeEventListener("resize", fit);
+      frame.style.height = "";
+    };
+  }, []);
 
   const pickPhoto = async (file: File | undefined) => {
     if (!file || !photosAllowed) return; // also stops a pasted photo in a chat that takes none
     try {
       const small = await shrinkImage(file);
-      setPhoto({ file: small, preview: URL.createObjectURL(small) });
+      const preview = URL.createObjectURL(small);
+      const img = new Image();
+      img.src = preview;
+      await img.decode(); // its size, so the bubble has the right shape at once
+      setPhoto({ file: small, preview, width: img.naturalWidth, height: img.naturalHeight });
       setError(null);
+      composer.current?.focus();
     } catch {
       setError(t("play.msg.photoError"));
     }
@@ -276,7 +358,7 @@ export default function ChatView({
         return { ...x, reactions: list.filter((r) => r.count > 0) };
       }),
     );
-    setPicker(null);
+    setPicked(had ? null : `${m.id}:${emoji}`);
     void reactToMessage(m.id, emoji, !had).then((res) => {
       if (res.error) {
         undo();
@@ -290,67 +372,135 @@ export default function ChatView({
     });
   };
 
-  const send = () =>
-    startTransition(async () => {
-      // What's being sent: anything typed or picked while it sends stays in the box (round 624).
-      const sentText = text, sentPhoto = photo, sentReply = replyTo;
-      const fd = new FormData();
-      fd.append("body", sentText);
-      if (sentReply) fd.append("reply_to", sentReply.id);
-      if (sentPhoto) fd.append("photo", new File([sentPhoto.file], "photo.jpg", { type: "image/jpeg" }));
-      const res = await sendMessage(conversationId, fd);
-      if (res.error) return setError(res.error);
-      setError(null);
-      setText((cur) => (cur === sentText ? "" : cur));
-      if (sentPhoto) URL.revokeObjectURL(sentPhoto.preview);
-      setPhoto((cur) => (cur === sentPhoto ? null : cur));
-      setReplyTo((cur) => (cur === sentReply ? null : cur));
-      stick.current = true;
-      if (res.message) upsert(res.message);
-      void signals.current?.send({ type: "broadcast", event: "signal", payload: { kind: "sent", userId: viewerId } });
-      if (waitingOnThem) setCanSend(false); // that was the one message a request allows
-    });
+  /** Sends what an unsent bubble holds. If it doesn't go through, the bubble says so and offers to try again. */
+  const deliver = async (key: string) => {
+    const out = outgoing.current.get(key);
+    if (!out) return;
+    const fd = new FormData();
+    fd.append("body", out.text);
+    if (out.reply) fd.append("reply_to", out.reply.id);
+    if (out.photo) fd.append("photo", new File([out.photo.file], "photo.jpg", { type: "image/jpeg" }));
+    let saved: ChatMessage | undefined;
+    let savedId: string | undefined;
+    let failed: string | null;
+    try {
+      failed = await tryAction(async () => {
+        const res = await sendMessage(conversationId, fd);
+        saved = res.message;
+        savedId = res.id;
+        return res;
+      }, t("play.msg.loadError"));
+    } catch {
+      failed = t("play.msg.loadError"); // signed out: the page is already on its way to signing in, and the words are kept
+    }
+    if (failed) {
+      setMessages((cur) => cur.map((x) => (x.local && x.key === key ? { ...x, local: "failed", error: failed } : x)));
+      return;
+    }
+    outgoing.current.delete(key);
+    // Sent after you had left: it no longer needs keeping for next time. The page may only be hidden, so its bubble
+    // is settled below all the same (it would still say "Sending…" when you came back).
+    if (!here.current) saveDraft(viewerId, conversationId, withoutSent(readDraft(viewerId, conversationId), out.text));
+    if (saved) upsert(saved, { localKey: key });
+    else setMessages((cur) => cur.map((x) => (x.key === key ? { ...x, id: savedId ?? x.id, local: undefined } : x)));
+    void signals.current?.send({ type: "broadcast", event: "signal", payload: { kind: "sent", userId: viewerId } });
+    if (waitingOnThem) setRequestUsed(true); // that was the one message a request allows
+  };
+
+  /** The message shows at once and the box is free for the next one (round 1625). */
+  const send = () => {
+    const key = `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const out: Outgoing = { text: text.trim(), photo, reply: replyTo };
+    outgoing.current.set(key, out);
+    stick.current = true;
+    setBelow(false);
+    setMessages((cur) => [...cur, {
+      id: key, key, local: "sending", fresh: true, senderId: viewerId, body: out.text, deleted: false, createdAt: new Date().toISOString(), reactions: [],
+      image: out.photo && { url: out.photo.preview, width: out.photo.width, height: out.photo.height },
+      replyTo: out.reply && { id: out.reply.id, senderId: out.reply.senderId, snippet: out.reply.body.slice(0, 120) || (out.reply.image ? t("play.msg.photo") : "") },
+    }]);
+    setText("");
+    setPhoto(null);
+    setReplyTo(null);
+    setError(null);
+    void deliver(key);
+  };
+  const retry = (key: string) => {
+    stick.current = true;
+    setBelow(false);
+    // To the end: it goes out now, after anything that arrived since it failed.
+    setMessages((cur) => [
+      ...cur.filter((x) => x.key !== key),
+      ...cur.filter((x) => x.key === key).map((x): ShownMessage => ({ ...x, local: "sending", error: undefined, createdAt: new Date().toISOString() })),
+    ]);
+    void deliver(key);
+  };
+  const discard = (key: string) => {
+    outgoing.current.delete(key);
+    setMessages((cur) => cur.filter((x) => !(x.local && x.key === key)));
+    composer.current?.focus();
+  };
+  // Only one message can go to someone who hasn't accepted yet, so the next one waits for the first one's answer.
+  const holdSend = waitingOnThem && messages.some((m) => m.local);
+
+  const unsend = (m: ShownMessage) => {
+    if (!window.confirm(t("play.msg.unsendConfirm"))) return;
+    list.current?.focus({ preventScroll: true }); // its buttons go away with it
+    setMessages((cur) => cur.map((x) => (x.id === m.id ? { ...x, body: "", image: null, deleted: true } : x)));
+    // Didn't go through: show the message again (round 624).
+    const restore = () => {
+      setMessages((cur) => cur.map((x) => (x.id === m.id ? m : x)));
+      setError(t("play.msg.unsendError"));
+    };
+    void unsendMessage(m.id).then((r) => !r.ok && restore(), restore);
+  };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div ref={root} className="relative flex min-h-0 flex-1 flex-col">
       <div
         ref={list}
         onScroll={(e) => {
-          const el = e.currentTarget;
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          stick.current = Math.abs(e.currentTarget.scrollTop) < 80; // 0 is the bottom in an upside-down list
+          if (stick.current) setBelow(false);
         }}
-        className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-4 py-3"
+        className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain [overflow-anchor:none]"
+        role="log"
         aria-live="polite"
+        aria-relevant="additions"
+        aria-busy={loadingOlder}
+        aria-label={t("play.msg.title")}
+        tabIndex={0}
       >
+        <div className="flex min-h-full shrink-0 flex-col px-4 pb-1 pt-3">
         {hasOlder && (
           <button type="button" onClick={loadOlder} disabled={loadingOlder} className="btn btn-sm btn-ghost self-center">
             {loadingOlder ? t("play.msg.loading") : t("play.msg.loadEarlier")}
           </button>
         )}
-        {messages.length === 0 && <p className="m-auto text-sm text-muted">{t("play.msg.sayHi")}</p>}
+        {messages.length === 0 && <div className="m-auto"><EmptyNote icon="chat">{t("play.msg.sayHi")}</EmptyNote></div>}
         {messages.map((m, i) => {
           const mine = m.senderId === viewerId;
           const prev = messages[i - 1];
           const newDay = !prev || day(prev.createdAt, tz) !== day(m.createdAt, tz);
+          const next = messages[i + 1];
+          // One person's messages in a row stand close together; only the last of them has the cut corner.
+          const first = newDay || prev?.senderId !== m.senderId || m.id === firstUnreadId;
+          const last = !next || next.senderId !== m.senderId || next.id === firstUnreadId || day(next.createdAt, tz) !== day(m.createdAt, tz);
           const showName = isGroup && !mine && (newDay || prev?.senderId !== m.senderId);
           return (
-            <div key={m.id} className="flex flex-col">
-              {newDay && <p className="my-2 text-center text-meta text-muted">{day(m.createdAt, tz, locale)}</p>}
+            <div key={m.key ?? m.id} className={`chat-line ${m.fresh ? "rise" : ""}`} data-first={first || undefined}>
+              {newDay && <p className="chat-day"><span>{day(m.createdAt, tz, locale)}</span></p>}
               {m.id === firstUnreadId && (
-                <p className="my-2 flex items-center gap-2 text-meta font-semibold text-brand" role="separator">
-                  <span className="h-px flex-1 bg-brand/40" /> {t("play.msg.newMessages")} <span className="h-px flex-1 bg-brand/40" />
-                </p>
+                <p className="chat-day chat-new" role="separator"><span>{t("play.msg.newMessages")}</span></p>
               )}
-              {showName && <p className="ml-9 mt-1 text-meta font-semibold text-muted">{nameOf(m.senderId)}</p>}
-              <div className={`group flex items-end gap-2 ${mine ? "flex-row-reverse" : ""}`}>
+              {showName && <p className="mb-0.5 ml-9 text-meta font-semibold text-muted">{nameOf(m.senderId)}</p>}
+              {/* The time and the buttons sit under the bubble (round 1625): beside it, on a phone, they took more room than the words. */}
+              <div className="group flex flex-col">
+              <div className={`chat-row ${mine ? "chat-mine" : ""}`}>
                 {isGroup && !mine && (
                   <span className="w-7 shrink-0">{showName && <Avatar name={nameOf(m.senderId)} src={avatarOf(m.senderId)} size="sm" className="h-7 w-7" />}</span>
                 )}
-                <div
-                  className={`max-w-[80%] overflow-hidden rounded-2xl text-sm ${
-                    m.deleted ? "border border-line px-3 py-2 italic text-muted" : mine ? "bg-brand text-on-brand" : "bg-surface"
-                  }`}
-                >
+                <div className={`bubble ${m.deleted ? "bubble-gone" : ""} ${m.local === "sending" ? "opacity-70" : ""}`} data-last={last || undefined}>
                   {m.deleted ? (
                     t("play.msg.unsent")
                   ) : !mine && m.senderId && blocked.has(m.senderId) ? (
@@ -358,14 +508,23 @@ export default function ChatView({
                   ) : (
                     <>
                       {m.replyTo && (
-                        <span className={`block border-l-2 px-3 pt-2 text-xs ${mine ? "border-on-brand/60 text-on-brand/80" : "border-line text-muted"}`}>
+                        <span className="bubble-quote">
                           <b>{nameOf(m.replyTo.senderId)}</b>: {m.replyTo.snippet}
                         </span>
                       )}
                       {m.image && (
                         <a href={m.image.url} target="_blank" rel="noopener noreferrer" className="block">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={m.image.url} alt={t("play.msg.photo")} width={m.image.width} height={m.image.height} onError={() => refreshPhoto(m.id)} className="max-h-80 w-auto object-cover" />
+                          <img
+                            src={m.image.url}
+                            alt={t("play.msg.photo")}
+                            width={m.image.width}
+                            height={m.image.height}
+                            onError={() => !m.local && refreshPhoto(m.id)}
+                            // Its room is there before the photo is, so the chat doesn't jump (1 x 1 = an old photo with no size saved).
+                            style={m.image.width > 1 ? { width: Math.round(Math.min(m.image.width, (PHOTO_TALLEST * m.image.width) / m.image.height)), aspectRatio: `${m.image.width} / ${m.image.height}` } : undefined}
+                            className="h-auto max-h-80 max-w-full object-cover"
+                          />
                         <NewTab /></a>
                       )}
                       {m.body && (
@@ -378,55 +537,6 @@ export default function ChatView({
                     </>
                   )}
                 </div>
-                <span className="shrink-0 text-[11px] text-muted">
-                  {time(m.createdAt, tz, locale)}
-                  {m.id === lastMineId && otherReadAt && Date.parse(otherReadAt) >= Date.parse(m.createdAt) && <span className="block text-right">{t("play.msg.seen")}</span>}
-                </span>
-                {/* Actions show on hover with a mouse, and always on touch screens (which have no hover). */}
-                {!m.deleted && (
-                  <span className="relative flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-                    {canSend && (
-                      <>
-                        <button type="button" onClick={() => setReplyTo(m)} className="text-[11px] text-muted hover:text-foreground" aria-label={t("play.msg.replyLabel")}>
-                          {t("play.msg.reply")}
-                        </button>
-                        <button type="button" onClick={() => setPicker(picker === m.id ? null : m.id)} className="text-[11px] text-muted hover:text-foreground" aria-label={t("play.msg.react")} aria-expanded={picker === m.id}>
-                          😊+
-                        </button>
-                        {picker === m.id && (
-                          <span className={`absolute bottom-full z-10 mb-1 flex gap-1 rounded-full border border-line bg-background px-2 py-1 shadow ${mine ? "right-0" : "left-0"}`}>
-                            {MESSAGE_REACTIONS.map((e) => (
-                              <button key={e} type="button" onClick={() => react(m, e)} aria-label={t("play.msg.reactWith", { emoji: e })} className="text-base hover:scale-125">
-                                {e}
-                              </button>
-                            ))}
-                          </span>
-                        )}
-                      </>
-                    )}
-                    {mine ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (window.confirm(t("play.msg.unsendConfirm"))) {
-                            setMessages((cur) => cur.map((x) => (x.id === m.id ? { ...x, body: "", image: null, deleted: true } : x)));
-                            // Didn't go through: show the message again (round 624).
-                            const restore = () => {
-                              setMessages((cur) => cur.map((x) => (x.id === m.id ? m : x)));
-                              setError(t("play.msg.unsendError"));
-                            };
-                            void unsendMessage(m.id).then((r) => !r.ok && restore(), restore);
-                          }
-                        }}
-                        className="text-[11px] text-muted hover:text-danger"
-                      >
-                        {t("play.msg.unsend")}
-                      </button>
-                    ) : (
-                      <LiveReportButton kind="message" targetId={m.id} className="text-[11px] text-muted hover:text-brand" />
-                    )}
-                  </span>
-                )}
               </div>
               {m.reactions.length > 0 && !m.deleted && (
                 <div className={`mt-0.5 flex flex-wrap gap-1 ${mine ? "justify-end" : isGroup ? "ml-9" : ""}`}>
@@ -435,63 +545,97 @@ export default function ChatView({
                       key={r.emoji}
                       type="button"
                       onClick={() => canSend && react(m, r.emoji)}
+                      aria-disabled={!canSend}
                       aria-pressed={r.mine}
                       aria-label={t(r.mine ? "play.msg.reactionCountMine" : "play.msg.reactionCount", { emoji: r.emoji, n: r.count })}
-                      className={`rounded-full border px-1.5 text-xs ${r.mine ? "border-brand bg-brand/10" : "border-line bg-surface"}`}
+                      className={`reaction ${picked === `${m.id}:${r.emoji}` ? "hit-pop" : ""}`}
                     >
                       {r.emoji} {r.count}
                     </button>
                   ))}
                 </div>
               )}
+              {m.local === "failed" ? (
+                <p role="alert" className="flex flex-wrap items-center justify-end gap-x-3 text-right text-meta text-danger">
+                  <span>{t("play.msg.notSent")} {m.error}</span>
+                  <button type="button" onClick={() => retry(m.key!)} className="min-h-8 font-bold underline pointer-coarse:min-h-10">{t("ui.error.retry")}</button>
+                  <button type="button" onClick={() => discard(m.key!)} className="min-h-8 underline pointer-coarse:min-h-10">{t("play.msg.delete")}</button>
+                </p>
+              ) : (
+                <div className={`chat-side relative flex-wrap ${mine ? "justify-end" : isGroup ? "ml-9" : ""}`}>
+                  <span className={mine ? "order-last" : ""}>
+                    {m.local ? (m.image ? t("play.msg.checking") : t("play.msg.sending")) : time(m.createdAt, tz, locale)}
+                    {m.id === lastMineId && otherReadAt && Date.parse(otherReadAt) >= Date.parse(m.createdAt) && <> · {t("play.msg.seen")}</>}
+                  </span>
+                  {!m.deleted && !m.local && (
+                    <MessageActions
+                      messageId={m.id}
+                      mine={mine}
+                      canSend={canSend}
+                      onReply={() => {
+                        setReplyTo(m);
+                        composer.current?.focus();
+                      }}
+                      onReact={(emoji) => react(m, emoji)}
+                      onUnsend={() => unsend(m)}
+                    />
+                  )}
+                </div>
+              )}
+              </div>
             </div>
           );
         })}
+        </div>
       </div>
 
-      {typingNow.length > 0 && (
-        <p className="px-4 pb-1 text-meta text-muted" aria-live="polite">
-          {typingNow.length === 1 ? t("play.msg.typingOne", { name: typingNow[0] }) : t("play.msg.typingMany", { n: typingNow.length })}
-        </p>
-      )}
-      <div className="border-t border-line px-4 py-3">
+      {/* Always there, so "typing…" coming and going doesn't push the messages up and down (round 1625). */}
+      <p className="relative h-5 truncate px-4 text-meta text-muted" aria-live="polite">
+        {typingNow.length === 0 ? "" : typingNow.length === 1 ? t("play.msg.typingOne", { name: typingNow[0] }) : t("play.msg.typingMany", { n: typingNow.length })}
+      </p>
+      <div className="chat-box relative">
+        {below && (
+          <button type="button" onClick={toNewest} className="menu-pop-up btn btn-sm btn-inverse absolute bottom-full left-1/2 z-10 mb-3 -translate-x-1/2 shadow-lg">
+            {t("play.msg.newMessages")} <Icon name="arrowDown" />
+          </button>
+        )}
         {canSend ? (
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!pending && (text.trim() || photo)) send();
+              if (!holdSend && (text.trim() || photo)) send();
             }}
             className="flex flex-col gap-2"
           >
             {replyTo && (
-              <div className="flex items-center gap-2 rounded-lg bg-surface px-3 py-1.5 text-xs">
+              <div className="chat-replying">
                 <span className="min-w-0 flex-1 truncate">
                   {t("play.msg.replyingTo")} <b>{nameOf(replyTo.senderId)}</b>: {replyTo.body || (replyTo.image ? t("play.msg.photo") : "")}
                 </span>
-                <button type="button" onClick={() => setReplyTo(null)} aria-label={t("play.msg.cancelReply")} className="text-muted">✕</button>
+                <button type="button" onClick={() => { setReplyTo(null); composer.current?.focus(); }} aria-label={t("play.msg.cancelReply")} className="-my-1.5 -mr-2 flex h-10 w-10 shrink-0 items-center justify-center text-muted"><Icon name="close" /></button>
               </div>
             )}
             {photo && (
-              <div className="relative h-24 w-24 overflow-hidden rounded-xl bg-surface">
+              <div className="relative h-24 w-24 overflow-hidden rounded-[4px] bg-surface">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={photo.preview} alt={t("play.msg.photoToSend")} className="h-full w-full object-cover" />
                 <button
                   type="button"
                   onClick={() => {
-                    URL.revokeObjectURL(photo.preview);
                     setPhoto(null);
+                    composer.current?.focus();
                   }}
                   aria-label={t("play.msg.removePhoto")}
-                  className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-xs text-white"
+                  className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center rounded-bl-[4px] bg-black/75 text-white"
                 >
-                  ✕
+                  <Icon name="close" />
                 </button>
               </div>
             )}
             <div className="flex items-end gap-2">
               <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={(e) => void pickPhoto(e.target.files?.[0])} />
               {photosAllowed && (
-                <button type="button" onClick={() => fileInput.current?.click()} className="btn btn-sm btn-ghost" aria-label={t("play.msg.addPhoto")} title={t("play.msg.addPhoto")}>
+                <button type="button" onClick={() => fileInput.current?.click()} className="btn btn-md btn-ghost px-2.5 text-xl" aria-label={t("play.msg.addPhoto")} title={t("play.msg.addPhoto")}>
                   <Icon name="image" />
                 </button>
               )}
@@ -501,7 +645,9 @@ export default function ChatView({
                   setText(e.target.value.slice(0, MAX));
                   if (e.target.value) sayTyping();
                 }}
+                enterKeyHint="send"
                 onKeyDown={(e) => {
+                  if (e.key === "Escape" && replyTo) setReplyTo(null);
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     e.currentTarget.form?.requestSubmit();
@@ -518,14 +664,14 @@ export default function ChatView({
                 ref={composer}
                 placeholder={t("play.msg.placeholder")}
                 aria-label={t("play.msg.placeholder")}
-                className="field max-h-32 min-h-10 flex-1 resize-none"
+                className="field max-h-40 min-h-10 min-w-0 flex-1 resize-none"
               />
-              <button disabled={pending || (!text.trim() && !photo)} className="btn btn-md btn-primary">
-                {pending ? (photo ? t("play.msg.checking") : t("play.msg.sending")) : t("play.msg.send")}
+              {/* Pressing it leaves the cursor in the box, so a phone's keyboard stays open for the next message. */}
+              <button onMouseDown={(e) => e.preventDefault()} disabled={holdSend || (!text.trim() && !photo)} className="btn btn-md btn-primary shrink-0">
+                {t("play.msg.send")}
               </button>
             </div>
             {text.length > MAX - 200 && <p className={`text-right text-meta ${text.length >= MAX ? "text-danger" : "text-muted"}`}>{text.length} / {MAX}</p>}
-            {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           </form>
         ) : (
           <p className="text-center text-sm text-muted">
@@ -533,6 +679,7 @@ export default function ChatView({
             <Link href="/messages" className="link">{t("play.msg.back")}</Link>
           </p>
         )}
+        {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
       </div>
     </div>
   );

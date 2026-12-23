@@ -3,6 +3,7 @@
 // come from that game's major top 8s. Players who hide their stats are left out at every visit, and when that
 // can't be checked the puzzle isn't shown.
 // Round 1178: after the answer, a grand finals the player was in, on YouTube (lib/finalsVideo.ts).
+import { ArcadeBanner, PLAYER_LOOK } from "@/components/arcade/ArcadeArt";
 import ArcadeExit from "@/components/arcade/ArcadeExit";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -60,7 +61,7 @@ async function Puzzle({ searchParams }: { searchParams: PageProps<"/arcade/playe
   return (
     <>
       {tabs}
-      <GuessPlayer key={game} day={day} game={game} gameLabel={GAMES[game].short} answer={answer} answerHref={answerHref} options={[...options].sort((a, b) => a.name.localeCompare(b.name))} video={video} />
+      <GuessPlayer key={`${game}:${day}`} day={day} game={game} gameLabel={GAMES[game].short} answer={answer} answerHref={answerHref} options={[...options].sort((a, b) => a.name.localeCompare(b.name))} video={video} />
       {/* round 1366: yesterday's answer, for anyone who missed it. */}
       {before && <p className="text-sm text-muted"><T k="history.arcade.yesterday" /> <Link href={/^\d+$/.test(before.slug) ? `/players/${before.slug}` : nameHref(before.name)} className="font-semibold text-brand">{tagOnly(before.name)}</Link></p>}
     </>
@@ -71,9 +72,7 @@ export default function GuessPlayerPage(props: PageProps<"/arcade/player">) {
   return (
     <section className="flex flex-col gap-4 p-4">
       <ArcadeExit />
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold"><T k="history.arcade.player.title" /></h1>
-      </header>
+      <ArcadeBanner look={PLAYER_LOOK} />
       <Suspense fallback={<CardListSkeleton count={2} />}>
         <Puzzle searchParams={props.searchParams} />
       </Suspense>

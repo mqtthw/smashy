@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import PageHeader from "@/components/ui/PageHeader";
 import EmptyState from "@/components/ui/EmptyState";
@@ -92,11 +93,11 @@ async function Threads({ searchParams }: { searchParams: PageProps<"/discuss">["
       {onSmash6(f) && <p className="border-b border-line px-4 py-3 text-sm text-muted">{t("feed.discuss.smash6Intro")}</p>}
       <div className="flex flex-col gap-2 border-b border-line px-4 py-3">
         {/* Sorting as plain words, not a row of buttons (round 863): the type filters below are the chips. */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1" role="group" aria-label={t("feed.discuss.sortThreads")}>
+        <div className="subtabs" role="group" aria-label={t("feed.discuss.sortThreads")}>
           {THREAD_SORTS.map((s) => {
             const on = f.sort === s;
             return (
-              <Link key={s} href={href(f, { sort: s })} aria-current={on ? "page" : undefined} className={`text-sm ${on ? "font-bold text-foreground underline decoration-brand decoration-2 underline-offset-[6px]" : "text-muted hover:text-foreground"}`}>
+              <Link key={s} href={href(f, { sort: s })} aria-current={on ? "page" : undefined} className="subtab">
                 {t(`feed.discuss.sort.${s}`)}
               </Link>
             );
@@ -105,17 +106,17 @@ async function Threads({ searchParams }: { searchParams: PageProps<"/discuss">["
           {(() => {
             const on = f.noReplies;
             return (
-              <Link href={href(f, { noReplies: !f.noReplies })} aria-current={on ? "page" : undefined} className={`text-sm ${on ? "font-bold text-foreground underline decoration-brand decoration-2 underline-offset-[6px]" : "text-muted hover:text-foreground"}`}>
+              <Link href={href(f, { noReplies: !f.noReplies })} aria-current={on ? "page" : undefined} className="subtab">
                 {t("feed.discuss.noReplies")}
               </Link>
             );
           })()}
           {f.sort === "top" && (
-            <span className="flex items-center gap-3 border-l border-line pl-4">
+            <span className="flex flex-wrap items-center gap-x-3 border-l border-line pl-4">
               {TOP_WINDOWS.map((w) => {
                 const on = f.window === w;
                 return (
-                  <Link key={w} href={href(f, { window: w })} aria-current={on ? "page" : undefined} className={`text-meta ${on ? "font-bold text-foreground" : "text-muted hover:text-foreground"}`}>
+                  <Link key={w} href={href(f, { window: w })} aria-current={on ? "page" : undefined} className="subtab text-meta">
                     {t(`feed.discuss.window.${w}`)}
                   </Link>
                 );
@@ -161,13 +162,13 @@ async function Threads({ searchParams }: { searchParams: PageProps<"/discuss">["
           {!f.game && !f.flair && !f.noReplies && f.page === 0 && <FromTheFeed userId={userId} now={now} />}
         </>
       ) : (
-        <ul className="flex flex-col gap-3 px-3 py-3">
+        <ul className="card mx-4 my-3 divide-y divide-line">
           {posts.map((p) => <ThreadRow key={p.id} post={p} now={now} />)}
         </ul>
       )}
       {(f.page > 0 || hasMore) && (
         <nav className="flex justify-between p-4 text-sm" aria-label={t("feed.discuss.pages")}>
-          {f.page > 0 ? <Link href={href(f, { page: f.page - 1 })} className="link">{t("feed.discuss.newer")}</Link> : <span />}
+          {f.page > 0 ? <Link href={href(f, { page: f.page - 1 })} className="link"><Icon name="arrowLeft" /> {t("feed.discuss.newer")}</Link> : <span />}
           {hasMore && <Link href={href(f, { page: f.page + 1 })} className="link">{t("feed.discuss.more")}</Link>}
         </nav>
       )}
@@ -195,7 +196,7 @@ export default function DiscussPage(props: PageProps<"/discuss">) {
           }
         />
       </div>
-      <Suspense fallback={<FeedSkeleton count={5} label="Loading discussions…" />}>
+      <Suspense fallback={<FeedSkeleton count={5} />}>
         <Threads searchParams={props.searchParams} />
       </Suspense>
     </section>
@@ -240,7 +241,7 @@ async function HotEverywhere({ userId, now }: { userId: string | null; now: numb
   return (
     <section aria-labelledby="hot-everywhere" className="border-t border-line">
       <h2 id="hot-everywhere" className="px-4 pt-4 pb-1 font-bold"><T k="feed.discuss.hotEverywhere" /></h2>
-      <ul className="flex flex-col gap-3 px-3 py-3">{posts.slice(0, 10).map((p) => <ThreadRow key={p.id} post={p} now={now} />)}</ul>
+      <ul className="card mx-4 my-3 divide-y divide-line">{posts.slice(0, 10).map((p) => <ThreadRow key={p.id} post={p} now={now} />)}</ul>
     </section>
   );
 }

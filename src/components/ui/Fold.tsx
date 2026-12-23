@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import { useEffect, useRef, type ReactNode } from "react";
 
 /**
@@ -35,7 +36,7 @@ export default function Fold({ id, heading, aside, children, className = "" }: {
     <details ref={ref} open onToggle={remember} className={`group ${className}`}>
       <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">{heading}</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 shrink-0 -rotate-90 fill-none stroke-current text-muted transition group-open:rotate-0" strokeWidth={2.5}><path d="M6 9l6 6 6-6" /></svg>
+        <Icon name="chevronDown" className="h-4 w-4 -rotate-90 text-muted transition group-open:rotate-0" />
         {aside && <span className="ml-auto shrink-0">{aside}</span>}
       </summary>
       <div className="mt-2 flex flex-col gap-2">{children}</div>

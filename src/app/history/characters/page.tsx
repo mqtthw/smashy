@@ -1,7 +1,8 @@
 // Characters at majors (round 1066, docs/luckystats-parity-plan.md #11 and #9): how often each character is played in
 // majors' top 64 on, by how many players, and how often they win the set, with whether they've been played more or less
 // in the last two years. From the sets Smash history saved (lib/characterUsage.ts); facts only, no character ratings.
-import Hint from "@/components/ui/Hint";
+import Icon from "@/components/ui/Icon";
+import TitleHint from "@/components/ui/TitleHint";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -29,11 +30,11 @@ async function Characters({ searchParams }: { searchParams: PageProps<"/history/
   const top = list[0]?.share ?? 1;
   return (
     <>
-      <Link href={`/history?game=${game}`} className="text-sm text-muted hover:text-foreground">← {t("history.title")}</Link>
-      <div className="flex items-center gap-2">
-        <h1 className="min-w-0 text-2xl font-bold">{t("history.chars.title", { game: GAMES[game].short })}</h1>
-        {data && list.length > 0 && <Hint>{t("history.chars.intro", { sets: data.sets.length.toLocaleString(lang), from: data.from ?? "", to: data.to ?? "" })}</Hint>}
-      </div>
+      <Link href={`/history?game=${game}`} className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> {t("history.title")}</Link>
+      <TitleHint
+        title={t("history.chars.title", { game: GAMES[game].short })}
+        hint={data && list.length > 0 && t("history.chars.intro", { sets: data.sets.length.toLocaleString(lang), from: data.from ?? "", to: data.to ?? "" })}
+      />
       <nav aria-label={t("history.games")} className="flex flex-wrap gap-2">
         {SHOWN.map((k) => (
           <Link key={k} href={`/history/characters?game=${k}`} aria-current={k === game ? "page" : undefined} className="chip py-1">{GAMES[k].short}</Link>
@@ -43,35 +44,37 @@ async function Characters({ searchParams }: { searchParams: PageProps<"/history/
         <p className="card p-4 text-sm text-muted">{t("history.chars.none")}</p>
       ) : (
         <>
-          <ol className="card divide-y divide-line">
+          <ol className="card rec rec-lead">
             {list.map((c, i) => {
               // Played more or less in the last two years than over all the years (a quarter more, or less, counts).
               const trend = c.recentShare === null ? 0 : c.recentShare > c.share * 1.25 ? 1 : c.recentShare < c.share * 0.75 ? -1 : 0;
               return (
-                <li key={c.key} className="flex items-center gap-3 px-3 py-2.5">
-                  <span className="w-6 shrink-0 text-right text-sm tabular-nums text-muted">{i + 1}</span>
-                  <CharacterIcon game={game} character={c.key} size={28} />
+                <li key={c.key}>
+                  <div className="rec-row">
+                  <span className="rec-n" data-n={i + 1}>{i + 1}</span>
+                  <CharacterIcon game={game} character={c.key} size={i ? 28 : 48} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <Link href={`/games/${game}/${c.key}`} className="truncate font-semibold hover:underline">{c.name}</Link>
-                      <span className="shrink-0 text-sm tabular-nums">
-                        {pct(c.share)}
+                      <Link href={`/games/${game}/${c.key}`} className="rec-name truncate hover:underline">{c.name}</Link>
+                      <span className="fig shrink-0">
+                        <b>{pct(c.share)}</b>
                         {trend !== 0 && (
                           <span className={`ml-1 font-bold ${trend > 0 ? "text-success" : "text-danger"}`} title={t(trend > 0 ? "history.chars.rising" : "history.chars.falling")}>
-                            {trend > 0 ? "▲" : "▼"}
+                            {trend > 0 ? <Icon name="triangleUp" /> : <Icon name="triangleDown" />}
                             <span className="sr-only">{t(trend > 0 ? "history.chars.rising" : "history.chars.falling")}</span>
                           </span>
                         )}
                       </span>
                     </div>
                     {/* How much they're played, as a bar against the most played. */}
-                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
-                      <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(2, (c.share / top) * 100)}%` }} />
+                    <div className="bar mt-1" aria-hidden="true">
+                      <div style={{ width: `${Math.max(2, (c.share / top) * 100)}%` }} />
                     </div>
                     <p className="mt-1 text-meta text-muted">
                       {t("history.chars.sets", { n: c.sets })} · {t("history.chars.players", { n: c.players })}
                       {c.winRate !== null ? ` · ${t("history.chars.winRate", { rate: pct(c.winRate) })}` : ""}
                     </p>
+                  </div>
                   </div>
                 </li>
               );
@@ -84,7 +87,7 @@ async function Characters({ searchParams }: { searchParams: PageProps<"/history/
               <CharactersVsRatings game={game} />
             </Suspense>
           )}
-          <Link href={`/history/records?game=${game}`} className="link self-start text-sm">{t("history.chars.toRecords")}</Link>
+          <Link href={`/history/records?game=${game}`} className="link self-start text-sm">{t("history.chars.toRecords")} <Icon name="arrowRight" /></Link>
         </>
       )}
     </>

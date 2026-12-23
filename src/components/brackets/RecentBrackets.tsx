@@ -51,7 +51,7 @@ export function RecentBracketsList() {
     <section className="flex flex-col gap-2" aria-labelledby="recent-brackets">
       <div className="flex items-baseline justify-between">
         <h2 id="recent-brackets" className="font-bold">{t("browse.brackets.recent")}</h2>
-        <button type="button" onClick={() => setRaw("[]")} className="text-meta text-muted hover:text-foreground">
+        <button type="button" onClick={() => setRaw("[]")} className="min-h-8 px-2 text-meta text-muted hover:text-foreground">
           {t("browse.brackets.clear")}
         </button>
       </div>

@@ -1,6 +1,7 @@
 "use client";
 // "Where to look next" (round 1264): under the replay numbers, the lessons and trainers for each one, recent games
 // against earlier ones, and the matchup page for each opponent character. Links, not verdicts.
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import CharacterIcon from "@/components/CharacterIcon";
 import AddGoalButton from "@/components/practice/AddGoalButton";
@@ -9,7 +10,7 @@ import { direction, matchupLinks, STAT_PRACTICE, topicOf, trainerTitle, type Tre
 import type { ReplayTotals } from "@/lib/slippiStats";
 import { num, pct } from "./ReplayParts";
 
-const ARROW = { better: "▲", worse: "▼", same: "≈" } as const;
+const ARROW = { better: "triangleUp", worse: "triangleDown", same: null } as const;
 const ARROW_CLASS = { better: "text-success", worse: "text-danger", same: "text-muted" } as const;
 
 export default function ReplayNext({ totals, recent }: { totals: ReplayTotals; recent: Trend | null }) {
@@ -38,10 +39,10 @@ export default function ReplayNext({ totals, recent }: { totals: ReplayTotals; r
                   <span className="font-semibold">{t(s.label)}</span>
                   {recent ? (
                     <span className="tabular-nums text-muted">
-                      {show(recent.before[s.stat], s.percent)} → <span className="text-foreground">{show(recent.recent[s.stat], s.percent)}</span>
+                      {show(recent.before[s.stat], s.percent)} <Icon name="arrowRight" /> <span className="text-foreground">{show(recent.recent[s.stat], s.percent)}</span>
                       {dir && (
                         <span className={`ml-1 ${ARROW_CLASS[dir]}`} title={t(`play.replays.next.${dir}`)}>
-                          {ARROW[dir]}<span className="sr-only"> {t(`play.replays.next.${dir}`)}</span>
+                          {ARROW[dir] ? <Icon name={ARROW[dir]} /> : "≈"}<span className="sr-only"> {t(`play.replays.next.${dir}`)}</span>
                         </span>
                       )}
                     </span>
@@ -71,7 +72,7 @@ export default function ReplayNext({ totals, recent }: { totals: ReplayTotals; r
           <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
             {links.map((l) => (
               <li key={l.key}>
-                <Link href={l.href} className="flex items-center gap-2 rounded-lg border border-line px-2 py-1.5 text-sm hover:bg-surface">
+                <Link href={l.href} className="flex items-center gap-2 card px-2 py-1.5 text-sm hover:bg-surface">
                   <CharacterIcon game="melee" character={l.key} size={22} />
                   <span className="min-w-0 flex-1 truncate">{t("media.vsName", { name: l.name })}</span>
                   <span className="text-meta text-muted">{t("play.replays.next.games", { n: l.games })}</span>

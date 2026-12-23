@@ -1,4 +1,5 @@
 // Seasons: scenes' own rankings on Smashy (each run by its admins), plus the viewer's own.
+import EmptyState from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
 import { SeasonRanks } from "@/components/seasons/SeasonParts";
 import { memberKey, startggKey } from "@/lib/seasonsMath";
@@ -29,7 +30,7 @@ async function SeasonList({ searchParams }: { searchParams: PageProps<"/seasons"
   const myKeys = userId ? [memberKey(userId), ...(linked ? [startggKey(linked.playerId)] : [])] : [];
   const card = (s: SeasonListItem) => (
     <li key={s.id}>
-      <Link href={`/seasons/${s.id}`} className="card flex flex-col gap-1 p-4 hover:bg-surface">
+      <Link href={`/seasons/${s.id}`} className="flex flex-col gap-1 px-4 py-3 hover:bg-surface">
         <span className="flex items-center gap-2">
           <GameBadge game={s.game} />
           <span className="min-w-0 truncate font-bold">{s.name}</span>
@@ -50,7 +51,7 @@ async function SeasonList({ searchParams }: { searchParams: PageProps<"/seasons"
       {mine.length > 0 && (
         <section aria-labelledby="my-seasons" className="flex flex-col gap-2">
           <h2 id="my-seasons" className="font-bold">{t("season.list.mine")}</h2>
-          <ul className="flex flex-col gap-2">{mine.map(card)}</ul>
+          <ul className="card divide-y divide-line">{mine.map(card)}</ul>
         </section>
       )}
       {myKeys.length > 0 && (
@@ -67,7 +68,7 @@ async function SeasonList({ searchParams }: { searchParams: PageProps<"/seasons"
           <Link key={g} href={`/seasons?game=${g}`} aria-current={game === g ? "page" : undefined} className="chip py-1">{GAMES[g].short}</Link>
         ))}
       </nav>
-      {all.length ? <ul className="flex flex-col gap-2">{all.map(card)}</ul> : <p className="card p-4 text-sm text-muted">{t("season.list.none")}</p>}
+      {all.length ? <ul className="card divide-y divide-line">{all.map(card)}</ul> : <EmptyState game={game} title={t("season.list.none")} action={<Link href="/seasons/new" className="btn btn-md btn-outline">{t("season.start")}</Link>} />}
     </>
   );
 }

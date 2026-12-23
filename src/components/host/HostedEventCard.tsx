@@ -15,10 +15,10 @@ export default function HostedEventCard({ e }: { e: Card }) {
   const label: MessageKey =
     e.status === "completed" ? "hostsetup.card.results" : e.status === "in_progress" ? "event.status.liveNow" : e.status === "canceled" ? "event.status.canceled" : e.signupsOpen ? "event.status.open" : "event.status.closed";
   return (
-    <Link href={`/host/${e.id}`} className="mt-2 flex flex-col gap-1.5 rounded-xl border border-line p-3 hover:bg-surface">
+    <Link href={`/host/${e.id}`} className="mt-2 flex flex-col gap-1.5 post-embed p-3 hover:bg-surface">
       <span className="flex flex-wrap items-center gap-1.5 text-meta">
         {e.game !== "general" && <GameBadge game={e.game} />}
-        <span className={`font-semibold ${e.status === "in_progress" ? "text-brand" : "text-muted"}`}>{e.status === "in_progress" && "● "}<T k={label} /></span>
+        <span className={`font-semibold ${e.status === "in_progress" ? "text-brand" : "text-muted"}`}>{e.status === "in_progress" && <><Icon name="dot" /> </>}<T k={label} /></span>
         <span className="text-muted">· <Icon name={e.online ? "globe" : "pin"} /> {e.online ? <><T k="event.online" />{e.where ? ` · ${e.where}` : ""}</> : (e.where ?? <T k="event.inPerson" />)}</span>
       </span>
       <span className="font-bold leading-snug">{e.name}</span>

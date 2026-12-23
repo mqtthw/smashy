@@ -1,6 +1,8 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import { useState, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { updateScene } from "../actions";
 import { useT } from "@/lib/i18n/client";
 
@@ -25,16 +27,21 @@ export default function EditScene({ sceneId, description, links }: { sceneId: st
   const save = () =>
     startTransition(async () => {
       setError(null);
-      const res = await updateScene(sceneId, text, list);
-      if (res.error) setError(res.error);
-      else setOpen(false);
+      try {
+        const res = await updateScene(sceneId, text, list);
+        if (res.error) setError(res.error);
+        else setOpen(false);
+      } catch (e) {
+        unstable_rethrow(e); // signed out: the action sends them to sign in
+        setError(t("common.offline")); // what they wrote stays
+      }
     });
 
   return (
     <div className="card flex flex-col gap-3 p-4">
       <label className="flex flex-col gap-1">
         <span className="font-semibold">{t("media.edit.about")} <span className="font-normal text-muted">{t("media.edit.left", { n: 500 - text.length })}</span></span>
-        <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={500} rows={3} className="field" placeholder={t("media.edit.aboutPlaceholder")} />
+        <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} maxLength={500} rows={3} className="field" placeholder={t("media.edit.aboutPlaceholder")} />
       </label>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 font-semibold">{t("media.edit.links")}</legend>
@@ -57,7 +64,7 @@ export default function EditScene({ sceneId, description, links }: { sceneId: st
               aria-label={t("media.edit.urlAria", { n: i + 1 })}
               className="field min-w-0 flex-[2] py-1.5"
             />
-            <button type="button" onClick={() => setList(list.filter((_, j) => j !== i))} className="btn btn-sm btn-ghost" aria-label={t("media.edit.removeAria", { n: i + 1 })}>✕</button>
+            <button type="button" onClick={() => setList(list.filter((_, j) => j !== i))} className="btn btn-sm btn-ghost" aria-label={t("media.edit.removeAria", { n: i + 1 })}><Icon name="close" /></button>
           </div>
         ))}
         {list.length < 6 && (

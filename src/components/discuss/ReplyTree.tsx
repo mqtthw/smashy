@@ -20,7 +20,7 @@ export default function ReplyTree({ nodes, threadId, now, viewerId, depth = 0 }:
           >
             {n.children.length > 0 && (
               <details open className="group">
-                <summary className="cursor-pointer list-none pb-2 pl-[4.25rem] text-meta font-semibold text-muted hover:text-foreground">
+                <summary className="cursor-pointer list-none py-1 pl-[4.25rem] pointer-coarse:py-2.5 text-meta font-semibold text-muted hover:text-foreground">
                   <span className="group-open:hidden"><T k="feed.replies.show" values={{ n: n.size }} /></span>
                   <span className="hidden group-open:inline"><T k="feed.replies.hide" values={{ n: n.size }} /></span>
                 </summary>

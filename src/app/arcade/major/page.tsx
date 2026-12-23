@@ -2,6 +2,7 @@
 // majors with a full top 8 and a known size; each daily game has its own (round 1028), chosen with ?game=.
 // Round 1176: with a picture of its grand finals (lib/finalsScene.ts), for players who don't hide their stats.
 // Round 1177: and, after the answer, the real grand finals on YouTube where Liquipedia links it (lib/finalsVideo.ts).
+import { ArcadeBanner, MAJOR_LOOK } from "@/components/arcade/ArcadeArt";
 import ArcadeExit from "@/components/arcade/ArcadeExit";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -44,8 +45,8 @@ async function Puzzle({ searchParams }: { searchParams: PageProps<"/arcade/major
   return (
     <>
       {tabs}
-      {/* The key starts afresh when the game changes. */}
-      <GuessMajor key={game} day={day} game={game} gameLabel={GAMES[game].short} top8={pick.top8} answer={answer} answerHref={majorHref(pick.slug)} options={options} finals={finals} video={finalsVideo(game, pick.slug)} />
+      {/* The key starts afresh when the game or the day changes. */}
+      <GuessMajor key={`${game}:${day}`} day={day} game={game} gameLabel={GAMES[game].short} top8={pick.top8} answer={answer} answerHref={majorHref(pick.slug)} options={options} finals={finals} video={finalsVideo(game, pick.slug)} />
       {/* round 1366: yesterday's answer, for anyone who missed it. */}
       {before && <p className="text-sm text-muted"><T k="history.arcade.yesterday" /> <Link href={majorHref(before.slug)} className="font-semibold text-brand">{majorOptions(majors, game).find((o) => o.slug === before.slug)?.name ?? before.slug}</Link></p>}
     </>
@@ -56,10 +57,7 @@ export default function GuessMajorPage(props: PageProps<"/arcade/major">) {
   return (
     <section className="flex flex-col gap-4 p-4">
       <ArcadeExit />
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold"><T k="history.arcade.major.title" /></h1>
-        <p className="text-sm text-muted"><T k="history.arcade.major.blurb" /></p>
-      </header>
+      <ArcadeBanner look={{ ...MAJOR_LOOK, line: "history.arcade.major.blurb" }} />
       <Suspense fallback={<CardListSkeleton count={2} />}>
         <Puzzle searchParams={props.searchParams} />
       </Suspense>

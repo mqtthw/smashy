@@ -11,7 +11,7 @@ export default function VodPlayer({ videoId, time, title }: { videoId: string; t
   const hostname = useSyncExternalStore(noop, () => window.location.hostname, () => null);
   const shown = usePageShown(); // the player goes away while its page is hidden, so its sound stops
   return (
-    <div className="aspect-video w-full overflow-hidden rounded-xl bg-surface">
+    <div className="aspect-video w-full overflow-hidden rounded-[4px] bg-surface">
       {shown && hostname && (
         <iframe
           src={`https://player.twitch.tv/?video=v${encodeURIComponent(videoId)}&time=${time}&parent=${hostname}&autoplay=false`}

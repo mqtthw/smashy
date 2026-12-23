@@ -1,4 +1,5 @@
 import { formatEventDate, formatEventTime } from "@/lib/format";
+import { localeFor } from "@/lib/i18n/base";
 import { GAMES, type GameKey } from "@/lib/games";
 import { english, type MessageKey, type Values } from "@/lib/i18n/base";
 
@@ -30,6 +31,16 @@ export function zoneLabel(at: number, timezone: string | null, lang?: string): s
   return formatEventTime(at, timezone, lang).split(" ").pop() ?? "";
 }
 
+/** The time without its zone ("7:00 PM"), for lists that name the zone once. French writes "UTC−6", with a real minus sign. */
+export function bareTime(at: number, timezone: string | null, lang?: string): string {
+  return formatEventTime(at, timezone, lang).replace(/\s((GMT|UTC)[+\-−][\d:]+|[A-Z]{2,5})$/, "");
+}
+
+/** Just the weekday ("Wed", "mer.", "水"). Cutting the full date at its comma only worked in English and Spanish. */
+export function weekdayLabel(at: number, timezone: string | null, lang?: string): string {
+  return new Intl.DateTimeFormat(localeFor(lang), { weekday: "short", timeZone: timezone ?? "America/Chicago" }).format(new Date(at * 1000));
+}
+
 /** Brackets in start order: earliest first, unknown times last. */
 export function byStart<T extends { startAt: number | null }>(events: T[]): T[] {
   return [...events].sort((a, b) => (a.startAt ?? Infinity) - (b.startAt ?? Infinity));
@@ -51,7 +62,7 @@ export default function EventTimes({ events, timezone, compact = false, max = 4,
       {shown.map((e, i) => (
         <li key={`${e.name}-${i}`} className="flex items-baseline gap-2">
           <span className={`shrink-0 font-semibold tabular-nums ${showDay ? (compact ? "w-[6.5rem]" : "w-32") : compact ? "w-[4.75rem]" : "w-24"} whitespace-nowrap ${e.startAt ? "text-foreground" : "text-muted"}`}>
-            {e.startAt ? `${showDay ? `${formatEventDate(e.startAt, timezone, lang).split(",")[0]} ` : ""}${formatEventTime(e.startAt, timezone, lang).replace(/\s(GMT[+-][\d:]+|[A-Z]{2,5})$/, "")}` : t("browse.times.tba")}
+            {e.startAt ? `${showDay ? `${weekdayLabel(e.startAt, timezone, lang)} ` : ""}${bareTime(e.startAt, timezone, lang)}` : t("browse.times.tba")}
           </span>
           <span className="min-w-0 truncate text-muted">
             {bracketName(e.name, e.game)}

@@ -1,4 +1,5 @@
 // One league (step L1): what it is, who runs it, sign up or leave, and who has signed up.
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -42,12 +43,12 @@ async function LeagueContent({ params }: { params: PageProps<"/leagues/[id]">["p
   return (
     <LangProvider lang={lang}>
       <header className="flex flex-col gap-2">
-        <Link href="/leagues" className="text-sm text-muted hover:underline">← {t("league.title")}</Link>
+        <Link href="/leagues" className="text-sm text-muted hover:underline"><Icon name="arrowLeft" /> {t("league.title")}</Link>
         <div className="flex flex-wrap items-center gap-2">
           <GameBadge game={league.game} />
           <span className="text-meta text-muted">{t(`league.status.${league.status}`)}</span>
         </div>
-        <h1 className="text-2xl font-bold">{league.name}</h1>
+        <h1 className="title-plain text-2xl font-bold">{league.name}</h1>
         <p className="text-sm text-muted">
           {t("league.startsWeeks", { date: start, n: league.weeks })} · {t("league.bestOf", { n: league.bestOf })}
           {" · "}

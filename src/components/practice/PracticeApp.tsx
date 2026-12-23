@@ -1,8 +1,10 @@
 "use client";
 // The practice tool's main page (docs/practice-tool-plan.md): the Board (a chalkboard to draw and pin on), Today (start, cues, streak, where to start), Goals,
 // Routines, Log and Reminder. The tab is in the address (#goals), so other pages can link straight to one.
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import Hint from "@/components/ui/Hint";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n/core";
 import { CHARACTERS } from "@/lib/characters";
@@ -55,6 +57,9 @@ function useNow(on: boolean): number {
   return now;
 }
 
+/** Saves the plan as it is on screen once more. */
+const saveAgain = () => updateDoc((d) => ({ ...d }));
+
 export default function PracticeApp() {
   const t = useT();
   const p = usePractice();
@@ -81,6 +86,20 @@ export default function PracticeApp() {
     if (goals.length) updateDoc((d) => ({ ...d, goals: [...goals, ...d.goals] }));
   }, [p.ready, p.legacyFocuses, t]);
 
+  // A save that failed is tried again when the connection or the player comes back (round 1625). Before the store's own
+  // "read the plan again" on coming back, which would put the older copy over what's here.
+  const failed = p.saving === "error";
+  useEffect(() => {
+    if (!failed) return;
+    const again = () => document.visibilityState === "visible" && saveAgain();
+    window.addEventListener("online", again);
+    window.addEventListener("visibilitychange", again, true);
+    return () => {
+      window.removeEventListener("online", again);
+      window.removeEventListener("visibilitychange", again, true);
+    };
+  }, [failed]);
+
   const go = (next: Tab) => {
     history.replaceState(null, "", next === "board" ? location.pathname : `#${next}`);
     window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -89,23 +108,21 @@ export default function PracticeApp() {
   return (
     <div className="flex flex-col gap-4 px-4 py-5">
       <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold">{t("practice.title")}</h1>
-        {/* The board gets the room: the intro shows on the other tabs. */}
-        {tab !== "board" && <p className="text-body text-muted">{t("practice.intro")}</p>}
+        <h1 className="flex items-center gap-2 text-2xl font-bold">{t("practice.title")}<Hint>{t("practice.intro")}</Hint></h1>
         <p className="text-meta text-muted">
           {p.userId ? t("practice.where.account") : t("practice.where.device")}{" "}
           {!p.userId && p.ready && <Link prefetch={false} href="/signin?next=/practice" className="link">{t("practice.where.signIn")}</Link>}
           {p.userId && p.saving === "saving" && <span role="status">{t("practice.saving")}</span>}
           {p.userId && p.saving === "saved" && <span role="status">{t("practice.saved")}</span>}
         </p>
-        {p.saving === "error" && <p className="text-meta text-danger" role="alert">{t("practice.saveError")}</p>}
+        {p.saving === "error" && <p className="text-meta text-danger" role="alert">{t("practice.saveError")} <button type="button" className="link font-semibold" onClick={saveAgain}>{t("ui.error.retry")}</button></p>}
         {p.saving === "offline" && <p className="text-meta text-danger" role="alert">{t("practice.saveOffline")}</p>}
         {p.saving === "conflict" && <p className="text-meta text-warning" role="status">{t("practice.saveConflict")}</p>}
         {p.saving === "merged" && <p className="text-meta text-muted" role="status">{t("practice.saveMerged")}</p>}
       </header>
 
       {live && (
-        <div className="card flex flex-wrap items-center justify-between gap-2 border-brand/50 p-3">
+        <div className="card flex flex-wrap items-center justify-between gap-2 p-3">
           <span className="text-sm font-semibold">
             {t("practice.running", { name: live.name ?? t("practice.runningFree") })} · <span className="tabular-nums">{clock(totalMs(live, now))}</span>
           </span>
@@ -181,7 +198,10 @@ function Today({ goTab }: { goTab: (t: Tab) => void }) {
         </section>
       )}
       <section aria-labelledby="start" className="card flex flex-col gap-3 p-4">
-        <h2 id="start" className="font-bold">{t("practice.start.title")}</h2>
+        <h2 id="start" className="flex items-center gap-2 font-bold">
+          {t("practice.start.title")}
+          <span className="hidden sm:inline"><Hint><span>{t("practice.popoutHint")}</span><span>{t("practice.glanceHint")}</span><span>{t("practice.keys")}</span></Hint></span>
+        </h2>
         <ul className="flex flex-col gap-2">
           {routines.map((r) => {
             const mins = routineMinutes(r);
@@ -190,7 +210,7 @@ function Today({ goTab }: { goTab: (t: Tab) => void }) {
               <li key={r.id}>
                 <Link href={`/practice/session?start=${r.id}`} className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 hover:bg-surface ${today ? "border-brand bg-brand/10" : "border-line"}`}>
                   <span className="min-w-0 truncate font-semibold">
-                    ▶ {r.name}
+                    <Icon name="triangleRight" /> {r.name}
                     {today && <span className="ml-2 text-meta font-normal text-brand">{t("practice.week.today")}</span>}
                   </span>
                   <span className="shrink-0 text-meta text-muted">
@@ -201,8 +221,8 @@ function Today({ goTab }: { goTab: (t: Tab) => void }) {
             );
           })}
           <li>
-            <Link href="/practice/session?start=free" className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-line px-3 py-2.5 hover:bg-surface">
-              <span className="font-semibold">▶ {t("practice.start.free")}</span>
+            <Link href="/practice/session?start=free" className="flex items-center justify-between gap-3 card px-3 py-2.5 hover:bg-surface">
+              <span className="shrink-0 font-semibold"><Icon name="triangleRight" /> {t("practice.start.free")}</span>
               <span className="text-meta text-muted">{t("practice.start.freeHint")}</span>
             </Link>
           </li>
@@ -210,14 +230,12 @@ function Today({ goTab }: { goTab: (t: Tab) => void }) {
 
         <div className="hidden flex-wrap gap-2 sm:flex">
           <button type="button" className="btn btn-sm btn-outline" title={t("practice.popoutHint")} onClick={() => popOut("/practice/session")}>
-            ⧉ {t("practice.popout")}
+            <Icon name="expand" /> {t("practice.popout")}
           </button>
           <button type="button" className="btn btn-sm btn-outline" title={t("practice.glanceHint")} onClick={() => popOut("/practice/glance")}>
-            ⧉ {t("practice.glance")}
+            <Icon name="expand" /> {t("practice.glance")}
           </button>
         </div>
-        <p className="hidden text-meta text-muted sm:block">{t("practice.popoutHint")} {t("practice.glanceHint")}</p>
-        <p className="hidden text-meta text-muted sm:block">{t("practice.keys")}</p>
       </section>
 
       {p.doc.goals.some((g) => !g.done) && (
@@ -230,18 +248,21 @@ function Today({ goTab }: { goTab: (t: Tab) => void }) {
       </section>
       )}
 
-      <section className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label={t("practice.tab.log")}>
-        <div className="card p-3">
-          <p className="text-lg font-bold">{s.current ? t("practice.stats.streak", { n: s.current }) : t("practice.stats.noStreak")}</p>
-          <p className="text-meta text-muted">{t("practice.stats.best", { n: s.best })}</p>
-        </div>
-        <div className="card p-3">
+      {/* Only days that were practiced are counted out loud (round 1625): no "no streak yet", no "nothing today". */}
+      <section className={`today-strip ${s.current > 0 ? "" : "grid-cols-2!"}`} aria-label={t("practice.tab.log")}>
+        {s.current > 0 && (
+          <div>
+            <p className="text-lg font-bold">{t("practice.stats.streak", { n: s.current })}</p>
+            <p className="text-meta text-muted">{t("practice.stats.best", { n: s.best })}</p>
+          </div>
+        )}
+        <div>
           <p className="text-lg font-bold tabular-nums">{t("practice.log.mins", { n: week.minutes })}</p>
           <p className="text-meta text-muted">{t("practice.stats.week", { m: week.minutes, d: week.days })}</p>
         </div>
-        <div className="card col-span-2 p-3 sm:col-span-1">
-          <p className="text-sm">{s.today ? `✓ ${t("practice.stats.todayDone")}` : t("practice.stats.todayNot")}</p>
-          <button type="button" className="link text-meta" onClick={() => goTab("log")}>{t("practice.tab.log")} →</button>
+        <div>
+          {s.today && <p className="text-sm"><Icon name="check" /> {t("practice.stats.todayDone")}</p>}
+          <button type="button" className="link text-meta" onClick={() => goTab("log")}>{t("practice.tab.log")} <Icon name="arrowRight" /></button>
         </div>
       </section>
       <p>

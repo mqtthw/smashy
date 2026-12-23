@@ -12,7 +12,7 @@ export default async function LiveOnSmashy() {
   if (!events.length) return null;
   return (
     <section className="flex flex-col gap-2" aria-labelledby="live-on-smashy">
-      <h2 id="live-on-smashy" className="font-bold"><span className="text-brand">●</span> {t("browse.brackets.liveOnSmashy")}</h2>
+      <h2 id="live-on-smashy" className="font-bold"><span className="text-[var(--action-hi)]"><Icon name="dot" /></span> {t("browse.brackets.liveOnSmashy")}</h2>
       <ul className="card divide-y divide-line">
         {events.slice(0, 10).map((e) => (
           <li key={e.id}>

@@ -46,11 +46,11 @@ export default function MySetButton({
 }) {
   return (
     <>
-      <Link href={`/host/set/${setId}`} className={`block rounded-2xl transition-opacity hover:opacity-90 ${className}`}>
+      <Link href={`/host/set/${setId}`} className={`block rounded-[4px] transition-opacity hover:opacity-90 ${className}`}>
         <YourSetCard opponent={opponent} setup={setup} reported={reported} />
       </Link>
       {!reported && opponentCode !== undefined && (
-        <p className="-mt-1 flex flex-wrap items-center justify-center gap-2 text-sm text-muted">
+        <p className={`${className || "-mt-1"} flex flex-wrap items-center justify-center gap-2 text-sm text-muted`}>
           {opponentCode ? (
             <>
               <span>

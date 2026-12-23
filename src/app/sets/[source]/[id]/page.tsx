@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,8 +9,12 @@ import GameBadge from "@/components/GameBadge";
 import { LiveDot } from "@/components/majors/MajorParts";
 import { getSet, isSource } from "@/lib/brackets";
 import { bracketPath, setWatchMoment, SOURCE_NAMES, type BracketSource, type SetDetail, type SetPlayer } from "@/lib/brackets/types";
+import LoadFailed from "@/components/brackets/LoadFailed";
 import VodPlayer from "@/components/brackets/VodPlayer";
 import ShareButton from "@/components/ui/ShareButton";
+import Versus from "@/components/stats/Versus";
+import CharacterIcon from "@/components/CharacterIcon";
+import { characterKey } from "@/lib/characters";
 import { HeadToHeadCard } from "@/components/stats/StatsCards";
 import { getRecentSets, headToHead, statsAllowedForPlayer } from "@/lib/playerStats";
 import { findVodMoment, twitchTime } from "@/lib/twitch";
@@ -80,9 +85,9 @@ function Side({ p, waiting, done, align, href, t }: { p: SetPlayer | null; waiti
         <>
           {p.prefix && <span className="truncate text-meta text-muted">{p.prefix}</span>}
           {href ? (
-            <Link href={href} className={`max-w-full truncate text-title hover:underline ${p.won ? "font-bold" : done ? "text-muted" : "font-semibold"}`}>{p.name}</Link>
+            <Link href={href} className={`duel-name max-w-full hover:underline ${done && !p.won ? "text-muted" : ""}`}>{p.name}</Link>
           ) : (
-            <span className={`truncate text-title ${p.won ? "font-bold" : done ? "text-muted" : "font-semibold"}`}>{p.name}</span>
+            <span className={`duel-name max-w-full ${done && !p.won ? "text-muted" : ""}`}>{p.name}</span>
           )}
           {p.seed !== null && <span className="text-meta text-muted">{t("browse.set.seed", { n: p.seed })}</span>}
         </>
@@ -93,11 +98,17 @@ function Side({ p, waiting, done, align, href, t }: { p: SetPlayer | null; waiti
   );
 }
 
+/** The fighters a side played in one game, as stock icons beside their names. */
+function GameChars({ game, names }: { game: SetDetail["event"]["game"]; names: string[] | undefined }) {
+  if (!game || !names?.length) return null;
+  return <span className="flex shrink-0 gap-0.5">{names.map((n) => <CharacterIcon key={n} game={game} character={characterKey(n)} size={24} />)}</span>;
+}
+
 async function SetContent(props: PageProps<"/sets/[source]/[id]">) {
   const { source, set } = await load(props);
   if (set === null) notFound();
   const [t, lang] = await Promise.all([getT(), getLang()]);
-  if (!set) return <p className="p-6 text-muted">{t("browse.set.loadFailed", { source: SOURCE_NAMES[source] })}</p>;
+  if (!set) return <LoadFailed className="m-4" text={t("browse.set.loadFailed", { source: SOURCE_NAMES[source] })} again={t("browse.tryAgain")} />;
 
   const userId = await getUserId();
   const moment = set.stream?.source === "TWITCH" ? setWatchMoment(set) : null;
@@ -135,27 +146,39 @@ async function SetContent(props: PageProps<"/sets/[source]/[id]">) {
         </p>
       </header>
 
-      <section aria-label={t("browse.set.score")} className="mx-4 mt-3 flex items-center gap-3 card p-4">
-        <Side p={a} waiting={set.waitingOn[0]} done={done} align="left" href={playerHref(a)} t={t} />
-        <div className="shrink-0 text-center font-mono text-display font-bold tabular-nums">
-          {scoreText(a?.score, b?.score, "–")}
-          <span className="mx-1 text-muted">:</span>
-          {scoreText(b?.score, a?.score, "–")}
-        </div>
-        <Side p={b} waiting={set.waitingOn[1]} done={done} align="right" href={playerHref(b)} t={t} />
+      <section aria-label={t("browse.set.score")} className="card card-cut mx-4 mt-3 px-4 py-5 sm:px-6 sm:py-7">
+        <Versus
+          large
+          left={<Side p={a} waiting={set.waitingOn[0]} done={done} align="left" href={playerHref(a)} t={t} />}
+          right={<Side p={b} waiting={set.waitingOn[1]} done={done} align="right" href={playerHref(b)} t={t} />}
+          a={scoreText(a?.score, b?.score, "–")}
+          b={scoreText(b?.score, a?.score, "–")}
+          lead={a?.won ? "a" : b?.won ? "b" : null}
+        />
+        {/* The light plate and bold type are how the winner shows: said in words for screen readers (round 1625). */}
+        {done && (a?.won || b?.won) && <span className="sr-only">{t("browse.set.winner", { name: (a?.won ? a : b)!.name })}</span>}
       </section>
 
       {set.games.length > 0 && (
         <section aria-label={t("browse.set.games")} className="mx-4 mt-3 flex flex-col overflow-hidden card">
+          {/* Round 1625: a check marks who won the game (it was only bolder, and invisible where no characters were
+              reported: those games show the players' names), and phones get the stage too, under the game's number. */}
           {set.games.map((g) => (
             <div key={g.number} className="flex items-center gap-3 border-b border-line px-3 py-2 text-body last:border-b-0">
-              <span className="w-14 shrink-0 text-meta text-muted">{t("setroom.game", { n: g.number })}</span>
-              <span className={`min-w-0 flex-1 truncate ${g.winnerEntrantId === a?.entrantId ? "font-bold" : "text-muted"}`}>
-                {(a && g.characters[a.entrantId]?.join(", ")) || "—"}
+              <span className="w-20 shrink-0 text-meta text-muted sm:w-14">
+                {t("setroom.game", { n: g.number })}
+                {g.stage && <span className="block text-[11px] leading-tight sm:hidden">{g.stage}</span>}
+              </span>
+              <span className={`flex min-w-0 flex-1 items-center gap-2 ${g.winnerEntrantId === a?.entrantId ? "font-bold" : "text-muted"}`}>
+                <GameChars game={set.event.game} names={a ? g.characters[a.entrantId] : undefined} />
+                <span className="min-w-0 truncate">{(a && (g.characters[a.entrantId]?.join(", ") || a.name)) || "—"}</span>
+                {g.winnerEntrantId && g.winnerEntrantId === a?.entrantId && <Icon name="check" className="shrink-0" />}
               </span>
               <span className="text-meta text-muted">{t("browse.set.vs")}</span>
-              <span className={`min-w-0 flex-1 truncate text-right ${g.winnerEntrantId === b?.entrantId ? "font-bold" : "text-muted"}`}>
-                {(b && g.characters[b.entrantId]?.join(", ")) || "—"}
+              <span className={`flex min-w-0 flex-1 items-center justify-end gap-2 text-right ${g.winnerEntrantId === b?.entrantId ? "font-bold" : "text-muted"}`}>
+                {g.winnerEntrantId && g.winnerEntrantId === b?.entrantId && <Icon name="check" className="shrink-0" />}
+                <span className="min-w-0 truncate">{(b && (g.characters[b.entrantId]?.join(", ") || b.name)) || "—"}</span>
+                <GameChars game={set.event.game} names={b ? g.characters[b.entrantId] : undefined} />
               </span>
               <span className="hidden w-32 shrink-0 truncate text-right text-meta text-muted sm:block">{g.stage ?? ""}</span>
               <span className="sr-only">{t("browse.set.winner", { name: name(g.winnerEntrantId) ?? t("browse.set.unknown") })}</span>
@@ -172,7 +195,7 @@ async function SetContent(props: PageProps<"/sets/[source]/[id]">) {
               <VodPlayer videoId={vod.videoId} time={twitchTime(vod.offset)} title={t("browse.set.onChannel", { title: localTitle(set, t), channel: vod.channel })} />
               <p className="text-meta text-muted">
                 {t(moment?.estimated ? "browse.set.fromStreamEstimated" : "browse.set.fromStream", { channel: vod.channel })}{" "}
-                <a href={vod.url} target="_blank" rel="noopener noreferrer" className="link">{t("browse.set.openTwitch")}<NewTab /></a>
+                <a href={vod.url} target="_blank" rel="noopener noreferrer" className="link">{t("browse.set.openTwitch")}&nbsp;<Icon name="external" /><NewTab /></a>
               </p>
             </>
           ) : (
@@ -212,7 +235,7 @@ async function SetContent(props: PageProps<"/sets/[source]/[id]">) {
       <div className="flex flex-wrap gap-2 px-4 py-3">
         <Link href={bracketPath(source, set.event.eventId, set.groupId)} className="btn btn-sm btn-outline">{t("browse.set.viewInBracket")}</Link>
         <ShareButton path={`/sets/${source}/${encodeURIComponent(set.id)}`} title={title(set)} label={t("browse.set.share")} className="btn btn-sm btn-ghost" />
-        <a href={set.sourceUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-ghost">{t("browse.openOn", { source: SOURCE_NAMES[source] })}<NewTab /></a>
+        <a href={set.sourceUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-ghost">{t("browse.openOn", { source: SOURCE_NAMES[source] })} <Icon name="external" /><NewTab /></a>
       </div>
 
       <section aria-labelledby="talk" className="flex flex-col gap-3 border-t border-line px-4 py-4">

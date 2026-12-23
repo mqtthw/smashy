@@ -1,5 +1,6 @@
 // Admin → Suggestions (round 653): what people sent from "Help build Smashy" (/help). Newest first; mark
 // each one done (acted on) or dismissed. Admin pages are English only, like the rest of /admin.
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -38,7 +39,7 @@ async function SuggestionsAdmin() {
             </p>
             {s.link && (
               <a href={s.link} target="_blank" rel="noopener noreferrer nofollow" className="break-all font-semibold text-brand hover:underline">
-                {s.link} ↗︎
+                {s.link} <Icon name="external" />
               </a>
             )}
             {s.details && <p className="whitespace-pre-line break-words">{s.details}</p>}
@@ -62,7 +63,7 @@ export default function AdminSuggestionsPage() {
   return (
     <section className="flex flex-col gap-4 p-4">
       <header className="pt-2">
-        <Link href="/profile" className="text-sm text-muted hover:text-foreground">← Profile</Link>
+        <Link href="/profile" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> Profile</Link>
         <h1 className="mt-2 text-2xl font-bold">Site admin</h1>
       </header>
       <Suspense fallback={<CardListSkeleton />}>

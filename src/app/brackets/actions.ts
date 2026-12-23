@@ -25,7 +25,8 @@ async function guestOverAllowance(): Promise<boolean> {
 export async function openBracketLink(_prev: { error?: string }, formData: FormData): Promise<{ error?: string }> {
   const link = String(formData.get("link") ?? "").slice(0, 500);
   if (!/(start|parry)\.gg\//i.test(link)) return { error: (await getT())("browse.brackets.errLink") };
-  if (await guestOverAllowance()) return { error: (await getT())("browse.brackets.errNotFound") };
+  // Said as it is: it used to blame the link (round 1625).
+  if (await guestOverAllowance()) return { error: (await getT())("browse.past.limit") };
   const path = await bracketPathForLink(link);
   if (!path) return { error: (await getT())("browse.brackets.errNotFound") };
   redirect(path);

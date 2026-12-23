@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import DragScroll from "./DragScroll";
 import { useT } from "@/lib/i18n/client";
@@ -145,7 +146,7 @@ const ZoomPan = forwardRef<HTMLDivElement, { className?: string; children: React
 
   const fits = fit >= 1; // small enough to show whole at full size: nothing to zoom out to
   const atFit = !fits && zoom <= fit + 0.001;
-  const button = "flex h-9 min-w-9 items-center justify-center rounded-lg border border-line bg-panel px-2 text-meta font-semibold shadow-sm hover:border-brand disabled:opacity-40";
+  const button = "flex h-9 min-w-9 items-center justify-center rounded-[3px] bg-[var(--btn-quiet)] px-2 text-meta font-semibold hover:bg-[var(--btn-quiet-hi)] disabled:opacity-40";
   return (
     <div className={`relative mt-2 ${fill ? "min-h-0 flex-1" : ""}`}>
       <DragScroll
@@ -165,8 +166,8 @@ const ZoomPan = forwardRef<HTMLDivElement, { className?: string; children: React
       </DragScroll>
       {!fits && (
         <div role="group" aria-label={t("hostbracket.view.zoom")} className="absolute bottom-2 right-2 z-[4] flex gap-1 print:hidden">
-          <button type="button" className={button} onClick={() => zoomTo(wanted.current / STEP)} disabled={atFit} aria-label={t("hostbracket.view.zoomOut")} title={t("hostbracket.view.zoomOut")}>−</button>
-          <button type="button" className={button} onClick={() => zoomTo(wanted.current * STEP)} disabled={zoom >= MAX} aria-label={t("hostbracket.view.zoomIn")} title={t("hostbracket.view.zoomIn")}>+</button>
+          <button type="button" className={button} onClick={() => zoomTo(wanted.current / STEP)} disabled={atFit} aria-label={t("hostbracket.view.zoomOut")} title={t("hostbracket.view.zoomOut")}><Icon name="minus" /></button>
+          <button type="button" className={button} onClick={() => zoomTo(wanted.current * STEP)} disabled={zoom >= MAX} aria-label={t("hostbracket.view.zoomIn")} title={t("hostbracket.view.zoomIn")}><Icon name="plus" /></button>
           <button type="button" className={button} onClick={() => zoomTo(atFit ? 1 : fit)}>{atFit ? t("hostbracket.view.zoomFull") : t("hostbracket.view.zoomAll")}</button>
         </div>
       )}

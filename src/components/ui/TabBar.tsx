@@ -5,10 +5,10 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 export type Tab = { key: string; label: string; href: string };
 
 /**
- * A row of slanted plates (round 846; it was an X-style underlined row): the active one solid red.
+ * A row of slanted plates (round 846; it was an X-style underlined row): joined as one strip, the active one gold.
  * Tabs are links, so every view has a shareable URL.
  * `sticky` pins the row to the top of the screen while the list scrolls.
- * The tapped tab is underlined the moment it's tapped (round 553), before its page arrives.
+ * The tapped tab turns gold the moment it's tapped (round 553), before its page arrives.
  * A row with more tabs than fit scrolls sideways on its own (tabs never shrink), so it can never
  * push the whole page wider than the phone. `scroll` is kept for callers that already pass it.
  */
@@ -47,7 +47,7 @@ export default function TabBar({
     <nav
       ref={nav}
       aria-label={label}
-      className={`flex gap-1.5 border-b border-line px-4 py-2.5 [scrollbar-width:none] ${sticky ? "sticky top-0 z-[5] glass-sticky" : ""} overflow-x-auto`}
+      className={`flex gap-0.5 border-b border-line px-5 py-2.5 [scrollbar-width:none] ${sticky ? "sticky top-0 z-[5] glass-sticky" : ""} overflow-x-auto`}
     >
       {tabs.map((t) => {
         const on = t.key === shown;

@@ -6,8 +6,8 @@ import { GAMES } from "@/lib/games";
 import { getBracket, isSource } from "@/lib/brackets";
 import { bracketStandings } from "@/lib/brackets/podium";
 import { getStartggTop8, type StartggTop8 } from "@/lib/brackets/startgg";
-import { BRAND, clip, fitSize, fitWidth, GAME_COLOR, LINE, MUTED, oneLine, renderOg, SLANT } from "@/lib/ogCard";
-import { graphicRows, type GraphicRow } from "@/lib/top8";
+import { BRAND, clip, GAME_COLOR, lines, MUTED, renderOg, Standings, Title } from "@/lib/ogCard";
+import { graphicRows, } from "@/lib/top8";
 import { isLang, localeFor, translate, type Lang, type MessageKey, type Values } from "@/lib/i18n/core";
 import { ordinalFor } from "@/lib/i18n/ordinal";
 
@@ -55,33 +55,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ sour
   }
   // "Genesis X4" over "Melee Singles": the tournament is the big name, the event the small one.
   const title = e.tournamentName || e.eventName;
-  // Up to 4 rows: one big column. More: two columns, read down the left one first.
-  const half = rows.length > 4 ? Math.ceil(rows.length / 2) : rows.length;
-  const columns = [rows.slice(0, half), rows.slice(half)].filter((c) => c.length);
-  const big = columns.length === 1;
-
-  const Row = ({ r }: { r: GraphicRow }) => (
-    <div style={{ display: "flex", alignItems: "center", gap: 20, height: big ? 62 : 56, borderBottom: `2px solid ${LINE}` }}>
-      <div style={{ display: "flex", width: big ? 110 : 96, fontSize: big ? 36 : 32, fontWeight: 700, color: r.place <= 3 ? accent : MUTED }}>{r.label}</div>
-      <div style={{ ...oneLine, flex: 1, minWidth: 0, fontSize: fitWidth(clip(r.tag, big ? 30 : 17), big ? 900 : 360, big ? 46 : 40, big ? 30 : 26), color: "#ffffff" }}>{clip(r.tag, big ? 30 : 17)}</div>
-    </div>
-  );
-
+  const edge = 610;
   const image = await renderOg({
     label: [e.game ? GAMES[e.game].short : null, tr("event.pic.top", { n: rows.length })].filter(Boolean).join(" · "),
     accent,
+    section: "events",
+    edge,
+    subject: <Standings edge={edge} rows={rows.map((r, i) => ({ key: String(i), place: r.label, first: r.place === 1, name: clip(r.tag, 24) }))} />,
     children: (
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <div style={{ ...SLANT, display: "flex", fontSize: fitSize(title, [[28, 50], [44, 42], [999, 34]]), color: "#ffffff", lineHeight: 1.1 }}>{clip(title, 64)}</div>
-        <div style={{ display: "flex", fontSize: 26, color: MUTED }}>{[e.tournamentName ? clip(e.eventName, 40) : null, when || null, e.entrants ? tr(e.teams ? "event.pic.teams" : "event.pic.players", { n: e.entrants }) : null].filter(Boolean).join(" · ")}</div>
-        <div style={{ display: "flex", gap: 56, marginTop: 6 }}>
-          {columns.map((col, i) => (
-            <div key={i} style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-              {col.map((r, j) => (
-                <Row key={j} r={r} />
-              ))}
-            </div>
-          ))}
+      <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+        <Title text={clip(title, 64)} width={edge - 140} height={225} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 34, color: MUTED }}>
+          {e.tournamentName ? <div style={lines(2)}>{clip(e.eventName, 40)}</div> : null}
+          {when ? <div style={{ display: "flex" }}>{when}</div> : null}
+          {e.entrants ? <div style={{ display: "flex" }}>{tr(e.teams ? "event.pic.teams" : "event.pic.players", { n: e.entrants })}</div> : null}
         </div>
       </div>
     ),

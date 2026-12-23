@@ -2,11 +2,14 @@
 // entrants in the order their ratings from majors suggest (lib/seedByRating.ts), beside their seed now. Only rated
 // entrants move, within the spots they hold, and only with a rating as sure as the Rating list's (round 1085: unsure ones
 // jumped a hundred spots). A TO's check, not start.gg's seeding: nothing is changed on start.gg.
+import MoveMark from "@/components/ui/MoveMark";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import LoadFailed from "@/components/brackets/LoadFailed";
+import Hint from "@/components/ui/Hint";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { getStartggSeedList } from "@/lib/brackets/startgg";
 import { bracketPath } from "@/lib/brackets/types";
@@ -30,14 +33,16 @@ async function Seeding(props: PageProps<"/brackets/[source]/[eventId]/seeding">)
   if (!/^\d{1,12}$/.test(id)) notFound();
   const list = await getStartggSeedList(id).catch(() => undefined);
   if (list === null) notFound();
-  if (!list) return <p className="card p-4 text-sm text-muted">{t("browse.bracket.loadFailed", { source: "start.gg" })}</p>;
+  if (!list) return <LoadFailed text={t("browse.bracket.loadFailed", { source: "start.gg" })} again={t("browse.tryAgain")} />;
   const header = (
     <header className="flex flex-col gap-1">
       <p className="text-meta text-muted">
         <Link href={bracketPath("startgg", list.eventId, null)} className="hover:underline">{list.tournamentName} · {list.eventName}</Link>
       </p>
-      <h1 className="text-2xl font-bold">{t("browse.seed.title")}</h1>
-      <p className="text-sm text-muted">{t("browse.seed.intro")}</p>
+      <div className="flex items-center gap-2">
+        <h1 className="min-w-0 text-2xl font-bold">{t("browse.seed.title")}</h1>
+        <Hint>{t("browse.seed.intro")}</Hint>
+      </div>
     </header>
   );
   const note = (key: Parameters<typeof t>[0]) => (
@@ -92,7 +97,7 @@ async function Seeding(props: PageProps<"/brackets/[source]/[eventId]/seeding">)
                 </span>
                 <span className="w-14 shrink-0 text-center text-meta tabular-nums">
                   {r.seed ?? "–"}
-                  {r.moved ? <span className={`ml-1 font-bold ${r.moved > 0 ? "text-success" : "text-danger"}`}>{r.moved > 0 ? `▲${r.moved}` : `▼${-r.moved}`}</span> : null}
+                  {r.moved ? <MoveMark by={r.moved} className="ml-1" /> : null}
                 </span>
                 <span className="w-16 shrink-0 text-right tabular-nums">
                   {r.rating ? (

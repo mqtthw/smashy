@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import { localeFor } from "@/lib/i18n/base";
 import GameOptions from "@/components/GameOptions";
 
@@ -32,12 +33,12 @@ export default function NewHighlightForm({ defaultGame, defaultCharacter = "", d
     : !embed
       ? t("media.hl.linkBad")
       : embed.kind === "player"
-        ? t("media.hl.linkPlayer", { provider: embed.provider })
-        : t("media.hl.linkCard", { provider: embed.provider });
+        ? <><Icon name="check" /> {t("media.hl.linkPlayer", { provider: embed.provider })}</>
+        : <><Icon name="check" /> {t("media.hl.linkCard", { provider: embed.provider })}</>;
   const optional = <span className="font-normal text-muted">{t("media.optional")}</span>;
 
   return (
-    <form action={action} onSubmit={keepValuesOnSubmit(action)} className="flex flex-col gap-4">
+    <form action={action} onSubmit={keepValuesOnSubmit(action)} className="form-panel">
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1">
           <span className="font-semibold">{t("media.hl.type")}</span>
@@ -86,7 +87,7 @@ export default function NewHighlightForm({ defaultGame, defaultCharacter = "", d
       <label className="flex flex-col gap-1">
         <span className="font-semibold">{t("media.hl.link")} {type === "guide" ? optional : null}</span>
         <input name="url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={500} className={input} placeholder="https://youtu.be/…" />
-        <span className={`text-xs ${url.trim() && !embed ? "text-brand" : "text-muted"}`}>{linkHint}</span>
+        <span className={`text-xs ${url.trim() && !embed ? "text-danger" : "text-muted"}`}>{linkHint}</span>
       </label>
       <label className="flex flex-col gap-1">
         <span className="font-semibold">{t("media.hl.description")} {optional}</span>
@@ -99,8 +100,8 @@ export default function NewHighlightForm({ defaultGame, defaultCharacter = "", d
         <textarea name="guide_body" value={guide} onChange={(e) => setGuide(e.target.value)} maxLength={GUIDE_MAX_LENGTH} rows={type === "guide" ? 12 : 4} className={input} placeholder={t("media.hl.guidePlaceholder")} />
         <span className="text-xs text-muted">{t("media.hl.charsLeft", { n: GUIDE_MAX_LENGTH - guide.length, count: (GUIDE_MAX_LENGTH - guide.length).toLocaleString(localeFor(lang)) })}</span>
       </label>
-      {state.error && <p className="text-sm text-danger">{state.error}</p>}
-      <button disabled={pending} className="btn btn-lg btn-primary">
+      {state.error && <p role="alert" className="text-sm text-danger">{state.error}</p>}
+      <button disabled={pending} className="btn btn-lg btn-primary self-start">
         {pending ? t("common.saving") : t("media.hl.submit")}
       </button>
     </form>

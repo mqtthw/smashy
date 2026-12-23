@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import { RegionSeasons } from "@/components/seasons/SeasonParts";
 import PageHeader from "@/components/ui/PageHeader";
@@ -59,7 +60,11 @@ async function RegionEvents({ searchParams }: { searchParams: PageProps<"/events
       <>
         {title}
         <div className="px-4 pt-4">{picker}</div>
-        <p className="p-6 text-muted">{t("browse.events.loadFailed")}</p>
+        <div className="flex flex-col items-start gap-3 p-4">
+          <p role="alert">{t("browse.events.loadFailed")}</p>
+          {/* A full page load on purpose: a link to the page you're on can come back from the browser's kept copy. */}
+          <a href={`/events?region=${encodeURIComponent(region)}`} className="btn btn-md btn-outline">{t("browse.tryAgain")}</a>
+        </div>
       </>
     );
   }
@@ -85,18 +90,18 @@ async function RecentResults({ tournaments }: { tournaments: SmashyTournament[] 
     <section aria-labelledby="recent-results" className="px-4 pb-4">
       <h2 id="recent-results" className="text-lg font-bold">{t("browse.recent.title")}</h2>
       <p className="mb-2 text-meta text-muted">{t("browse.recent.hint")}</p>
-      <ul className="flex flex-col divide-y divide-line rounded-xl border border-line">
+      <ul className="flex flex-col divide-y divide-line card">
         {tournaments.map((x) => (
           <li key={x.id}>
-            <Link href={`/events/${x.slug}`} className="flex items-baseline gap-3 px-3 py-2 hover:bg-surface">
-              <span className="w-20 shrink-0 text-meta text-muted">{formatEventDate(x.startAt, x.timezone, lang)}</span>
+            <Link href={`/events/${x.slug}`} className="flex items-baseline gap-3 px-4 py-2.5 hover:bg-surface">
+              <span className="w-20 shrink-0 text-meta tabular-nums text-muted">{formatEventDate(x.startAt, x.timezone, lang)}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{x.name}</span>
                 <Suspense fallback={null}>
                   <RecentWinners slug={x.slug} />
                 </Suspense>
               </span>
-              <span className="shrink-0 text-meta text-muted">{[x.city, x.numAttendees ? t("browse.recent.players", { n: x.numAttendees }) : null].filter(Boolean).join(" · ")}</span>
+              <span className="shrink-0 text-meta text-muted">{x.city && <span className="max-sm:hidden">{x.city}{x.numAttendees ? " · " : ""}</span>}{x.numAttendees ? t("browse.recent.players", { n: x.numAttendees }) : null}</span>
             </Link>
           </li>
         ))}
@@ -237,9 +242,9 @@ function BigOnline({ rows, t }: { rows: OnlineRow[]; t: Awaited<ReturnType<typeo
       <ul className="scroll-fade flex gap-3 overflow-x-auto px-4 pt-2 pb-1">
         {rows.map((r) => (
           <li key={r.key} className="w-60 shrink-0">
-            <Link href={r.href} className="card flex h-full flex-col gap-1.5 p-3 hover:bg-surface">
-              <span className="text-meta font-semibold text-brand">
-                {r.live ? t("browse.live") : <LocalTime iso={new Date(r.startAt * 1000).toISOString()} style="dayDateTime" />}
+            <Link href={r.href} className="ev-ticket" data-live={r.live ? "" : undefined}>
+              <span className="ev-when">
+                {r.live ? <><Icon name="dot" /> {t("browse.live")}</> : <LocalTime iso={new Date(r.startAt * 1000).toISOString()} style="dayDateTime" />}
               </span>
               <span className="line-clamp-2 font-bold">{r.name}</span>
               <span className="mt-auto flex flex-wrap items-center gap-1.5">
@@ -276,7 +281,7 @@ async function EventsTabs({ searchParams }: { searchParams: PageProps<"/events">
         active={online ? "online" : "near"}
         tabs={[
           { key: "near", label: t("browse.events.nearYou"), href: region ? `/events?region=${encodeURIComponent(region)}` : "/events" },
-          { key: "online", label: t("event.online"), href: "/events?view=online" },
+          { key: "online", label: t("event.online"), href: region ? `/events?view=online&region=${encodeURIComponent(region)}` : "/events?view=online" },
         ]}
       />
       <Suspense fallback={null}>

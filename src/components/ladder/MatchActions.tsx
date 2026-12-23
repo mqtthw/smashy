@@ -2,9 +2,10 @@
 // A ladder match's buttons: report the score from your side, answer your opponent's report, or call
 // the match off. While it waits on the other player, the page checks again every 15 seconds.
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { answerScore, cancelMatch, reportScore } from "@/app/ladder/actions";
 import type { ActionResult } from "@/lib/actionErrors";
+import { tryAction } from "@/components/play/tryAction";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n/base";
 
@@ -22,15 +23,12 @@ export default function MatchActions({ matchId, status, reportedByMe, oppTag, my
   const t = useT();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
   const run = (fn: () => Promise<ActionResult>) =>
     start(async () => {
-      setError(null);
-      try {
-        const res = await fn();
-        if (res.error) setError(res.error);
-      } catch {
-        setError(t("common.offline"));
-      }
+      const res = await tryAction(fn, t("common.offline"));
+      setError(res.error ?? null);
+      if (!res.error) box.current?.focus({ preventScroll: true }); // the button that was pressed goes away
     });
 
   const waitingOnThem = status === "playing" || (status === "reported" && reportedByMe);
@@ -52,7 +50,7 @@ export default function MatchActions({ matchId, status, reportedByMe, oppTag, my
 
   const answering = status === "reported" && !reportedByMe;
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={box} tabIndex={-1} className="flex flex-col gap-3 outline-none">
       {answering && (
         <div className="flex flex-col gap-2">
           <p className="font-semibold">
@@ -84,7 +82,8 @@ export default function MatchActions({ matchId, status, reportedByMe, oppTag, my
                 type="button"
                 disabled={pending}
                 className={`btn btn-md ${o.mine > o.theirs ? "btn-primary" : "btn-outline"}`}
-                onClick={() => run(() => reportScore(matchId, o.mine, o.theirs))}
+                // Four look-alike buttons side by side, and a report can't be taken back: ask first (round 1625).
+                onClick={() => window.confirm(t("play.match.reportConfirm", { mine: o.mine, theirs: o.theirs, name: oppTag })) && run(() => reportScore(matchId, o.mine, o.theirs))}
               >
                 {t(o.label)}
               </button>
@@ -93,7 +92,7 @@ export default function MatchActions({ matchId, status, reportedByMe, oppTag, my
           <button
             type="button"
             disabled={pending}
-            className="btn btn-sm btn-ghost self-start"
+            className="btn btn-md btn-ghost self-start"
             onClick={() => window.confirm(t("play.match.callOffConfirm", { name: oppTag })) && run(() => cancelMatch(matchId))}
           >
             {t("play.match.callOff")}

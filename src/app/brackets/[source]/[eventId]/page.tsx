@@ -7,6 +7,8 @@ import { luckyStatsOn } from "@/lib/luckyStats";
 import { luckyEventQuery } from "@/lib/luckyStatsEvent";
 import { connection } from "next/server";
 import { cache, Fragment, Suspense, type ReactNode } from "react";
+import LoadFailed from "@/components/brackets/LoadFailed";
+import EmptyState from "@/components/ui/EmptyState";
 import BracketView from "@/components/brackets/BracketView";
 import GroupPicker from "@/components/brackets/GroupPicker";
 import Podium from "@/components/brackets/Podium";
@@ -96,7 +98,7 @@ async function BracketContent(props: PageProps<"/brackets/[source]/[eventId]">) 
   if (bracket === null) notFound();
   const [t, lang] = await Promise.all([getT(), getLang()]);
   if (!bracket) {
-    return <p className="p-6 text-muted">{t("browse.bracket.loadFailed", { source: SOURCE_NAMES[source] })}</p>;
+    return <LoadFailed className="m-4" text={t("browse.bracket.loadFailed", { source: SOURCE_NAMES[source] })} again={t("browse.tryAgain")} auto={4} />;
   }
   const e = bracket.event;
   const [top, myEvents, top8] = await Promise.all([
@@ -131,7 +133,7 @@ async function BracketContent(props: PageProps<"/brackets/[source]/[eventId]">) 
           <span className="text-meta text-muted">{t("browse.bracket.via", { source: site })}</span>
         </div>
         <div>
-          <h1 className="text-title font-bold">{e.eventName}</h1>
+          <h1 className="title-plain text-title font-bold">{e.eventName}</h1>
           {e.tournamentSlug ? (
             <Link href={`/events/${e.tournamentSlug}`} className="text-muted hover:underline">{e.tournamentName}</Link>
           ) : (
@@ -158,13 +160,13 @@ async function BracketContent(props: PageProps<"/brackets/[source]/[eventId]">) 
             {top && bracket.finished && (top8 || bracketStandings(bracket)) && (
               <a href={`${top8Picture(source, bracket, !!top8)}${lang === "en" ? "" : `${top8 ? "?" : "&"}lang=${lang}`}`} target="_blank" rel="noopener"><Icon name="image" /> <span className="inline-block first-letter:uppercase">{t("event.graphic.link")}</span><NewTab /></a>
             )}
-            <a href={e.sourceUrl} target="_blank" rel="noopener noreferrer">{t("browse.openOn", { source: site })}<NewTab /></a>
+            <a href={e.sourceUrl} target="_blank" rel="noopener noreferrer">{t("browse.openOn", { source: site })}&nbsp;<Icon name="external" /><NewTab /></a>
           </PageMore>
         </div>
       </header>
       {notStarted && (resultsPending || poolStart || e.groups.length > 1) && (
-        <p className="mx-4 mb-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
-          ⏳ {resultsPending
+        <p className="mx-4 mb-3 card px-4 py-3 text-sm">
+          <Icon name="clock" /> {resultsPending
             ? t("browse.bracket.pending", { source: site })
             : poolStart && poolStart > now
               ? withNode(t("browse.bracket.starts", { when: MARK }), <b>{formatEventDate(poolStart, e.timezone ?? null, lang)} · {formatEventTime(poolStart, e.timezone ?? null, lang)}</b>)
@@ -183,10 +185,6 @@ async function BracketContent(props: PageProps<"/brackets/[source]/[eventId]">) 
           standings={top8?.standings.map((s) => ({ place: s.placement, tag: s.tag, prefix: s.prefix })) ?? bracketStandings(bracket)?.map((r) => ({ place: r.place, tag: r.player.name, prefix: r.player.prefix }))}
         />
       )}
-      {/* A finished Melee event as Lucky Stats rates it, once its key is set (round 1116). Loads when scrolled to. */}
-      {bracket.finished && e.game === "melee" && luckyStatsOn() && luckyEventQuery(source, e.eventId) && (
-        <LuckyEventCard source={source} eventId={e.eventId} />
-      )}
       {bracket.rounds.length ? (
         <BracketView
           key={bracket.groupId}
@@ -197,7 +195,18 @@ async function BracketContent(props: PageProps<"/brackets/[source]/[eventId]">) 
           top8Href={topCut && topCut !== bracket.groupId ? bracketPath(source, e.eventId, topCut) : null}
         />
       ) : (
-        <p className="border-t border-line p-6 text-muted">{t("browse.bracket.notSeeded")}</p>
+        <div className="px-4 pb-4">
+          <EmptyState
+            game={e.game}
+            title={t("browse.bracket.notSeeded")}
+            action={e.tournamentSlug ? <Link href={`/events/${e.tournamentSlug}`} className="btn btn-md btn-outline max-w-full"><span className="truncate">{e.tournamentName}</span></Link> : undefined}
+          />
+        </div>
+      )}
+      {/* A finished Melee event as Lucky Stats rates it, once its key is set (round 1116). Loads when scrolled to: under the
+          bracket since round 1625, because arriving above it, it pushed the bracket down mid-read. */}
+      {bracket.finished && e.game === "melee" && luckyStatsOn() && luckyEventQuery(source, e.eventId) && (
+        <div className="pt-4"><LuckyEventCard source={source} eventId={e.eventId} /></div>
       )}
     </LangProvider>
   );
@@ -207,7 +216,7 @@ export default function BracketPage(props: PageProps<"/brackets/[source]/[eventI
   return (
     <section>
       <div className="px-4 pt-4">
-        <Link href="/brackets" className="text-meta text-muted hover:text-foreground"><T k="browse.brackets.back" /></Link>
+        <Link href="/brackets" className="text-meta text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="browse.brackets.back" /></Link>
       </div>
       <Suspense fallback={<BracketSkeleton />}>
         <BracketContent {...props} />

@@ -3,10 +3,12 @@
 // players: their seed, their run through this bracket, their head-to-head at majors (Smashy's saved history, no
 // start.gg requests) and, for signed-in members, in their recent sets on start.gg. Refreshes itself while the bracket
 // is live. Players who asked not to be shown get no head-to-head. Hosted brackets have /host/[id]/commentary.
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import LoadFailed from "@/components/brackets/LoadFailed";
 import AutoRefresh from "@/components/brackets/AutoRefresh";
 import MajorHeadToHead from "@/components/history/MajorHeadToHead";
 import LuckyHeadToHead from "@/components/stats/LuckyHeadToHead";
@@ -34,7 +36,7 @@ async function Commentary(props: PageProps<"/brackets/[source]/[eventId]/comment
   const picked = typeof sp.set === "string" ? sp.set : null;
   const [bracket, t, userId] = await Promise.all([getBracket(source, decodeURIComponent(eventId), group).catch(() => undefined), getT(), getUserId()]);
   if (bracket === null) notFound();
-  if (!bracket) return <p className="card p-4 text-sm text-muted">{t("browse.bracket.loadFailed", { source: SOURCE_NAMES[source] })}</p>;
+  if (!bracket) return <LoadFailed text={t("browse.bracket.loadFailed", { source: SOURCE_NAMES[source] })} again={t("browse.tryAgain")} auto={4} />;
   const e = bracket.event;
   const set = pickCommentarySet(bracket, picked);
   const others = otherSets(bracket, set);
@@ -119,7 +121,7 @@ async function Commentary(props: PageProps<"/brackets/[source]/[eventId]/comment
         <>
           <p className="text-center text-sm font-bold uppercase tracking-wide">
             {localRound(set.roundLabel, t)}
-            {set.state === "live" && <span className="ml-2 text-brand">{t("browse.live")}</span>}
+            {set.state === "live" && <span className="ml-2 text-brand"><Icon name="dot" /> {t("browse.live")}</span>}
             {set.state !== "pending" && (a.score !== null || b.score !== null) ? <span className="ml-2 tabular-nums">{scoreLine(a.score, b.score)}</span> : null}
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">

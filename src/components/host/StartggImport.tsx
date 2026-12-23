@@ -134,7 +134,7 @@ export default function StartggImport({ eventId }: { eventId: string }) {
         )}
 
         {preview && (
-          <div className="flex flex-col gap-2 rounded-xl border border-line p-3">
+          <div className="flex flex-col gap-2 card p-3">
             <p className="text-sm">
               <b>{preview.eventName}</b>
               {preview.tournamentName ? <span className="text-muted"> · {preview.tournamentName}</span> : null}
@@ -144,7 +144,7 @@ export default function StartggImport({ eventId }: { eventId: string }) {
             {preview.add.length > 0 ? (
               <>
                 <p className="text-sm font-semibold">{t("hostrun.startgg.toAdd", { n: preview.add.length })}</p>
-                <ol className="max-h-48 list-decimal overflow-y-auto rounded-lg bg-surface-2 py-2 pl-9 pr-3 text-sm">
+                <ol className="max-h-48 list-decimal overflow-y-auto rounded-[4px] bg-surface-2 py-2 pl-9 pr-3 text-sm">
                   {preview.add.map((tag) => (
                     <li key={tag} className="break-words">{tag}</li>
                   ))}

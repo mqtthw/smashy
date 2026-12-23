@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import { placeKey as ordinalKey } from "@/lib/i18n/core";
 import type { PlayerInfo, Results as ResultsData } from "@/lib/hostedBracket";
@@ -29,7 +30,7 @@ export default async function Results({ results, players, limit, fold }: { resul
           <details className="group border-t border-line">
             <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2 text-sm text-muted [&::-webkit-details-marker]:hidden">
               {t("hostbracket.page.allPlaces", { n: list.length })}
-              <span aria-hidden className="transition-transform group-open:rotate-180">▾</span>
+              <span aria-hidden className="transition-transform group-open:rotate-180"><Icon name="chevronDown" /></span>
             </summary>
             <ol className="divide-y divide-line border-t border-line">{list.slice(fold).map(row)}</ol>
           </details>

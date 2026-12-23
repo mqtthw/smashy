@@ -33,6 +33,8 @@ const JOBS = {
   "frames": { url: "/arcade/frames", clicks: ["Ultimate", "Play"], after: "[...document.querySelectorAll(\"main button\")].find((b) => /'s /.test(b.textContent))?.click()", burst: [4, 700] },
   "shield": { url: "/arcade/shield", clicks: ["Ultimate", "Play"], after: "[...document.querySelectorAll(\"main button\")].find((b) => /'s /.test(b.textContent))?.click()", burst: [4, 700] },
   "kill": { url: "/arcade/kill", detail: "1", clicks: ["Play"], burst: [3, 1500] },
+  // Reels playing real game footage: full-screen, no face, no player's tag (2026-12-23).
+  "reels": { url: "/reels?q=Ganon%20seconds&game=ultimate", burst: [14, 600] },
   "feed": { url: "/" },
   "events": { url: "/events" },
   "history": { url: "/history" },
@@ -40,7 +42,7 @@ const JOBS = {
 };
 
 const profile = mkdtempSync(join(tmpdir(), "shot-"));
-const chrome = spawn(CHROME, ["--headless=new", "--hide-scrollbars", "--remote-debugging-port=9334", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
+const chrome = spawn(CHROME, ["--headless=new", "--hide-scrollbars", /* or YouTube's player is drawn at a third of its size */ "--disable-site-isolation-trials", "--disable-features=IsolateOrigins,site-per-process", "--remote-debugging-port=9334", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let list;
 for (let i = 0; i < 50 && !list; i++) {

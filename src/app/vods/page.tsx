@@ -1,5 +1,6 @@
 // The VOD library: every video members have added to a set, newest first, searchable by player and
 // tournament, and by game. Each one opens its set's page, where it plays.
+import Icon from "@/components/ui/Icon";
 import PageHeader from "@/components/ui/PageHeader";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -22,7 +23,8 @@ async function List({ searchParams }: { searchParams: PageProps<"/vods">["search
   const q = typeof sp.q === "string" ? sp.q.slice(0, 60) : "";
   const game = typeof sp.game === "string" && (GAME_KEYS as readonly string[]).includes(sp.game) ? (sp.game as GameKey) : null;
   const before = typeof sp.before === "string" && !Number.isNaN(Date.parse(sp.before)) ? sp.before : null;
-  const [vods, t, lang] = await Promise.all([listVods({ q, game, before, limit: 30 }).catch(() => []), getT(), getLang()]);
+  const [found, t, lang] = await Promise.all([listVods({ q, game, before, limit: 30 }).catch(() => null), getT(), getLang()]);
+  const vods = found ?? [];
   const link = (o: { game?: GameKey | null; before?: string | null }) => {
     const p = new URLSearchParams();
     if (q) p.set("q", q);
@@ -34,10 +36,11 @@ async function List({ searchParams }: { searchParams: PageProps<"/vods">["search
   };
   return (
     <LangProvider lang={lang}>
-      <form action="/vods" className="flex gap-2">
+      <form action="/vods" className="search-bar search-bar-big">
+        <Icon name="search" className="search-bar-icon" />
         {game && <input type="hidden" name="game" value={game} />}
         <input name="q" defaultValue={q} maxLength={60} placeholder={t("media.vods.placeholder")} aria-label={t("media.vods.searchAria")} className="field min-w-0 flex-1" />
-        <button className="btn btn-md btn-primary">{t("media.vods.search")}</button>
+        <button className="btn btn-lg btn-primary">{t("media.vods.search")}</button>
       </form>
       <nav aria-label={t("media.vods.games")} className="flex flex-wrap gap-2">
         <Link href={link({ game: null })} aria-current={!game ? "page" : undefined} className="chip">{t("media.vods.allGames")}</Link>
@@ -50,7 +53,7 @@ async function List({ searchParams }: { searchParams: PageProps<"/vods">["search
           {vods.map((v) => (
             <li key={v.id}>
               <Link href={vodSetPath(v.source, v.setId)} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface">
-                <span aria-hidden="true" className="text-xl">▶</span>
+                <span aria-hidden="true" className="door-mark"><Icon name="triangleRight" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">
                     {v.p1Tag ?? t("event.tbd")} <span className="font-normal text-muted">vs</span> {v.p2Tag ?? t("event.tbd")}
@@ -73,6 +76,9 @@ async function List({ searchParams }: { searchParams: PageProps<"/vods">["search
             </li>
           ))}
         </ul>
+      ) : found === null ? (
+        // The list didn't load: don't claim there are no videos (round 1625).
+        <p role="alert" className="card p-4 text-sm text-muted">{t("media.char.loadFailed")}</p>
       ) : (
         <p className="card p-4 text-sm text-muted">
           {t(q || game ? "media.vods.noMatch" : "media.vods.none")} {t("media.vods.howToAdd")}

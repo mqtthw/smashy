@@ -11,13 +11,15 @@ import { getT } from "@/lib/i18n/server";
 const NOTIFICATION_TYPES = ["like", "reaction", "repost", "quote", "follow", "mention", "reply", "vote", "event_reminder", "weekly_digest", "play_request"];
 
 /** Which notification types to switch off. */
-export async function setNotificationMutes(types: string[]) {
+export async function setNotificationMutes(types: string[]): Promise<{ error?: string }> {
   const userId = await getVerifiedUserId();
   if (!userId) redirect("/signin");
   const clean = [...new Set((Array.isArray(types) ? types : []).filter((t) => NOTIFICATION_TYPES.includes(t)))];
   const supabase = await createClient();
-  await supabase.from("profiles").update({ notification_mutes: clean }).eq("id", userId);
+  const { error } = await supabase.from("profiles").update({ notification_mutes: clean }).eq("id", userId);
+  if (error) return { error: (await getT())("people.err.couldntSave") };
   revalidatePath("/profile");
+  return {};
 }
 
 /** Make one of your invite codes (private beta). */

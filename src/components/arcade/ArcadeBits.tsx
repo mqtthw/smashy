@@ -2,10 +2,18 @@
 // Small moving parts the Arcade's games share (round 945): confetti for a win, the tries meter, a number that
 // counts up, and the clock to the next daily puzzle. The motion itself is in globals.css (".arcade-…") and
 // stands still for people who ask for less of it.
+import Icon from "@/components/ui/Icon";
 import { useEffect, useState, useRef } from "react";
 import { clock, untilNextPuzzle } from "@/lib/arcade";
+import NewTab from "@/components/ui/NewTab";
 import type { TileLook } from "@/lib/cssTile";
 import { useT } from "@/lib/i18n/client";
+
+/** How a game scrolls something into view: at once for people who ask for less motion. */
+const gently = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+
+/** How a scroll moves: smoothly, or at once for people who ask for less motion (round 1625; scripts ignore the CSS rule). */
+export const glide = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 
 const COLORS = ["#ffd447", "#ff5a4f", "#5ad1ff", "#7dff9a", "#c58bff", "#ffffff"];
 
@@ -23,8 +31,9 @@ export function Confetti({ pieces = 36 }: { pieces?: number }) {
 /** The tries meter: one slanted pip per try, red for a miss, green for the hit, hollow for what's left. */
 export function Pips({ results, total }: { results: boolean[]; total: number }) {
   return (
-    <span aria-hidden="true" className="arcade-pips">
+    <span aria-hidden="true" className="arcade-pips min-w-0 max-w-full"> {/* ten fit a 320px phone by narrowing */}
       {Array.from({ length: total }, (_, i) => (
+        // A miss is also a low stub (look/arcade.css), so red and green aren't the only difference.
         <span key={i} className={results[i] === undefined ? undefined : results[i] ? "pip-right" : "pip-wrong"} />
       ))}
     </span>
@@ -85,7 +94,7 @@ export function Picker<K extends string>({ label, options, value, onPick, locked
     const r = row.current;
     const b = r?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (!r || !b || r.scrollWidth <= r.clientWidth) return;
-    r.scrollTo({ left: Math.max(0, b.offsetLeft - r.offsetLeft - 16), behavior: "smooth" });
+    r.scrollTo({ left: Math.max(0, b.offsetLeft - r.offsetLeft - 16), behavior: gently() });
   }, [value]);
   return (
     <div className="flex min-w-0 flex-col gap-1.5" role="group" aria-label={label}>
@@ -194,7 +203,7 @@ export function Stocks({ icon, left, total, label }: { icon: string | null; left
           // eslint-disable-next-line @next/next/no-img-element
           <img key={i} src={icon} alt="" width={20} height={20} className={`h-5 w-5 object-contain transition-[opacity,filter] duration-300 ${i < left ? "" : "opacity-30 grayscale"}`} />
         ) : (
-          <span key={i} aria-hidden="true" className={i < left ? "text-brand" : "text-muted opacity-40"}>●</span>
+          <span key={i} aria-hidden="true" className={i < left ? "text-brand" : "text-muted opacity-40"}><Icon name="dot" /></span>
         ),
       )}
     </span>
@@ -208,7 +217,7 @@ export function Stocks({ icon, left, total, label }: { icon: string | null; left
 export function Reveal({ className = "", role, children }: { className?: string; role?: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    ref.current?.scrollIntoView({ block: "nearest", behavior: gently() });
   }, []);
   return (
     <div ref={ref} className={`arcade-reveal ${className}`} role={role}>
@@ -225,7 +234,7 @@ export function Reveal({ className = "", role, children }: { className?: string;
 export function useLift() {
   const [typing, setTyping] = useState(false);
   const phone = () => window.matchMedia("(max-width: 639px)").matches;
-  const lift = (el: HTMLElement) => el.scrollIntoView({ block: "start", behavior: "smooth" });
+  const lift = (el: HTMLElement) => el.scrollIntoView({ block: "start", behavior: gently() });
   const onFocus = (e: React.FocusEvent<HTMLElement>) => {
     const el = e.currentTarget;
     if (!phone()) return;
@@ -293,7 +302,7 @@ export function Missed({ items }: { items: MissedItem[] }) {
           <li key={i}>
             <p className="font-semibold">{m.q}</p>
             {m.lines.map((l, j) => <p key={j} className="text-muted">{l}</p>)}
-            {m.href && <a href={m.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand">{m.link} ↗︎</a>}
+            {m.href && <a href={m.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand">{m.link}&nbsp;<Icon name="external" /><NewTab /></a>}
           </li>
         ))}
       </ul>

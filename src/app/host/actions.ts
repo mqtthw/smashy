@@ -29,7 +29,8 @@ import { getStartggEntrantList, getStartggEventChoices } from "@/lib/brackets/st
 import { bracketEntrants, bracketPlayers, createBracket, deleteBracket, loadEngineSets, nextSwissRound, playersWithAccounts, redoSwissRound, saveChanges, startFinalBracket, withBracketLock } from "@/lib/hostedBracket";
 import { orNull } from "@/lib/supabase/loose";
 
-export type HostFormState = { error?: string };
+/** `field`: the form field the error is about, so it's shown beside it (round 1625). */
+export type HostFormState = { error?: string; field?: "name" | "bracket_name" | "starts" | "location" | "region" | "description" };
 
 const FORMATS = ["double_elim", "single_elim", "round_robin", "swiss", "social"] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -68,7 +69,7 @@ export async function saveHostedEvent(_prev: HostFormState, formData: FormData):
     main = { id: m.id as string, name: m.name as string, online: !!m.online, location: (m.location as string | null) ?? null, region: (m.region as string | null) ?? null, timezone: (m.timezone as string) || "America/Chicago", official: !!m.official };
   }
   const bracketName = main ? cleanBracketName(formData.get("bracket_name")) : "";
-  if (main && bracketName.length < BRACKET_NAME_MIN) return { error: (await getT())("hostrun.err.bracketName") };
+  if (main && bracketName.length < BRACKET_NAME_MIN) return { error: (await getT())("hostrun.err.bracketName"), field: "bracket_name" };
   // A bracket goes by "<main event>: <its own name>" wherever one name is shown.
   const name = main ? bracketFullName(main.name, bracketName) : String(formData.get("name") ?? "").replace(/\s+/g, " ").trim();
   const game = String(formData.get("game") ?? "") as GameKey;
@@ -86,20 +87,19 @@ export async function saveHostedEvent(_prev: HostFormState, formData: FormData):
   const finalFormat = (format === "round_robin" || format === "swiss") && (finalRaw === "single_elim" || finalRaw === "double_elim") ? finalRaw : null;
   const description = String(formData.get("description") ?? "").replace(/\r\n/g, "\n").trim() || null;
 
-  if (name.length < 3 || name.length > 80) return { error: (await getT())("hostrun.err.name") };
+  if (name.length < 3 || name.length > 80) return { error: (await getT())("hostrun.err.name"), field: main ? "bracket_name" : "name" };
   if (!GAME_KEYS.includes(game)) return { error: (await getT())("hostrun.err.pickGame") };
   if (!(FORMATS as readonly string[]).includes(format)) return { error: (await getT())("hostrun.err.pickFormat") };
   const when = Date.parse(startsAt);
-  if (!Number.isFinite(when)) return { error: (await getT())("hostrun.err.pickTime") };
-  if (!main && !online && (!location || location.length < 2)) return { error: (await getT())("hostrun.err.addWhere") };
-  if (description && description.length > 2000) return { error: (await getT())("hostrun.err.description") };
+  if (!Number.isFinite(when)) return { error: (await getT())("hostrun.err.pickTime"), field: "starts" };
+  if (!main && !online && (!location || location.length < 2)) return { error: (await getT())("hostrun.err.addWhere"), field: "location" };
+  if (description && description.length > 2000) return { error: (await getT())("hostrun.err.description"), field: "description" };
   // No phone numbers, emails or links to other apps in event details (the same rule as chat).
-  const blocked =
-    contactInfoReason(name) ??
-    (description ? contactInfoReason(description) : null) ??
-    (location ? contactInfoReason(location) : null) ??
-    (region ? contactInfoReason(region) : null);
-  if (blocked) return { error: blocked.replace("in chat", "in event details") };
+  const texts = [[main ? "bracket_name" : "name", name], ["description", description], ["location", location], ["region", region]] as const;
+  for (const [field, text] of texts) {
+    const blocked = text ? contactInfoReason(text) : null;
+    if (blocked) return { error: blocked.replace("in chat", "in event details"), field };
+  }
 
   const row = {
     name,

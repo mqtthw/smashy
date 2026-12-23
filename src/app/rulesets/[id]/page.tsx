@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import LocalTime from "@/components/ui/LocalTime";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -55,7 +56,7 @@ async function RulesetDetails({ params, searchParams }: Pick<PageProps<"/ruleset
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-bold">{ruleset.name}</h1>
+          <h1 className="title-plain text-2xl font-bold">{ruleset.name}</h1>
           <GameBadge game={ruleset.game} />
         </div>
         <p className="text-sm text-muted">
@@ -64,7 +65,7 @@ async function RulesetDetails({ params, searchParams }: Pick<PageProps<"/ruleset
           {shown.publishedBy && ` ${t("browse.ruleset.by", { name: shown.publishedBy })}`}
         </p>
         {!isLatest && (
-          <p className="mt-2 rounded-lg bg-surface p-3 text-sm">
+          <p className="mt-2 rounded-[3px] bg-surface p-3 text-sm">
             {t("browse.ruleset.olderVersion")} <Link href={`/rulesets/${ruleset.id}`} className="text-brand">{t("browse.ruleset.seeCurrent", { n: ruleset.latest.version })}</Link>
           </p>
         )}
@@ -91,8 +92,8 @@ async function RulesetDetails({ params, searchParams }: Pick<PageProps<"/ruleset
         ) : (
           <form action="/rulesets/compare" className="flex flex-wrap items-center gap-2 text-sm">
             <input type="hidden" name="a" value={shown.id} />
-            <span>{t("browse.ruleset.compareWith")}</span>
-            <select name="b" className="field px-2 py-1">
+            <label htmlFor="compare-with">{t("browse.ruleset.compareWith")}</label>
+            <select id="compare-with" name="b" className="field min-w-0 max-w-full px-2 py-1">
               {compareTargets.map((o) => (
                 <option key={o.id} value={o.latest!.id}>{o.sceneName}: {o.name}</option>
               ))}
@@ -153,7 +154,7 @@ async function RulesetDetails({ params, searchParams }: Pick<PageProps<"/ruleset
 export default function RulesetPage(props: PageProps<"/rulesets/[id]">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <Link href="/scenes" className="pt-2 text-sm text-muted hover:text-foreground"><T k="browse.ruleset.backScenes" /></Link>
+      <Link href="/scenes" className="pt-2 text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="browse.ruleset.backScenes" /></Link>
       <Suspense fallback={<PageSkeleton />}>
         <RulesetDetails params={props.params} searchParams={props.searchParams} />
       </Suspense>

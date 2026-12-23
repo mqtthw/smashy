@@ -34,13 +34,13 @@ function withNode(text: string, node: React.ReactNode) {
 /** A list of people (search results and filters). */
 function PeopleList({ people, t }: { people: PersonHit[]; t: Translate }) {
   return (
-    <ul className="divide-y divide-line">
+    <ul className="hits card divide-y divide-line">
       {people.map((p) => (
         <li key={p.handle}>
-          <Link href={`/u/${p.handle}`} className="flex items-center gap-3 py-2 hover:bg-surface">
+          <Link href={`/u/${p.handle}`} className="flex items-center gap-3">
             <Avatar name={p.tag} src={p.avatarUrl} />
             <span className="min-w-0">
-              <span className="flex items-center gap-1 truncate font-semibold">{p.tag} <MainBadge main={p.main} /></span>
+              <span className="flex items-center gap-1 font-semibold"><span className="truncate">{p.tag}</span> <MainBadge main={p.main} /></span>
               <span className="block truncate text-xs text-muted">
                 @{p.handle}{p.homeCity && ` · ${p.homeCity}`}{p.crew && ` · ${p.crew}`}{p.lfgDoubles && t("people.search.lookingPartner")}
               </span>
@@ -61,16 +61,20 @@ import { playersHidingStats } from "@/lib/playerStats";
 import { regionName } from "@/lib/regions";
 import { getStartggPlayerBySlug, searchStartggPlayers } from "@/lib/startggPlayers";
 import { getViewerRegion } from "@/lib/viewerRegion";
+import CharacterIcon from "@/components/CharacterIcon";
 import GameBadge from "@/components/GameBadge";
 import HistoryNameHits from "@/components/history/HistoryNameHits";
 import LocalTime from "@/components/ui/LocalTime";
 import { getEventWinners, searchHostedEvents } from "@/lib/hostedEvents";
+import EmptyNote from "@/components/social/EmptyNote";
 import Avatar from "@/components/ui/Avatar";
-import TabBar from "@/components/ui/TabBar";
 import { PeopleSkeleton } from "@/components/ui/Skeleton";
 import Icon from "@/components/ui/Icon";
 import NewTab from "@/components/ui/NewTab";
 import { searchMajors } from "@/lib/majors";
+import { searchHref } from "@/lib/searchHref";
+import StartggDown from "../players/StartggDown";
+import SearchTop from "./SearchTop";
 import { majorHref } from "@/lib/handMajors";
 import { getOnlineTournaments, NAME_SEARCH_BUSY, searchTournamentsByName, type SmashyTournament } from "@/lib/startgg";
 import { answerMemory, startggNameTerm, tournamentHits, tournamentOver } from "@/lib/tournamentSearch";
@@ -81,8 +85,12 @@ const lastTournamentAnswers = answerMemory<SmashyTournament[]>();
 /** Searches to try on the empty search page (round 842): a character, a nickname, some tech, a tag. */
 const SEARCH_EXAMPLES = ["falcon", "puff", "waveshine", "Zain", "#SSBU_CLOUD"];
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getT())("ui.title.search"), robots: { index: false } };
+// The words are in the title (round 1625): results arrive without a full page load, and the new title is what a screen
+// reader hears; the browser's history and tabs also tell one search from another.
+export async function generateMetadata({ searchParams }: PageProps<"/search">): Promise<Metadata> {
+  const [{ q }, t] = await Promise.all([searchParams, getT()]);
+  const words = typeof q === "string" ? q.trim().slice(0, 100) : "";
+  return { title: words ? `${words} · ${t("ui.title.search")}` : t("ui.title.search"), robots: { index: false } };
 }
 
 const TABS = [
@@ -104,23 +112,18 @@ function parseScope(value: string) {
   return name && CHARACTER_LIBRARIES[g]?.[character] ? { game: g, character, name } : null;
 }
 
-function SearchBox({ q, scope, players = false, t }: { q: string; scope?: { value: string; name: string }; players?: boolean; t: Translate }) {
-  // A plain GET form: works before JavaScript loads, and every search is a shareable URL.
+/** The search box, and the tabs when `tab` is given. Drawn in the browser (SearchTop.tsx) so typed words survive a tab. */
+function SearchBox({ q, scope, tab, t }: { q: string; scope?: { value: string; name: string }; tab?: Tab; t: Translate }) {
   return (
-    <form action="/search" role="search" className="flex gap-2 px-4 pt-4">
-      {scope && <input type="hidden" name="in" value={scope.value} />}
-      {players && <input type="hidden" name="tab" value="players" />}
-      <input
-        name="q"
-        defaultValue={q}
-        autoFocus={!q}
-        maxLength={100}
-        placeholder={scope ? t("people.search.scopePlaceholder", { name: scope.name }) : players ? t("people.search.playersPlaceholder") : t("people.search.placeholder")}
-        aria-label={t("people.search")}
-        className="min-w-0 flex-1 rounded-full border border-line bg-field px-4 py-2"
-      />
-      <button className="btn btn-md btn-inverse">{t("people.search")}</button>
-    </form>
+    <SearchTop
+      q={q}
+      tab={tab ?? "top"}
+      scope={scope?.value}
+      tabs={tab && TABS.map((tb) => ({ key: tb.key, label: t(tb.label), href: searchHref({ q, tab: tb.key }) }))}
+      placeholder={scope ? t("people.search.scopePlaceholder", { name: scope.name }) : tab === "players" ? t("people.search.playersPlaceholder") : t("people.search.placeholder")}
+      searchLabel={t("people.search")}
+      tabsLabel={t("people.search.tabsLabel")}
+    />
   );
 }
 
@@ -131,8 +134,8 @@ async function SearchDiscovery() {
   return (
     <>
       {tags.length > 0 && (
-        <section aria-labelledby="trending" className="flex flex-col gap-2 border-t border-line px-4 py-3">
-          <h2 id="trending" className="text-sm font-bold">{t("people.search.trending")}</h2>
+        <section aria-labelledby="trending" className="flex flex-col gap-2 px-4 py-3">
+          <h2 id="trending" className="font-bold">{t("people.search.trending")}</h2>
           <ul className="flex flex-wrap gap-2">
             {tags.map((tg) => {
               const p = parseHashtag(tg.tag);
@@ -216,7 +219,7 @@ async function StartggPlayers({ q }: { q: string }) {
     if (tag) hits = byMajors(tag, hits, majors);
   } catch (e) {
     console.error("Player search failed", e);
-    return <p className="p-4 text-muted">{t("people.startggDown")}</p>;
+    return <div className="p-4"><StartggDown href={searchHref({ q, tab: "players" })} t={t} /></div>;
   }
 
   return (
@@ -232,7 +235,7 @@ async function StartggPlayers({ q }: { q: string }) {
           const bare = hits.some(known) ? hits.filter((h) => !known(h)) : [];
           const rowFor = (h: (typeof hits)[number]) => (
             <li key={h.playerId}>
-              <Link href={`/players/${h.playerId}`} className="flex items-center gap-3 py-2 hover:bg-surface">
+              <Link href={`/players/${h.playerId}`} className="flex items-center gap-3">
                 <Avatar name={h.tag} />
                 <span className="min-w-0">
                   <span className="block truncate font-semibold">
@@ -259,13 +262,13 @@ async function StartggPlayers({ q }: { q: string }) {
           );
           return (
             <>
-              <ul className="divide-y divide-line">{shown.map(rowFor)}</ul>
+              <ul className="hits card divide-y divide-line">{shown.map(rowFor)}</ul>
               {bare.length > 0 && (
                 <details className="group">
                   <summary className="cursor-pointer list-none text-sm text-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
-                    {t("people.search.moreBare", { n: bare.length })} <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-180">▾</span>
+                    {t("people.search.moreBare", { n: bare.length })} <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-180"><Icon name="chevronDown" /></span>
                   </summary>
-                  <ul className="mt-1 divide-y divide-line">{bare.map(rowFor)}</ul>
+                  <ul className="hits card mt-2 divide-y divide-line">{bare.map(rowFor)}</ul>
                 </details>
               )}
             </>
@@ -297,9 +300,9 @@ async function StartggPlayers({ q }: { q: string }) {
 /** "No results", with the main places under it so it isn't a dead end (round 907). */
 function NoResults({ q, t }: { q: string; t: Translate }) {
   return (
-    <div className="flex flex-col gap-2 px-4">
-      <p className="text-muted">{t("people.search.noResults", { q })}</p>
-      <span className="flex flex-wrap gap-2 text-sm">
+    <div className="flex flex-col items-center gap-3 px-4">
+      <EmptyNote icon="search">{t("people.search.noResults", { q })}</EmptyNote>
+      <span className="flex flex-wrap justify-center gap-2 text-sm">
         <Link href="/games" className="chip">{t("ui.guest.t.characters")}</Link>
         <Link href="/events" className="chip">{t("ui.guest.t.events")}</Link>
         <Link href="/history" className="chip">{t("ui.guest.t.history")}</Link>
@@ -351,19 +354,19 @@ async function StartggTournaments({ q, limit, nothing, t }: { q: string; limit: 
     );
   }
   return (
-    <section className="flex flex-col gap-1 px-4" aria-labelledby="search-startgg">
+    <section className="flex flex-col gap-2 px-4" aria-labelledby="search-startgg">
       <h2 id="search-startgg" className="font-bold">{t("people.search.startggTournaments")}</h2>
-      <ul className="divide-y divide-line">
+      <ul className="hits card divide-y divide-line">
         {hits.map((x) => {
           const games = [...new Set(x.events.map((e) => e.game))];
           const live = x.events.some((e) => e.state === "ACTIVE") || (x.startAt <= now && !tournamentOver(x, now));
           return (
             <li key={x.slug}>
-              <Link href={`/events/${x.slug}`} className="flex items-center gap-3 py-2 hover:underline">
+              <Link href={`/events/${x.slug}`} className="flex items-center gap-3">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{x.name}</span>
                   <span className="block truncate text-meta text-muted">
-                    {live ? t("people.search.liveNow") : <LocalTime iso={new Date(x.startAt * 1000).toISOString()} style="dayDateTime" />}
+                    {live ? <><Icon name="dot" /> {t("people.search.liveNow")}</> : <LocalTime iso={new Date(x.startAt * 1000).toISOString()} style="dayDateTime" />}
                     {" · "}
                     {[x.events.every((e) => e.online) ? t("event.online") : x.city, x.numAttendees ? t("browse.entrants", { n: x.numAttendees }) : null].filter(Boolean).join(" · ")}
                   </span>
@@ -410,10 +413,10 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
             {q && <Link href={`/search?q=${encodeURIComponent(q)}`} className="text-brand">{t("people.search.everything")}</Link>}
           </p>
           {hits.length > 0 ? (
-            <ul className="divide-y divide-line">
+            <ul className="hits card divide-y divide-line">
               {hits.map((h) => (
-                <li key={h.link.url} className="flex flex-col py-2">
-                  <a href={h.link.url} target="_blank" rel="noopener noreferrer" className="link text-sm font-semibold">{h.link.title} ↗︎<NewTab /></a>
+                <li key={h.link.url} className="flex flex-col gap-0.5 px-4 py-2.5">
+                  <a href={h.link.url} target="_blank" rel="noopener noreferrer" className="link text-sm font-semibold">{h.link.title}&nbsp;<Icon name="external" /><NewTab /></a>
                   {h.note && <span className="line-clamp-2 text-meta">{h.note}</span>}
                   <span className="text-meta text-muted">{h.section}{h.link.by ? ` · ${h.link.by}` : ""}</span>
                 </li>
@@ -426,7 +429,7 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
               {discord ? (
                 <>
                   <p className="text-sm text-muted">{withNode(t("people.search.askPlayers", { name, discord: "\u0001" }), <b className="text-foreground">{discord.name}</b>)}</p>
-                  <a href={discord.invite} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-primary self-start">{t("people.search.askDiscord", { name })}<NewTab /></a>
+                  <a href={discord.invite} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-primary self-start">{t("people.search.askDiscord", { name })} <Icon name="external" /><NewTab /></a>
                 </>
               ) : (
                 <Link href={page} className="text-sm text-brand">{t("people.search.browseCharacter", { name })}</Link>
@@ -437,14 +440,6 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
       </>
     );
   }
-
-  const tabs = (
-    <TabBar
-      label={t("people.search.tabsLabel")}
-      active={tab}
-      tabs={TABS.map((tb) => ({ key: tb.key, label: t(tb.label), href: `/search?q=${encodeURIComponent(q)}${tb.key === "top" ? "" : `&tab=${tb.key}`}` }))}
-    />
-  );
 
   // People filters: "Looking for a doubles partner" and "same crew / college".
   const crew = typeof params.crew === "string" ? params.crew.trim().slice(0, 40) : "";
@@ -465,8 +460,7 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
   if (tab === "players") {
     return (
       <>
-        <SearchBox q={q} players t={t} />
-        <div className="mt-3">{tabs}</div>
+        <SearchBox q={q} tab={tab} t={t} />
         {q.length >= 2 && (
           <Suspense fallback={null}>
             <div className="mt-3"><HistoryNameHits q={q} t={t} /></div>
@@ -482,7 +476,8 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
   if (q.length < 2) {
     return (
       <>
-        <SearchBox q={q} t={t} />
+        {/* The tabs too (round 1625): tapping one before searching made all of them disappear. */}
+        <SearchBox q={q} tab={tab} t={t} />
         {/* An empty search page (round 842): the examples are buttons to tap, and the other ways in are
             cards, instead of a paragraph and three plain links on an empty page. */}
         <div className="flex flex-col gap-3 p-4">
@@ -493,10 +488,12 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
             ))}
             <Hint>{t("people.search.try")}</Hint>
           </div>
-          <ul className="card mt-1 flex flex-col divide-y divide-line overflow-hidden">
-            <li><Link href="/search?tab=players" className="flex items-center gap-3 px-4 py-3 font-semibold hover:bg-surface"><Icon name="trophy" className="text-lg text-brand" /> {t("people.search.lookUpAny")}</Link></li>
-            <li><Link href="/games" className="flex items-center gap-3 px-4 py-3 font-semibold hover:bg-surface"><Icon name="file" className="text-lg text-brand" /> {t("people.search.browseByCharacter")}</Link></li>
-            <li><Link href="/search?doubles=1" className="flex items-center gap-3 px-4 py-3 font-semibold hover:bg-surface"><Icon name="users" className="text-lg text-brand" /> {t("people.search.findPartner")}</Link></li>
+          <ul className="doors doors-3 mt-1">
+            <li><Link href="/search?tab=players" className="door"><span className="door-mark"><Icon name="trophy" /></span> {t("people.search.lookUpAny")}</Link></li>
+            <li><Link href="/games" className="door"><span className="door-mark"><Icon name="gamepad" /></span> {t("people.search.browseByCharacter")}</Link></li>
+            <li><Link href="/events" className="door"><span className="door-mark"><Icon name="calendar" /></span> {t("ui.guest.t.events")}</Link></li>
+            <li><Link href="/history" className="door"><span className="door-mark"><Icon name="clock" /></span> {t("ui.guest.t.history")}</Link></li>
+            <li><Link href="/search?doubles=1" className="door"><span className="door-mark"><Icon name="users" /></span> {t("people.search.findPartner")}</Link></li>
           </ul>
         </div>
         <Suspense fallback={null}>
@@ -539,15 +536,15 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
 
   return (
     <>
-      <SearchBox q={q} t={t} />
-      <div className="mt-3">{tabs}</div>
-      <div className="flex flex-col gap-5 py-4">
+      <SearchBox q={q} tab={tab} t={t} />
+      <div className="flex flex-col gap-6 py-4">
         {characters.length > 0 && (
           <section className="flex flex-col gap-2 px-4">
             <h2 className="font-bold">{t("people.stats.characters")}</h2>
             <div className="flex flex-wrap gap-2">
               {characters.map((c) => (
-                <Link key={`${c.game}-${c.key}`} href={`/games/${c.game}/${c.key}`} className="btn btn-sm btn-outline">
+                <Link key={`${c.game}-${c.key}`} href={`/games/${c.game}/${c.key}`} className="character-hit">
+                  <CharacterIcon game={c.game} character={c.key} size={24} />
                   {characterLabel(c)}
                 </Link>
               ))}
@@ -556,16 +553,16 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
         )}
 
         {events.length > 0 && (
-          <section className="flex flex-col gap-1 px-4" aria-labelledby="search-events">
+          <section className="flex flex-col gap-2 px-4" aria-labelledby="search-events">
             <h2 id="search-events" className="font-bold">{t("people.search.tab.events")}{tab === "events" && <span className="font-normal text-muted">{t("people.search.hostedOn")}</span>}</h2>
-            <ul className="divide-y divide-line">
+            <ul className="hits card divide-y divide-line">
               {events.map((e) => (
                 <li key={e.id}>
-                  <Link href={`/host/${e.id}`} className="flex items-center gap-3 py-2 hover:underline">
+                  <Link href={`/host/${e.id}`} className="flex items-center gap-3">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{e.name}</span>
                       <span className="block text-meta text-muted">
-                        {e.status === "in_progress" ? t("people.search.liveNow") : e.status === "completed" ? <>{t("people.search.results")}{winners[e.id] && <> · <Icon name="trophy" /> {winners[e.id]}</>} · <LocalTime iso={e.startsAt} style="dayDateTime" /></> : <LocalTime iso={e.startsAt} style="dayDateTime" />} · {e.online ? t("event.online") : (e.location ?? t("event.inPerson"))}
+                        {e.status === "in_progress" ? <><Icon name="dot" /> {t("people.search.liveNow")}</> : e.status === "completed" ? <>{t("people.search.results")}{winners[e.id] && <> · <Icon name="trophy" /> {winners[e.id]}</>} · <LocalTime iso={e.startsAt} style="dayDateTime" /></> : <LocalTime iso={e.startsAt} style="dayDateTime" />} · {e.online ? t("event.online") : (e.location ?? t("event.inPerson"))}
                       </span>
                     </span>
                     <GameBadge game={e.game} />
@@ -577,12 +574,12 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
         )}
 
         {majors.length > 0 && (
-          <section className="flex flex-col gap-1 px-4" aria-labelledby="search-majors">
+          <section className="flex flex-col gap-2 px-4" aria-labelledby="search-majors">
             <h2 id="search-majors" className="font-bold">{t("browse.majors.title")}</h2>
-            <ul className="divide-y divide-line">
+            <ul className="hits card divide-y divide-line">
               {majors.map((m) => (
                 <li key={m.slug}>
-                  <Link href={majorHref(m.slug)} className="flex items-center gap-3 py-2 hover:underline">
+                  <Link href={majorHref(m.slug)} className="flex items-center gap-3">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{m.name}</span>
                       <span className="block truncate text-meta text-muted">
@@ -605,12 +602,12 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
         )}
 
         {seasons.length > 0 && (
-          <section className="flex flex-col gap-1 px-4" aria-labelledby="search-seasons">
+          <section className="flex flex-col gap-2 px-4" aria-labelledby="search-seasons">
             <h2 id="search-seasons" className="font-bold">{t("season.title")}</h2>
-            <ul className="divide-y divide-line">
+            <ul className="hits card divide-y divide-line">
               {seasons.map((s) => (
                 <li key={s.id}>
-                  <Link href={`/seasons/${s.id}`} className="flex items-center gap-3 py-2 hover:underline">
+                  <Link href={`/seasons/${s.id}`} className="flex items-center gap-3">
                     <Icon name="trophy" />
                     <span className="min-w-0 flex-1 truncate font-semibold">{s.name}</span>
                     <GameBadge game={s.game} />
@@ -622,7 +619,7 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
         )}
 
         {people.length > 0 && (
-          <section className="flex flex-col gap-1 px-4">
+          <section className="flex flex-col gap-2 px-4">
             {tab === "top" && <h2 className="font-bold">{t("people.search.tab.people")}</h2>}
             <PeopleList people={people} t={t} />
             {tab === "top" && <Link href={`/search?q=${encodeURIComponent(q)}&tab=people`} className="text-sm text-brand">{t("people.search.morePeople")}</Link>}
@@ -652,12 +649,12 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
         )}
 
         {library.length > 0 && (
-          <section className="flex flex-col gap-1 px-4" aria-labelledby="search-library">
+          <section className="flex flex-col gap-2 px-4" aria-labelledby="search-library">
             <h2 id="search-library" className="font-bold">{t("people.search.fromLibraries")}</h2>
-            <ul className="divide-y divide-line">
+            <ul className="hits card divide-y divide-line">
               {library.map((h) => (
-                <li key={h.link.url} className="flex flex-col py-2">
-                  <a href={h.link.url} target="_blank" rel="noopener noreferrer" className="link text-sm font-semibold">{h.link.title} ↗︎<NewTab /></a>
+                <li key={h.link.url} className="flex flex-col gap-0.5 px-4 py-2.5">
+                  <a href={h.link.url} target="_blank" rel="noopener noreferrer" className="link text-sm font-semibold">{h.link.title}&nbsp;<Icon name="external" /><NewTab /></a>
                   {h.note && <span className="line-clamp-2 text-meta">{h.note}</span>}
                   <span className="text-meta text-muted">
                     {h.character ? (
@@ -681,7 +678,7 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
             <div className="flex flex-wrap gap-2">
               {askCommunity.map((c) => (
                 <a key={`${c.game}/${c.character}`} href={c.discord.invite} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-primary">
-                  {t("people.search.askThe", { name: c.name, game: GAMES[c.game].short })}
+                  {t("people.search.askThe", { name: c.name, game: GAMES[c.game].short })} <Icon name="external" />
                 <NewTab /></a>
               ))}
             </div>
@@ -689,7 +686,7 @@ async function ResultsBody({ params, t }: { params: Awaited<PageProps<"/search">
         )}
 
         {posts.length > 0 && (
-          <section className="flex flex-col">
+          <section className="flex flex-col gap-2">
             {tab === "top" && <h2 className="px-4 font-bold">{t("people.search.tab.posts")}</h2>}
             <div className="flex flex-col divide-y divide-line">
               {posts.map((p) => <div key={p.id}><PostCard post={p} now={now} viewerId={userId} /></div>)}
@@ -716,7 +713,7 @@ export default function SearchPage(props: PageProps<"/search">) {
   return (
     <section>
       <h1 className="sr-only"><T k="people.search" /></h1>
-      <Suspense fallback={<PeopleSkeleton count={5} label="Searching…" />}>
+      <Suspense fallback={<PeopleSkeleton count={5} />}>
         <Results searchParams={props.searchParams} />
       </Suspense>
     </section>

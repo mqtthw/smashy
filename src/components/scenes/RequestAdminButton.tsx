@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { requestSceneAdmin } from "@/app/scenes/actions";
 import { useT } from "@/lib/i18n/client";
 
@@ -13,7 +14,7 @@ export default function RequestAdminButton({ sceneId }: { sceneId: string }) {
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="text-sm text-muted underline">
+      <button type="button" onClick={() => setOpen(true)} className="self-start py-2 text-sm text-muted underline">
         {t("media.admin.ask")}
       </button>
     );
@@ -23,6 +24,7 @@ export default function RequestAdminButton({ sceneId }: { sceneId: string }) {
       <label htmlFor="admin-msg" className="font-semibold">{t("media.admin.why")}</label>
       <textarea
         id="admin-msg"
+        autoFocus
         value={message}
         onChange={(e) => setMessage(e.target.value)}
         maxLength={300}
@@ -30,21 +32,27 @@ export default function RequestAdminButton({ sceneId }: { sceneId: string }) {
         placeholder={t("media.admin.placeholder")}
         className="field p-2"
       />
-      {error && <p className="text-danger">{error}</p>}
+      {error && <p role="alert" className="text-danger">{error}</p>}
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={() => setOpen(false)} className="px-3 py-1 text-muted">{t("common.cancel")}</button>
+        <button type="button" onClick={() => setOpen(false)} className="btn btn-sm btn-ghost">{t("common.cancel")}</button>
         <button
           type="button"
           disabled={pending}
           onClick={() =>
             startTransition(async () => {
-              const res = await requestSceneAdmin(sceneId, message);
-              if (res.error) setError(res.error);
+              setError(null);
+              try {
+                const res = await requestSceneAdmin(sceneId, message);
+                if (res.error) setError(res.error);
+              } catch (e) {
+                unstable_rethrow(e); // signed out: the action sends them to sign in
+                setError(t("common.offline")); // what they wrote stays
+              }
             })
           }
           className="btn btn-sm btn-inverse"
         >
-          {t("media.req.send")}
+          {pending ? t("media.req.sending") : t("media.req.send")}
         </button>
       </div>
     </div>

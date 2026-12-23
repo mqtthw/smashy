@@ -1,9 +1,11 @@
 // My clips (round 1043): the replay clips you've saved, newest first, each with its players, stage and length, and
 // whether it's on a post. Clips are cut in the replay player (/replays/watch).
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ClipPlayers } from "@/components/slippi/ReplayClipEmbed";
+import EmptyState from "@/components/ui/EmptyState";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import LocalTime from "@/components/ui/LocalTime";
 import { T } from "@/lib/i18n/client";
@@ -30,18 +32,18 @@ async function List() {
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(300);
-  if (!data?.length) return <p className="card p-4 text-sm text-muted"><T k="play.clip.none" /></p>;
+  if (!data?.length) return <EmptyState game="melee" title={<T k="play.clip.none" />} />;
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="card divide-y divide-line">
       {data.map((c) => (
         <li key={c.id}>
-          <Link href={`/clips/${c.id}`} className="card flex flex-col gap-1 p-3 hover:border-white/40">
+          <Link href={`/clips/${c.id}`} className="flex flex-col gap-1 px-4 py-3 hover:bg-surface">
             <span className="flex items-baseline justify-between gap-2">
               <span className="truncate font-bold">{c.title}</span>
               <span className="shrink-0 text-meta text-muted"><LocalTime iso={c.created_at} /></span>
             </span>
             <ClipPlayers clip={{ players: Array.isArray(c.players) ? (c.players as ClipPlayer[]) : [], stage: c.stage, frames: c.frames }} />
-            {(c.posts as { id: string }[] | null)?.length ? <span className="text-meta font-semibold text-success">✓ <T k="play.clip.onFeed" /></span> : null}
+            {(c.posts as { id: string }[] | null)?.length ? <span className="text-meta font-semibold text-success"><Icon name="check" /> <T k="play.clip.onFeed" /></span> : null}
           </Link>
         </li>
       ))}
@@ -55,8 +57,8 @@ export default function MyClipsPage() {
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold"><T k="play.clip.mine" /></h1>
         <p className="text-sm text-muted"><T k="play.clip.mineSub" /></p>
-        <Link href="/replays/watch" className="btn btn-md btn-outline mt-1 self-start rounded-full">
-          <span aria-hidden="true">▶</span> <T k="play.watch.open" />
+        <Link href="/replays/watch" className="btn btn-md btn-outline mt-1 self-start">
+          <span aria-hidden="true"><Icon name="triangleRight" /></span> <T k="play.watch.open" />
         </Link>
       </header>
       <Suspense fallback={<CardListSkeleton count={3} />}>

@@ -1,0 +1,162 @@
+/* Visual overhaul (docs/visual-overhaul.md): type.
+
+   The scale, biggest to smallest:
+     page title     h1.text-2xl (PageHeader)     Tomorrow, slanted capitals, 28-38px
+     big number     text-display + tabular-nums  Tomorrow, upright, 31px: a score, a rating
+     section title  h2                           Tomorrow, slanted capitals, 17px, lighter
+     card title     h2 inside a card, any h3     text face, bold, as written
+     body, meta     text-body 15px, text-meta 13px
+     micro label    uppercase + tracking-wide    text face, small capitals, 12px: our own labels only
+
+   Capitals and slant are for Smashy's own words. A heading that shows what somebody else wrote (a thread, an event,
+   a player's tag, a guide or video title) gets the class "title-plain": upright, in the text face, as they typed it.
+   "font-sans" on a heading leaves it alone entirely. */
+
+/* Only a face's real slanted letters are ever used. Japanese has none, so it stays upright instead of being bent. */
+:root[data-skin="melee"] {
+  font-synthesis-style: none;
+  word-spacing: 0.05em; /* Instrument Sans sets its spaces tight; "Orlando · 170 entrants" ran together */
+}
+
+/* In the base layer, so a utility class on one heading still wins. */
+@layer base {
+  :root[data-skin="melee"] :is(h1, h2):not(.font-sans, .title-plain) {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  :root[data-skin="melee"] h2:not(.font-sans, .title-plain) {
+    font-size: 1.0625rem;
+    line-height: 1.375rem;
+    letter-spacing: 0.015em;
+  }
+  :root[data-skin="melee"] :is(h3, .card h2):not(.font-sans, .title-plain) {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.375rem;
+    font-style: normal;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  :root[data-skin="melee"] :is(h1, h2, h3) {
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+  /* A balanced title keeps its full width, which would push the "?" beside it to the far edge. */
+  :root[data-skin="melee"] :is(h1, h2, h3):has(.hint) {
+    text-wrap: wrap;
+  }
+  /* Slanted heavy labels written with utility classes (menu entries, counts) are titles too (round 1554). */
+  :root[data-skin="melee"] :is(.italic.font-bold, .italic.font-extrabold, .font-black:is(.italic, .uppercase)) {
+    font-family: var(--font-display);
+  }
+  /* A line of text right under a page title isn't stuck to it. */
+  :root[data-skin="melee"] h1.text-2xl + p {
+    margin-top: 0.25rem;
+  }
+  :root[data-skin="melee"] p {
+    text-wrap: pretty; /* no single word left alone on the last line */
+  }
+}
+
+/* Page titles stand on their size; there is no bar under them. */
+:root[data-skin="melee"] h1.text-2xl {
+  font-size: clamp(1.75rem, 1.5rem + 1.2vw, 2.375rem);
+  line-height: 1.08;
+}
+/* Beside a "?" or a button the title may wrap, but only between words. */
+:root[data-skin="melee"] h1.min-w-0:not(.truncate, .title-plain) {
+  min-width: min-content;
+  max-width: 100%;
+}
+/* The badge and the "?" after a page title (components/ui/TitleHint.tsx): level with the middle of its capitals. */
+:root[data-skin="melee"] .title-mark {
+  position: relative;
+  top: -0.3125rem;
+  display: inline-block;
+  vertical-align: middle;
+}
+/* PageHeader with a button beside the title, on a phone: both a size smaller, so they share one line. */
+@media (width < 30rem) {
+  :root[data-skin="melee"] .page-head h1.text-2xl {
+    font-size: 1.5rem;
+  }
+  :root[data-skin="melee"] .page-head .btn {
+    min-height: 2.5rem;
+    padding-inline: 0.75rem;
+    font-size: var(--text-meta);
+  }
+}
+/* Section titles are a step lighter than the page's, whatever weight class the page gave them. */
+:root[data-skin="melee"] h2:is(.font-bold, .font-semibold):not(.font-sans, .title-plain, .uppercase, .card h2) {
+  font-weight: 600;
+}
+
+/* What people wrote. */
+:root[data-skin="melee"] .title-plain {
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  overflow-wrap: anywhere;
+  &:not(.truncate) {
+    text-wrap: balance;
+  }
+}
+:root[data-skin="melee"] h1.title-plain.text-2xl {
+  font-size: clamp(1.5rem, 1.35rem + 0.8vw, 2rem);
+  line-height: 1.15;
+}
+
+/* Micro labels: our own small words over a group. */
+:root[data-skin="melee"] .uppercase:is(.text-meta, .text-xs):not(.italic, .btn, .field) {
+  font-family: var(--font-sans);
+  font-size: var(--text-micro);
+  line-height: 1rem;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+/* Numbers that are compared or that change keep one width. Scores used to be in the code font; that one is for codes
+   people copy (netplay codes, API examples). */
+:root[data-skin="melee"] :is(table, time, .badge) {
+  font-variant-numeric: tabular-nums;
+}
+:root[data-skin="melee"] .font-mono.tabular-nums {
+  font-family: var(--font-sans);
+}
+:root[data-skin="melee"] .tabular-nums:is(.text-display, .big-number) {
+  font-family: var(--font-display);
+  font-style: normal;
+  font-weight: 700;
+}
+
+/* Long reading text (add the class "measure"): shorter lines, further apart. */
+:root[data-skin="melee"] .measure {
+  max-width: 70ch;
+  line-height: 1.6;
+}
+
+/* Japanese pages: titles and buttons are upright throughout, Latin letters in them too, with a little more air. */
+:root[data-skin="melee"]:lang(ja) :is(h1, h2, h3, .btn, .italic) {
+  font-style: normal;
+  letter-spacing: 0;
+}
+:root[data-skin="melee"]:lang(ja) :is(h1, h2, h3):not(.font-sans) {
+  line-height: 1.3;
+  word-break: auto-phrase; /* break between phrases where the browser knows how */
+}
+
+/* A long label (Spanish, French) takes two lines on a phone instead of running out of its button's box. */
+@media (width < 30rem) {
+  :root[data-skin="melee"] .btn-lg {
+    max-width: 100%;
+    line-height: 1.25;
+    text-wrap: balance;
+    white-space: normal;
+  }
+}

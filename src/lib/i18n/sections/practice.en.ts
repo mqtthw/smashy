@@ -19,6 +19,7 @@ export const practiceEn = {
 
   // The board (lib/practiceBoard.ts)
   "practice.board.title": "Practice board",
+  "practice.board.more": "More tools",
   "practice.board.tools": "Board tools",
   "practice.board.tool.select": "Move",
   "practice.board.tool.pen": "Chalk",

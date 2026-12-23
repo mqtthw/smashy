@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { iphonePushReady, isAppPushSavedForMe, isPushSavedForMe, removeAppPushDevice, removePushSubscription, saveAppPushDevice, savePushSubscription } from "@/app/push-actions";
 import { appPlatform, appPushWanted, pushPlugin, registerForToken, setAppPushWanted, storedToken } from "@/lib/nativePush";
 import { useT } from "@/lib/i18n/client";
+import Icon from "@/components/ui/Icon";
 
 const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 
@@ -54,7 +55,7 @@ export default function PushToggle({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => {
     let live = true;
-    void currentStatus().then((s) => live && setStatus(s));
+    void currentStatus().then((s) => live && setStatus(s), () => {}); // offline: no switch rather than a wrong one
     return () => {
       live = false;
     };
@@ -105,6 +106,7 @@ export default function PushToggle({ compact = false }: { compact?: boolean }) {
 
   const turnOff = async () => {
     setBusy(true);
+    setError(null);
     try {
       if (inNativeApp()) {
         const token = storedToken();
@@ -120,6 +122,8 @@ export default function PushToggle({ compact = false }: { compact?: boolean }) {
         await sub.unsubscribe();
       }
       setStatus("off");
+    } catch {
+      setError(t("play.msg.loadError")); // offline: it's still on, and the switch says so
     } finally {
       setBusy(false);
     }
@@ -137,9 +141,11 @@ export default function PushToggle({ compact = false }: { compact?: boolean }) {
 
   if (compact && (status === "on" || status === "unsupported" || status === "app")) return null;
   return (
-    <div className={compact ? "flex flex-col gap-2 border-b border-line px-4 py-3" : "flex flex-col gap-1"}>
-      <div className="flex items-center justify-between gap-4">
-        <span>
+    <div className={compact ? "push-ask" : "flex flex-col gap-1"}>
+      {/* The whole row turns it on or off, not only the small switch (round 1625). */}
+      <label className={`flex items-center gap-3 ${status === "on" || status === "off" ? "cursor-pointer" : ""}`}>
+        {compact && <span className="door-mark" aria-hidden="true"><Icon name="bell" /></span>}
+        <span className="min-w-0 flex-1">
           <span className="block font-semibold">{t("play.push.title")}</span>
           <span className="block text-meta text-muted">{note}</span>
         </span>
@@ -151,11 +157,11 @@ export default function PushToggle({ compact = false }: { compact?: boolean }) {
             checked={status === "on"}
             disabled={busy}
             onChange={(e) => void (e.target.checked ? turnOn() : turnOff())}
-            className="h-5 w-5 shrink-0"
+            className={`h-6 w-6 shrink-0 ${busy ? "opacity-50" : ""}`}
           />
         )}
-      </div>
-      {error && <p className="text-sm text-danger">{error}</p>}
+      </label>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>
   );
 }

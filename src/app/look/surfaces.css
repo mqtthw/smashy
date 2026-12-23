@@ -1,0 +1,553 @@
+/* Visual overhaul (docs/visual-overhaul.md): surfaces. Cards, buttons, fields, labels, pop-ups, spoilers, scroll bars,
+   bracket boxes. The base shapes (btn, card, field, badge, board...) are the @utility rules in globals.css, so a class
+   next to them (border-brand, px-2, hidden) still wins; this file holds their colors, states and drawn parts.
+   Depth is solid steps: --inset (a hole), page, --plane-1 (card), --plane-2 (on a card), --plane-3 (pointed at). */
+:root[data-skin="melee"] {
+  --inset: #0a0c1e; /* a hole in a card: fields, date tiles, scores */
+  --card-bg: #171b38; /* a card: plane 1, a touch lighter so it stands off the reading column */
+  --edge: rgb(190 200 255 / 0.09); /* the faint light along a card's top edge */
+  --edge-strong: rgb(190 200 255 / 0.2); /* around things that float */
+  --field: var(--inset);
+  --field-edge: #575e8c;
+  --placeholder: #8d94bd;
+  --btn-fill: var(--action);
+  --btn-ink: #ffffff;
+  --btn-quiet: #272c55; /* secondary buttons */
+  --btn-quiet-hi: #343a6c;
+  --btn-light: #e6e8f8; /* Follow, Sign in */
+  --board: #1f2449; /* a set stands on a raised plate, one step above a card */
+  --board-line: transparent;
+}
+
+/* ---------- Buttons ---------- */
+:root[data-skin="melee"] {
+  & .btn-primary {
+    --btn-fill: var(--action);
+    --btn-ink: #ffffff;
+    &:hover:not(:disabled) {
+      --btn-fill: #e12e21;
+    }
+    &:active:not(:disabled) {
+      --btn-fill: #b92015;
+    }
+  }
+}
+/* A finger gets 40px even on the small ones, without drawing them bigger. */
+@media (pointer: coarse) {
+  :root[data-skin="melee"] .btn-sm::before {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
+  }
+  /* The same for anything else small: 40px each way around its middle. */
+  .tap-over {
+    position: relative;
+  }
+  .tap-over::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 2.5rem);
+    height: max(100%, 2.5rem);
+    transform: translate(-50%, -50%);
+  }
+  /* The reaction chips under a post: more room below than above, where the heart and reply buttons are. */
+  .react-chip {
+    position: relative;
+  }
+  .react-chip::before {
+    content: "";
+    position: absolute;
+    inset: -6px 0 -10px;
+  }
+}
+
+/* ---------- Cards and lists ---------- */
+:root[data-skin="melee"] {
+  & .card .card {
+    background: var(--plane-2);
+  }
+  /* On a card, "a step up when pointed at" is plane 2; in a floating panel it's plane 3. */
+  @media (hover: hover) {
+    & a.card:hover {
+      background: var(--plane-2);
+      box-shadow: inset 3px 0 0 var(--select);
+    }
+    & a.card.card-cut:hover {
+      background: linear-gradient(-45deg, transparent 11px, var(--plane-2) 11.6px);
+      background-origin: border-box;
+    }
+    & .card .hover\:bg-surface:hover,
+    & .card.hover\:bg-surface:hover {
+      background-color: var(--plane-2);
+    }
+    & .pop-panel .hover\:bg-surface:hover,
+    & .card .card .hover\:bg-surface:hover {
+      background-color: var(--plane-3);
+    }
+    /* A row in a list: the gold mark on its left says which one a press opens. */
+    & .card.divide-y > a:hover,
+    & .card.divide-y > li > a:first-child:last-child:hover {
+      background-color: var(--plane-2);
+      box-shadow: inset 3px 0 0 var(--select);
+    }
+  }
+  & .card.divide-y > :is(a, li > a):focus-visible {
+    outline-offset: -2px;
+  }
+  /* Dark tiles inside a dark card keep their edge when the row under them lights up. */
+  & .date-bubble > :first-child {
+    letter-spacing: 0.04em;
+  }
+}
+
+/* ---------- Labels ---------- */
+:root[data-skin="melee"] {
+  /* The neutral label ("Discussion", "Teen account"): a quiet fill instead of an outline. */
+  & .badge.border.border-line {
+    border-color: transparent;
+    background-color: rgb(168 178 240 / 0.13);
+    color: #c9cee9;
+  }
+  & a.badge.border.border-line:hover,
+  & button.badge.border.border-line:hover {
+    background-color: rgb(168 178 240 / 0.24);
+    color: var(--foreground);
+  }
+}
+
+/* ---------- Fields, dropdowns, checkboxes, switches ---------- */
+:root[data-skin="melee"] {
+  & select:not([multiple], [size]) {
+    appearance: none;
+    padding-right: 2rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='%23c9cee9'%3E%3Cpath d='M1 3.5h10L6 9.5z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.7rem center;
+    background-size: 0.625rem;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  & select option {
+    background: var(--plane-1);
+    color: var(--foreground);
+  }
+  & input:is([type="checkbox"], [type="radio"]):not(.sr-only) {
+    appearance: none;
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 1px solid var(--field-edge);
+    border-radius: 2px;
+    background: var(--inset) center / 0.875rem no-repeat;
+    vertical-align: -0.25rem;
+    cursor: pointer;
+    &:hover:not(:disabled) {
+      border-color: var(--line-strong);
+    }
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+  & input[type="checkbox"]:not(.sr-only, [role="switch"]):checked {
+    border-color: var(--select);
+    background-color: var(--select);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%231a1200' stroke-width='2.6'%3E%3Cpath d='M2 7.4l3.4 3.4L12 3.6'/%3E%3C/svg%3E");
+  }
+  & input[type="radio"]:not(.sr-only) {
+    border-radius: 50%;
+    &:checked {
+      border: 6px solid var(--select);
+      background: var(--on-select);
+    }
+  }
+  /* An on/off switch: a square knob in a slot. The same drawing for a real input and for a .switch-track beside a hidden one. */
+  & input[role="switch"]:not(.sr-only),
+  & .switch-track {
+    display: block;
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 1.5rem;
+    border: 0;
+    border-radius: 3px;
+    background: #4a5180;
+    &::after {
+      content: "";
+      display: block;
+      width: 1.125rem;
+      height: 1.125rem;
+      margin: 0.1875rem;
+      border-radius: 2px;
+      background: #ffffff;
+      transition: transform 140ms var(--ease);
+    }
+  }
+  & input[role="switch"]:not(.sr-only):checked,
+  & input:checked + .switch-track {
+    background: var(--select);
+    &::after {
+      background: var(--on-select);
+      transform: translateX(1.25rem);
+    }
+  }
+  & input:focus-visible + .switch-track {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  & input:disabled + .switch-track {
+    opacity: 0.5;
+  }
+  /* A slider: a thin groove and a square knob. */
+  & input[type="range"] {
+    appearance: none;
+    height: 1.5rem;
+    background: transparent;
+    cursor: pointer;
+    &::-webkit-slider-runnable-track {
+      height: 4px;
+      border-radius: 2px;
+      background: #4a5180;
+    }
+    &::-moz-range-track {
+      height: 4px;
+      border-radius: 2px;
+      background: #4a5180;
+    }
+    &::-webkit-slider-thumb {
+      appearance: none;
+      width: 0.875rem;
+      height: 1.25rem;
+      margin-top: calc(2px - 0.625rem);
+      border-radius: 2px;
+      background: var(--select);
+    }
+    &::-moz-range-thumb {
+      width: 0.875rem;
+      height: 1.25rem;
+      border: 0;
+      border-radius: 2px;
+      background: var(--select);
+    }
+  }
+  & input[type="file"]::file-selector-button {
+    margin-right: 0.75rem;
+    padding: 0.375rem 0.75rem;
+    border: 0;
+    border-radius: 3px;
+    background: var(--btn-quiet);
+    color: var(--foreground);
+    font: 600 var(--text-meta) var(--font-display);
+    cursor: pointer;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="melee"] :is(input[role="switch"], .switch-track)::after {
+    transition: none;
+  }
+}
+
+/* ---------- Dialogs, notices ---------- */
+:root[data-skin="melee"] dialog.card-cut {
+  border: 0;
+  background: linear-gradient(-45deg, transparent 11px, var(--card-bg) 11.6px);
+  &::backdrop {
+    background: rgb(4 5 14 / 0.78);
+  }
+}
+
+/* ---------- "You're up" (My sets, the Feed's bar): an arrow nudges forward ---------- */
+:root[data-skin="melee"] .teaser-up .teaser-arrow {
+  animation: skin-nudge 0.9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="melee"] .teaser-arrow {
+    animation: none !important;
+  }
+}
+
+/* ---------- A post's actions: the same four columns under every post ---------- */
+.post-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(2.5rem, 4.75rem);
+  align-items: center;
+  justify-items: start;
+  min-height: 1.5rem;
+  margin-top: 0.625rem;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+}
+/* On the post's own page the first column is words ("12 replies"): never narrower than they are. */
+.post-actions:has(> span:first-child) {
+  grid-template-columns: minmax(max-content, 4.75rem);
+}
+.post-actions svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* ---------- A small card beside a word or a "?" (components/ui/Pop.tsx, Term.tsx, Hint.tsx, PageMore.tsx) ---------- */
+.pop {
+  position: relative;
+  display: inline-block;
+}
+.term {
+  font: inherit;
+  color: inherit;
+  cursor: help;
+  text-decoration: underline dotted 1px;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 0.25em;
+}
+.term:hover,
+.term[aria-expanded="true"] {
+  text-decoration-color: var(--select);
+}
+/* The "?": a small quiet square. There are many, so it only lights up when pointed at. */
+.hint {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 2px;
+  background: rgb(168 178 240 / 0.14);
+  color: var(--muted);
+  cursor: help;
+  font-family: var(--font-display);
+  font-size: 0.6875rem;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: middle;
+}
+/* A bigger target for fingers than the square that's drawn. */
+.hint::before {
+  content: "";
+  position: absolute;
+  inset: -0.6875rem;
+}
+.hint:hover,
+.hint[aria-expanded="true"] {
+  background: var(--plane-3);
+  color: var(--foreground);
+}
+.pop-card {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  width: max-content;
+  max-width: min(18rem, calc(100vw - 16px));
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--edge-strong);
+  border-radius: 4px;
+  background: var(--plane-2);
+  box-shadow: 0 10px 28px rgb(3 4 14 / 0.55);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: var(--text-meta);
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.25rem;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+}
+.pop-card-above {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.pop-more {
+  align-self: flex-start;
+  color: var(--brand);
+  font-weight: 600;
+}
+.pop-more:hover {
+  text-decoration: underline;
+}
+/* A page's "More" menu (round 1312): links, one per line, in the shared card. */
+.pop-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+  margin: -0.25rem -0.375rem;
+}
+.pop-menu a {
+  padding: 0.5rem 0.625rem;
+  border-radius: 2px;
+  font-weight: 600;
+}
+.pop-menu a:hover,
+.pop-menu a:focus-visible {
+  background: var(--plane-3);
+}
+
+/* ---------- Spoilers (components/ui/Spoiler.tsx) ----------
+   A marked post stays covered until tapped. Results (placements, set scores) are only covered when the reader turned on
+   Spoiler mode (Profile; saved in their browser). The cover is a solid plate with faint slanted bars, not a blur: nothing
+   shows through, and it costs a phone nothing. */
+.spoiler {
+  position: relative;
+}
+.spoiler:not([data-open]) > .spoiler-content {
+  opacity: 0;
+  user-select: none;
+  pointer-events: none;
+}
+.spoiler-cover {
+  position: absolute;
+  inset: 0.375rem 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: 4px;
+  background: repeating-linear-gradient(102deg, rgb(168 178 240 / 0.1) 0 14px, rgb(168 178 240 / 0.16) 14px 28px);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.spoiler:not([data-open]):not([data-results]) {
+  min-height: 3.125rem;
+}
+:root:not([data-spoiler-mode]) .spoiler[data-results] > .spoiler-content {
+  opacity: 1;
+  user-select: auto;
+  pointer-events: auto;
+}
+:root:not([data-spoiler-mode]) .spoiler[data-results] > .spoiler-cover {
+  display: none;
+}
+.spoiler-inline {
+  border-radius: 2px;
+  padding: 0 0.15em;
+}
+.spoiler-inline:not([data-open]) {
+  background: #626a9c;
+  cursor: pointer;
+}
+.spoiler-inline:not([data-open]):hover {
+  background: #7b83b5;
+}
+/* visibility (not a transparent colour) so colour emoji and links are hidden too */
+.spoiler-inline:not([data-open]) .spoiler-inline-text {
+  visibility: hidden;
+}
+
+/* ---------- Scoreboard (components/host/Scoreboard.tsx) ---------- */
+:root[data-skin="melee"] .board {
+  --surface: #2a2f5c;
+  --surface-2: #343a6c;
+  --btn-quiet: #343a6c;
+  --btn-quiet-hi: #424988;
+}
+/* The score sits in a dark slot between the two names. */
+.board-score {
+  padding: 0.5rem 0.75rem;
+  border-radius: 3px;
+  background: var(--inset);
+}
+@media print {
+  .board-score {
+    background: none;
+  }
+}
+
+/* ---------- Bracket sets (components/brackets/BracketView.tsx) ---------- */
+.set-box {
+  overflow: hidden;
+  width: 100%;
+  border-radius: 3px;
+  background: var(--card-bg);
+  box-shadow: inset 0 1px 0 var(--edge);
+}
+.set-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.1875rem 0.625rem;
+  background: var(--plane-2);
+  color: var(--muted);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+}
+.set-row {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding-left: 0.625rem;
+}
+.set-row > span:first-child {
+  align-self: center;
+}
+.set-row + .set-row {
+  border-top: 1px solid var(--line);
+}
+/* The score fills the end of its row; the winner's is a light plate. */
+.set-score {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  min-width: 2rem;
+  padding: 0 0.375rem;
+  background: var(--inset);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.set-score-live {
+  color: var(--foreground);
+  font-weight: 700;
+}
+.set-score-won {
+  background: #e6e8f8;
+  color: #0b0d20;
+  font-weight: 700;
+}
+/* Being played: a red bar down the left. Found by a search: the gold frame. */
+.set-box[data-live] {
+  box-shadow: inset 3px 0 0 var(--action-hi);
+}
+.set-box[data-live] > .set-head {
+  background: linear-gradient(90deg, var(--action-hi) 3px, #3a1a2c 3px);
+}
+.set-box[data-hit] {
+  outline: 2px solid var(--select);
+}
+@media (hover: hover) {
+  a:hover > .set-box {
+    background: var(--plane-2);
+  }
+  a:hover > .set-box > .set-head {
+    background-color: var(--plane-3);
+  }
+}
+@media print {
+  .set-box {
+    border: 1px solid #888888;
+  }
+}
+
+/* ---------- Something quoted inside a post (another post, a set, a clip, an event) ---------- */
+.post-embed {
+  border-radius: 4px;
+  background: var(--plane-2);
+}
+@media (hover: hover) {
+  a.post-embed:hover {
+    background: var(--plane-3);
+  }
+}

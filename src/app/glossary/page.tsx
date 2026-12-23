@@ -8,6 +8,7 @@
 // Round 1189: Brawl and Smash 4 get their own groups.
 // Round 1190: Smash 64 gets its own group.
 // Round 1186: or, for a property of a move, on the move's own hitboxes (components/GlossaryMove.tsx).
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -51,13 +52,13 @@ async function Terms() {
       const meaning = t(term.key);
       return {
         id: term.id,
-        find: `${name} ${term.id} ${meaning}`.toLowerCase(),
+        name,
+        find: `${name} ${term.id} ${meaning}`,
         node: (
-          <div key={term.id} id={term.id} className={`scroll-mt-16 py-3 last:pb-0 ${clip?.video ? "grid items-start gap-3 sm:grid-cols-[1fr_18rem]" : ""}`}>
-            {/* The clip comes first on a phone (it's the quickest way to see what the word means) and sits beside
-                the meaning on a wider screen. */}
+          <div className={clip?.video ? "gloss-term-clip" : undefined}>
+            {/* First here, drawn under the meaning and in its column (look/learn.css). */}
             {clip?.video && (
-              <div className="sm:order-2">
+              <div className="gloss-clip">
                 <ClipCard
                   src={clip.video.url}
                   poster={clip.video.posterUrl}
@@ -70,23 +71,23 @@ async function Terms() {
                 />
               </div>
             )}
-            <div>
-              <dt className="flex flex-wrap items-baseline gap-x-2">
-                <span className="text-lg font-bold text-brand">{name}</span>
+            <div className="gloss-row">
+              <div className="gloss-word">
+                <h3 className="gloss-name">{name}</h3>
                 {/* The term's hashtag: how a clip gets attached to it. */}
-                {g.id !== "smashy" && <span className="text-meta text-muted">#{term.id}</span>}
-              </dt>
-              <dd className="text-sm">{meaning}</dd>
+                {g.id !== "smashy" && <span className="gloss-tag">#{term.id}</span>}
+              </div>
+              <p>{meaning}</p>
               {(term.wiki || video) && (
-                <dd className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-meta">
-                  {term.wiki && <a href={wikiUrl(term.wiki)} target="_blank" rel="noopener noreferrer" className="link whitespace-nowrap">SmashWiki ↗︎<NewTab /></a>}
+                <p className="flex flex-wrap gap-x-3 text-meta">
+                  {term.wiki && <a href={wikiUrl(term.wiki)} target="_blank" rel="noopener noreferrer" className="link inline-block py-1 whitespace-nowrap">SmashWiki&nbsp;<Icon name="external" /><NewTab /></a>}
                   {video && (
-                    <a href={videoUrl(video)} target="_blank" rel="noopener noreferrer" className="link">{video.id ? "▶ " : ""}{t(video.id ? "people.gl.video" : "people.gl.guide", { title: video.title, by: video.by })} ↗︎<NewTab /></a>
+                    <a href={videoUrl(video)} target="_blank" rel="noopener noreferrer" className="link inline-block py-1">{video.id ? <><Icon name="triangleRight" /> </> : ""}{t(video.id ? "people.gl.video" : "people.gl.guide", { title: video.title, by: video.by })}&nbsp;<Icon name="external" /><NewTab /></a>
                   )}
-                </dd>
+                </p>
               )}
-              {demo && <dd><GlossaryDemo demo={demo} label={term.term} /></dd>}
-              {move && <dd><GlossaryMove move={move} /></dd>}
+              {demo && <GlossaryDemo demo={demo} label={term.term} />}
+              {move && <GlossaryMove move={move} />}
             </div>
           </div>
         ),
@@ -106,7 +107,7 @@ export default function GlossaryPage() {
   return (
     <section className="flex flex-col gap-4 p-4">
       <PageHeader
-        back={<Link href="/new" className="text-sm text-muted hover:text-foreground"><T k="people.gl.back" /></Link>}
+        back={<Link href="/new" className="self-start py-0.5 text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="people.gl.back" /></Link>}
         title={<T k="people.gl.title" />}
         hint={<T k="people.gl.intro" />}
       />

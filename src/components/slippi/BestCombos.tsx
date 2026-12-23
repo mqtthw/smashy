@@ -2,6 +2,8 @@
 // A player's best combos across the replays they dropped in (round 760): what was landed, on whom,
 // for how much, and where to find it again in the replay (file and game clock) so they can record it.
 // Read on this device like the rest of the page: nothing is uploaded or saved.
+import { Fragment } from "react";
+import Icon from "@/components/ui/Icon";
 import { useT } from "@/lib/i18n/client";
 import type { BestCombo } from "@/lib/slippiStats";
 
@@ -29,7 +31,7 @@ export default function BestCombos({ combos }: { combos: BestCombo[] }) {
                   {c.killed && <span className="badge border border-brand font-normal text-brand">{t("play.replays.combos.kill")}</span>}
                 </p>
                 <p className="tabular-nums">{t("play.replays.combos.line", { n: c.moves.length, damage: c.damage, from: c.startPercent, to: c.endPercent })}</p>
-                <p className="text-muted">{c.moves.join(" → ")}</p>
+                <p className="text-muted">{c.moves.map((m, j) => <Fragment key={j}>{j > 0 && <> <Icon name="arrowRight" /> </>}{m}</Fragment>)}</p>
                 <p className="truncate text-meta text-muted">
                   {c.file} · {c.timer ? t("play.replays.combos.timer", { time: c.timer }) : t("play.replays.combos.elapsed", { time: clock(c.seconds) })}
                 </p>

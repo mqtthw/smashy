@@ -1,5 +1,6 @@
 // Report a mistake in Smash history (docs/archive-plan.md, step A4 part 2): a major or a moment from one
 // year, picked from a list (or the major the link came from), what's wrong, and a source if there is one.
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -58,7 +59,7 @@ async function Report({ searchParams }: { searchParams: PageProps<"/history/repo
 export default function ReportPage(props: PageProps<"/history/report">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <Link href="/history" className="text-sm text-muted hover:text-foreground"><T k="history.major.back" /></Link>
+      <Link href="/history" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="history.major.back" /></Link>
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold"><T k="history.report.title" /></h1>
         <p className="text-sm text-muted"><T k="history.report.intro" /></p>

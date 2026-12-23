@@ -5,7 +5,7 @@ import type { EventTime } from "@/components/events/EventTimes";
 import { isRunning } from "./format";
 import type { GameKey } from "./games";
 import type { SmashyTournament } from "./startgg";
-import type { ExpectedWeekly } from "./weeklies";
+import { onHoliday, type ExpectedWeekly } from "./weeklies";
 
 // One row in the list: a posted start.gg tournament, or a weekly we expect but isn't posted yet.
 export type EventRow = {
@@ -19,6 +19,8 @@ export type EventRow = {
   games: { game: GameKey; entrants: number | null }[];
   events: EventTime[]; // each bracket and when it starts
   expected: boolean;
+  /** An expected weekly that falls on a holiday, so it may be skipped. */
+  holiday?: boolean;
   live: boolean; // started and not over yet
   /** The venue on the map, for "Near me" (round 855); null when not known. */
   lat?: number | null;
@@ -59,6 +61,7 @@ function expectedRow(e: ExpectedWeekly): EventRow {
     games: e.games.map((g) => ({ game: g.game, entrants: null })),
     events: e.events ?? [],
     expected: true,
+    ...(onHoliday(e.startAt, e.timezone) ? { holiday: true } : {}),
     live: false,
   };
 }

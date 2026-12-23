@@ -143,8 +143,9 @@ async function HostedSet({ params }: { params: PageProps<"/host/set/[id]">["para
   const codeOf = (pid: string | null) => ((codeRows ?? []) as { user_id: string; connect_code: string | null }[]).find((r) => r.user_id === pid)?.connect_code ?? null;
   const live = ((liveRow?.live as LiveState | null) ?? freshLive(() => 0)) as LiveState;
   // The opponent already reported the final score and I haven't: agreeing is the one thing left to do,
-  // so that box goes above the stage-strike room (on a phone it would otherwise be below the fold).
-  const reportFirst = !!(me && live.finals?.[me === 1 ? "2" : "1"] && !live.finals?.[String(me) as "1" | "2"]);
+  // so that box goes above the stage-strike room (on a phone it would otherwise be below the fold). It stays there once
+  // I've reported too (round 1625): "waiting for the TO" is what matters then, not another stage strike.
+  const reportFirst = !!(me && (live.finals?.["1"] || live.finals?.["2"]));
   // The no-show clock (if the event has one): from when the set got its place to play, until both
   // players say they're here or anything happens in the set.
   const noShow =
@@ -164,7 +165,7 @@ async function HostedSet({ params }: { params: PageProps<"/host/set/[id]">["para
     const pid = set.p[i].id;
     const info = pid ? players.get(pid) : null;
     return {
-      top: info ? <Avatar name={info.tag} src={info.avatarUrl} size="sm" /> : <span className="h-8 w-8 rounded-full bg-surface-2" />,
+      top: info ? <Avatar name={info.tag} src={info.avatarUrl} size="sm" /> : <span className="h-8 w-8 rounded-[4px] bg-surface-2" />,
       name: info ? (
         info.handle ? <Link href={`/u/${info.handle}`} className="hover:underline">{info.tag}</Link> : info.tag
       ) : (
@@ -178,7 +179,7 @@ async function HostedSet({ params }: { params: PageProps<"/host/set/[id]">["para
 
   return (
     <LangProvider lang={lang}>
-      <Link href={`/host/${event.id}/bracket${set.pool ? `?group=${set.pool}` : ""}`} className="text-sm text-muted hover:text-foreground">{t("setroom.backToBracket")}</Link>
+      <Link href={`/host/${event.id}/bracket${set.pool ? `?group=${set.pool}` : ""}`} className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> {t("setroom.backToBracket")}</Link>
       <header>
         <p className="text-meta text-muted">{t("setroom.eventSet", { event: event.name, id: set.identifier ?? "" })}</p>
         <div className="flex items-center justify-between gap-2">
@@ -197,13 +198,13 @@ async function HostedSet({ params }: { params: PageProps<"/host/set/[id]">["para
       </header>
 
       {playable && event.status === "in_progress" && event.setups && !live.station && (me || isHost) && (
-        <p className="rounded-xl border border-line bg-surface px-4 py-3 text-sm">
+        <p className="card px-4 py-3 text-sm">
           <Icon name="clock" /> <b>{t("setroom.waitingSetup")}</b>{" "}
           <span className="text-muted">{me ? t("setroom.waitingSetupMe") : t("setroom.waitingSetupOther")}</span>
         </p>
       )}
       {noShow && (me || isHost) && (
-        <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
+        <div className="flex flex-col gap-2 card px-4 py-3 text-sm">
           <p>
             <Icon name="clock" />{" "}
             {me && live.here?.[String(me) as "1" | "2"] ? (
@@ -227,7 +228,7 @@ async function HostedSet({ params }: { params: PageProps<"/host/set/[id]">["para
         </div>
       )}
       {waitingFor && (
-        <p className="rounded-xl border border-line bg-surface px-4 py-3 text-sm">
+        <p className="card px-4 py-3 text-sm">
           <Icon name="clock" /> {localFeeder(waitingFor.text, t)}{t("common.period")}{" "}
           <span className="text-muted">{waitingFor.live ? t("setroom.feederLive") : t("setroom.feederNext")}</span>
         </p>
@@ -257,12 +258,13 @@ async function HostedSet({ params }: { params: PageProps<"/host/set/[id]">["para
       {playable && isHost && event.status === "in_progress" && live.finals && <TOFinalReview setId={set.key} names={[names[0]!, names[1]!]} finals={live.finals} />}
 
       {playable && walkIn && (
-        <p className="rounded-xl border border-line bg-surface px-4 py-3 text-sm">
+        <p className="card px-4 py-3 text-sm">
           <Icon name="user" /> {withNode(t(walkIns.length > 1 ? "setroom.walkIns" : "setroom.walkIn", { name: MARK }), <b>{walkIn}</b>)}
         </p>
       )}
       {playable && me && event.status === "in_progress" && reportFirst && (
         <PlayerFinalReport
+          key="final-report" // the same box when it moves above or below the room
           setId={set.key}
           me={me}
           names={[names[0]!, names[1]!]}
@@ -287,6 +289,7 @@ async function HostedSet({ params }: { params: PageProps<"/host/set/[id]">["para
       )}
       {playable && me && event.status === "in_progress" && !reportFirst && (
         <PlayerFinalReport
+          key="final-report" // the same box when it moves above or below the room
           setId={set.key}
           me={me}
           names={[names[0]!, names[1]!]}

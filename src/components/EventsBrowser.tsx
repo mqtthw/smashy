@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import Toolbar from "@/components/ui/Toolbar";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import GameBadge from "@/components/GameBadge";
-import EventTimes, { zoneLabel } from "@/components/events/EventTimes";
+import EventTimes, { weekdayLabel, zoneLabel } from "@/components/events/EventTimes";
+import { rememberPickedRegion } from "@/components/events/AllEventsLink";
+import EmptyState from "@/components/ui/EmptyState";
+import Icon from "@/components/ui/Icon";
 import type { EventRow } from "@/lib/eventRows";
 import { dayDate, dayKey, monthGrid, monthOf, shiftMonth, weekStartFor } from "@/lib/eventCalendar";
 import { NEAR_CHOICES_KM, NEAR_KM, distanceLabel, isNear, kmBetween, type Point } from "@/lib/distance";
@@ -40,6 +43,7 @@ export default function EventsBrowser({
 }) {
   const t = useT();
   const lang = useLang();
+  useEffect(rememberPickedRegion, [region]); // an event's "All events" link comes back to this region
   // Remembered per browser, so guests keep their filters without an account.
   const [game, setGame] = useStoredState("smashy.events.game", ALL);
   const [city, setCity] = useStoredState(`smashy.events.city:${region}`, ALL);
@@ -58,7 +62,7 @@ export default function EventsBrowser({
     const [lat, lng] = hereRaw.split(",").map(Number);
     return Number.isFinite(lat) && Number.isFinite(lng) && hereRaw ? { lat, lng } : null;
   })();
-  const [locating, setLocating] = useState<"idle" | "busy" | "failed">("idle");
+  const [locating, setLocating] = useState<"idle" | "busy" | "failed" | "blocked">("idle");
   // How far "Near me" reaches (round 1062, like Lucky Stats' Local Finder): remembered on this device.
   const [radiusRaw, setRadius] = useStoredState("smashy.events.radius", String(NEAR_KM));
   const radius = (NEAR_CHOICES_KM as readonly number[]).includes(Number(radiusRaw)) ? Number(radiusRaw) : NEAR_KM;
@@ -73,7 +77,8 @@ export default function EventsBrowser({
         setCity(NEAR);
         setLocating("idle");
       },
-      () => setLocating("failed"),
+      // Blocked is worth saying apart: trying again does nothing until the browser's setting changes.
+      (err) => setLocating(err.code === err.PERMISSION_DENIED ? "blocked" : "failed"),
       { maximumAge: 30 * 60_000, timeout: 15_000 },
     );
   };
@@ -100,10 +105,40 @@ export default function EventsBrowser({
   const calendar = unset ? (wide ? "on" : "off") : calendarRaw;
   const [picked, setPicked] = useState<string | null>(null);
   // (React's compiler keeps this between renders; a hand-written useMemo here clashed with it, round 1062.)
-  const days = new Map<string, number>();
-  for (const r of matching) days.set(dayKey(r.startAt, r.timezone), (days.get(dayKey(r.startAt, r.timezone)) ?? 0) + 1);
+  // Each day's tournaments by their game, for the calendar's marks (the game picked, else the biggest one there).
+  const days = new Map<string, (GameKey | undefined)[]>();
+  for (const r of matching) {
+    const key = dayKey(r.startAt, r.timezone);
+    const game = shownGame !== ALL ? (shownGame as GameKey) : [...r.games].sort((a, b) => (b.entrants ?? 0) - (a.entrants ?? 0))[0]?.game;
+    days.set(key, [...(days.get(key) ?? []), game]);
+  }
   const day = calendar === "on" && picked && days.has(picked) ? picked : null;
   const visible = day ? matching.filter((r) => dayKey(r.startAt, r.timezone) === day) : matching;
+  const byDay: { day: string; rows: EventRow[] }[] = [];
+  for (const r of visible) {
+    const key = dayKey(r.startAt, r.timezone);
+    const group = byDay.find((d) => d.day === key);
+    if (group) group.rows.push(r);
+    else byDay.push({ day: key, rows: [r] });
+  }
+  // The calendar is only there when it has a day to show.
+  const calendarOpen = calendar === "on" && days.size > 0;
+  const filtered = shownGame !== ALL || shownCity !== ALL;
+  const clearFilters = () => {
+    setGame(ALL);
+    pickCity(ALL);
+  };
+  // Nothing within reach: the next distance that does have something, one tap away.
+  const wider = nearPoint && !visible.length
+    ? NEAR_CHOICES_KM.find((km) => km > radius && rows.some((r) => (shownGame === ALL || r.games.some((g) => g.game === shownGame)) && isNear(nearPoint, r.lat, r.lng, km)))
+    : undefined;
+  const calendarBox = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null); // takes the keyboard when an empty list's button brings tournaments back
+  const showAllDates = () => {
+    // The button goes away with the day: keep the keyboard on the calendar, on the day it was showing.
+    calendarBox.current?.querySelector<HTMLElement>(`[data-day="${day}"]`)?.focus();
+    setPicked(null);
+  };
   // Times are each venue's own. Say which zone when they all share one ("CST"), so visitors from
   // elsewhere don't read them as their own time.
   const zones = new Set(visible.map((r) => zoneLabel(r.startAt, r.timezone)));
@@ -118,8 +153,8 @@ export default function EventsBrowser({
         end={
           <>
           {/* An ordinary button with an arrow (round 903): as a pressed chip it was a light button among dark ones. */}
-          <button type="button" onClick={() => setCalendar(calendar === "on" ? "off" : "on")} aria-expanded={calendar === "on"} className="btn btn-sm btn-outline shrink-0">
-            {t("browse.cal.toggle")} <span aria-hidden="true" className={`inline-block transition-transform ${unset ? "md:rotate-180" : calendar === "on" ? "rotate-180" : ""}`}>▾</span>
+          <button type="button" onClick={() => setCalendar(calendar === "on" ? "off" : "on")} aria-expanded={calendarOpen} disabled={!days.size} className="btn btn-sm btn-outline shrink-0">
+            {t("browse.cal.toggle")} <span aria-hidden="true" className={`inline-block transition-transform ${unset ? "md:rotate-180" : calendar === "on" ? "rotate-180" : ""}`}><Icon name="chevronDown" /></span>
           </button>
           </>
         }
@@ -138,17 +173,22 @@ export default function EventsBrowser({
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Its own button (round 1625): inside the city menu, few would find it. */}
+          {canNear && (
+            <button type="button" onClick={() => pickCity(shownCity === NEAR ? ALL : NEAR)} aria-pressed={shownCity === NEAR} aria-busy={locating === "busy"} className="chip shrink-0">
+              <Icon name="pin" /> {t("browse.list.nearMe")}
+            </button>
+          )}
         <label className="flex min-w-0 items-center gap-2 text-sm text-muted">
           {t("browse.list.city")}
           <select
             value={shownCity}
             onChange={(e) => pickCity(e.target.value)}
-            className="field px-2 py-1"
-            aria-busy={locating === "busy"}
+            className="field min-w-0 px-2 py-1"
           >
             <option value={ALL}>{t("browse.list.allOf", { region: regionLabel })}</option>
-            {canNear && <option value={NEAR}>{t("browse.list.nearMe")}</option>}
+            {shownCity === NEAR && <option value={NEAR}>{t("browse.list.nearMe")}</option>}
             {cities.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -168,88 +208,108 @@ export default function EventsBrowser({
           )}
           {locating === "busy" && <span role="status" className="animate-pulse text-meta text-muted">{t("browse.list.locating")}</span>}
         </div>
+        {(locating === "failed" || locating === "blocked") && (
+          <p role="alert" className="text-sm">{t(locating === "blocked" ? "browse.list.nearBlocked" : "browse.list.nearFailed")}</p>
+        )}
           </>
         }
       >
         {picker}
       </Toolbar>
 
-      {locating === "failed" && <p role="status" className="px-4 pt-3 text-sm text-muted">{t("browse.list.nearFailed")}</p>}
+      {/* Filters and days change the list without a new page: say how many are left. */}
+      <p role="status" className="sr-only">{t("browse.cal.count", { n: visible.length })}</p>
       {(unset || calendar === "on") && days.size > 0 && (
-        <div className={unset ? "hidden md:block" : undefined}>
+        <div ref={calendarBox} className={unset ? "hidden md:block" : undefined}>
           <EventCalendar days={days} picked={day} onPick={setPicked} />
         </div>
       )}
       {day && (
-        <p className="flex items-center gap-2 px-4 pt-3 text-sm">
+        <p className="flex flex-wrap items-center gap-2 px-4 pt-3 text-sm">
           <span className="font-semibold">{dayDate(day).toLocaleDateString(lang, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}</span>
-          <button type="button" onClick={() => setPicked(null)} className="text-brand underline">{t("browse.cal.showAll")}</button>
+          <button type="button" onClick={showAllDates} className="btn btn-sm btn-outline">{t("browse.cal.showAll")}</button>
         </p>
       )}
 
+      <div ref={list} tabIndex={-1} className="outline-none">
       {visible.length === 0 ? (
-        <p className="p-6 text-muted">{t("browse.list.noMatch")}</p>
+        <div className="p-3">
+          <EmptyState
+            game={shownGame}
+            title={filtered && rows.length > 0 ? t("browse.list.noMatch") : t("browse.list.none", { region: regionLabel })}
+            action={
+              wider ? (
+                <button type="button" onClick={() => { list.current?.focus({ preventScroll: true }); setRadius(String(wider)); }} className="btn btn-md btn-primary">{t("browse.list.withinValue", { distance: distanceLabel(wider, lang) })}</button>
+              ) : filtered && rows.length > 0 ? (
+                <button type="button" onClick={() => { list.current?.focus({ preventScroll: true }); clearFilters(); }} className="btn btn-md btn-primary">{t("browse.list.clear")}</button>
+              ) : (
+                <Link href={`/events?view=online&region=${encodeURIComponent(region)}`} className="btn btn-md btn-primary">{t("browse.list.seeOnline")}</Link>
+              )
+            }
+          />
+        </div>
       ) : (
         <>
         <p className="px-4 pt-2 text-meta text-muted">{zoneNote}</p>
-        <ul className="card mx-3 my-3 divide-y divide-line overflow-hidden">
-          {visible.map((r) => {
-            const [weekday] = formatEventDate(r.startAt, r.timezone, lang).split(", ");
-            // A glossy date bubble (round 493): red while the event is running.
-            const d = dateBadgeParts(r.startAt, r.timezone, lang);
+        {/* One schedule: a column of dates that stays beside its day's tournaments while they scroll. */}
+        <div className="card sched">
+          {byDay.map((d) => {
+            const at = d.rows[0];
+            const weekday = weekdayLabel(at.startAt, at.timezone, lang);
+            const tile = dateBadgeParts(at.startAt, at.timezone, lang);
             return (
-              <li key={r.key}>
-                <Link href={r.href} className="flex gap-3 px-3 py-4 hover:bg-surface">
-                  <div className="flex w-12 shrink-0 flex-col items-center gap-1 text-center">
-                    <div className="text-xs font-semibold uppercase text-brand">{weekday}</div>
-                    <span className={`date-bubble ${r.live ? "date-bubble-live" : ""}`} aria-hidden="true">
-                      <span className={`text-[0.625rem] font-bold ${r.live ? "" : "text-brand"}`}>{d.month}</span>
-                      <span className="text-lg font-bold">{d.day}</span>
-                    </span>
-                    <span className="sr-only">{formatEventDate(r.startAt, r.timezone, lang)}</span>
+              <section key={d.day} className="sched-day">
+                <h2 className="sr-only">{formatEventDate(at.startAt, at.timezone, lang)}</h2>
+                <div className="sched-date" aria-hidden="true">
+                  <div>
+                    <span>{weekday}</span>
+                    <b>{tile.day}</b>
+                    <span>{tile.month}</span>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      {r.live && <span className="shrink-0 text-meta font-semibold text-brand">{t("browse.live")}</span>}
-                      <h2 className="truncate font-bold">{r.name}</h2>
-                      {r.expected && (
-                        <span className="shrink-0 rounded-full border border-dashed border-muted px-2 text-xs text-muted">
-                          {t("browse.expected")}
+                </div>
+                <ul>
+                  {d.rows.map((r) => (
+                    <li key={r.key}>
+                      <Link href={r.href} className="sched-row" data-live={r.live ? "" : undefined}>
+                        <span className="flex items-start gap-2">
+                          {r.live && <span className="badge mt-0.5 shrink-0 bg-[var(--action)] text-white">{t("browse.live")}</span>}
+                          <h3 className="line-clamp-2 min-w-0 wrap-anywhere">{r.name}</h3>
+                          {r.expected && <span className="badge mt-0.5 shrink-0 border border-line font-normal">{t(r.holiday ? "browse.expectedHoliday" : "browse.expected")}</span>}
                         </span>
-                      )}
-                    </div>
-                    <p className="truncate text-sm text-muted">
-                      {[r.city, r.venueName].filter(Boolean).join(" · ") || t("browse.locationTba")}
-                      {away(r) !== null && <span className="font-semibold text-foreground"> · {distanceLabel(away(r)!, lang)}</span>}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {r.games.map(({ game: g, entrants }) => (
-                        <GameBadge key={g} game={g} entrants={entrants} />
-                      ))}
-                    </div>
-                    {/* When each bracket starts (singles, doubles...), so nobody has to open the event to find out. */}
-                    {r.events.some((e) => e.startAt && (shownGame === ALL || e.game === shownGame)) && (
-                      <div className="mt-2">
-                        <EventTimes events={shownGame === ALL ? r.events : r.events.filter((e) => e.game === shownGame)} timezone={r.timezone} compact t={t} lang={lang} />
-                      </div>
-                    )}
-                  </div>
-                </Link>
-              </li>
+                        <span className="sched-games">
+                          {r.games.map(({ game: g, entrants }) => <GameBadge key={g} game={g} entrants={entrants} />)}
+                        </span>
+                        <span className="flex min-w-0 gap-1 text-sm text-muted">
+                          <span className="truncate">{[r.city, r.venueName].filter(Boolean).join(" · ") || t("browse.locationTba")}</span>
+                          {/* Outside the cut-off part: a long venue name used to hide it. */}
+                          {away(r) !== null && <span className="shrink-0 font-semibold text-foreground">· {distanceLabel(away(r)!, lang)}</span>}
+                        </span>
+                        {/* When each bracket starts (singles, doubles...), so nobody has to open the event to find out. */}
+                        {r.events.some((e) => e.startAt && (shownGame === ALL || e.game === shownGame)) && (
+                          <div className="sched-times">
+                            <EventTimes events={shownGame === ALL ? r.events : r.events.filter((e) => e.game === shownGame)} timezone={r.timezone} compact t={t} lang={lang} />
+                          </div>
+                        )}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             );
           })}
-        </ul>
+        </div>
         </>
       )}
+      </div>
     </div>
   );
 }
 
 /**
- * One month at a time, a dot under each day that has a tournament matching the filters. Pressing such
+ * One month at a time, a mark on each day per tournament matching the filters, in its game's color. Pressing such
  * a day shows just that day's tournaments in the list below; pressing it again shows them all.
  */
-function EventCalendar({ days, picked, onPick }: { days: Map<string, number>; picked: string | null; onPick: (day: string | null) => void }) {
+function EventCalendar({ days, picked, onPick }: { days: Map<string, (GameKey | undefined)[]>; picked: string | null; onPick: (day: string | null) => void }) {
   const t = useT();
   const lang = useLang();
   const sorted = [...days.keys()].sort();
@@ -269,43 +329,59 @@ function EventCalendar({ days, picked, onPick }: { days: Map<string, number>; pi
   // Weekday initials for the header: any week will do, 2023-01-01 was a Sunday.
   const weekdays = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2023, 0, 1 + start + i)).toLocaleDateString(lang, { weekday: "narrow", timeZone: "UTC" }));
   const title = dayDate(`${shown}-01`).toLocaleDateString(lang, { month: "long", year: "numeric", timeZone: "UTC" });
-  const arrow = "rounded-full p-1.5 text-muted hover:bg-surface disabled:opacity-30";
+  // aria-disabled, not disabled: reaching the last month would otherwise drop the keyboard off the button.
+  const arrow = "btn btn-ghost size-10 p-0";
+  const turn = (by: number, stop: boolean) => ({ onClick: () => { if (!stop) setMonth(shiftMonth(shown, by)); }, "aria-disabled": stop || undefined });
+  // Arrow keys go from one tournament day to the next: sideways to the nearest, up and down about a week.
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const by = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 } as Record<string, number | undefined>)[e.key];
+    const from = (e.target as HTMLElement).dataset.day;
+    if (!by || !from || e.altKey || e.ctrlKey || e.metaKey) return; // Alt+← is the browser's Back
+    e.preventDefault();
+    const at = Number(from.slice(8));
+    const ahead = sorted.filter((d) => monthOf(d) === shown && (by > 0 ? d > from : d < from));
+    const to = ahead.sort((a, b) => Math.abs(Number(a.slice(8)) - at - by) - Math.abs(Number(b.slice(8)) - at - by))[0];
+    if (to) e.currentTarget.querySelector<HTMLElement>(`[data-day="${to}"]`)?.focus();
+  };
   return (
-    <section aria-label={t("browse.cal.label")} className="card mx-3 mt-3 p-2.5 sm:max-w-sm">
-      <div className="mb-1 flex items-center justify-between">
-        <button type="button" onClick={() => setMonth(shiftMonth(shown, -1))} disabled={shown <= first} aria-label={t("browse.cal.prev")} className={arrow}>
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-none stroke-current" strokeWidth={2.5}><path d="M15 6l-6 6 6 6" /></svg>
+    <section aria-label={t("browse.cal.label")} className="card cal">
+      <div className="cal-top">
+        <h2 aria-live="polite">{title}</h2>
+        <button type="button" {...turn(-1, shown <= first)} aria-label={t("browse.cal.prev")} className={arrow}>
+          <Icon name="chevronLeft" />
         </button>
-        <h2 className="font-bold" aria-live="polite">{title}</h2>
-        <button type="button" onClick={() => setMonth(shiftMonth(shown, 1))} disabled={shown >= last} aria-label={t("browse.cal.next")} className={arrow}>
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-none stroke-current" strokeWidth={2.5}><path d="M9 6l6 6-6 6" /></svg>
+        <button type="button" {...turn(1, shown >= last)} aria-label={t("browse.cal.next")} className={arrow}>
+          <Icon name="chevronRight" />
         </button>
       </div>
-      <div className="grid grid-cols-7 text-center text-meta text-muted" aria-hidden="true">
+      <div className="cal-grid cal-week" aria-hidden="true">
         {weekdays.map((w, i) => <span key={i}>{w}</span>)}
       </div>
-      <div className="mt-1 grid grid-cols-7 gap-y-1 text-center">
+      <div className="cal-grid" onKeyDown={onKeyDown}>
         {weeks.flat().map((d, i) => {
           if (!d) return <span key={i} />;
-          const n = days.get(d) ?? 0;
-          const num = Number(d.slice(8));
-          const isPicked = picked === d;
-          const label = `${dayDate(d).toLocaleDateString(lang, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}: ${t("browse.cal.count", { n })}`;
-          if (!n) return <span key={d} className={`flex h-8 flex-col items-center justify-start pt-1 text-meta text-muted/60 ${today === d ? "font-bold text-foreground" : ""}`}>{num}</span>;
+          const games = days.get(d);
+          const num = <span className="cal-num">{Number(d.slice(8))}</span>;
+          const now = today === d ? "" : undefined;
+          if (!games) return <span key={d} className="cal-day" data-today={now}>{num}</span>;
+          const label = `${dayDate(d).toLocaleDateString(lang, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}: ${t("browse.cal.count", { n: games.length })}`;
           return (
             <button
               key={d}
+              data-day={d}
               type="button"
-              onClick={() => onPick(isPicked ? null : d)}
-              aria-pressed={isPicked}
+              aria-current={today === d ? "date" : undefined}
+              onClick={() => onPick(picked === d ? null : d)}
+              aria-pressed={picked === d}
               aria-label={label}
               title={label}
-              className={`mx-auto flex h-8 w-9 flex-col items-center justify-start rounded-md pt-1 text-meta font-semibold ${isPicked ? "bg-brand text-white" : "hover:bg-surface"} ${today === d && !isPicked ? "ring-1 ring-line" : ""}`}
+              className={`cal-day ${picked === d ? "hit-pop" : ""}`}
+              data-today={now}
             >
               {num}
-              {/* One dot, or up to three for a busy day. */}
-              <span aria-hidden="true" className="mt-0.5 flex gap-0.5">
-                {Array.from({ length: Math.min(n, 3) }, (_, k) => <span key={k} className={`h-1 w-1 rounded-full ${isPicked ? "bg-white" : "bg-brand"}`} />)}
+              {/* One mark per tournament, up to four for a busy day. */}
+              <span aria-hidden="true" className="cal-marks">
+                {games.slice(0, 4).map((g, k) => <span key={k} style={g && { background: `var(--${g})` }} />)}
               </span>
             </button>
           );

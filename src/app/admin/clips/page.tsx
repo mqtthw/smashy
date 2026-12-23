@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -74,7 +75,7 @@ async function ClipsAdmin() {
                 )}
                 {isGameKey(c.game) && <GameBadge game={c.game} />}
                 <span className="badge border border-line font-normal">{c.reel ? "Reels" : "Post"}</span>
-                <span className="ml-auto shrink-0 font-semibold">♥ {c.likes}</span>
+                <span className="ml-auto shrink-0 font-semibold"><Icon name="heart" filled /> {c.likes}</span>
               </div>
               <p className="line-clamp-2 pl-7 text-muted">{c.words || "(no words)"}</p>
               <div className="flex flex-wrap items-center gap-2 pl-7">
@@ -83,7 +84,7 @@ async function ClipsAdmin() {
                   <a key={u.href} href={u.href} download={u.name} className="btn btn-sm btn-primary">Download ({u.length})</a>
                 ))}
                 {links.map((l) => (
-                  <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-ghost">On {l.site} ↗︎</a>
+                  <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-ghost">On {l.site} <Icon name="external" /></a>
                 ))}
               </div>
             </li>
@@ -98,7 +99,7 @@ export default function AdminClipsPage() {
   return (
     <section className="flex flex-col gap-4 p-4">
       <header className="pt-2">
-        <Link href="/profile" className="text-sm text-muted hover:text-foreground">← Profile</Link>
+        <Link href="/profile" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> Profile</Link>
         <h1 className="mt-2 text-2xl font-bold">Site admin</h1>
       </header>
       <Suspense fallback={<CardListSkeleton />}>

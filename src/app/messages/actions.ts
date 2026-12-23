@@ -57,7 +57,7 @@ export async function searchPeople(q: string) {
   return getMessageablePeople(String(q ?? ""));
 }
 
-export type SendResult = { message?: ChatMessage; error?: string };
+export type SendResult = { message?: ChatMessage; id?: string; error?: string }; // id alone: saved, but it couldn't be read back
 
 const PHOTOS_PER_HOUR = 30;
 
@@ -137,7 +137,7 @@ export async function sendMessage(conversationId: string, formData: FormData): P
     return { error: await friendly(error, t("play.msg.err.sendFailed")) };
   }
   const message = await getMessage(data.id);
-  return message ? { message } : {};
+  return message ? { message } : { id: data.id };
 }
 
 /** A message that arrived live: fetched again so its photo gets a link (photos are private). */
@@ -205,11 +205,13 @@ export async function markRead(conversationId: string) {
   await supabase.rpc("mark_conversation_read", { conv: conversationId });
 }
 
-export async function acceptRequest(conversationId: string) {
+export async function acceptRequest(conversationId: string): Promise<{ error?: string }> {
   await requireUser();
   const supabase = await createClient();
-  await supabase.rpc("accept_message_request", { conv: conversationId });
+  const { error } = await supabase.rpc("accept_message_request", { conv: conversationId });
+  if (error) return { error: await friendly(error) };
   refresh();
+  return {};
 }
 
 /** Leave a group, or remove a direct chat from your inbox. */

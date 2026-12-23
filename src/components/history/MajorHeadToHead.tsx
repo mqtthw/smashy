@@ -3,6 +3,7 @@
 // characters each used. Facts only, from start.gg (credited). Both players are already checked as
 // allowed to be shown by the compare page.
 import Link from "next/link";
+import Versus, { leadOf } from "@/components/stats/Versus";
 import CharacterStocks from "@/components/history/CharacterStocks";
 import { scoreLine } from "@/lib/brackets/score";
 import { GAMES } from "@/lib/games";
@@ -17,17 +18,11 @@ export default async function MajorHeadToHead({ a, b, aTag, bTag, t }: { a: stri
   if (!meetings) return null; // the database couldn't be read: leave the section out rather than say "never"
   const aWins = meetings.filter((m) => m.aWon).length;
   return (
-    <section className="card flex flex-col gap-2 p-4" aria-labelledby="h2h-majors">
+    <section className="card flex flex-col gap-3 p-4" aria-labelledby="h2h-majors">
       <h2 id="h2h-majors" className="font-bold">{t("history.h2h.title")}</h2>
       {meetings.length ? (
         <>
-          <p className="flex items-center justify-center gap-4 text-center">
-            <span className="min-w-0 flex-1 truncate text-right font-semibold">{aTag}</span>
-            <span className="font-mono text-display font-bold tabular-nums">
-              {aWins}–{meetings.length - aWins}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-left font-semibold">{bTag}</span>
-          </p>
+          <Versus left={<span className="duel-name">{aTag}</span>} right={<span className="duel-name">{bTag}</span>} a={aWins} b={meetings.length - aWins} lead={leadOf(aWins, meetings.length - aWins)} bar />
           <ul className="divide-y divide-line">
             {meetings.map((m) => (
               <li key={m.setId} className="flex flex-col gap-0.5 py-2 text-sm">
@@ -36,7 +31,7 @@ export default async function MajorHeadToHead({ a, b, aTag, bTag, t }: { a: stri
                   <Link href={majorHref(m.majorSlug)} className="min-w-0 flex-1 truncate hover:underline">
                     {m.majorName} <span className="text-muted">({new Date(m.startAt).getUTCFullYear()})</span>
                   </Link>
-                  <Link href={`/sets/startgg/${m.setId}`} className="shrink-0 font-mono tabular-nums hover:underline">
+                  <Link href={`/sets/startgg/${m.setId}`} className="shrink-0 font-bold tabular-nums hover:underline">
                     {scoreLine(m.aScore, m.bScore)}
                   </Link>
                 </span>
@@ -45,9 +40,9 @@ export default async function MajorHeadToHead({ a, b, aTag, bTag, t }: { a: stri
                     {GAMES[m.game].short}
                     {m.round ? ` · ${m.round}` : ""}
                   </span>
-                  <CharacterStocks game={m.game} names={m.aChars} />
+                  <CharacterStocks game={m.game} names={m.aChars} size={20} />
                   {(m.aChars.length > 0 || m.bChars.length > 0) && <span aria-hidden>vs</span>}
-                  <CharacterStocks game={m.game} names={m.bChars} />
+                  <CharacterStocks game={m.game} names={m.bChars} size={20} />
                 </span>
               </li>
             ))}

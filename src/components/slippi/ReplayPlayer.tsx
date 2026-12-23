@@ -12,6 +12,7 @@
 // one player, and zoom; full screen; notes kept in the browser with the replay; and clips: mark a start and an end (or
 // clip a punish), then save it to My clips, post it to the feed, or download it as a video. The drawing is shared
 // with the feed's clip player (lib/replayDraw.ts).
+import Icon from "@/components/ui/Icon";
 import { countMisses } from "@/lib/drawMisses";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -65,15 +66,15 @@ export default function ReplayPlayer() {
     setError(null);
     setLoading(true);
     setPlaying(false);
-    setFileName(file.name);
     try {
       const { readForWatching } = await import("@/lib/replayWatch");
       const res = await readForWatching(await file.arrayBuffer());
       if ("error" in res) {
-        setWatch(null);
+        // A wrong file leaves the replay being watched where it was (round 1625), with its clip marks.
         setError(t(res.error === "notSlippi" ? "play.watch.notSlippi" : "play.watch.unreadable"));
         return;
       }
+      setFileName(file.name);
       cam.current = null;
       setMarkA(null);
       setMarkB(null);
@@ -84,7 +85,6 @@ export default function ReplayPlayer() {
       setFrame(Math.max(0, Math.min(res.watch.frames - 1, -39 - res.watch.firstFrame)));
       setPlaying(true);
     } catch {
-      setWatch(null);
       setError(t("play.watch.unreadable"));
     } finally {
       setLoading(false);
@@ -239,6 +239,9 @@ export default function ReplayPlayer() {
     const on = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && (el as HTMLInputElement).type !== "range"))) return;
+      // The camera's zoom keeps its own arrow keys, and Space presses a button reached with Tab (round 1625).
+      if (el?.dataset.ownKeys !== undefined && e.key.startsWith("Arrow")) return;
+      if (e.key === " " && el?.matches("button:focus-visible, summary:focus-visible, a:focus-visible")) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key;
       if (k === " ") {
@@ -277,7 +280,7 @@ export default function ReplayPlayer() {
         <LunarLoader onFile={open} />
       </Suspense>
       <label
-        className={`card flex cursor-pointer flex-col items-center gap-2 border-2 border-dashed text-center ${watch ? "p-2" : "p-4"} ${dragging ? "border-white/60" : "border-white/15"}`}
+        className={`card has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)] flex cursor-pointer flex-col items-center gap-2 border-2 border-dashed text-center ${watch ? "p-2" : "p-4"} ${dragging ? "border-white/60" : "border-white/15"}`}
         onDragOver={(e) => {
           e.preventDefault();
           setDragging(true);
@@ -291,7 +294,7 @@ export default function ReplayPlayer() {
       >
         <span className={`btn ${watch ? "btn-sm btn-outline" : "btn-md btn-primary"}`}>{t("play.watch.choose")}</span>
         <span className="text-meta text-muted">{fileName ?? t("play.watch.hint")}</span>
-        <input type="file" accept=".slp" className="sr-only" onChange={(e) => open(e.target.files?.[0])} />
+        <input type="file" accept=".slp" className="sr-only" onChange={(e) => (void open(e.target.files?.[0]), (e.target.value = ""))} />
       </label>
       {!watch && <p className="text-meta text-muted">{t("play.replays.private")}</p>}
       {loading && <p className="text-meta text-muted" role="status">{t("play.watch.reading")}</p>}
@@ -299,7 +302,7 @@ export default function ReplayPlayer() {
 
       {watch && (
         <div className="arcade-play-area flex flex-col gap-3" style={{ "--tile": "#ffd447" } as React.CSSProperties} data-no-swipe>
-          <div ref={box} className="flex flex-col gap-2 bg-[#0d0b2a] [&:fullscreen]:justify-center [&:fullscreen]:p-3">
+          <div ref={box} className="flex flex-col gap-2 bg-(--inset) [&:fullscreen]:justify-center [&:fullscreen]:p-3">
             <div className="relative overflow-hidden rounded-lg border border-white/15">
               {/* Never taller than the screen less room for the controls (round 1070: a phone on its side), the view wider instead.
                   12rem, not 9 (round 1076): with 9 the play and speed buttons sat just below the screen's edge. */}
@@ -317,16 +320,16 @@ export default function ReplayPlayer() {
             <ReplayTimeline watch={watch} frame={frame} onSeek={seek} range={range} notes={notes} label={t("play.watch.timeline")} />
             {/* Round 1530: what each player did around now (NEO!-inspired, facts only). */}
             <MoveLanes watch={watch} people={people} figures={figures} frame={frame} onSeek={seek} label={t("play.watch.lanes")} />
-            <input type="range" min={0} max={watch.frames - 1} value={frame} onChange={(e) => seek(Number(e.target.value))} aria-label={t("play.watch.position")} className="w-full" />
+            <input type="range" min={0} max={watch.frames - 1} value={frame} onChange={(e) => seek(Number(e.target.value))} aria-label={t("play.watch.position")} aria-valuetext={gameTime(frame, watch.firstFrame)} className="h-6 w-full" />
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <button type="button" className="btn btn-md btn-outline" aria-label={t("play.watch.prev")} title={t("play.watch.prev")} onClick={() => jump(-1)}>⏮</button>
-              <button type="button" className="btn btn-md btn-outline" aria-label={t("play.watch.back")} onClick={() => seek(frame - 1)}>‹</button>
+              <button type="button" className="btn btn-md btn-outline" aria-label={t("play.watch.prev")} title={t("play.watch.prev")} onClick={() => jump(-1)}><Icon name="skipBack" /></button>
+              <button type="button" className="btn btn-md btn-outline" aria-label={t("play.watch.back")} onClick={() => seek(frame - 1)}><Icon name="chevronLeft" /></button>
               <button type="button" className="btn btn-md btn-primary min-w-24" onClick={() => (frame >= watch.frames - 1 ? (setFrame(range?.[0] ?? 0), setPlaying(true)) : setPlaying((p) => !p))}>
                 {playing ? t("play.watch.pause") : t("play.watch.play")}
               </button>
-              <button type="button" className="btn btn-md btn-outline" aria-label={t("play.watch.forward")} onClick={() => seek(frame + 1)}>›</button>
-              <button type="button" className="btn btn-md btn-outline" aria-label={t("play.watch.next")} title={t("play.watch.next")} onClick={() => jump(1)}>⏭</button>
+              <button type="button" className="btn btn-md btn-outline" aria-label={t("play.watch.forward")} onClick={() => seek(frame + 1)}><Icon name="chevronRight" /></button>
+              <button type="button" className="btn btn-md btn-outline" aria-label={t("play.watch.next")} title={t("play.watch.next")} onClick={() => jump(1)}><Icon name="skipForward" /></button>
               <div className="arcade-seg" role="group" aria-label={t("play.watch.speed")}>
                 {SPEEDS.map((v) => (
                   <button key={v} type="button" aria-pressed={speed === v} onClick={() => setSpeed(v)}>
@@ -337,7 +340,7 @@ export default function ReplayPlayer() {
               <span className="text-meta tabular-nums text-muted">
                 {gameTime(frame, watch.firstFrame, true)} · {t("play.watch.frame", { n: frame + watch.firstFrame })}
               </span>
-              <button type="button" className="btn btn-md btn-outline ml-auto" onClick={fullScreen} aria-label={t("play.watch.fullScreen")} title={t("play.watch.fullScreen")}>⛶</button>
+              <button type="button" className="btn btn-md btn-outline ml-auto" onClick={fullScreen} aria-label={t("play.watch.fullScreen")} title={t("play.watch.fullScreen")}><Icon name="expand" /></button>
             </div>
           </div>
           {!watch.stage && <p className="text-meta text-muted">{t("play.watch.noStage", { stage: watch.stageName })}</p>}
@@ -355,8 +358,8 @@ export default function ReplayPlayer() {
                   <span className="text-2xl font-black tabular-nums" style={{ color: col }}>
                     {tr.present[frame] ? `${Math.floor(tr.percent[frame])}%` : "–"}
                   </span>
-                  <span className="text-meta text-muted" aria-label={t("play.watch.stocks", { n: tr.stocks[frame] })}>
-                    {"●".repeat(tr.stocks[frame])}
+                  <span className="text-meta text-muted" role="img" aria-label={t("play.watch.stocks", { n: tr.stocks[frame] })}>
+                    {Array.from({ length: tr.stocks[frame] }, (_, i) => <Icon key={i} name="dot" />)}
                   </span>
                   {doing && tr.present[frame] ? (
                     <span className="truncate text-meta tabular-nums text-muted">
@@ -381,7 +384,7 @@ export default function ReplayPlayer() {
               </div>
               <label className="flex items-center gap-2 text-meta">
                 {t("play.watch.zoom")}
-                <input type="range" min={0.6} max={2} step={0.1} value={opts.zoom} onChange={(e) => setOpts({ ...opts, zoom: Number(e.target.value) })} className="w-28" />
+                <input type="range" data-own-keys="" min={0.6} max={2} step={0.1} value={opts.zoom} onChange={(e) => setOpts({ ...opts, zoom: Number(e.target.value) })} className="w-28" />
               </label>
             </div>
           </section>
@@ -450,7 +453,7 @@ export default function ReplayPlayer() {
                 setNoteText("");
               }}
             >
-              <input value={noteText} onChange={(e) => setNoteText(e.target.value)} maxLength={280} placeholder={t("play.watch.notePlaceholder")} className="field min-w-0 flex-1" />
+              <input value={noteText} onChange={(e) => setNoteText(e.target.value)} maxLength={280} placeholder={t("play.watch.notePlaceholder")} aria-label={t("play.watch.notePlaceholder")} className="field min-w-0 flex-1" />
               <button type="submit" className="btn btn-md btn-outline shrink-0" disabled={!noteText.trim()}>
                 {t("play.watch.addNote", { t: gameTime(frame, watch.firstFrame) })}
               </button>
@@ -463,7 +466,7 @@ export default function ReplayPlayer() {
                       {gameTime(n.frame, watch.firstFrame)}
                     </button>
                     <span className="min-w-0 flex-1 break-words">{n.text}</span>
-                    <button type="button" className="shrink-0 text-meta text-muted" aria-label={t("play.watch.removeNote")} onClick={() => saveNotes(notes.filter((_, j) => j !== i))}>✕</button>
+                    <button type="button" className="-my-1 min-h-8 min-w-8 shrink-0 text-meta text-muted" aria-label={t("play.watch.removeNote")} onClick={() => saveNotes(notes.filter((_, j) => j !== i))}><Icon name="close" /></button>
                   </li>
                 ))}
               </ul>
@@ -507,7 +510,7 @@ function MomentList({
                 <>
                   <span className="shrink-0 font-bold" style={{ color: inkOf(e.attacker) }}>{nameOf(e.attacker)}</span>
                   <span className={`truncate ${e.killed ? "font-semibold" : "text-muted"}`}>
-                    {e.killed ? "★ " : ""}
+                    {e.killed ? <><Icon name="star" filled /> </> : ""}
                     {t(e.killed ? "play.watch.kill" : "play.watch.punish", { moves: e.moves, damage: e.damage })}
                   </span>
                 </>
@@ -520,7 +523,7 @@ function MomentList({
             </button>
             {e.kind === "punish" && (
               <button type="button" className="shrink-0 text-meta font-semibold text-brand" onClick={() => onClip(...clipAround(e, frames))}>
-                ✂ {t("play.watch.clipFromPunish")}
+                <Icon name="scissors" /> {t("play.watch.clipFromPunish")}
               </button>
             )}
           </li>
@@ -567,7 +570,7 @@ function ClipMaker(props: {
 
   return (
     <section className="card flex flex-col gap-2 p-3">
-      <h2 className="text-meta font-semibold uppercase tracking-wide text-muted">✂ {t("play.watch.clip")}</h2>
+      <h2 className="text-meta font-semibold uppercase tracking-wide text-muted"><Icon name="scissors" /> {t("play.watch.clip")}</h2>
       <div className="flex flex-wrap items-center gap-1.5">
         <button type="button" className="btn btn-sm btn-outline" onClick={() => props.setMarkA(frame)}>[ {t("play.watch.clipStart")}</button>
         <button type="button" className="btn btn-sm btn-outline" onClick={() => props.setMarkB(frame)}>{t("play.watch.clipEnd")} ]</button>
@@ -576,14 +579,14 @@ function ClipMaker(props: {
             <span className="text-meta tabular-nums">
               {t("play.watch.clipRange", { from: gameTime(range[0], watch.firstFrame, true), to: gameTime(range[1], watch.firstFrame, true), len: ((range[1] - range[0] + 1) / 60).toFixed(1) })}
             </span>
-            <button type="button" className="btn btn-sm btn-primary" onClick={props.preview}>▶ {t("play.watch.clipPreview")}</button>
+            <button type="button" className="btn btn-sm btn-primary" onClick={props.preview}><Icon name="triangleRight" /> {t("play.watch.clipPreview")}</button>
             <button type="button" className="chip py-1" aria-pressed={props.looping} onClick={() => props.setLooping(!props.looping)}>
-              {props.looping ? `⟳ ${t("play.watch.loopOn")}` : t("play.watch.loop")}
+              {props.looping ? <><Icon name="repeat" /> {t("play.watch.loopOn")}</> : t("play.watch.loop")}
             </button>
           </>
         )}
       </div>
-      {problem && <p className="text-meta text-danger">{problem}</p>}
+      {problem && <p className="text-meta text-danger" role="alert">{problem}</p>}
       {range && !savedNow && (
         <form
           className="flex flex-wrap items-end gap-2"
@@ -592,7 +595,7 @@ function ClipMaker(props: {
             setMessage(null);
             start(async () => {
               const name = title.trim() || defaultTitle();
-              const res = await saveReplayClip(await encodeClip(sliceWatch(watch, range[0], range[1])), name);
+              const res = await encodeClip(sliceWatch(watch, range[0], range[1])).then((code) => saveReplayClip(code, name)).catch(() => ({ id: undefined, error: undefined })); // offline
               if (res.error || !res.id) setMessage(res.error ?? t("play.clip.saveFailed"));
               else setSaved({ id: res.id, title: name.slice(0, 80), key });
             });
@@ -614,7 +617,7 @@ function ClipMaker(props: {
       {savedNow && (
         <div className="flex flex-col gap-2 rounded-md bg-white/5 p-2">
           <p className="text-sm font-semibold text-success" role="status">
-            ✓ {t("play.watch.clipSaved")} <Link href={`/clips/${savedNow.id}`} className="text-brand underline">{t("play.watch.clipOpen")}</Link>
+            <Icon name="check" /> {t("play.watch.clipSaved")} <Link href={`/clips/${savedNow.id}`} className="text-brand underline">{t("play.watch.clipOpen")}</Link>
           </p>
           <PostClipForm id={savedNow.id} title={savedNow.title} />
         </div>
@@ -641,7 +644,7 @@ function ClipMaker(props: {
                 }
               }}
             >
-              ⤓ {t("play.clip.video")}
+              <Icon name="download" /> {t("play.clip.video")}
             </button>
           ) : (
             <>
@@ -652,7 +655,7 @@ function ClipMaker(props: {
         </div>
       )}
       {signedIn && (
-        <Link href="/replays/clips" className="self-start text-meta font-semibold text-brand">{t("play.watch.myClips")} →</Link>
+        <Link href="/replays/clips" className="self-start text-meta font-semibold text-brand">{t("play.watch.myClips")} <Icon name="arrowRight" /></Link>
       )}
     </section>
   );

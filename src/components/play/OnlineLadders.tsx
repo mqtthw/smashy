@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import { isLadderGame } from "@/lib/ladder";
 import type { GameKey } from "@/lib/games";
@@ -13,13 +14,16 @@ export default function OnlineLadders({ game }: { game?: GameKey }) {
   if (game && !isLadderGame(game)) return null;
   return (
     // Round 1318: a button, with what the ladder is behind the "?" (it was a sentence).
-    <p className="mx-3 mt-3 flex flex-wrap items-center gap-2">
-      <Link href={isLadderGame(game) ? `/ladder?game=${game}` : "/ladder"} className="btn btn-sm btn-outline">
-        <T k="play.ranked.smashyLadder" /> →
+    <div className="doors mx-4 mt-3">
+      <span className="door-with-hint">
+      <Link href={isLadderGame(game) ? `/ladder?game=${game}` : "/ladder"} className="door">
+        <span className="door-mark"><Icon name="trophy" /></span>
+        <T k="play.ranked.smashyLadder" /> <Icon name="arrowRight" />
       </Link>
       <Hint><T k="play.ladder.intro" /></Hint>
+      </span>
       {/* Smashy's own free online brackets (round 1615). */}
-      <Link href="/online" className="btn btn-sm btn-outline"><T k="event.ours.title" /> →</Link>
-    </p>
+      <Link href="/online" className="door"><span className="door-mark"><Icon name="gamepad" /></span> <T k="event.ours.title" /> <Icon name="arrowRight" /></Link>
+    </div>
   );
 }

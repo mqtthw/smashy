@@ -7,7 +7,7 @@ export default function GuideNotes({ id, notes, label, credit }: { id: string; n
   if (!notes.length) return null;
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer font-semibold text-brand">{label}</summary>
+      <summary className="cursor-pointer py-0.5 font-semibold text-brand">{label}</summary>
       <p className="mt-2 text-meta text-muted">{credit}</p>
       <ol className="mt-2 flex flex-col gap-3">
         {notes.map((n) => (

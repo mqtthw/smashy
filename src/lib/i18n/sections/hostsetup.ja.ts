@@ -94,10 +94,10 @@ export const hostsetupJa: Record<keyof typeof hostsetupEn, string> = {
   "hostsetup.mine.checkInNow": "今すぐチェックイン",
   "hostsetup.mine.hosting": "主催中",
   "hostsetup.mine.cohost": "共同主催者",
-  "hostsetup.mine.checkedIn": "✓ チェックイン済み",
+  "hostsetup.mine.checkedIn": "チェックイン済み",
   "hostsetup.mine.signedUp": "参加登録済み",
   "hostsetup.mine.youreUp": "出番です！",
-  "hostsetup.mine.pending": "⏳ 結果待ち",
+  "hostsetup.mine.pending": "結果待ち",
   "hostsetup.mine.startgg": "start.ggで参加登録済み",
 
   // A profile's Events tab
@@ -158,7 +158,7 @@ export const hostsetupJa: Record<keyof typeof hostsetupEn, string> = {
   "hostsetup.about.resultsFile": "結果ファイルについて",
 
   // "Your first night" (a checklist for organizers)
-  "hostsetup.guide.back": "← 定期大会をSmashyで",
+  "hostsetup.guide.back": "定期大会をSmashyで",
   "hostsetup.guide.title": "初めての大会",
   "hostsetup.guide.print": "このチェックリストを印刷",
   "hostsetup.guide.intro": "Smashyで初めてトーナメントを運営するためのチェックリストです。ボタン名は大会ページに表示されるとおりに書いています。",
@@ -200,7 +200,7 @@ export const hostsetupJa: Record<keyof typeof hostsetupEn, string> = {
   "hostsetup.guide.trouble.leaveFix": "その人の次のセットを開いてDQにします。トーナメントから外れ、相手が勝ち上がります。",
   "hostsetup.guide.host": "大会を開く",
   "hostsetup.guide.tryDemo": "デモのトーナメント表を試す",
-  "hostsetup.rf.back": "← Smashyで定期大会を運営する",
+  "hostsetup.rf.back": "Smashyで定期大会を運営する",
   "hostsetup.rf.title": "結果ファイル",
   "hostsetup.rf.introBefore": "Smashyで開催されたすべてのブラケットには、公開の結果ファイルがあります。参加者、シード、順位、全セットを含みます。形式は",
   "hostsetup.rf.introAfter": "（バージョン1.0）という共通のJSON形式なので、ランキングサイトなどのツールがSmashyから直接結果を読み込めます。",
@@ -283,7 +283,7 @@ export const hostsetupJa: Record<keyof typeof hostsetupEn, string> = {
   "hostsetup.demo.winnersSide": "勝者側",
   "hostsetup.demo.losersSide": "敗者側",
   "hostsetup.demo.title": "ブラケットを試す",
-  "hostsetup.demo.back": "← 毎週の大会をSmashyで",
+  "hostsetup.demo.back": "毎週の大会をSmashyで",
   "hostsetup.demo.intro": "8人の架空のMeleeブラケットです（ダブルエリミネーション、総当たり、スイスドローのいずれか、3本勝負）。あなたもプレイヤーの一人です。ローカル大会でスマホを使うようにステージを除外して試合を報告し、運営者の画面に切り替えて運営の様子を見たり、エントリーとシードの画面でチェックインして自分の方法で開始したりできます。",
   "hostsetup.demo.nothingSaved": "ここでは何も保存されず、アカウントも不要です。ページを再読み込みすると最初からやり直せます。",
   "hostsetup.error.title": "このページを読み込めませんでした",

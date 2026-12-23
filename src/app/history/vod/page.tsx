@@ -1,5 +1,6 @@
 // Add a top 8 VOD to a major in Smash history: from a year's page (pick the major) or a major's own page
 // (picked already). An admin's shows right away; a member's waits for review.
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -42,7 +43,7 @@ async function AddVod({ searchParams }: { searchParams: PageProps<"/history/vod"
 export default function AddVodPage(props: PageProps<"/history/vod">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <Link href="/history" className="text-sm text-muted hover:text-foreground"><T k="history.major.back" /></Link>
+      <Link href="/history" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="history.major.back" /></Link>
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold"><T k="history.vod.title" /></h1>
         <p className="text-sm text-muted"><T k="history.vod.intro" /></p>

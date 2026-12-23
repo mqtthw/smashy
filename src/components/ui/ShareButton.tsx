@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import { useT } from "@/lib/i18n/client";
 import { showToast } from "./Toaster";
 
@@ -22,9 +23,7 @@ export default function ShareButton({ path, title, className = "", label: labelP
   };
   return (
     <button type="button" onClick={share} aria-label={label} title={label} className={className || "-m-2.5 flex items-center gap-1 p-2.5 text-sm text-muted hover:text-foreground"}>
-      <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth={2}>
-        <path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7" />
-      </svg>
+      <Icon name="share" className="h-5 w-5" />
       {/* The word too where the icon would stand alone on its own line (round 900, event pages). */}
       {showLabel && <span>{label}</span>}
     </button>

@@ -4,6 +4,7 @@
 // loop in Smashy's replay clip player. Off screen it's a card, so scrolling past costs nothing. Since round 1152 a
 // combo is a reel like any other (saved in the reels table, with likes and comments): ReelFeed and the clip's page use
 // these pieces for the player and the details, and their own like, comment, save and share buttons.
+import Icon from "@/components/ui/Icon";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -16,7 +17,7 @@ import { sliceWatch } from "@/lib/replayClip";
 import type { Watch } from "@/lib/replayWatch";
 import NewTab from "@/components/ui/NewTab";
 
-const ClipPlayer = dynamic(() => import("@/components/slippi/ClipPlayer"), { ssr: false, loading: () => <div className="aspect-[16/10] w-full rounded-lg bg-[#0d0b2a]" /> });
+const ClipPlayer = dynamic(() => import("@/components/slippi/ClipPlayer"), { ssr: false, loading: () => <div className="aspect-[16/10] w-full rounded-[4px] bg-(--inset)" /> });
 
 /** The combo cut from its game (kept while the page is open, so scrolling back doesn't fetch it again). */
 const cut = new Map<string, Promise<Watch | null>>();
@@ -48,6 +49,7 @@ export function lunarComboTitle(t: ReturnType<typeof useT>, combo: LunarCombo): 
 export function LunarComboPlayer({ combo, active }: { combo: LunarCombo; active: boolean }) {
   const t = useT();
   const [watch, setWatch] = useState<{ id: string; w: Watch | null } | null>(null);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!active) return;
     let live = true;
@@ -55,16 +57,28 @@ export function LunarComboPlayer({ combo, active }: { combo: LunarCombo; active:
     return () => {
       live = false;
     };
-  }, [active, combo]);
+  }, [active, combo, tries]);
   const got = watch?.id === combo.id ? watch : null;
   return active && got?.w ? (
     <ClipPlayer key={combo.id} watch={got.w} title={lunarComboTitle(t, combo)} compact />
   ) : (
-    <div className="grid aspect-[16/10] w-full place-items-center rounded-lg border border-white/15 bg-[#0d0b2a] text-center text-sm text-white/70">
+    <div className="grid aspect-[16/10] w-full place-items-center rounded-[4px] bg-(--inset) text-center text-sm text-white/70">
       {active && got && !got.w ? (
-        <span role="alert">{t("media.reels.lunar.failed")}</span>
+        <div className="flex flex-col items-center gap-3 p-4">
+          <span role="alert">{t("media.reels.lunar.failed")}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setWatch(null); // back to "getting the game" while it tries
+              setTries((n) => n + 1);
+            }}
+            className="btn btn-sm btn-primary"
+          >
+            {t("browse.tryAgain")}
+          </button>
+        </div>
       ) : (
-        <span role={active ? "status" : undefined}>{active ? t("media.reels.lunar.loading") : "▶"}</span>
+        <span role={active ? "status" : undefined}>{active ? t("media.reels.lunar.loading") : <Icon name="triangleRight" />}</span>
       )}
     </div>
   );
@@ -82,11 +96,11 @@ export function LunarComboDetails({ combo }: { combo: LunarCombo }) {
     </span>
   );
   const day = combo.startAt ? new Date(combo.startAt).toLocaleDateString(lang, { month: "short", day: "numeric", year: "numeric" }) : null;
-  const chip = "rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white hover:bg-white/25";
+  const chip = "inline-flex min-h-10 items-center rounded-[3px] bg-white/15 px-3 py-1 text-xs sm:min-h-8 font-semibold text-white hover:bg-white/25";
   return (
     <>
       <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-white/75">
-        <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs font-semibold text-white">{GAMES.melee.short}</span>
+        <span className="rounded-[2px] bg-white/15 px-2 py-0.5 text-xs font-semibold text-white">{GAMES.melee.short}</span>
         {sideLine(combo.attacker)}
         <span>{t("media.reels.lunar.on")}</span>
         {sideLine(combo.victim)}
@@ -102,7 +116,7 @@ export function LunarComboDetails({ combo }: { combo: LunarCombo }) {
         <Link href={lunarWatchPath(combo.replayId)} className={chip}>
           {t("media.reels.lunar.wholeGame")}
         </Link>
-        <a href={`${LUNAR_SITE}/replay?id=${combo.replayId}`} target="_blank" rel="noopener noreferrer" className="text-xs text-white/60 hover:underline">
+        <a href={`${LUNAR_SITE}/replay?id=${combo.replayId}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center text-xs text-white/75 hover:underline sm:min-h-8">
           {t("play.watch.lunar.credit")}
           <NewTab />
         </a>

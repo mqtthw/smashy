@@ -1,5 +1,6 @@
 // The videos added to a set: the first plays here, the others are listed under it. Members can add
 // one; whoever added a video (or a site admin) can remove it.
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import EmbedPlayer from "@/components/highlights/EmbedPlayer";
 import { toEmbed } from "@/lib/embeds";
@@ -25,7 +26,7 @@ export default async function SetVods({ source, setId, userId, className = "", f
     <section aria-labelledby={`vods-${setId}`} className={`flex flex-col gap-2 ${className}`}>
       <div className="flex items-baseline justify-between gap-2">
         <h2 id={`vods-${setId}`} className="font-bold">{embeds.length || tournamentVod ? t("vods.ofThisSet") : t("vods.title")}</h2>
-        <Link href="/vods" className="text-meta text-muted hover:text-foreground">{t("vods.all")}</Link>
+        <Link href="/vods" className="text-meta text-muted hover:text-foreground">{t("vods.all")} <Icon name="arrowRight" /></Link>
       </div>
       {tournamentVod && fromSource && (
         <div className="flex flex-col gap-1">

@@ -1,6 +1,7 @@
 // "Try a bracket": a made-up 8-player event anyone can play through without an account, from both
 // the player's side and the TO's side. Public and static; the bracket itself runs in the browser
 // (components/host/demo/DemoEvent.tsx) and nothing is saved.
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import DemoEvent from "@/components/host/demo/DemoEvent";
@@ -17,7 +18,7 @@ export default function HostDemoPage() {
   return (
     <article className="mx-auto flex max-w-2xl flex-col gap-4 p-4">
       <header className="flex flex-col gap-2">
-        <Link href="/host/about" className="text-sm text-muted hover:text-foreground"><T k="hostsetup.demo.back" /></Link>
+        <Link href="/host/about" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="hostsetup.demo.back" /></Link>
         <h1 className="text-2xl font-bold leading-tight"><T k="hostsetup.demo.title" /></h1>
         <p className="text-muted">
           <T k="hostsetup.demo.intro" />

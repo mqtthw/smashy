@@ -6,6 +6,7 @@ import Icon from "@/components/ui/Icon";
 import { earnedBadges, parseCredits, type Badge, type BadgeTrack } from "@/lib/badges";
 import type { MessageKey } from "@/lib/i18n/core";
 import { getT } from "@/lib/i18n/server";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
 const NAMES: Record<BadgeTrack, readonly [MessageKey, MessageKey, MessageKey]> = {
@@ -21,11 +22,12 @@ const ICONS: Record<BadgeTrack, Parameters<typeof Icon>[0]["name"]> = { champion
 /** Plain, then gold-edged, then solid gold. */
 const LOOKS = ["badge border border-line font-semibold", "badge border border-brand font-semibold text-brand", "badge border border-transparent bg-[var(--gold)] font-bold text-[var(--on-gold)]"] as const;
 
-async function loadBadges(userId: string): Promise<Badge[]> {
+/** Kept for the one page view, so the profile can start it early and the badges arrive with the header. */
+export const loadBadges = cache(async (userId: string): Promise<Badge[]> => {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("profile_credits", { p_user: userId });
   return error ? [] : earnedBadges(parseCredits(data));
-}
+});
 
 export default async function ProfileBadges({ userId, isMe }: { userId: string; isMe: boolean }) {
   // Badges are an extra: if the read fails, the profile shows without them.

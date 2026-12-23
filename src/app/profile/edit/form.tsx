@@ -1,7 +1,9 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import { CHARACTERS, MAX_MAINS, type Main } from "@/lib/characters";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { useLeaveGuard } from "./useLeaveGuard";
 import { keepValuesOnSubmit } from "@/lib/forms";
 import { GAMES, GAME_KEYS, type GameKey } from "@/lib/games";
 import { updateProfile, type EditState } from "./actions";
@@ -33,9 +35,23 @@ export default function EditProfileForm(props: {
   const [handle, setHandle] = useState(props.handle);
   const [bio, setBio] = useState(props.bio ?? "");
   const [games, setGames] = useState<GameKey[]>(props.games);
+  // A main shows while its game is on. Switching a game off only hides its mains, so switching it back on returns them.
+  const shown = mains.map((m, i) => ({ m, i })).filter(({ m }) => games.includes(m.game)).slice(0, MAX_MAINS);
+  const form = useRef<HTMLFormElement>(null);
+  const addMain = useRef<HTMLButtonElement>(null);
+  useLeaveGuard(form, pending, t("people.edit.unsaved"));
+  // "Getting started" links straight to a part of this page; it loads after the jump, so the jump is made again here.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id.startsWith("edit-")) return;
+    const spot = document.getElementById(id);
+    spot?.scrollIntoView({ block: "center" });
+    spot?.querySelector<HTMLElement>("textarea, button")?.focus({ preventScroll: true });
+  }, []);
+  const withGame = (g: GameKey) => setGames((cur) => (cur.includes(g) ? cur : [...cur, g]));
 
   return (
-    <form action={action} onSubmit={keepValuesOnSubmit(action)} className="flex flex-col gap-5">
+    <form ref={form} action={action} onSubmit={keepValuesOnSubmit(action)} className="form-panel">
       <label className="flex flex-col gap-1">
         <span className="font-semibold">{t("people.edit.tag")}</span>
         <input name="tag" required maxLength={30} defaultValue={props.tag} className={field} />
@@ -43,7 +59,7 @@ export default function EditProfileForm(props: {
       <label className="flex flex-col gap-1">
         <span className="font-semibold">{t("people.edit.handle")}</span>
         <span className="text-xs text-muted">{t("people.edit.handleHelp")}</span>
-        <div className="flex items-center rounded-lg border border-line-strong bg-field pl-3 focus-within:border-brand focus-within:ring-1 focus-within:ring-brand">
+        <div className="flex items-center rounded-[3px] border border-[var(--field-edge)] bg-field pl-3 focus-within:border-brand focus-within:ring-1 focus-within:ring-brand">
           <span className="text-muted">@</span>
           <input
             name="handle"
@@ -56,7 +72,7 @@ export default function EditProfileForm(props: {
           />
         </div>
       </label>
-      <label className="flex flex-col gap-1">
+      <label id="edit-bio" className="flex flex-col gap-1">
         <span className="font-semibold">{t("people.edit.bio")} <span className="font-normal text-muted">{t("people.edit.left", { n: 160 - bio.length })}</span></span>
         <textarea name="bio" maxLength={160} rows={3} value={bio} onChange={(e) => setBio(e.target.value)} className={field} placeholder={t("people.edit.bioPlaceholder")} />
         <span className="text-xs text-muted">{t("people.edit.bioHelp")}</span>
@@ -76,13 +92,13 @@ export default function EditProfileForm(props: {
       </label>
       {/* Folded by default so six boxes don't fill the screen; the closed row says which are set.
           Boxes inside a closed <details> are still sent with the form. */}
-      <details className="group rounded-lg border border-line-strong">
+      <details className="card group">
         <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
           <span className="font-semibold">{t("people.edit.socials")} <span className="font-normal text-muted">{t("people.edit.optional")}</span></span>
           <span className="ml-auto min-w-0 truncate text-sm text-muted">
             {SOCIALS.filter((s) => props.socials?.[s.column]).map((s) => s.label).join(", ") || t("people.edit.socialsNone")}
           </span>
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 shrink-0 fill-none stroke-current text-muted transition group-open:rotate-180" strokeWidth={2.5}><path d="M6 9l6 6 6-6" /></svg>
+          <Icon name="chevronDown" className="h-4 w-4 text-muted transition group-open:rotate-180" />
         </summary>
         <div className="flex flex-col gap-2 border-t border-line px-3 pb-3 pt-2">
           {props.isMinor ? (
@@ -100,7 +116,7 @@ export default function EditProfileForm(props: {
           )}
         </div>
       </details>
-      <fieldset className="flex flex-col gap-2">
+      <fieldset className="flex min-w-0 flex-col gap-2">
         <legend className="mb-1 font-semibold">{t("people.games")}</legend>
         <p className="-mt-1 text-meta text-muted">{t("people.edit.gamesHelp")}</p>
         <div className="flex flex-wrap gap-2">
@@ -111,11 +127,7 @@ export default function EditProfileForm(props: {
                 name="games"
                 value={g}
                 checked={games.includes(g)}
-                onChange={() => {
-                  const next = games.includes(g) ? games.filter((x) => x !== g) : [...games, g];
-                  setGames(next);
-                  setMains((cur) => cur.filter((m) => next.includes(m.game))); // a main needs its game picked
-                }}
+                onChange={() => setGames((cur) => (cur.includes(g) ? cur.filter((x) => x !== g) : [...cur, g]))}
                 className="sr-only"
               />
               {GAMES[g].short}
@@ -123,35 +135,48 @@ export default function EditProfileForm(props: {
           ))}
         </div>
       </fieldset>
-      <fieldset className="flex flex-col gap-2">
+      <fieldset id="edit-mains" className="flex min-w-0 flex-col gap-2">
         <legend className="mb-1 font-semibold">{t("people.edit.mains")} <span className="font-normal text-muted">{t("people.edit.upTo", { n: MAX_MAINS })}</span></legend>
-        <input type="hidden" name="mains" value={JSON.stringify(mains.filter((m) => games.includes(m.game)))} />
-        {mains.map((m, i) => (
-          <div key={i} className="flex items-center gap-2">
-            <CostumePicker main={m} label={t("people.edit.mainCostume", { n: i + 1 })} onPick={(costume) => setMains((cur) => cur.map((x, j) => (j === i ? { game: x.game, character: x.character, ...(costume > 1 ? { costume } : {}) } : x)))} />
+        <input type="hidden" name="mains" value={JSON.stringify(shown.map(({ m }) => m))} />
+        {shown.map(({ m, i }, n) => (
+          <div key={i} className="flex items-center gap-1.5">
+            <CostumePicker main={m} label={t("people.edit.mainCostume", { n: n + 1 })} onPick={(costume) => setMains((cur) => cur.map((x, j) => (j === i ? { game: x.game, character: x.character, ...(costume > 1 ? { costume } : {}) } : x)))} />
+            {/* Side by side the two lists had room for two letters each on a 320px phone. */}
+            <div className="flex min-w-0 flex-1 gap-1.5 max-[22rem]:flex-col">
             <select
-              aria-label={t("people.edit.mainGame", { n: i + 1 })}
+              aria-label={t("people.edit.mainGame", { n: n + 1 })}
               value={m.game}
-              onChange={(e) => setMains((cur) => cur.map((x, j) => (j === i ? { game: e.target.value as GameKey, character: CHARACTERS[e.target.value as GameKey][0].key } : x)))}
-              className={field}
+              onChange={(e) => {
+                const game = e.target.value as GameKey;
+                withGame(game);
+                setMains((cur) => cur.map((x, j) => (j === i ? { game, character: CHARACTERS[game][0].key } : x)));
+              }}
+              className={`${field} min-w-0 flex-1 pl-2.5`}
             >
-              {games.map((g) => <option key={g} value={g}>{GAMES[g].short}</option>)}
+              {GAME_KEYS.map((g) => <option key={g} value={g}>{GAMES[g].short}</option>)}
             </select>
             <select
-              aria-label={t("people.edit.mainCharacter", { n: i + 1 })}
+              aria-label={t("people.edit.mainCharacter", { n: n + 1 })}
               value={m.character}
               onChange={(e) => setMains((cur) => cur.map((x, j) => (j === i ? { game: x.game, character: e.target.value } : x)))}
-              className={`${field} min-w-0 flex-1`}
+              className={`${field} min-w-0 flex-1 pl-2.5`}
             >
               {CHARACTERS[m.game].map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
             </select>
-            <button type="button" onClick={() => setMains((cur) => cur.filter((_, j) => j !== i))} className="btn btn-sm btn-ghost" aria-label={t("people.edit.removeMain", { n: i + 1 })}>✕</button>
+            </div>
+            <button type="button" onClick={() => { setMains((cur) => cur.filter((_, j) => j !== i)); setTimeout(() => addMain.current?.focus({ preventScroll: true })); }} className="btn btn-md btn-ghost tap-over shrink-0 px-2.5" aria-label={t("people.edit.removeMain", { n: n + 1 })}><Icon name="close" /></button>
           </div>
         ))}
-        {mains.length < MAX_MAINS && games.length > 0 && (
+        {shown.length < MAX_MAINS && (
           <button
+            ref={addMain}
             type="button"
-            onClick={() => setMains((cur) => [...cur, { game: games[0], character: CHARACTERS[games[0]][0].key }])}
+            onClick={() => {
+              // No game picked yet: a main picks one (it was a dead end, with no button at all).
+              const game = games[0] ?? GAME_KEYS[0];
+              withGame(game);
+              setMains((cur) => [...cur, { game, character: CHARACTERS[game][0].key }]);
+            }}
             className="btn btn-sm btn-outline self-start"
           >
             {t("people.edit.addMain")}
@@ -176,8 +201,8 @@ export default function EditProfileForm(props: {
         </span>
       </label>
       {props.isMinor && <input type="hidden" name="protected" value="on" />}
-      {state.error && <p className="text-sm text-danger">{state.error}</p>}
-      <button disabled={pending} className="btn btn-lg btn-primary">
+      {state.error && <p role="alert" className="text-sm text-danger">{state.error}</p>}
+      <button disabled={pending} aria-busy={pending} className="btn btn-lg btn-primary">
         {pending ? t("common.saving") : t("common.save")}
       </button>
     </form>
@@ -190,29 +215,47 @@ export default function EditProfileForm(props: {
  */
 function CostumePicker({ main, label, onPick }: { main: Main; label: string; onPick: (costume: number) => void }) {
   const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLSpanElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setOpen(false);
+    opener.current?.focus({ preventScroll: true });
+  };
+  // Opens on the costume in use; Escape or a tap elsewhere closes it.
+  useEffect(() => {
+    if (!open) return;
+    wrap.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    const onDown = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [open]);
   const icons = costumeIcons(main);
-  if (icons.length < 2) return <span className="flex w-8 shrink-0 justify-center" aria-hidden="true"><MainBadge main={main} size="md" /></span>;
+  if (icons.length < 2) return <span className="flex w-10 shrink-0 justify-center" aria-hidden="true"><MainBadge main={main} size="md" /></span>;
   const chosen = Math.min(main.costume ?? 1, icons.length);
   return (
-    <span className="relative shrink-0">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={label} title={label} className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-field hover:bg-surface">
+    <span ref={wrap} className="relative shrink-0">
+      <button ref={opener} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={label} title={label} className="flex h-10 w-10 items-center justify-center rounded-[3px] border border-[var(--field-edge)] bg-field hover:bg-surface">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={icons[chosen - 1]} alt="" width={24} height={24} />
+        <img key={icons[chosen - 1]} src={icons[chosen - 1]} alt="" width={24} height={24} />
       </button>
       {open && (
-        <span role="listbox" aria-label={label} className="absolute left-0 top-10 z-20 grid w-max grid-cols-4 gap-1 rounded-xl border border-line bg-background p-2 shadow-xl">
+        <span role="group" aria-label={label} className="menu-pop absolute left-0 top-11 z-20 grid w-max grid-cols-4 gap-1 pop-panel p-2">
           {icons.map((src, i) => (
             <button
               key={src}
               type="button"
-              role="option"
-              aria-selected={chosen === i + 1}
+              aria-pressed={chosen === i + 1}
               aria-label={`${label}: ${i + 1}`}
               onClick={() => {
                 onPick(i + 1);
-                setOpen(false);
+                close();
               }}
-              className={`flex h-10 w-10 items-center justify-center rounded-lg hover:bg-surface ${chosen === i + 1 ? "ring-2 ring-brand" : ""}`}
+              className={`flex h-10 w-10 items-center justify-center rounded-[3px] hover:bg-surface ${chosen === i + 1 ? "ring-2 ring-brand" : ""}`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={src} alt="" width={28} height={28} loading="lazy" />

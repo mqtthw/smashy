@@ -2,7 +2,7 @@
 // Drop in Slippi replays (files or a whole folder) and see your own numbers across them. Everything is
 // read on this device: no replay is uploaded. A signed-in member can save the summary to their profile.
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import NewTab from "@/components/ui/NewTab";
 import type { ReadResult, SkipReason } from "@/lib/slippiRead";
 import { useT } from "@/lib/i18n/client";
@@ -12,6 +12,7 @@ import { toSavedSummary } from "@/lib/replayProfile";
 import { REPLAY_BATCH, newestReplays, replaysInFolder, takeBatch, type DirHandle } from "@/lib/replayPick";
 import { SummaryView, TallyList, VersusView } from "./ReplayParts";
 import BestCombos from "./BestCombos";
+import { dropped } from "./dropFiles";
 import { LunarLookup } from "./LunarStatsCard";
 import ReplayNext from "./ReplayNext";
 import { trend } from "@/lib/replayNext";
@@ -28,6 +29,12 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
   const [progress, setProgress] = useState<{ done: number; of: number } | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  // Fresh results are below what's on a phone's screen: the page goes to them once, and so does a screen reader.
+  const [arrived, setArrived] = useState(0);
+  const shownResults = useRef(0);
+  const heading = useRef<HTMLHeadingElement>(null);
   const cancel = useRef(false);
   const folderInput = useRef<HTMLInputElement | null>(null);
   const [importing, setImporting] = useState(false);
@@ -43,16 +50,40 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
   // Combos come from replay files only (a Slippipedia database has none).
   const combos = useMemo(() => (me && games.some((g) => g.combos) ? bestCombos(games, me) : null), [games, me]);
 
+  const busy = progress !== null || importing;
+  useEffect(() => {
+    if (busy || shownResults.current === arrived) return;
+    shownResults.current = arrived;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [arrived, busy]);
+
   /** A fresh pick: the newest replays first, one batch now and the rest on "read more". */
   async function read(list: FileList | File[] | null) {
     const all = newestReplays([...(list ?? [])]);
+    setNote(null);
+    setProblem(null);
     if (!all.length) {
-      setNote(t("play.replays.noFiles"));
+      setProblem(t("play.replays.noFiles"));
       return;
     }
     setPicked(all.length);
-    setNote(null);
     await readBatch(all, [], []);
+    setArrived((n) => n + 1);
+  }
+
+  /** Replays, a folder of them or a Slippipedia database, dropped on the card (round 1625). */
+  async function drop(dt: DataTransfer) {
+    const wait = dropped(dt);
+    setImporting(true);
+    let files: File[] = [];
+    try {
+      files = await wait;
+    } finally {
+      setImporting(false);
+    }
+    if (files.length === 1 && /\.(sqlite3?|db)$/i.test(files[0].name)) await readDatabase(files[0]);
+    else await read(files);
   }
 
   /** The folder button: the browser's folder picker where it has one (its prompt says "view files", not "upload"). */
@@ -72,7 +103,7 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
     try {
       await read(await replaysInFolder(dir));
     } catch {
-      setNote(t("play.replays.noFiles"));
+      setProblem(t("play.replays.noFiles"));
     } finally {
       setImporting(false);
     }
@@ -84,7 +115,18 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
     cancel.current = false;
     const found: ReplayGame[] = [...soFar];
     const left: { file: string; reason: SkipReason }[] = [...skippedSoFar];
-    const { readReplay } = await import("@/lib/slippiRead");
+    setProblem(null);
+    setProgress({ done: 0, of: files.length }); // at once: the reader itself may still have to download
+    let readReplay: typeof import("@/lib/slippiRead").readReplay;
+    try {
+      ({ readReplay } = await import("@/lib/slippiRead"));
+    } catch {
+      setProgress(null);
+      setQueue(soFar.length ? from : []);
+      if (!soFar.length) setPicked(0);
+      setProblem(t("play.replays.readFailed"));
+      return;
+    }
     let i = 0;
     for (; i < files.length && !cancel.current; i++) {
       setProgress({ done: i, of: files.length });
@@ -113,20 +155,21 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
   async function readDatabase(file: File | undefined) {
     if (!file) return;
     if (file.size > SLIPPIPEDIA_MAX_BYTES) {
-      setNote(t("play.replays.slippipediaBig", { mb: SLIPPIPEDIA_MAX_BYTES / 1024 / 1024 }));
+      setProblem(t("play.replays.slippipediaBig", { mb: SLIPPIPEDIA_MAX_BYTES / 1024 / 1024 }));
       return;
     }
     setImporting(true);
     setNote(null);
+    setProblem(null);
     try {
       const { readSlippipedia } = await import("@/lib/slippipediaRead");
       const res = await readSlippipedia(await file.arrayBuffer());
       if ("error" in res) {
-        setNote(t(res.error === "notSlippipedia" ? "play.replays.slippipediaNot" : res.error === "tooBig" ? "play.replays.slippipediaBig" : "play.replays.slippipediaUnreadable", { mb: SLIPPIPEDIA_MAX_BYTES / 1024 / 1024 }));
+        setProblem(t(res.error === "notSlippipedia" ? "play.replays.slippipediaNot" : res.error === "tooBig" ? "play.replays.slippipediaBig" : "play.replays.slippipediaUnreadable", { mb: SLIPPIPEDIA_MAX_BYTES / 1024 / 1024 }));
         return;
       }
       if (!res.total) {
-        setNote(t("play.replays.slippipediaEmpty"));
+        setProblem(t("play.replays.slippipediaEmpty"));
         return;
       }
       setGames(res.games);
@@ -135,24 +178,39 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
       setPicked(0);
       setChosen(null);
       setNote(t("play.replays.slippipediaFrom", { n: res.games.length }));
+      setArrived((n) => n + 1);
     } catch {
-      setNote(t("play.replays.slippipediaUnreadable"));
+      setProblem(t("play.replays.slippipediaUnreadable"));
     } finally {
       setImporting(false);
     }
   }
 
-  const busy = progress !== null || importing;
   return (
     <div className="flex flex-col gap-4">
-      <section className="card flex flex-col gap-3 p-4">
+      <section
+        className="card relative flex flex-col gap-3 p-4"
+        onDragOver={(e) => {
+          if (![...e.dataTransfer.types].includes("Files")) return;
+          e.preventDefault();
+          if (!busy) setDragging(true);
+        }}
+        onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDragging(false)}
+        onDrop={(e) => {
+          if (![...e.dataTransfer.types].includes("Files")) return;
+          e.preventDefault(); // or the browser leaves the page to open the file
+          setDragging(false);
+          if (!busy) void drop(e.dataTransfer);
+        }}
+      >
+        {dragging && <p className="pointer-events-none absolute inset-0 z-10 grid place-items-center border-2 border-dashed border-brand bg-background/90 text-lg font-bold" aria-hidden="true">{t("play.replays.dropHere")}</p>}
         <p className="text-body">
           {t("play.replays.pickBefore")} <b>{t("play.replays.folder")}</b>{t("play.replays.pickAfter")}
         </p>
         <div className="flex flex-wrap gap-2">
-          <label className={`btn btn-md btn-primary ${busy ? "pointer-events-none opacity-50" : "cursor-pointer"}`}>
+          <label className={`btn btn-md btn-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)] ${busy ? "pointer-events-none opacity-50" : "cursor-pointer"}`}>
             {t("play.replays.choose")}
-            <input type="file" accept=".slp" multiple className="sr-only" disabled={busy} onChange={(e) => read(e.target.files)} />
+            <input type="file" accept=".slp" multiple className="sr-only" disabled={busy} onChange={(e) => (void read(e.target.files), (e.target.value = ""))} />
           </label>
           <button type="button" className="btn btn-md btn-outline" disabled={busy} onClick={() => void pickFolder(folderInput.current)}>
             {t("play.replays.chooseFolder")}
@@ -169,16 +227,16 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
               el?.setAttribute("webkitdirectory", "");
               folderInput.current = el;
             }}
-            onChange={(e) => read(e.target.files)}
+            onChange={(e) => (void read(e.target.files), (e.target.value = ""))}
           />
         </div>
         <p className="text-meta text-muted">{t("play.replays.private")} {t("play.replays.browserAsks")}</p>
         <div className="flex flex-col gap-1 border-t border-line pt-3">
-          <label className={`btn btn-md btn-outline self-start ${busy ? "pointer-events-none opacity-50" : "cursor-pointer"}`}>
+          <label className={`btn btn-md btn-outline self-start has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)] ${busy ? "pointer-events-none opacity-50" : "cursor-pointer"}`}>
             {t("play.replays.slippipedia")}
             <input type="file" accept=".sqlite,.db,.sqlite3" className="sr-only" disabled={busy} onChange={(e) => void readDatabase(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
           </label>
-          <p className="text-meta text-muted">{t("play.replays.slippipediaHelp")}</p>
+          <p className="break-words text-meta text-muted">{t("play.replays.slippipediaHelp")}</p>
           <p className="text-meta text-muted">
             {t("play.replays.slippipediaGet")}{" "}
             <a href="https://github.com/cbartsch/Slippipedia/releases" target="_blank" rel="noopener noreferrer" className="link">
@@ -192,9 +250,9 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
         </div>
         {importing && <p className="text-meta text-muted" role="status">{t("play.replays.slippipediaReading")}</p>}
         {progress && (
-          <div className="flex items-center gap-3" role="status">
-            <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
-              <span className="block h-full rounded-full bg-brand" style={{ width: `${Math.round((progress.done / progress.of) * 100)}%` }} />
+          <div className="flex items-center gap-3">
+            <span role="progressbar" aria-label={t("play.replays.choose")} aria-valuemin={0} aria-valuemax={progress.of} aria-valuenow={progress.done} className="bar flex-1">
+              <span style={{ width: `${Math.round((progress.done / progress.of) * 100)}%` }} />
             </span>
             <span className="text-meta tabular-nums text-muted">
               {t("play.replays.reading", { done: progress.done + 1, n: progress.of })}
@@ -204,7 +262,8 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
             </button>
           </div>
         )}
-        {note && <p className="text-meta text-muted">{note}</p>}
+        {note && <p className="text-meta text-muted" role="status">{note}</p>}
+        {problem && <p className="text-meta text-danger" role="alert">{problem}</p>}
         {!busy && (picked > REPLAY_BATCH || queue.length > 0) && (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-meta text-muted">{t("play.replays.newestFirst", { n: picked, done: picked - queue.length })}</p>
@@ -223,7 +282,7 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
       {!busy && totals && (
         <section aria-labelledby="replay-stats-heading" className="card flex flex-col gap-4 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="replay-stats-heading" className="font-bold">
+            <h2 id="replay-stats-heading" ref={heading} tabIndex={-1} className="scroll-mt-20 font-bold outline-none">
               {t("play.replays.statsOf", { name: totals.me })}
             </h2>
             {people.length > 1 && (
@@ -275,7 +334,7 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
           </ul>
         </details>
       )}
-      {!busy && !totals && games.length === 0 && skipped.length > 0 && <p className="text-muted">{t("play.replays.noneKept")}</p>}
+      {!busy && !totals && games.length === 0 && skipped.length > 0 && <p className="text-muted" role="status">{t("play.replays.noneKept")}</p>}
     </div>
   );
 }

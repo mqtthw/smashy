@@ -38,7 +38,7 @@ export const hostrunEn = {
   "hostrun.panel.shuffle": "Shuffle",
   "hostrun.panel.seedingSaved": "Seeding saved.",
   "hostrun.panel.saveSeeding": "Save seeding",
-  "hostrun.panel.in": "✓ in",
+  "hostrun.panel.in": "in",
   "hostrun.panel.placedAt": "Placed {place} at {name}",
   "hostrun.panel.recordTitle": "Sets won–lost on Smashy",
   "hostrun.panel.checkedIn": "{tag} checked in.",
@@ -121,7 +121,7 @@ export const hostrunEn = {
   "hostrun.cohosts.handlePlaceholder": "@handle",
   "hostrun.cohosts.add": "Add co-TO",
   // Discord (DiscordCard)
-  "hostrun.discord.connected": "· connected ✓",
+  "hostrun.discord.connected": "· connected",
   "hostrun.discord.pitch": "· post set calls and results to your server",
   "hostrun.discord.connectedHint": "This event posts to your Discord channel when the bracket starts, when sets are called, and the results. Its extra brackets post there too. Smashy never pings anyone and reads nothing from your server.",
   "hostrun.discord.callsOn": "Set calls will be posted.",

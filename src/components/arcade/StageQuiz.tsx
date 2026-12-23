@@ -4,13 +4,15 @@
 // (lib/stageArt.data.ts, rendered from the game; the outline from its collision where the picture isn't there, as in
 // the public copy); once answered it zooms out to the whole stage with the slice marked. The heights and widths are
 // shown on the stages' collision outlines, both at the same scale.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import Icon from "@/components/ui/Icon";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { challengeCode, newSeed, readChallenge, seededStream } from "@/lib/arcadeChallenge";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
 import { AnswerKeys, Confetti, KeyNum, Pips, Reveal, Missed, type MissedItem } from "@/components/arcade/ArcadeBits";
-import { showToast } from "@/components/ui/Toaster";
+import { Land, NextGame, shareResult } from "@/components/arcade/play";
 import { setsRank, setsShare, type SetsRank } from "@/lib/arcade";
 import type { MessageKey } from "@/lib/i18n/base";
+import { hitSpark } from "@/lib/hitSpark";
 import { useT } from "@/lib/i18n/client";
 import { drawStage, drawStageArt, onStageArt } from "@/lib/stageDraw";
 import { STAGE_ROUND, SLICE_W, STAGE_NAMES, newStageQuestion, stageQuestionKey, stageWidth, type Platform, type QuizStage, type StageQuestion } from "@/lib/stageQuiz";
@@ -37,7 +39,7 @@ function Slice({ q, whole }: { q: Extract<StageQuestion, { kind: "slice" }>; who
       const sx = (x: number) => W / 2 + (x - cx) * k;
       const sy = (y: number) => H / 2 - (y - cy) * k;
       sharpen(ctx, W, H);
-      ctx.fillStyle = "#0d0b2a";
+      ctx.fillStyle = "#0a0c1e";
       ctx.fillRect(0, 0, W, H);
       if (!drawStageArt(ctx, q.stage, sx, sy, undefined, undefined, undefined, null, true)) {
         const shape = STAGE_SHAPES[q.stage];
@@ -54,7 +56,7 @@ function Slice({ q, whole }: { q: Extract<StageQuestion, { kind: "slice" }>; who
     draw();
     return onStageArt(draw);
   }, [q, whole]);
-  return <canvas ref={canvas} width={W} height={H} className="arcade-pop mx-auto block h-auto w-full max-w-xl rounded-lg border border-white/15" />;
+  return <canvas ref={canvas} width={W} height={H} className="arcade-pop mx-auto block h-auto w-full max-w-xl rounded border border-white/15" />;
 }
 
 /** Two stages' outlines at the same scale, the platform (or the ledges) asked about in gold with its number. */
@@ -116,7 +118,7 @@ function Outline({ stage, platform, k, label }: { stage: QuizStage; platform: Pl
   }, [stage, platform, k, label, w]);
   return (
     <figure className="flex min-w-0 flex-col gap-1">
-      <canvas ref={canvas} width={w} height={h} className="block h-auto w-full rounded-lg bg-[rgb(10_8_40/0.55)]" />
+      <canvas ref={canvas} width={w} height={h} className="block h-auto w-full rounded bg-[rgb(10_8_40/0.55)]" />
       <figcaption className="text-center text-meta font-semibold">{STAGE_NAMES[stage]}</figcaption>
     </figure>
   );
@@ -133,6 +135,8 @@ export default function StageQuiz() {
   const [missed, setMissed] = useState<MissedItem[]>([]); // round 1366
   const [bestStored, setBest] = useStoredState("arcade.stage.best", "0");
   const best = Number(bestStored) || 0;
+  const grid = useRef<HTMLDivElement>(null);
+  const said = useId();
   const units = (n: number) => t("history.arcade.stage.units", { n });
 
   // round 1368: challenge a friend, as in the knowledge quizzes (round 1360): every round is dealt from a seed, and a
@@ -191,19 +195,12 @@ export default function StageQuiz() {
         )}
         {forced && <p className="text-sm font-semibold">{over ? t(score > forced.score ? "history.arcade.ch.won" : score === forced.score ? "history.arcade.ch.tied" : "history.arcade.ch.lost", { n: forced.score, total: STAGE_ROUND }) : t("history.arcade.ch.intro", { n: forced.score, total: STAGE_ROUND })}</p>}
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={start} autoFocus className="arcade-promo-btn arcade-start-play">{t(over ? "history.arcade.hl.again" : "history.arcade.play")} →</button>
-          {(best > 0 || over) && <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: Math.max(best, over ? score : 0), total: STAGE_ROUND })}</span>}
+          <button type="button" onClick={start} autoFocus={over} className="arcade-promo-btn arcade-start-play">{t(over ? "history.arcade.hl.again" : "history.arcade.play")} <Icon name="arrowRight" /></button>
+          {(best > 0 || over) && <span className="arcade-start-best"><Icon name="star" filled /> {t("history.arcade.sets.best", { n: Math.max(best, over ? score : 0), total: STAGE_ROUND })}</span>}
           {over && (
             <button
               type="button"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(`${t(look.title)}\n${setsShare(answers)}\nhttps://smashy.gg/arcade/stage`);
-                  showToast(t("ui.copied"));
-                } catch {
-                  showToast(t("ui.shareFailed"));
-                }
-              }}
+              onClick={() => shareResult(`${t(look.title)}\n${setsShare(answers)}\nhttps://smashy.gg/arcade/stage`, t("ui.copied"), t("ui.shareFailed"))}
               className="btn btn-md btn-outline"
             >
               {t("history.arcade.share")}
@@ -212,20 +209,16 @@ export default function StageQuiz() {
           {over && (
             <button
               type="button"
-              onClick={async () => {
-                try {
-                  const code = challengeCode({ game: "melee", hard: false, hits: false, seed, score });
-                  await navigator.clipboard.writeText(`${t("history.arcade.ch.text", { title: t(look.title), n: score, total: STAGE_ROUND })}\nhttps://smashy.gg/arcade/stage?c=${code}`);
-                  showToast(t("history.arcade.ch.copied"));
-                } catch {
-                  showToast(t("ui.shareFailed"));
-                }
+              onClick={() => {
+                const code = challengeCode({ game: "melee", hard: false, hits: false, seed, score });
+                void shareResult(`${t("history.arcade.ch.text", { title: t(look.title), n: score, total: STAGE_ROUND })}\nhttps://smashy.gg/arcade/stage?c=${code}`, t("history.arcade.ch.copied"), t("ui.shareFailed"));
               }}
               className="btn btn-md btn-outline"
             >
               {t("history.arcade.ch.send")}
             </button>
           )}
+          {over && <NextGame after="/arcade/stage" />}
         </div>
         {over && <Missed items={missed} />}
         <p className="text-meta text-muted">{t("history.arcade.stage.note")}</p>
@@ -257,6 +250,7 @@ export default function StageQuiz() {
   }
   const pick = (key: string) => {
     if (picked) return;
+    if (key === answer) hitSpark(grid.current?.querySelectorAll("button")[options.findIndex((o) => o.key === key)]);
     const list = [...answers, key === answer];
     setPicked(key);
     setAnswers(list);
@@ -272,15 +266,15 @@ export default function StageQuiz() {
         <Pips results={answers} total={STAGE_ROUND} />
       </div>
       <div key={answers.length - (picked ? 1 : 0)} className="flex flex-col gap-4">
-        <h2 className="arcade-pop text-lg font-bold">{prompt}</h2>
+        <Land as="h2" className="arcade-pop text-lg font-bold">{prompt}</Land>
         {q.kind === "slice" && <Slice q={q} whole={picked !== null} />}
-        <div className="grid grid-cols-2 gap-2 sm:gap-3">
+        <div ref={grid} className="grid grid-cols-2 gap-2 sm:gap-3">
           {!picked && <AnswerKeys keys={options.map((o) => o.key)} pick={pick} />}
           {options.map((o, i) => {
             const state = !picked ? "" : o.key === answer ? "arcade-right" : o.key === picked ? "arcade-wrong" : "";
             return (
               <button key={o.key} type="button" onClick={() => pick(o.key)} disabled={picked !== null} className={`arcade-side arcade-pop card arcade-answer flex min-h-16 flex-col items-center justify-center gap-1 p-3 text-center sm:min-h-20 ${state}`}>
-                <span className="text-base font-black italic leading-tight sm:text-lg">{picked && o.key === answer && <span className="text-success">✓ </span>}{o.label}</span>
+                <span className="text-base font-black italic leading-tight sm:text-lg">{o.label}</span>
                 {!picked && <KeyNum n={i + 1} />}
               </button>
             );
@@ -289,9 +283,9 @@ export default function StageQuiz() {
       </div>
       {picked && (
         <Reveal className="arcade-pop flex flex-wrap items-center gap-3" role="status">
-          <p className="text-sm font-semibold">{right ? t("history.arcade.hl.right") : t("history.arcade.sets.wrong")} {explain}</p>
+          <p id={said} className="text-sm font-semibold">{right ? t("history.arcade.hl.right") : t("history.arcade.sets.wrong")} {explain}</p>
           {q.kind !== "slice" && <div className="basis-full"><Compare q={q} label={units} /></div>}
-          <button type="button" onClick={next} autoFocus className="btn btn-md btn-inverse">{t(answers.length >= STAGE_ROUND ? "history.arcade.sets.results" : "history.arcade.hl.next")}</button>
+          <button type="button" onClick={next} autoFocus aria-describedby={said} className="btn btn-md btn-inverse">{t(answers.length >= STAGE_ROUND ? "history.arcade.sets.results" : "history.arcade.hl.next")}</button>
         </Reveal>
       )}
     </div>

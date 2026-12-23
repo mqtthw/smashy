@@ -1,5 +1,6 @@
 // Admin: change a major added by hand to Smash history (its details and every game's results), for
 // example after someone reports a mistake (docs/archive-plan.md, step A7).
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -36,7 +37,7 @@ export default function EditHandMajorPage(props: PageProps<"/admin/majors/edit/[
   return (
     <section className="flex flex-col gap-4 p-4">
       <header className="pt-2">
-        <Link href="/admin/majors" className="text-sm text-muted hover:text-foreground">← Majors</Link>
+        <Link href="/admin/majors" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> Majors</Link>
         <h1 className="mt-2 text-2xl font-bold">Site admin</h1>
       </header>
       <Suspense fallback={<CardListSkeleton />}>

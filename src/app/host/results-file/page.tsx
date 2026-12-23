@@ -1,6 +1,7 @@
 // "The results file": a short page for people who build ranking sites and other tools, explaining
 // the public results file every bracket hosted on Smashy has. Public and static (no data), so it
 // can be sent to a tool's maintainer along with a link to a real finished bracket.
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -51,7 +52,7 @@ async function ResultsFile() {
   return (
     <article className="mx-auto flex max-w-2xl flex-col gap-6 p-4">
       <header className="flex flex-col gap-2">
-        <Link href="/host/about" className="text-sm text-muted hover:text-foreground">{t("hostsetup.rf.back")}</Link>
+        <Link href="/host/about" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> {t("hostsetup.rf.back")}</Link>
         <h1 className="text-2xl font-bold leading-tight">{t("hostsetup.rf.title")}</h1>
         <p className="text-muted">
           {t("hostsetup.rf.introBefore")}{" "}
@@ -76,7 +77,7 @@ async function ResultsFile() {
       <section aria-labelledby="shape" className="flex flex-col gap-2">
         <h2 id="shape" className="font-bold">{t("hostsetup.rf.shape")}</h2>
         <p className="text-sm text-muted">{t("hostsetup.rf.shortened")}</p>
-        <pre className="overflow-x-auto rounded-xl border border-line bg-surface p-3 font-mono text-meta leading-5">{EXAMPLE}</pre>
+        <pre className="overflow-x-auto card p-3 font-mono text-meta leading-5">{EXAMPLE}</pre>
       </section>
 
       <section aria-labelledby="rules" className="flex flex-col gap-2">

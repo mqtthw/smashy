@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import LocalTime from "@/components/ui/LocalTime";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -24,7 +25,7 @@ function Meter({ label, used, limit, show }: { label: string; used: number; limi
         <span className="font-semibold">{label}</span>
         <span className="shrink-0 text-muted">{show(used)} of {show(limit)} ({pct}%)</span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="meter" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+      <div className="h-2 overflow-hidden rounded-[1px] bg-surface-2" role="meter" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
         <div className={`h-full ${tone}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
@@ -82,7 +83,7 @@ export default function HealthPage() {
   return (
     <section className="flex flex-col gap-4 p-4">
       <header className="pt-2">
-        <Link href="/profile" className="text-sm text-muted hover:text-foreground">← Profile</Link>
+        <Link href="/profile" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> Profile</Link>
         <h1 className="mt-2 text-2xl font-bold">Site admin</h1>
       </header>
       <AdminTabs active="health" />

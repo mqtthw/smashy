@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { fixSet, reportSet, undoSet } from "@/app/host/actions";
+import { attempt } from "./attempt";
 import { useT } from "@/lib/i18n/client";
 
 /** Every possible result for the set's best-of, for each player, plus a DQ. */
@@ -36,7 +37,7 @@ function ScoreButtons({
                 {need}–{lose}
               </button>
             ))}
-            <button type="button" disabled={pending} onClick={() => onPick(w, w === 1 ? [0, -1] : [-1, 0], true)} className="btn btn-md btn-ghost text-danger">
+            <button type="button" disabled={pending} onClick={() => onPick(w, w === 1 ? [0, -1] : [-1, 0], true)} className="btn btn-md btn-ghost whitespace-normal text-danger wrap-anywhere">
               {t("hostbracket.report.dq", { name: names[2 - w] })}
             </button>
           </div>
@@ -74,7 +75,7 @@ export default function ReportSet({
   const run = (fn: () => Promise<{ error?: string }>) =>
     start(async () => {
       setError(null);
-      const res = await fn();
+      const res = await attempt(fn, t("common.offline"));
       if (res.error) setError(res.error);
     });
   const dqText = (w: 1 | 2) => t("hostbracket.report.dqConfirm", { loser: names[2 - w], winner: names[w - 1] });
@@ -106,7 +107,7 @@ export default function ReportSet({
             <ScoreButtons names={names} bestOf={bestOf} pending={pending} onPick={fix} />
           </div>
         </details>
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       </div>
     );
   }
@@ -119,7 +120,7 @@ export default function ReportSet({
         pending={pending}
         onPick={(w, score, dq) => (!dq || window.confirm(dqText(w))) && run(() => reportSet(setId, w, score))}
       />
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>
   );
 }

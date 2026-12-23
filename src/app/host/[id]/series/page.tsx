@@ -55,7 +55,7 @@ async function Series({ params }: { params: PageProps<"/host/[id]/series">["para
             <Icon name="repeat" /> {t("event.series.badge")}
           </span>
         </div>
-        <h1 className="text-2xl font-bold">{name}</h1>
+        <h1 className="title-plain text-2xl font-bold">{name}</h1>
         <p className="text-sm text-muted">
           {t("event.series.editions", { n: editions.length })}
           {editions.length > 0 && (
@@ -123,7 +123,7 @@ async function Series({ params }: { params: PageProps<"/host/[id]/series">["para
             {recent.map((e) => (
               <li key={e.id} className="flex items-center gap-2 text-sm">
                 <span className="w-12 shrink-0 font-mono text-meta text-muted">{editionLabel(e.name, editions.indexOf(e))}</span>
-                <span className="h-4 rounded bg-brand/70" style={{ width: `${Math.max(4, (e.entries / most) * 75)}%` }} aria-hidden="true" />
+                <span className="h-4 rounded-[2px] bg-[var(--line-strong)]" style={{ width: `${Math.max(4, (e.entries / most) * 75)}%` }} aria-hidden="true" />
                 <span className="shrink-0 tabular-nums">
                   {e.entries}
                   <span className="sr-only"> {count(e.entries)}</span>
@@ -207,7 +207,7 @@ async function Series({ params }: { params: PageProps<"/host/[id]/series">["para
                     <LocalTime iso={e.startsAt} style="date" /> · {count(e.entries)}
                   </span>
                 </span>
-                <span aria-hidden="true" className="text-muted">›</span>
+                <span aria-hidden="true" className="text-muted"><Icon name="chevronRight" /></span>
               </Link>
             </li>
           ))}
@@ -220,7 +220,7 @@ async function Series({ params }: { params: PageProps<"/host/[id]/series">["para
 export default function SeriesPage(props: PageProps<"/host/[id]/series">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <Link href="/events" className="text-sm text-muted hover:text-foreground"><T k="event.series.back" /></Link>
+      <Link href="/events" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="event.series.back" /></Link>
       <Suspense fallback={<PageSkeleton />}>
         <Series params={props.params} />
       </Suspense>

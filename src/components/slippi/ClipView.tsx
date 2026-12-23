@@ -20,6 +20,6 @@ export default function ClipView({ data, title }: { data: string; title: string 
     };
   }, [data]);
   if (watch === "bad") return <p className="card p-4 text-sm text-danger">{t("play.clip.bad")}</p>;
-  if (!watch) return <div className="aspect-[16/10] w-full animate-pulse rounded-lg bg-[#0d0b2a]" />;
+  if (!watch) return <div className="aspect-[16/10] w-full animate-pulse rounded-[4px] bg-(--inset)" />;
   return <ClipPlayer watch={watch} title={title} />;
 }

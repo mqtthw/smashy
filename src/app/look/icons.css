@@ -1,0 +1,158 @@
+/* Visual overhaul (docs/visual-overhaul.md): icons and small marks. The drawings are in components/ui/Icon.tsx (lines)
+   and lib/navIcons.ts (two-tone); this is how the marks made of a plate look: places, LIVE, games, rank movement. */
+
+:root[data-skin="melee"] {
+  /* A place: a leaning plate in its metal, a darker foot along the bottom, the number upright. */
+  & .place-mark {
+    --metal: var(--plane-3);
+    --foot: var(--plane-2);
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    height: 1.5rem;
+    min-width: 1.75rem;
+    padding: 0 0.375rem;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    line-height: 1;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  & .place-mark-sm {
+    height: 1.25rem;
+    min-width: 1.5rem;
+    font-size: 0.6875rem;
+  }
+  & .place-mark::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 2px;
+    background: linear-gradient(var(--foot), var(--foot)) bottom / 100% 3px no-repeat var(--metal);
+    transform: skewX(var(--slant));
+  }
+  & .place-mark[data-place="1"],
+  & .medal-mark[data-place="1"] {
+    --metal: var(--gold);
+    --foot: #a87c12;
+    color: var(--on-gold);
+  }
+  & .place-mark[data-place="2"],
+  & .medal-mark[data-place="2"] {
+    --metal: var(--silver);
+    --foot: #8a949d;
+    color: var(--on-silver);
+  }
+  & .place-mark[data-place="3"],
+  & .medal-mark[data-place="3"] {
+    --metal: var(--bronze);
+    --foot: #8a532b;
+    color: var(--on-bronze);
+  }
+
+  /* The same metals as a counter's bullet. */
+  & .medal-mark {
+    width: 0.5rem;
+    height: 0.75rem;
+    background: linear-gradient(var(--foot), var(--foot)) bottom / 100% 2px no-repeat var(--metal);
+    transform: skewX(var(--slant));
+  }
+
+  /* LIVE: a leaning red plate with a square light that blinks. */
+  & .live-mark {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.125rem 0.5625rem;
+    color: #fff;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  & .live-mark::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 2px;
+    background: var(--action);
+    transform: skewX(var(--slant));
+  }
+  & .live-light {
+    width: 0.4375rem;
+    height: 0.4375rem;
+    background: #fff;
+    transform: skewX(var(--slant));
+    animation: live-light 1.6s steps(1, end) infinite;
+  }
+
+  /* A game: a flat tint of its color, with a bar of the color itself down the left. */
+  & .game-badge {
+    --game: var(--muted);
+    /* reads the same inside a slanted page title */
+    font-family: var(--font-sans);
+    font-style: normal;
+    text-transform: none;
+    letter-spacing: normal;
+    flex-shrink: 0;
+    white-space: nowrap;
+    position: relative;
+    border-radius: 0;
+    padding-left: 0.625rem;
+    background: color-mix(in srgb, var(--game) 15%, var(--plane-1));
+    color: color-mix(in srgb, var(--game) 72%, white);
+  }
+  & .game-badge::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: var(--game);
+  }
+  & .game-badge[data-game="melee"] { --game: var(--melee); }
+  & .game-badge[data-game="ultimate"] { --game: var(--ultimate); }
+  & .game-badge[data-game="pplus"] { --game: var(--pplus); }
+  & .game-badge[data-game="smash64"] { --game: var(--smash64); }
+  & .game-badge[data-game="brawl"] { --game: var(--brawl); }
+  & .game-badge[data-game="smash4"] { --game: var(--smash4); }
+  & .main-badge.game-badge {
+    padding: 0 0.25rem 0 0.4375rem;
+  }
+
+  /* Up or down a ranking. */
+  & .move-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.1875rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  & .move-mark > svg {
+    font-size: 0.75em;
+  }
+}
+
+@keyframes live-light {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="melee"] .live-light {
+    animation: none;
+  }
+}
+@media print {
+  :root[data-skin="melee"] :is(.place-mark, .live-mark, .game-badge, .medal-mark)::before {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

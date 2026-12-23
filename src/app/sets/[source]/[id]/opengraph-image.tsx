@@ -1,33 +1,28 @@
 // Link preview for a set: a scoreboard (both players, the score, who won), the round and tournament.
-// Drawn in the menu-skin frame of lib/ogCard.tsx (round 1244). Next names the picture by a fingerprint of THIS file, so
-// after a look change in ogCard, edit this note too (CARD_LOOK below) or Discord keeps showing its old copy.
-// CARD_LOOK: 2
 // Bracket data is public (it comes from start.gg / parry.gg), and getSet is cached.
+// Drawn in the frame of lib/ogCard.tsx. Next names the picture by a fingerprint of THIS file, so after a look
+// change in ogCard, edit this note too (CARD_LOOK below) or Discord keeps showing its old copy.
+// CARD_LOOK: 4 (the visual overhaul: a slanted plane in the section's color)
 import { getSet, isSource } from "@/lib/brackets";
 import type { SetDetail, SetPlayer } from "@/lib/brackets/types";
 import { GAMES } from "@/lib/games";
-import { BRAND, clip, GAME_COLOR, LINE, MUTED, NO_STORE, OG_SIZE, OG_TYPE, renderOg, siteCard, SURFACE } from "@/lib/ogCard";
+import { BRAND, clip, GAME_COLOR, lines, MUTED, NO_STORE, OG_SIZE, OG_TYPE, renderOg, ScoreRows, siteCard } from "@/lib/ogCard";
 import { scoreText } from "@/lib/brackets/score";
 
 export const alt = "A set on Smashy";
 export const size = OG_SIZE;
 export const contentType = OG_TYPE;
 
-function Row({ p, other, waiting, set }: { p: SetPlayer | null; other: SetPlayer | null; waiting: string | null; set: SetDetail }) {
-  const done = set.state === "done";
-  const dim = done && p && !p.won;
-  const score = p ? scoreText(p.score, other?.score) || null : null;
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 24, padding: "18px 32px", background: SURFACE, borderRadius: 20, border: `2px solid ${p?.won ? BRAND : LINE}` }}>
-      <div style={{ display: "flex", flex: 1, alignItems: "baseline", gap: 16, minWidth: 0 }}>
-        {p?.prefix && <div style={{ display: "flex", fontSize: 32, color: MUTED }}>{clip(p.prefix, 14)}</div>}
-        <div style={{ display: "flex", fontSize: 52, color: dim ? MUTED : "#ffffff" }}>{p ? clip(p.name, 22) : clip(waiting ?? "TBD", 30)}</div>
-      </div>
-      {(set.state !== "pending" || score !== null) && (
-        <div style={{ display: "flex", fontSize: 60, color: dim ? MUTED : "#ffffff", minWidth: 60, justifyContent: "flex-end" }}>{score ?? "–"}</div>
-      )}
-    </div>
-  );
+/** One side of the scoreboard: their name (or what the spot waits for) and score. */
+function side(set: SetDetail, i: 0 | 1) {
+  const p: SetPlayer | null = set.players[i];
+  const score = p ? scoreText(p.score, set.players[1 - i]?.score) || null : null;
+  return {
+    prefix: p?.prefix ? clip(p.prefix, 14) : null,
+    name: p ? clip(p.name, 22) : clip(set.waitingOn[i] ?? "TBD", 30),
+    score: set.state !== "pending" || score !== null ? (score ?? "–") : null,
+    dim: set.state === "done" && !!p && !p.won,
+  };
 }
 
 export default async function Image({ params }: { params: Promise<{ source: string; id: string }> }) {
@@ -48,12 +43,13 @@ export default async function Image({ params }: { params: Promise<{ source: stri
   return renderOg({
     label: [game ? GAMES[game].short : null, state ?? "Set"].filter(Boolean).join(" · "),
     accent: game ? GAME_COLOR[game] : BRAND,
+    section: "events",
+    edge: 860,
+    wide: true,
     children: (
-      <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-        <div style={{ display: "flex", fontSize: 34, color: MUTED }}>{clip(`${set.roundLabel} · ${set.event.tournamentName}`, 60)}</div>
-        <Row p={set.players[0]} other={set.players[1]} waiting={set.waitingOn[0]} set={set} />
-        <Row p={set.players[1]} other={set.players[0]} waiting={set.waitingOn[1]} set={set} />
-        <div style={{ display: "flex", fontSize: 28, color: MUTED }}>{clip(set.event.eventName, 60)} · Discuss it on Smashy</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+        <ScoreRows rows={[side(set, 0), side(set, 1)]} />
+        <div style={{ ...lines(1), width: 700, fontSize: 36, color: MUTED }}>{clip(`${set.roundLabel} · ${set.event.tournamentName}`, 44)}</div>
       </div>
     ),
   });

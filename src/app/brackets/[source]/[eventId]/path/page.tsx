@@ -3,10 +3,13 @@
 // seed and, where both are known, their record against each other at majors (Smash history). Projections follow the
 // seeds (lib/brackets/projected.ts); they're not predictions of who will win. Round 1086: sets still to play show the
 // chance to win from both players' ratings from majors (lib/majorRatings.ts), when both have a sure enough one.
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import LoadFailed from "@/components/brackets/LoadFailed";
+import Hint from "@/components/ui/Hint";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { getBracket, isSource } from "@/lib/brackets";
 import { entrantsBySeed, pathOf } from "@/lib/brackets/commentary";
@@ -29,7 +32,7 @@ async function Path(props: PageProps<"/brackets/[source]/[eventId]/path">) {
   const group = typeof sp.group === "string" ? sp.group : null;
   const [bracket, t] = await Promise.all([getBracket(source, decodeURIComponent(eventId), group).catch(() => undefined), getT()]);
   if (bracket === null) notFound();
-  if (!bracket) return <p className="card p-4 text-sm text-muted">{t("browse.bracket.loadFailed", { source: SOURCE_NAMES[source] })}</p>;
+  if (!bracket) return <LoadFailed text={t("browse.bracket.loadFailed", { source: SOURCE_NAMES[source] })} again={t("browse.tryAgain")} />;
   const e = bracket.event;
   const players = entrantsBySeed(bracket);
   const me = players.find((p) => p.entrantId === sp.player) ?? null;
@@ -73,8 +76,10 @@ async function Path(props: PageProps<"/brackets/[source]/[eventId]/path">) {
         <p className="text-meta text-muted">
           <Link href={bracketPath(source, e.eventId, bracket.groupId)} className="hover:underline">{e.tournamentName} · {e.eventName}</Link>
         </p>
-        <h1 className="text-2xl font-bold">{me ? t("browse.path.of", { name: me.name }) : t("browse.path.title")}</h1>
-        <p className="text-sm text-muted">{t("browse.path.intro")}</p>
+        <div className="flex items-center gap-2">
+          <h1 className="min-w-0 text-2xl font-bold break-words">{me ? t("browse.path.of", { name: me.name }) : t("browse.path.title")}</h1>
+          <Hint>{t("browse.path.intro")}</Hint>
+        </div>
       </header>
       {me ? (
         steps.length ? (
@@ -94,7 +99,7 @@ async function Path(props: PageProps<"/brackets/[source]/[eventId]/path">) {
                       {s.opponent?.seed ? <span className="ml-2 text-meta font-normal text-muted">{t("event.comm.seed", { n: s.opponent.seed })}</span> : null}
                     </span>
                     <span className="block text-meta text-muted">
-                      {s.state === "done" ? (s.won ? t("browse.path.won") : t("browse.path.lost")) : s.state === "live" ? t("browse.live") : s.projected ? t("browse.path.ifSeeds") : t("browse.path.next")}
+                      {s.state === "done" ? (s.won ? t("browse.path.won") : t("browse.path.lost")) : s.state === "live" ? <><Icon name="dot" /> {t("browse.live")}</> : s.projected ? t("browse.path.ifSeeds") : t("browse.path.next")}
                       {rec ? ` · ${t("browse.path.atMajors", { w: rec.w, l: rec.l })}` : ""}
                       {s.state !== "done" && s.opponent?.playerId && odds.has(s.opponent.playerId) ? ` · ${t("browse.path.odds", { pct: Math.min(99, Math.max(1, Math.round(odds.get(s.opponent.playerId)! * 100))) })}` : ""}
                     </span>
@@ -107,7 +112,8 @@ async function Path(props: PageProps<"/brackets/[source]/[eventId]/path">) {
           <p className="card p-4 text-sm text-muted">{t("browse.path.none")}</p>
         )
       ) : null}
-      <section className="flex flex-col gap-2">
+      {/* Nobody to pick from yet: say so (it was a heading over nothing). */}
+      {players.length === 0 ? <p className="card p-4 text-sm text-muted">{t("browse.bracket.notSeeded")}</p> : <section className="flex flex-col gap-2">
         <h2 className="font-bold">{me ? t("browse.path.another") : t("browse.path.pick")}</h2>
         <ul className="flex flex-wrap gap-2">
           {players.slice(0, 64).map((p) => (
@@ -119,7 +125,7 @@ async function Path(props: PageProps<"/brackets/[source]/[eventId]/path">) {
             </li>
           ))}
         </ul>
-      </section>
+      </section>}
     </>
   );
 }

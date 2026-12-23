@@ -1,0 +1,175 @@
+/* Visual overhaul (docs/visual-overhaul.md): the room behind every page (Matthew, 2026-12-23: the original grid with the
+   geometric shape). A sky in the section's color, a grid floor that slides toward you, and one wireframe solid turning
+   beside the page (components/Room.tsx draws it). The reading column is solid, so none of it runs behind text.
+   A player can choose the color, shape, motion and how much is drawn (Profile; lib/room.ts): data-room* on <html>. */
+
+/* A color per section (the main menu says which with data-section), or the player's own everywhere. Only the room and a
+   few quiet panels use it, never text or buttons. The three room tones are the same hue at the same three
+   brightnesses, so no section is louder than another. */
+:root[data-skin="melee"], :root[data-skin="melee"]:has(nav[data-section="feed"]), :root[data-skin="melee"][data-room="blue"][data-room] { --sect: #3b3fa8; --room-line: #8997eb; --room-far: #1a1c5a; --room-base: #070926; }
+:root[data-skin="melee"]:has(nav[data-section="discuss"]), :root[data-skin="melee"][data-room="teal"][data-room] { --sect: #0c7a7e; --room-line: #6cabae; --room-far: #002d2f; --room-base: #001112; }
+:root[data-skin="melee"]:has(nav[data-section="events"]), :root[data-skin="melee"][data-room="orange"][data-room] { --sect: #ba4010; --room-line: #e08163; --room-far: #481100; --room-base: #1f0400; }
+:root[data-skin="melee"]:has(nav[data-section="play"]), :root[data-skin="melee"][data-room="green"][data-room] { --sect: #23803f; --room-line: #71b07d; --room-far: #013010; --room-base: #001203; }
+:root[data-skin="melee"]:has(nav[data-section="learn"]), :root[data-skin="melee"][data-room="sky"][data-room] { --sect: #1769b0; --room-line: #6da3db; --room-far: #00274a; --room-base: #000e20; }
+:root[data-skin="melee"]:has(nav[data-section="watch"]), :root[data-skin="melee"][data-room="pink"][data-room] { --sect: #a02a76; --room-line: #d77cb0; --room-far: #490132; --room-base: #1e0113; }
+:root[data-skin="melee"]:has(nav[data-section="history"]), :root[data-skin="melee"][data-room="purple"][data-room] { --sect: #7039b0; --room-line: #ad89e5; --room-far: #320e56; --room-base: #130424; }
+:root[data-skin="melee"]:has(nav[data-section="other"]) { --sect: #4a5288; --room-line: #939bc8; --room-far: #1f2343; --room-base: #0a0c1b; }
+
+/* The room's own copies: these fade when the section changes. Registered so they can fade; only the room's few
+   elements inherit them, so a fade doesn't restyle the page. */
+@property --r-line { syntax: "<color>"; inherits: true; initial-value: #8d93e0; }
+@property --r-far { syntax: "<color>"; inherits: true; initial-value: #1c1d4e; }
+@property --r-base { syntax: "<color>"; inherits: true; initial-value: #0a0a22; }
+
+:root[data-skin="melee"] {
+  & body::after {
+    content: none;
+  }
+  & .room {
+    --r-line: var(--room-line);
+    --r-far: var(--room-far);
+    --r-base: var(--room-base);
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    overflow: hidden;
+    pointer-events: none;
+    background: linear-gradient(180deg, var(--r-base) -10%, var(--r-far)) 0 0 / 100% 46% no-repeat, var(--r-base);
+    transition: --r-line 0.6s ease, --r-far 0.6s ease, --r-base 0.6s ease;
+  }
+  /* The floor. Only the part in front of you is drawn: with this tilt, 440px of it reaches past the bottom of the
+     screen, plus one 320px square to slide through. */
+  & .room-floor {
+    position: absolute;
+    inset: 46% 0 0;
+    overflow: hidden;
+    border-top: 1px solid color-mix(in srgb, var(--r-line) 55%, transparent);
+    perspective: 420px;
+    perspective-origin: 50% 0;
+    &::before {
+      --fine: color-mix(in srgb, var(--room-line) 30%, transparent);
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 760px;
+      transform-origin: 50% 0;
+      transform: rotateX(74deg);
+      background:
+        linear-gradient(90deg, var(--room-line) 3px, transparent 3px) calc(50% + 1px) 0 / 320px 100%,
+        linear-gradient(0deg, var(--room-line) 4px, transparent 4px) 0 0 / 100% 320px,
+        linear-gradient(90deg, var(--fine) 2px, transparent 2px) 50% 0 / 80px 100%,
+        linear-gradient(0deg, var(--fine) 2px, transparent 2px) 0 0 / 100% 80px;
+      opacity: 0.42;
+      animation: room-floor 18s linear infinite;
+    }
+    /* It comes out of the distance and settles into the dark. */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, var(--r-far), color-mix(in srgb, var(--r-far) 50%, transparent) 10%, transparent 36%, transparent 72%, color-mix(in srgb, var(--r-base) 45%, transparent));
+    }
+  }
+  & .room canvas {
+    --w: clamp(680px, 36vw, 960px);
+    position: absolute;
+    top: calc(39% - var(--w) / 2);
+    left: calc(max(50% + 510px, 75% + 190px) - var(--w) / 2);
+    width: var(--w);
+    height: var(--w);
+    color: var(--r-line);
+  }
+
+  /* The player's choices. */
+  &[data-room-motion="slow"] .room-floor::before {
+    animation-duration: 45s;
+  }
+  &[data-room-motion="off"] .room-floor::before {
+    animation-play-state: paused;
+  }
+  &:is([data-room-view="grid"], [data-room-view="plain"]) .room canvas,
+  &[data-room-view="plain"] .room-floor {
+    display: none;
+  }
+
+  /* The reading column: a solid plane. */
+  & main#main {
+    background: var(--plane-0);
+  }
+}
+
+@keyframes room-floor {
+  from { transform: rotateX(74deg) translateY(-320px); }
+  to { transform: rotateX(74deg) translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="melee"]:not([data-room-motion="on"], [data-room-motion="slow"]) .room-floor::before {
+    animation-play-state: paused;
+  }
+  :root[data-skin="melee"] .room {
+    transition: none;
+  }
+}
+
+/* No solid where there's no space for it beside the column. */
+@media (width < 72rem) {
+  :root[data-skin="melee"] .room canvas {
+    display: none;
+  }
+}
+
+/* Phones: the column covers the screen, so the room is only the strip behind the logo and buttons at the top, and it
+   scrolls away with the page. The column is see-through there; the page's own dark color is behind it. */
+@media (width < 48rem) {
+  :root[data-skin="melee"] .room {
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc(3.625rem + env(safe-area-inset-top, 0px));
+  }
+  :root[data-skin="melee"] .room-floor {
+    top: 18%;
+    perspective: 150px;
+  }
+  :root[data-skin="melee"] .room-floor::before {
+    height: 420px;
+    background-size: 160px 100%, 100% 160px, 40px 100%, 100% 40px;
+    animation-name: room-floor-small;
+    animation-duration: 12s;
+  }
+  :root[data-skin="melee"] :is(.phone-brand-bar, main#main) {
+    background: none;
+  }
+  /* Reels stays black to the edges. */
+  :root[data-skin="melee"] body.reels-open .room {
+    display: none;
+  }
+  :root[data-skin="melee"] body.reels-open main#main {
+    background: #0a0a0a;
+  }
+}
+@keyframes room-floor-small {
+  from { transform: rotateX(74deg) translateY(-160px); }
+  to { transform: rotateX(74deg) translateY(0); }
+}
+
+/* On paper: no room at all. */
+@media print {
+  :root[data-skin="melee"] .room {
+    display: none;
+  }
+}
+
+/* The color picker on Profile: a slanted chip of each section color. */
+.room-swatch {
+  width: 0.875rem;
+  height: 0.875rem;
+  transform: skewX(-12deg);
+  background: var(--swatch);
+  &[data-color="blue"] { --swatch: #3b3fa8; }
+  &[data-color="teal"] { --swatch: #0c7a7e; }
+  &[data-color="orange"] { --swatch: #ba4010; }
+  &[data-color="green"] { --swatch: #23803f; }
+  &[data-color="sky"] { --swatch: #1769b0; }
+  &[data-color="pink"] { --swatch: #a02a76; }
+  &[data-color="purple"] { --swatch: #7039b0; }
+}

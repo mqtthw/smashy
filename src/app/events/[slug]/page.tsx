@@ -23,19 +23,21 @@ import { currentBracket, formatEventDate, formatEventTime, isRunning, otherYear,
 import { GAMES } from "@/lib/games";
 import { getTournament, getTournamentResults, getTournamentWinners, type EventWinners } from "@/lib/startgg";
 import { PageSkeleton } from "@/components/ui/Skeleton";
+import EventHeader from "@/components/events/EventHeader";
 import GoingButton from "@/components/events/GoingButton";
 import ShareButton from "@/components/ui/ShareButton";
-import { bracketName, byStart, zoneLabel } from "@/components/events/EventTimes";
+import { bareTime, bracketName, byStart, weekdayLabel, zoneLabel } from "@/components/events/EventTimes";
 import { getGoing } from "@/lib/rsvps";
 import { getAttachedRulesets } from "@/lib/scenes";
 import { getUserId } from "@/lib/supabase/server";
 import { eventJsonLd } from "@/lib/eventSchema";
 import { siteUrl, resultsTitle } from "@/lib/siteMeta";
 import Icon from "@/components/ui/Icon";
-import { LangProvider, T } from "@/lib/i18n/client";
+import { LangProvider } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
 import type { MessageKey, Values } from "@/lib/i18n/core";
 import NewTab from "@/components/ui/NewTab";
+import AllEventsLink from "@/components/events/AllEventsLink";
 import { liquipediaSearch } from "@/lib/liquipedia";
 import FullStandings, { visibleStandings } from "@/components/history/FullStandings";
 import { getMajorStandings, type StandingRow } from "@/lib/majorStandings";
@@ -51,7 +53,7 @@ type Tr = (key: MessageKey, values?: Values) => string;
 function Top8Card({ e, tr }: { e: MajorEvent; tr: Tr }) {
   return (
     <section className="card p-4" aria-label={e.name}>
-      <h2 className="flex flex-wrap items-center gap-2 font-bold">
+      <h2 className="title-plain flex flex-wrap items-center gap-2 font-bold">
         <GameBadge game={e.game} />
         {bracketLabel(e.name, e.game)}
         {e.entrants ? <span className="text-meta font-normal text-muted">{tr("browse.entrants", { n: e.entrants })}</span> : null}
@@ -76,14 +78,15 @@ function SavedMajor({ major, events, slug, tr, lang }: { major: Major; events: M
   const brackets = mainBrackets(events);
   return (
     <div className="flex flex-col gap-4 p-4">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold leading-tight">{major.name}</h1>
-        <p className="text-sm text-muted">
-          {majorDates(major, lang)} {new Date(major.startAt).getUTCFullYear()}
-          {major.city ? ` · ${major.city}` : ""}
-          {major.entrants ? ` · ${tr("browse.entrants", { n: major.entrants })}` : ""}
-        </p>
-      </div>
+      <EventHeader
+        logo={major.imageUrl}
+        title={major.name}
+        facts={[
+          { icon: "calendar", main: `${majorDates(major, lang)} ${new Date(major.startAt).getUTCFullYear()}` },
+          !!major.city && { icon: "pin", main: major.city },
+          !!major.entrants && { icon: "users", main: tr("browse.entrants", { n: major.entrants }) },
+        ]}
+      />
       {brackets.map((e) => <Top8Card key={e.eventId} e={e} tr={tr} />)}
       <p className="text-meta text-muted">
         {tr("browse.event.savedOnly")}{" "}
@@ -135,7 +138,7 @@ function isOver(startAt: number, endAt: number | null) {
 /** "🏆 Fred won · 2nd Leo" under a finished event (start.gg's final standings), with its Top 8 picture to post. */
 function EventWinner({ winners, t, picture }: { winners: EventWinners; t: Tr; picture: string }) {
   return (
-    <p className="pl-[4.5rem] text-sm text-muted">
+    <p className="text-sm text-muted">
       <Icon name="trophy" /> <span className="font-semibold text-foreground">{winners.first}</span> {t("browse.winner.won")}{winners.second && ` · ${t("browse.winner.second", { name: winners.second })}`}
       {" · "}
       <a href={picture} target="_blank" rel="noopener" className="link whitespace-nowrap"><Icon name="image" /> {t("event.graphic.link")}<NewTab /></a>
@@ -209,9 +212,34 @@ async function TournamentDetails({ params }: Pick<PageProps<"/events/[slug]">, "
   const earlierEvents = foldPast ? ordered.filter(done).reverse() : [];
   const multiDay = new Set(t.events.filter((e) => e.startAt).map((e) => formatEventDate(e.startAt!, t.timezone, lang))).size > 1;
 
+  const severalDays = !!t.endAt && formatEventDate(t.endAt, t.timezone, lang) !== formatEventDate(t.startAt, t.timezone, lang);
+  const firstDay = formatEventDate(t.startAt, t.timezone, lang, { year: !severalDays && otherYear(t.startAt, nowSec) });
+  const startTime = formatEventTime(t.startAt, t.timezone, lang);
+
   const mapsUrl = t.venueAddress
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.venueAddress)}`
     : null;
+
+  /** One bracket: its time, its name over its game and sign-ups (round 839), and the way in; a winner and standings under it. */
+  const slot = (e: (typeof t.events)[number], rows?: StandingRow[]) => (
+    <li key={e.id}>
+      <span className="text-sm font-bold tabular-nums">
+        {e.startAt ? bareTime(e.startAt, t.timezone, lang) : tr("browse.tba")}
+        {e.startAt && multiDay && <span className="block text-meta font-normal text-muted">{weekdayLabel(e.startAt, t.timezone, lang)}</span>}
+      </span>
+      <span className="min-w-0">
+        <span className="line-clamp-2 font-semibold leading-tight">{bracketName(e.name, e.game)}</span>
+        <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-meta text-muted">
+          <GameBadge game={e.game} />
+          {e.online ? `${tr("event.online")} · ` : ""}{e.numEntrants ? (over || done(e) || e.state === "ACTIVE" ? tr("browse.entrants", { n: e.numEntrants }) : tr("browse.event.signedUp", { n: e.numEntrants })) : tr("browse.event.noSignups")}
+        </span>
+      </span>
+      <Link href={bracketPath("startgg", e.id)} className="btn btn-sm btn-outline">{(over || done(e)) && !pending.has(e.id) ? tr("browse.results") : tr("browse.bracket")}</Link>
+      {winners[e.id] && !savedTop8.length && <EventWinner winners={winners[e.id]} t={tr} picture={`/brackets/startgg/${encodeURIComponent(e.id)}/top8.png${lang === "en" ? "" : `?lang=${lang}`}`} />}
+      {over && pending.has(e.id) && <p className="text-meta text-muted">{tr("browse.event.pending")}</p>}
+      <FullStandings rows={rows} entrants={e.numEntrants ?? null} t={tr} />
+    </li>
+  );
 
   return (
     <LangProvider lang={lang}>
@@ -231,54 +259,39 @@ async function TournamentDetails({ params }: Pick<PageProps<"/events/[slug]">, "
           }),
         }}
       />
-      {t.bannerUrl && (
-        <div className="relative aspect-[3/1] w-full bg-surface">
-          <Image src={t.bannerUrl} alt="" fill loading="eager" className="object-cover" sizes="(min-width: 768px) 672px, 100vw" />
-        </div>
-      )}
-
       <div className="flex flex-col gap-5 p-4">
-        <div className="flex items-start gap-3">
-          {t.imageUrl && (
-            <span className="glass-frame shrink-0">
-              <Image src={t.imageUrl} alt="" width={56} height={56} loading="eager" className="rounded-xl" />
-            </span>
+        <EventHeader
+          banner={t.bannerUrl && <Image src={t.bannerUrl} alt="" fill loading="eager" className="object-cover" sizes="(min-width: 768px) 672px, 100vw" />}
+          logo={t.imageUrl}
+          badges={(major || live) && (
+            <>
+              {live && <LiveDot />}
+              {major && <span className="badge border border-line">{tr("browse.event.major")}</span>}
+            </>
           )}
-          <div className="min-w-0">
-            {(major || live) && (
-              <div className="mb-1 flex items-center gap-1.5">
-                {live && <LiveDot />}
-                {major && <span className="badge bg-brand/10 text-brand">{tr("browse.event.major")}</span>}
-              </div>
-            )}
-            <h1 className="text-2xl font-bold leading-tight">{t.name}</h1>
-            <p className="text-muted">
-              {/* A weekend's last day too (round 895): "Thu, Aug 6" alone for a Thursday-to-Sunday major. The year,
-                  when it isn't this one, only once, at the end. */}
-              {(() => {
-                const days = !!t.endAt && formatEventDate(t.endAt, t.timezone, lang) !== formatEventDate(t.startAt, t.timezone, lang);
-                const start = formatEventDate(t.startAt, t.timezone, lang, { year: !days && otherYear(t.startAt, nowSec) });
-                // The start time beside the start day (round 898): after the end date it read as the last day's time.
-                const time = formatEventTime(t.startAt, t.timezone, lang);
-                return days ? `${start}, ${time} – ${formatEventDate(t.endAt!, t.timezone, lang, { year: otherYear(t.endAt!, nowSec) })}` : `${start} · ${time}`;
-              })()}
-            </p>
-            {/* Where, under when (round 1314): it was a card of its own, a screen down on a phone. The address opens the map. */}
-            <p className="text-muted">
-              <span className="sr-only">{tr("browse.event.where")}: </span>
-              {t.venueName ?? t.city ?? (t.events.every((e) => e.online) ? tr("event.online") : tr("browse.locationTba"))}
-              {t.venueAddress && mapsUrl && (
-                <>
-                  {" · "}
-                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">
-                    {t.venueAddress}
-                    <NewTab />
-                  </a>
-                </>
-              )}
-            </p>
-          </div>
-        </div>
+          title={t.name}
+          facts={[
+            // A weekend's last day too (round 895): "Thu, Aug 6" alone for a Thursday-to-Sunday major. The year, when it
+            // isn't this one, only once, at the end. The start time says its day when there are several (round 898).
+            { icon: "calendar", main: severalDays ? `${firstDay} – ${formatEventDate(t.endAt!, t.timezone, lang, { year: otherYear(t.endAt!, nowSec) })}` : firstDay, sub: severalDays ? `${firstDay.split(",")[0]} · ${startTime}` : startTime },
+            // Where, beside when (round 1314). The address opens the map.
+            {
+              icon: t.city || t.venueName || !t.events.every((e) => e.online) ? "pin" : "globe",
+              main: <><span className="sr-only">{tr("browse.event.where")}: </span>{t.venueName ?? t.city ?? (t.events.every((e) => e.online) ? tr("event.online") : tr("browse.locationTba"))}</>,
+              sub: t.venueAddress && mapsUrl && (
+                <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">
+                  {t.venueAddress}
+                  <NewTab />
+                </a>
+              ),
+            },
+            !!t.numAttendees && {
+              icon: "users",
+              main: tr(over ? "browse.entrants" : "browse.event.signedUp", { n: t.numAttendees }),
+              sub: <span className="mt-0.5 flex flex-wrap gap-1">{[...new Set(t.events.map((e) => e.game))].map((g) => <GameBadge key={g} game={g} />)}</span>,
+            },
+          ]}
+        />
 
         {savedTop8.length > 0 ? (
           savedTop8.map((e) => <Top8Card key={e.eventId} e={e} tr={tr} />)
@@ -301,28 +314,25 @@ async function TournamentDetails({ params }: Pick<PageProps<"/events/[slug]">, "
           </div>
         )}
 
-        {followEvent && (
-          <Link href={bracketPath("startgg", followEvent.id)} className="btn btn-lg btn-primary btn-hero h-auto min-h-12 flex-col gap-0 whitespace-normal py-2 text-center leading-tight">
-            {live ? tr("browse.event.followLive") : resultsPending ? tr("event.seeBracket") : tr("browse.event.seeResults")}
-            {t.events.length > 1 && <span className="text-sm font-normal opacity-80">{bracketName(followEvent.name, followEvent.game)}</span>}
-          </Link>
-        )}
-        <a
-          href={t.registerUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`btn ${followEvent ? "btn-md btn-outline" : "btn-lg btn-primary btn-hero"}`}
-        >
-          {t.isRegistrationOpen ? tr("browse.event.signUpStartgg") : tr("browse.event.viewStartgg")}
-        <NewTab /></a>
-
-        <ShareButton path={`/events/${t.slug}`} title={t.name} label={tr("browse.event.share")} showLabel className="btn btn-sm btn-ghost -mt-2 self-center" />
-        {/* Majors that are over: their Liquipedia page (Smash history; links only). */}
-        {major && over && (
-          <a href={liquipediaSearch(t.name)} target="_blank" rel="noopener noreferrer" className="-mt-2 self-center text-sm text-muted underline">
-            {tr("history.liquipedia")} ↗︎<NewTab />
+        <div className="ev-actions">
+          {followEvent && (
+            <Link href={bracketPath("startgg", followEvent.id)} className="btn btn-lg btn-primary btn-hero h-auto min-h-12 flex-col gap-0 whitespace-normal py-2 text-center leading-tight">
+              {live ? tr("browse.event.followLive") : resultsPending ? tr("event.seeBracket") : tr("browse.event.seeResults")}
+              {t.events.length > 1 && <span className="text-sm font-normal normal-case opacity-80">{bracketName(followEvent.name, followEvent.game)}</span>}
+            </Link>
+          )}
+          <a href={t.registerUrl} target="_blank" rel="noopener noreferrer" className={`btn ${followEvent ? "btn-md btn-outline" : "btn-lg btn-primary btn-hero"}`}>
+            {t.isRegistrationOpen ? tr("browse.event.signUpStartgg") : tr("browse.event.viewStartgg")}
+            <NewTab />
           </a>
-        )}
+          {/* Majors that are over: their Liquipedia page (Smash history; links only). */}
+          {major && over && (
+            <a href={liquipediaSearch(t.name)} target="_blank" rel="noopener noreferrer" className="btn btn-md btn-outline">
+              {tr("history.liquipedia")} <Icon name="external" /><NewTab />
+            </a>
+          )}
+          <ShareButton path={`/events/${t.slug}`} title={t.name} label={tr("browse.event.share")} showLabel className="btn btn-md btn-ghost" />
+        </div>
         {going && (
           <GoingButton kind="tournament" eventRef={t.slug} {...going} signedIn={!!userId} calendarHref={`/events/${t.slug}/calendar.ics`} />
         )}
@@ -338,68 +348,11 @@ async function TournamentDetails({ params }: Pick<PageProps<"/events/[slug]">, "
             <span className="text-meta font-normal text-muted">{zoneLabel(t.startAt, t.timezone)}</span>
             <Hint>{tr("browse.event.timesLocal", { zone: zoneLabel(t.startAt, t.timezone) })}</Hint>
           </h2>
-          <ul className="flex flex-col gap-2">
-            {/* The game label sits under the name with the sign-ups (round 839): beside the name it squeezed names
-                into a narrow column ("Ultimate" over "Singles") on phones. */}
-            {shownEvents.map((e) => (
-              <li key={e.id} className="flex flex-col gap-0.5">
-                <div className="flex items-center justify-between gap-3">
-                <span className="flex min-w-0 flex-1 items-center gap-2">
-                  <span className="w-[4.5rem] shrink-0 text-sm font-bold tabular-nums">
-                    {e.startAt ? formatEventTime(e.startAt, t.timezone, lang).replace(/\s(GMT[+-][\d:]+|[A-Z]{2,5})$/, "") : tr("browse.tba")}
-                    {e.startAt && multiDay && <span className="block text-meta font-normal text-muted">{formatEventDate(e.startAt, t.timezone, lang).split(",")[0]}</span>}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="line-clamp-2 leading-tight">{bracketName(e.name, e.game)}</span>
-                    </span>
-                    <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-meta text-muted">
-                      <GameBadge game={e.game} />
-                      {e.online ? `${tr("event.online")} · ` : ""}{e.numEntrants ? (over || done(e) || e.state === "ACTIVE" ? tr("browse.entrants", { n: e.numEntrants }) : tr("browse.event.signedUp", { n: e.numEntrants })) : tr("browse.event.noSignups")}
-                    </span>
-                  </span>
-                </span>
-                <span className="flex shrink-0 items-center gap-2">
-                  <Link href={bracketPath("startgg", e.id)} className="btn btn-sm btn-outline">{(over || done(e)) && !pending.has(e.id) ? tr("browse.results") : tr("browse.bracket")}</Link>
-                </span>
-                </div>
-                {winners[e.id] && !savedTop8.length && <EventWinner winners={winners[e.id]} t={tr} picture={`/brackets/startgg/${encodeURIComponent(e.id)}/top8.png${lang === "en" ? "" : `?lang=${lang}`}`} />}
-                {over && pending.has(e.id) && <p className="text-meta text-muted">{tr("browse.event.pending")}</p>}
-                <FullStandings rows={standings.get(String(e.id))} entrants={e.numEntrants ?? null} t={tr} className="pl-[4.5rem]" />
-              </li>
-            ))}
-          </ul>
+          <ul className="ev-slots">{shownEvents.map((e) => slot(e, standings.get(String(e.id))))}</ul>
           {earlierEvents.length > 0 && (
             <details className="mt-3">
               <summary className="cursor-pointer text-sm font-semibold text-brand">{tr("browse.event.earlier", { n: earlierEvents.length })}</summary>
-              <ul className="mt-2 flex flex-col gap-2">
-                {earlierEvents.map((e) => (
-                  <li key={e.id} className="flex flex-col gap-0.5">
-                    <div className="flex items-center justify-between gap-3">
-                    <span className="flex min-w-0 flex-1 items-center gap-2">
-                      <span className="w-[4.5rem] shrink-0 text-sm font-bold tabular-nums">
-                        {e.startAt ? formatEventTime(e.startAt, t.timezone, lang).replace(/\s(GMT[+-][\d:]+|[A-Z]{2,5})$/, "") : tr("browse.tba")}
-                        {e.startAt && multiDay && <span className="block text-meta font-normal text-muted">{formatEventDate(e.startAt, t.timezone, lang).split(",")[0]}</span>}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          <span className="line-clamp-2 leading-tight">{bracketName(e.name, e.game)}</span>
-                        </span>
-                        <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-meta text-muted">
-                          <GameBadge game={e.game} />
-                          {e.online ? `${tr("event.online")} · ` : ""}{e.numEntrants ? (over || done(e) || e.state === "ACTIVE" ? tr("browse.entrants", { n: e.numEntrants }) : tr("browse.event.signedUp", { n: e.numEntrants })) : tr("browse.event.noSignups")}
-                        </span>
-                      </span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      <Link href={bracketPath("startgg", e.id)} className="btn btn-sm btn-outline">{(over || done(e)) && !pending.has(e.id) ? tr("browse.results") : tr("browse.bracket")}</Link>
-                    </span>
-                    </div>
-                    {winners[e.id] && !savedTop8.length && <EventWinner winners={winners[e.id]} t={tr} picture={`/brackets/startgg/${encodeURIComponent(e.id)}/top8.png${lang === "en" ? "" : `?lang=${lang}`}`} />}
-                {over && pending.has(e.id) && <p className="text-meta text-muted">{tr("browse.event.pending")}</p>}
-                  </li>
-                ))}
-              </ul>
+              <ul className="ev-slots">{earlierEvents.map((e) => slot(e))}</ul>
             </details>
           )}
         </section>
@@ -426,9 +379,7 @@ async function TournamentDetails({ params }: Pick<PageProps<"/events/[slug]">, "
 export default function TournamentPage(props: PageProps<"/events/[slug]">) {
   return (
     <div>
-      <Link href="/events" className="block px-4 pt-4 text-sm text-muted hover:text-foreground">
-        <T k="browse.allEvents" />
-      </Link>
+      <AllEventsLink />
       <Suspense fallback={<div className="p-4"><PageSkeleton label="Loading event…" /></div>}>
         <TournamentDetails params={props.params} />
       </Suspense>

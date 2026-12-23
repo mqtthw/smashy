@@ -3,11 +3,13 @@
 // and they short hop, hold too long and they full hop. Drawn from the game: standing, the jump squat (the game plays
 // the landing animation for it), the jump, the fall and the landing, at the game's 60 frames a second, flown with the
 // character's own speeds. A strip under the floor shows the jump squat's frames and how many the button was held.
+import Icon from "@/components/ui/Icon";
 import GameStage from "@/components/arcade/GameStage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
-import { Confetti, Pips, Reveal } from "@/components/arcade/ArcadeBits";
+import { Pips, Reveal } from "@/components/arcade/ArcadeBits";
 import DetailSwitch from "@/components/arcade/DetailSwitch";
+import { EndCard, GoButton, SAID, StartCard } from "@/components/arcade/TrainerCards";
 import { usePad } from "@/components/arcade/usePad";
 import { showToast } from "@/components/ui/Toaster";
 import { characterName } from "@/lib/characters";
@@ -90,6 +92,7 @@ export default function ShortHop() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [results, setResults] = useState<{ who: HopWho; verdict: Verdict }[]>([]);
   const [over, setOver] = useState(false);
+  const [before, setBefore] = useState(0); // the best when this round began (round 1625: "New best!")
   const [asked, setAsked] = useState(0);
   const [bestStored, setBest] = useStoredState("arcade.shorthop.best", "0");
   const best = Number(bestStored) || 0;
@@ -191,11 +194,15 @@ export default function ShortHop() {
     window.addEventListener("keyup", onUp);
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerUp);
+    // Leaving the window lets go: the key's own release never arrives.
+    const onBlur = () => up(performance.now());
+    window.addEventListener("blur", onBlur);
     return () => {
       window.removeEventListener("keydown", onDown);
       window.removeEventListener("keyup", onUp);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);
+      window.removeEventListener("blur", onBlur);
     };
   }, [phase, down, up]);
 
@@ -207,6 +214,7 @@ export default function ShortHop() {
   });
 
   const restart = () => {
+    setBefore(best);
     setResults([]);
     setOver(false);
     begin(null);
@@ -226,40 +234,27 @@ export default function ShortHop() {
   const style = { "--tile": look.color } as React.CSSProperties;
   if (!started) {
     return (
-      <div className="arcade-start flex flex-col gap-3 p-4 sm:p-5" style={style}>
-        <p className="text-sm">{t("history.arcade.sh.how")}</p>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => { setStarted(true); begin(null); }} className="arcade-promo-btn arcade-start-play">{t("history.arcade.play")} →</button>
-          {best > 0 && <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: best, total: HOP_ROUND })}</span>}
-        </div>
-      </div>
+      <StartCard style={style} how={t("history.arcade.sh.how")} best={best} total={HOP_ROUND} onPlay={() => { setStarted(true); begin(null); setBefore(best); }} />
     );
   }
   if (over) {
     return (
-      <div className="arcade-pop arcade-start relative flex flex-col gap-4 p-4 sm:p-5" role="status" style={style}>
-        {score >= 8 && <Confetti />}
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-5xl font-black italic tabular-nums leading-none"><span className="arcade-bump">{score}</span><span className="text-2xl text-muted">/{results.length}</span></p>
-            <p className="mt-1 text-lg font-bold">{t(score >= 8 ? "history.arcade.lc.rank.top" : score >= 5 ? "history.arcade.lc.rank.good" : "history.arcade.sh.rank.low")}</p>
-          </div>
-          <Pips results={hits} total={results.length} />
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={restart} autoFocus className="arcade-promo-btn arcade-start-play">{t("history.arcade.hl.again")} →</button>
-          <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: Math.max(best, score), total: HOP_ROUND })}</span>
-          <button type="button" onClick={share} className="btn btn-md btn-outline">{t("history.arcade.share")}</button>
-        </div>
-        <ul className="flex flex-col gap-0.5 text-sm">
-          {results.map(({ who: w, verdict: v }, i) => (
-            <li key={i} className="flex justify-between gap-3">
-              <span>{name(w)}</span>
-              <span className={`tabular-nums font-semibold ${v.short ? "text-success" : "text-danger"}`}>{v.held === null ? `${v.squat}+` : v.held}/{v.squat} {v.short ? "✓" : "✗"}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <EndCard
+        style={style}
+        results={hits}
+        rank={t(score >= 8 ? "history.arcade.lc.rank.top" : score >= 5 ? "history.arcade.lc.rank.good" : "history.arcade.sh.rank.low")}
+        best={Math.max(best, score)}
+        before={before}
+        onAgain={restart}
+        onShare={share}
+      >
+        {results.map(({ who: w, verdict: v }, i) => (
+          <li key={i} className="flex justify-between gap-3">
+            <span>{name(w)}</span>
+            <span className={`tabular-nums font-semibold ${v.short ? "text-success" : "text-danger"}`}>{v.held === null ? `${v.squat}+` : v.held}/{v.squat} <Icon name={v.short ? "check" : "close"} /></span>
+          </li>
+        ))}
+      </EndCard>
     );
   }
 
@@ -274,27 +269,29 @@ export default function ShortHop() {
       <button
         type="button"
         onPointerDown={(e) => down(e.timeStamp)}
-        onKeyDown={(e) => e.preventDefault()}
+        onMouseDown={(e) => e.preventDefault()} // the focus stays on Next
+        onKeyDown={(e) => (e.key === " " || e.key === "Enter") && e.preventDefault()}
         onContextMenu={(e) => e.preventDefault()}
-        disabled={phase === "done" || phase === "loading"}
+        aria-disabled={phase === "done" || phase === "loading"}
         aria-label={t("history.arcade.sh.press")}
-        className="arcade-stage-screen relative block w-full touch-none select-none overflow-hidden rounded-lg border border-white/15 bg-[#0d0b2a] disabled:cursor-default"
+        className="arcade-stage-screen relative block w-full touch-none select-none overflow-hidden rounded border border-white/15 bg-(--inset) aria-disabled:cursor-default"
       >
         <canvas ref={canvas} width={W} height={H} className="block h-auto w-full" />
         <span className="pointer-events-none absolute left-3 top-2 text-sm font-bold text-white/80">
           {phase === "loading" ? t("history.arcade.react.loading") : who ? t("history.arcade.sh.label", { who: name(who), squat: HOP_CHARS[who].squat }) : ""}
         </span>
+        {phase === "ready" && <span className="pointer-events-none absolute inset-x-3 top-10 text-center text-sm font-bold text-white">{t("history.arcade.sh.hint")}</span>}
       </button>
-      <DetailSwitch />
-      {phase !== "done" && <p className="text-meta text-muted">{t("history.arcade.sh.hint")}</p>}
       {last && (
         <Reveal className="arcade-pop flex flex-wrap items-center gap-3" role="status">
-          <p className="text-sm font-semibold">{verdictText(last.who, last.verdict)}</p>
-          <button type="button" onClick={() => (results.length >= HOP_ROUND ? setOver(true) : begin(last.who))} autoFocus className="btn btn-md btn-inverse">
+          <p id={SAID} className="text-sm font-semibold">{verdictText(last.who, last.verdict)}</p>
+          <GoButton onGo={() => (results.length >= HOP_ROUND ? setOver(true) : begin(last.who))} stage describedBy={SAID} className="btn btn-md btn-inverse">
             {t(results.length >= HOP_ROUND ? "history.arcade.sets.results" : "history.arcade.hl.next")}
-          </button>
+          </GoButton>
         </Reveal>
       )}
+      {/* Under the result (as the replay quizzes since round 1347): above it, it pushed Next off a laptop's screen. */}
+      <DetailSwitch />
       {padOn && <p className="text-meta text-muted">{t("history.arcade.sh.pad")} {t("history.arcade.pad.start")}</p>}
       <p className="text-meta text-muted">{t("history.arcade.sh.note")}</p>
     </GameStage>

@@ -1,12 +1,14 @@
 "use client";
 
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { bansAllowed, bansFor, pickable, score, strikeOrder, winsNeeded, type GameResult, type Side, type StrikeRules } from "@/lib/striking";
 import { stageLayout } from "@/lib/stageLayouts";
-import StageDiagram from "./StageDiagram";
+import type { GameKey } from "@/lib/games";
+import StagePlate from "./StagePlate";
 import Scoreboard from "@/components/host/Scoreboard";
 import Icon from "@/components/ui/Icon";
 import { useT } from "@/lib/i18n/client";
+import { hitSpark } from "@/lib/hitSpark";
 
 type Phase = "setup" | "strike" | "report" | "ban" | "pick" | "agree" | "done";
 type State = {
@@ -23,6 +25,7 @@ type State = {
 };
 
 const START: State = { phase: "setup", names: ["Player 1", "Player 2"], first: 0, struck: [], banned: [], stage: null, history: [], agreeFrom: null, starters: null, long: false };
+const EDGES = ["border-brand", "border-player-2"] as const; // the turn line's edge, in that player's color
 const COLORS = ["text-brand", "text-player-2"] as const; // player 1 red, player 2 blue: a theme color, so it follows Smashy's Light/Dark switch
 
 /** A phrase with one {placeholder} filled by a React node (a colored name): pass MARK as its value. */
@@ -40,6 +43,7 @@ function withNode(text: string, node: ReactNode) {
  * start, e.g. "Top 8").
  */
 export default function StageStriker({
+  game,
   rules: baseRules,
   gentlemans = false,
   allStages,
@@ -48,6 +52,8 @@ export default function StageStriker({
   pickStarters = false,
   longFrom = null,
 }: {
+  /** Which game's stages these are, for their pictures. */
+  game?: GameKey;
   rules: StrikeRules;
   gentlemans?: boolean;
   allStages: string[];
@@ -63,27 +69,51 @@ export default function StageStriker({
   const key = `smashy-strike:${storageKey}`;
   // Pick up a set in progress after a reload (read after the first render, so server and browser match).
   useEffect(() => {
-    let saved: State | null = null;
+    let saved: (State & { past?: State[] }) | null = null;
     try {
-      saved = JSON.parse(window.sessionStorage.getItem(key) ?? "null") as State | null;
+      saved = JSON.parse(window.sessionStorage.getItem(key) ?? "null") as (State & { past?: State[] }) | null;
     } catch {}
-    if (saved && saved.phase) void Promise.resolve().then(() => setS({ ...START, ...saved }));
+    if (!saved || !saved.phase) return;
+    // The steps before it come back too (round 1625), so Undo still works after a locked phone.
+    const { past: steps, ...state } = saved;
+    void Promise.resolve().then(() => {
+      setS({ ...START, ...state });
+      if (Array.isArray(steps)) setPast(steps);
+    });
   }, [key]);
   useEffect(() => {
     try {
-      if (s.phase === "setup" && !s.history.length && !s.starters) window.sessionStorage.removeItem(key);
-      else window.sessionStorage.setItem(key, JSON.stringify(s));
+      if (s.phase === "setup" && !s.history.length && !s.starters && !past.length) window.sessionStorage.removeItem(key);
+      else window.sessionStorage.setItem(key, JSON.stringify({ ...s, past }));
     } catch {}
-  }, [s, key]);
+  }, [s, past, key]);
+  // A new step replaces the stages someone just tapped: bring its first line into view and put the keyboard and
+  // screen reader on it. Only after a tap, never when a saved set comes back.
+  const root = useRef<HTMLDivElement>(null);
+  const turnLine = useRef<HTMLParagraphElement>(null);
+  const [taps, setTaps] = useState(0);
+  const step = `${s.phase}-${s.history.length}`;
+  const lastStep = useRef(step);
+  useEffect(() => {
+    if (lastStep.current === step) return;
+    lastStep.current = step;
+    if (!taps) return;
+    if ((root.current?.getBoundingClientRect().top ?? 0) < 0) root.current?.scrollIntoView({ block: "start" });
+    (turnLine.current ?? root.current)?.focus({ preventScroll: true }); // the setup has no turn line
+    if (step.startsWith("done")) hitSpark(turnLine.current, { big: true });
+  }, [step, taps]);
+  const [flips, setFlips] = useState(0); // coin flips so far: the same side twice still shows that it was flipped
   const rules: StrikeRules =
     pickStarters && s.starters ? { ...baseRules, starters: s.starters, counterpicks: allStages.filter((x) => !s.starters!.includes(x)) } : baseRules;
   const go = (next: State) => {
+    setTaps((n) => n + 1);
     setPast((p) => [...p.slice(-30), s]);
     setS(next);
   };
   const undo = () => {
     const prev = past[past.length - 1];
     if (!prev) return;
+    setTaps((n) => n + 1);
     setPast(past.slice(0, -1));
     setS(prev);
   };
@@ -101,28 +131,25 @@ export default function StageStriker({
 
   const tile = (stage: string, opts: { onClick?: () => void; state?: "struck" | "banned" | "blocked" | "picked" | "open" }) => {
     const st = opts.state ?? "open";
-    const cls =
-      st === "struck" || st === "banned" ? "border-line text-muted line-through opacity-60"
-      : st === "blocked" ? "border-line text-muted opacity-50"
-      : st === "picked" ? "border-foreground bg-foreground text-background"
-      : "border-line-strong hover:bg-surface active:scale-[0.98]";
     return (
       <li key={stage}>
         {/* The platform layout first: players recognize a stage by its shape faster than by its name. */}
         <button
           type="button"
-          disabled={!opts.onClick}
+          // aria-disabled, not disabled: striking a stage must not throw the keyboard off it.
+          aria-disabled={!opts.onClick || undefined}
           onClick={opts.onClick}
-          className={`relative flex w-full flex-col items-center gap-1 rounded-xl border-2 px-2 pt-2 pb-2.5 text-center font-semibold transition ${cls}`}
+          data-state={st}
+          className={`stage-tile ${opts.onClick ? "" : "cursor-default"}`}
         >
-          <StageDiagram name={stage} className="h-16 w-32" />
-          <span className="leading-tight">{stage}</span>
+          <StagePlate name={stage} game={game} />
           {(st === "struck" || st === "banned") && (
-            <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-5xl font-black text-danger/70 no-underline">✕</span>
+            <span aria-hidden="true" className="stage-tile-x hit-pop"><Icon name="close" /></span>
           )}
+          <span className="stage-tile-name">{stage}</span>
           {st === "struck" && <span className="sr-only">{t("setroom.strike.struck")}</span>}
-          {st === "banned" && <span className="text-meta no-underline">{t("setroom.strike.banned")}</span>}
-          {st === "blocked" && <span className="text-meta">{t("setroom.strike.blocked")}</span>}
+          {st === "banned" && <span className="stage-tile-note">{t("setroom.strike.banned")}</span>}
+          {st === "blocked" && <span className="stage-tile-note">{t("setroom.strike.blocked")}</span>}
         </button>
       </li>
     );
@@ -132,13 +159,25 @@ export default function StageStriker({
     <Scoreboard status={s.phase === "done" ? "final" : "live"} left={{ name: name(0), score: w0 }} right={{ name: name(1), score: w1 }} winner={s.phase === "done" ? (w0 > w1 ? 1 : 2) : null} />
   );
 
-  const toolbar = s.phase !== "setup" && (
+  // Undo sits in the turn line at the top, always in reach: a wrong tap is the likeliest slip with a phone passed
+  // around. In the setup it's there after "New set", which otherwise threw the score away.
+  const undoButton = <button type="button" onClick={undo} disabled={!past.length} className="btn btn-md btn-outline shrink-0"><Icon name="undo" /> {t("setroom.strike.undo")}</button>;
+  /** Whose turn it is and what to do, staying on screen while the stages scroll. */
+  const turnBar = (text: ReactNode, side: Side | null) => (
+    <div className="glass-sticky sticky top-0 z-[5] -mx-4 flex items-center gap-3 border-b border-line px-4 py-2">
+      <p ref={turnLine} tabIndex={-1} role="status" className={`min-w-0 flex-1 border-l-4 pl-3 text-xl leading-snug wrap-anywhere outline-none ${side === null ? "border-line-strong" : EDGES[side]}`}>
+        <span key={side ?? "both"} className="rise block">{text}</span>
+      </p>
+      {undoButton}
+    </div>
+  );
+
+  const toolbar = s.phase !== "setup" && s.phase !== "done" && (
     <div className="flex flex-wrap gap-2">
-      <button type="button" onClick={undo} disabled={!past.length} className="btn btn-sm btn-ghost">{t("setroom.strike.undo")}</button>
       {gentlemans && (s.phase === "strike" || s.phase === "pick" || s.phase === "ban") && (
-        <button type="button" onClick={() => go({ ...s, phase: "agree", agreeFrom: s.phase })} className="btn btn-sm btn-ghost">{t("setroom.strike.agree")}</button>
+        <button type="button" onClick={() => go({ ...s, phase: "agree", agreeFrom: s.phase })} className="btn btn-md btn-ghost">{t("setroom.strike.agree")}</button>
       )}
-      {s.phase !== "done" && <button type="button" onClick={() => go({ ...START, names: s.names, starters: s.starters, long: s.long })} className="btn btn-sm btn-ghost ml-auto">{t("setroom.strike.newSet")}</button>}
+      <button type="button" onClick={() => go({ ...START, names: s.names, starters: s.starters, long: s.long })} className="btn btn-md btn-ghost ml-auto">{t("setroom.strike.newSet")}</button>
     </div>
   );
 
@@ -146,6 +185,7 @@ export default function StageStriker({
   if (s.phase === "setup") {
     body = (
       <div className="flex flex-col gap-4">
+        {past.length > 0 && <div>{undoButton}</div>}
         <div className="grid grid-cols-2 gap-2">
           {[0, 1].map((i) => (
             <label key={i} className="flex flex-col gap-1 text-sm">
@@ -153,6 +193,8 @@ export default function StageStriker({
               <input
                 value={s.names[i]}
                 maxLength={30}
+                onFocus={(e) => e.currentTarget.select()} // typing replaces "Player 1"
+                autoComplete="off"
                 onChange={(e) => setS({ ...s, names: (i === 0 ? [e.target.value, s.names[1]] : [s.names[0], e.target.value]) as [string, string] })}
                 className="field"
               />
@@ -198,12 +240,13 @@ export default function StageStriker({
           <legend className="mb-1 text-sm font-semibold">{t("setroom.strike.whoFirst")} <span className="font-normal text-muted">{t("setroom.strike.whoFirstHint")}</span></legend>
           <div className="flex flex-wrap gap-2">
             {([0, 1] as Side[]).map((i) => (
-              <label key={i} className="chip">
+              <label key={`${i}-${flips}`} className={`chip max-w-full whitespace-normal wrap-anywhere ${flips > 0 && s.first === i ? "hit-pop" : ""}`}>
                 <input type="radio" name="first" checked={s.first === i} onChange={() => setS({ ...s, first: i })} className="sr-only" />
                 {s.names[i] || player(i + 1)}
               </label>
             ))}
-            <button type="button" onClick={() => setS({ ...s, first: (Math.random() < 0.5 ? 0 : 1) as Side })} className="btn btn-sm btn-ghost">{t("setroom.strike.flip")}</button>
+            <button type="button" onClick={() => { setS({ ...s, first: (Math.random() < 0.5 ? 0 : 1) as Side }); setFlips(flips + 1); }} className="btn btn-sm btn-ghost">{t("setroom.strike.flip")}</button>
+            <span role="status" className="sr-only">{flips > 0 && <span key={flips}>{s.names[s.first] || player(s.first + 1)}</span>}</span>
           </div>
         </fieldset>
         <button
@@ -233,8 +276,8 @@ export default function StageStriker({
     const strikesNow = left === -1 ? order.length - s.struck.length : left;
     body = (
       <>
-        <p className="text-lg">{withNode(t("setroom.strike", { name: MARK, n: strikesNow }), name(turn))}</p>
-        <ul className="grid grid-cols-2 gap-2">
+        {turnBar(withNode(t("setroom.strike", { name: MARK, n: strikesNow }), name(turn)), turn)}
+        <ul className="stage-tiles">
           {rules.starters.map((st) =>
             tile(st, {
               state: s.struck.includes(st) ? "struck" : "open",
@@ -256,21 +299,22 @@ export default function StageStriker({
     if (s.phase === "agree") {
       body = (
         <>
-          <p className="text-lg">{t("setroom.strike.agreeAny")}</p>
-          <ul className="grid grid-cols-2 gap-2">{allStages.map((st) => tile(st, { onClick: () => go({ ...s, stage: st, banned: [], phase: "report", agreeFrom: null }) }))}</ul>
-          <button type="button" onClick={() => setS({ ...s, phase: s.agreeFrom ?? "report", agreeFrom: null })} className="btn btn-sm btn-ghost self-start">{t("common.back")}</button>
+          {turnBar(t("setroom.strike.agreeAny"), null)}
+          <ul className="stage-tiles">{allStages.map((st) => tile(st, { onClick: () => go({ ...s, stage: st, banned: [], phase: "report", agreeFrom: null }) }))}</ul>
+          <button type="button" onClick={() => (past.length ? undo() : setS({ ...s, phase: s.agreeFrom ?? "report", agreeFrom: null }))} className="btn btn-md btn-ghost self-start">{t("common.back")}</button>
         </>
       );
     } else {
       body = (
         <>
-          <div className="rounded-xl border-2 border-foreground p-4 text-center">
-            <p className="text-meta uppercase tracking-wide text-muted">{t("setroom.game", { n: s.history.length + 1 })}</p>
-            {s.stage && <StageDiagram name={s.stage} className="mx-auto my-1 h-20 w-40" />}
-            <p className="text-2xl font-bold">{s.stage}</p>
-            {s.stage && stageLayout(s.stage)?.note && <p className="text-meta text-muted">{stageLayout(s.stage)!.note}</p>}
+          {turnBar(<><b>{t("setroom.game", { n: s.history.length + 1 })}</b> · <span className="sr-only">{s.stage}. </span>{t("setroom.strike.whoWon")}</>, null)}
+          <div className="rise stage-picked">
+            {s.stage && <StagePlate name={s.stage} game={game} />}
+            <div className="stage-picked-words">
+              <p className="stage-picked-name">{s.stage}</p>
+              {s.stage && stageLayout(s.stage)?.note && <p className="text-meta">{stageLayout(s.stage)!.note}</p>}
+            </div>
           </div>
-          <p className="text-center">{t("setroom.strike.whoWon")}</p>
           <div className="grid grid-cols-2 gap-2">
             {([0, 1] as Side[]).map((side) => (
               <button
@@ -283,9 +327,9 @@ export default function StageStriker({
                   const nextLoser = (1 - side) as Side;
                   go({ ...s, history, banned: [], stage: null, phase: bansAllowed(rules, history, nextLoser, bestOf) > 0 ? "ban" : "pick" });
                 }}
-                className="btn btn-lg btn-outline"
+                className="btn btn-lg btn-outline h-auto min-h-16 min-w-0 whitespace-normal"
               >
-                <span className={COLORS[side]}>{s.names[side]}</span>
+                <span className={`min-w-0 wrap-anywhere ${COLORS[side]}`}>{s.names[side]}</span>
               </button>
             ))}
           </div>
@@ -296,8 +340,8 @@ export default function StageStriker({
     const allowed = bansAllowed(rules, s.history, loser, bestOf);
     body = (
       <>
-        <p className="text-lg">{withNode(t("setroom.ban", { name: MARK, game: s.history.length, n: allowed - s.banned.length }), name(winner))}</p>
-        <ul className="grid grid-cols-2 gap-2">
+        {turnBar(withNode(t("setroom.ban", { name: MARK, game: s.history.length, n: allowed - s.banned.length }), name(winner)), winner)}
+        <ul className="stage-tiles">
           {pool.map((st) =>
             tile(st, {
               state: s.banned.includes(st) ? "banned" : "open",
@@ -316,8 +360,8 @@ export default function StageStriker({
     const open = pickable(rules, s.history, s.banned, loser);
     body = (
       <>
-        <p className="text-lg">{withNode(t("setroom.pick", { name: MARK, game: s.history.length + 1 }), name(loser))}</p>
-        <ul className="grid grid-cols-2 gap-2">
+        {turnBar(withNode(t("setroom.pick", { name: MARK, game: s.history.length + 1 }), name(loser)), loser)}
+        <ul className="stage-tiles">
           {pool.map((st) =>
             tile(st, {
               state: s.banned.includes(st) ? "banned" : open.includes(st) ? "open" : "blocked",
@@ -331,18 +375,19 @@ export default function StageStriker({
   } else if (s.phase === "done") {
     const champ: Side = w0 > w1 ? 0 : 1;
     body = (
-      <div className="flex flex-col items-center gap-3 rounded-xl border-2 border-foreground p-6 text-center">
-        <p className="text-2xl font-bold"><Icon name="trophy" /> {withNode(t("setroom.wins", { name: MARK, a: Math.max(w0, w1), b: Math.min(w0, w1) }), name(champ))}</p>
+      <div className="card card-cut flex flex-col items-center gap-3 p-6 text-center">
+        <p ref={turnLine} tabIndex={-1} className="cheer text-2xl font-bold wrap-anywhere outline-none"><Icon name="trophy" /> {withNode(t("setroom.wins", { name: MARK, a: Math.max(w0, w1), b: Math.min(w0, w1) }), name(champ))}</p>
         <ol className="text-sm text-muted">
           {s.history.map((g, i) => <li key={i}>{t("setroom.strike.gameResult", { n: i + 1, stage: g.stage, name: s.names[g.winner] })}</li>)}
         </ol>
-        <button type="button" onClick={() => go({ ...START, names: s.names, starters: s.starters, long: s.long })} className="btn btn-md btn-primary">{t("setroom.strike.newSet")}</button>
+        <button type="button" onClick={() => go({ ...START, names: s.names, starters: s.starters, long: s.long })} className="btn btn-lg btn-primary">{t("setroom.strike.newSet")}</button>
+        {undoButton}
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4" aria-live="polite">
+    <div ref={root} tabIndex={-1} className="flex flex-col gap-4 outline-none">
       {header}
       {body}
       {toolbar}

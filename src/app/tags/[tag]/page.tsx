@@ -1,8 +1,10 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import PostCard from "@/components/feed/PostCard";
+import EmptyState from "@/components/ui/EmptyState";
 import { unixNow } from "@/lib/format";
 import { getHashtagPosts } from "@/lib/posts";
 import { getUserId } from "@/lib/supabase/server";
@@ -25,9 +27,11 @@ async function TagPosts({ params }: Pick<PageProps<"/tags/[tag]">, "params">) {
   const now = unixNow();
   return (
     <LangProvider lang={lang}>
-      <h1 className="px-4 pt-2 text-2xl font-bold">#{tag}</h1>
+      <h1 className="title-plain px-4 pt-2 text-2xl font-bold [overflow-wrap:anywhere]">#{tag}</h1>
       {posts.length === 0 ? (
-        <p className="p-4 text-muted">{t("feed.tags.empty", { tag })}</p>
+        <div className="p-4 [overflow-wrap:anywhere]">
+          <EmptyState title={t("feed.tags.empty", { tag })} action={<Link href="/" className="btn btn-md btn-primary">{t("feed.discuss.seeFeed")}</Link>} />
+        </div>
       ) : (
         <div className="divide-y divide-line">
           {posts.map((p) => <PostCard key={p.id} post={p} now={now} viewerId={userId} />)}
@@ -40,7 +44,7 @@ async function TagPosts({ params }: Pick<PageProps<"/tags/[tag]">, "params">) {
 export default function TagPage(props: PageProps<"/tags/[tag]">) {
   return (
     <section className="flex flex-col gap-2 py-4">
-      <Link href="/search" className="px-4 text-sm text-muted hover:text-foreground"><T k="feed.tags.back" /></Link>
+      <Link href="/search" className="px-4 text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="feed.tags.back" /></Link>
       <Suspense fallback={<FeedSkeleton />}>
         <TagPosts params={props.params} />
       </Suspense>

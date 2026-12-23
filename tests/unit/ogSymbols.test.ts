@@ -18,7 +18,7 @@ describe("renderOg symbols", () => {
       return Promise.reject(new Error("no network in this test"));
     });
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    const res = await renderOg({ label: "Top 8", children: createElement("div", { style: { display: "flex" } }, "★ Mango ☆ ≤ ✓ ▲") });
+    const res = await renderOg({ label: "Top 8", section: "events", children: createElement("div", { style: { display: "flex" } }, "★ Mango ☆ ≤ ✓ ▲") });
     const png = Buffer.from(await res.arrayBuffer());
     expect(png.subarray(1, 4).toString()).toBe("PNG");
     expect(network).toEqual([]);

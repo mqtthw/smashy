@@ -44,9 +44,9 @@ function inSideScroller(el: Element | null): boolean {
   return false;
 }
 
-/** True on an Arcade game's page, or inside anything marked data-no-swipe: swipes there belong to the game. */
+/** True on an Arcade game's page, or inside anything marked data-no-swipe or an open window: swipes there are its own. */
 function inGame(el: Element | null): boolean {
-  return location.pathname.startsWith("/arcade/") || !!el?.closest?.("[data-no-swipe]");
+  return location.pathname.startsWith("/arcade/") || !!el?.closest?.("[data-no-swipe], dialog[open]");
 }
 
 export default function MoreMenu({ className, profile, admin }: { className: string; profile?: ReactNode; admin?: ReactNode }) {
@@ -121,16 +121,19 @@ export default function MoreMenu({ className, profile, admin }: { className: str
 
   return (
     <>
-      <button ref={opener} type="button" onClick={() => setOpen(true)} className={`${className} md:hidden`} aria-label={t("ui.more.title")} title={t("ui.more.title")} aria-expanded={open} aria-haspopup="dialog">
-        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth={2}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+      <button ref={opener} type="button" onClick={() => setOpen(true)} className={`${className} relative md:hidden`} title={t("ui.more.title")} aria-expanded={open} aria-haspopup="dialog">
+        <Icon name="menu" className="h-5 w-5" />
         {/* Unread notifications or messages show on the closed button too. */}
-        <NotificationBadge />
-        <MessageBadge />
+        {/* In words, not an aria-label, so the counts are read out with it. */}
+        <span className="sr-only">{t("ui.more.title")}</span>
+        {/* On the button's corners: beside the icon they made the bar wider than a phone (round 1625). */}
+        <NotificationBadge className="absolute -right-1.5 -top-1.5" />
+        <MessageBadge className="absolute -bottom-1.5 -right-1.5" />
       </button>
       {onClient &&
         createPortal(
           <div className={`fixed inset-0 z-50 md:hidden ${open ? "" : "pointer-events-none"}`} aria-hidden={!open}>
-            <button type="button" tabIndex={-1} aria-label={t("common.close")} onClick={() => setOpen(false)} className={`absolute inset-0 bg-black/60 transition-opacity duration-200 ${open ? "opacity-100" : "opacity-0"}`} />
+            <button type="button" tabIndex={-1} aria-label={t("common.close")} onClick={() => setOpen(false)} className={`absolute inset-0 bg-black/60 transition-opacity duration-200 motion-reduce:transition-none ${open ? "opacity-100" : "opacity-0"}`} />
             <div
               ref={panel}
               role="dialog"
@@ -152,7 +155,7 @@ export default function MoreMenu({ className, profile, admin }: { className: str
                 if (dx > SWIPE && Math.abs(e.changedTouches[0].clientY - s.y) < dx / 2) setOpen(false);
               }}
               style={{ background: "var(--background)", paddingTop: "max(env(safe-area-inset-top), 1.25rem)", paddingBottom: "max(env(safe-area-inset-bottom), 1.25rem)" }}
-              className={`absolute inset-y-0 right-0 flex w-[82%] max-w-80 flex-col overflow-y-auto border-l border-line shadow-2xl outline-none transition-transform duration-200 ease-out ${open ? "translate-x-0" : "translate-x-full"}`}
+              className={`absolute inset-y-0 right-0 flex w-[82%] max-w-80 flex-col overflow-y-auto border-l border-line outline-none transition-transform duration-200 ease-out motion-reduce:transition-none ${open ? "translate-x-0" : "translate-x-full"}`}
             >
               {profile && <div className="border-b border-line px-5 pb-4">{profile}</div>}
               <ul className="flex flex-col py-2">
@@ -173,7 +176,7 @@ export default function MoreMenu({ className, profile, admin }: { className: str
                 {/* The Smashy Discord (round 812): a new member had to ask whether there was one. */}
                 <a href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer" className="flex items-center gap-4 px-5 py-3 text-base font-semibold text-muted hover:bg-surface hover:text-foreground">
                   <Icon name="chat" className="text-xl" />
-                  {t("people.profile.discord")} ↗︎
+                  {t("people.profile.discord")} <Icon name="external" />
                 </a>
                 <Link href="/help" prefetch={false} className="flex items-center gap-4 px-5 py-3 text-base font-semibold text-muted hover:bg-surface hover:text-foreground">
                   <Icon name="heart" className="text-xl" />

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { runHostedAgain, shareHostedResult } from "@/app/host/actions";
 import Icon from "@/components/ui/Icon";
+import { attempt } from "./attempt";
 import { useT } from "@/lib/i18n/client";
 
 /** On a finished event: share the results (host) or your placement (player); hosts can run it again. */
@@ -22,7 +23,8 @@ export default function EventShareActions({ eventId, canShare, shareLabel, canRu
             disabled={pending}
             onClick={() =>
               start(async () => {
-                const res = await shareHostedResult(eventId);
+                setError(null);
+                const res = await attempt(() => shareHostedResult(eventId), t("common.offline"));
                 if (res.error) setError(res.error);
                 else if (res.postId) router.push(`/post/${res.postId}`);
               })
@@ -38,7 +40,8 @@ export default function EventShareActions({ eventId, canShare, shareLabel, canRu
             disabled={pending}
             onClick={() =>
               start(async () => {
-                const res = await runHostedAgain(eventId);
+                setError(null);
+                const res = await attempt(() => runHostedAgain(eventId), t("common.offline"));
                 if (res.error) setError(res.error);
                 else if (res.id) router.push(`/host/${res.id}/edit`);
               })
@@ -49,7 +52,7 @@ export default function EventShareActions({ eventId, canShare, shareLabel, canRu
           </button>
         )}
       </div>
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>
   );
 }

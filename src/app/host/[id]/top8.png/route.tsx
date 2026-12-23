@@ -4,11 +4,11 @@
 // and to share. Events that aren't finished, were canceled or were removed have no graphic.
 import { hiddenTeamCount } from "@/lib/hiddenTeams";
 import { GAMES, isGameKey } from "@/lib/games";
-import { BRAND, clip, fitSize, fitWidth, GAME_COLOR, LINE, MUTED, oneLine, renderOg, SLANT } from "@/lib/ogCard";
+import { BRAND, clip, GAME_COLOR, MUTED, renderOg, Standings, Title } from "@/lib/ogCard";
 import { isUuid } from "@/lib/siteMeta";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createGuestClient, hasSupabase } from "@/lib/supabase/guest";
-import { graphicRows, type GraphicRow } from "@/lib/top8";
+import { graphicRows, } from "@/lib/top8";
 import { isLang, localeFor, translate, type Lang, type MessageKey, type Values } from "@/lib/i18n/core";
 import { ordinalFor } from "@/lib/i18n/ordinal";
 
@@ -67,34 +67,19 @@ export async function GET(request: Request, { params }: RouteContext<"/host/[id]
   }
   // Members plus walk-ins (players the TO added by name), as the event page counts them.
   const players = (e.entrants?.[0]?.count ?? 0) + (e.guests?.[0]?.count ?? 0) + (await hiddenTeamCount(id).catch(() => 0));
-  // Up to 4 rows: one big column. More: two columns, read down the left one first.
-  const half = rows.length > 4 ? Math.ceil(rows.length / 2) : rows.length;
-  const columns = [rows.slice(0, half), rows.slice(half)].filter((c) => c.length);
-  const big = columns.length === 1;
-
-  const Row = ({ r }: { r: GraphicRow }) => (
-    <div style={{ display: "flex", alignItems: "center", gap: 20, height: big ? 62 : 56, borderBottom: `2px solid ${LINE}` }}>
-      <div style={{ display: "flex", width: big ? 110 : 96, fontSize: big ? 36 : 32, fontWeight: 700, color: r.place <= 3 ? accent : MUTED }}>{r.label}</div>
-      {/* Room left after the place: about 900px in one column, 360px in each of two. */}
-      <div style={{ ...oneLine, flex: 1, minWidth: 0, fontSize: fitWidth(clip(r.tag, big ? 30 : 17), big ? 900 : 360, big ? 46 : 40, big ? 30 : 26), color: "#ffffff" }}>{clip(r.tag, big ? 30 : 17)}</div>
-    </div>
-  );
-
+  const edge = 610;
   const image = await renderOg({
     label: [game ? GAMES[game].short : null, (roundRobin ? tr("event.pic.standings") : tr("event.pic.top", { n: rows.length }))].filter(Boolean).join(" · "),
     accent,
+    section: "events",
+    edge,
+    subject: <Standings edge={edge} rows={rows.map((r, i) => ({ key: String(i), place: r.label, first: r.place === 1, name: clip(r.tag, 24) }))} />,
     children: (
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <div style={{ ...SLANT, display: "flex", fontSize: fitSize(e.name, [[28, 50], [44, 42], [999, 34]]), color: "#ffffff", lineHeight: 1.1 }}>{clip(e.name, 64)}</div>
-        <div style={{ display: "flex", fontSize: 26, color: MUTED }}>{[when, tr(e.team_size === 2 ? "event.pic.teams" : "event.pic.players", { n: players })].join(" · ")}</div>
-        <div style={{ display: "flex", gap: 56, marginTop: 6 }}>
-          {columns.map((col, i) => (
-            <div key={i} style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-              {col.map((r, j) => (
-                <Row key={j} r={r} />
-              ))}
-            </div>
-          ))}
+      <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+        <Title text={clip(e.name, 64)} width={edge - 140} height={290} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 34, color: MUTED }}>
+          <div style={{ display: "flex" }}>{when}</div>
+          <div style={{ display: "flex" }}>{tr(e.team_size === 2 ? "event.pic.teams" : "event.pic.players", { n: players })}</div>
         </div>
       </div>
     ),

@@ -205,6 +205,15 @@ export function hlStart(pool: HlCard[], rand: () => number): { stat: HlStat; lef
 /** Whether "higher" is the right call for `next` against `shown`. */
 export const hlIsHigher = (shown: HlCard, next: HlCard, stat: HlStat) => (hlValue(next, stat) ?? 0) > (hlValue(shown, stat) ?? 0);
 
+/** Every daily, in the Arcade's order: each puzzle once per daily game, then the gauntlet. */
+export const DAILIES: readonly string[] = [...["player", "major"].flatMap((p) => DAILY_GAMES.map((g) => `${p}:${g}`)), "gauntlet"];
+
+/** The daily to play after `here` (round 1625): the same puzzle for the other game first, then the first one not played; null when the day is done. */
+export function nextDaily(here: string, played: ReadonlySet<string>): string | null {
+  const left = DAILIES.filter((d) => d !== here && !played.has(d));
+  return left.find((d) => d.startsWith(`${here.split(":")[0]}:`)) ?? left[0] ?? null;
+}
+
 /** The guesses saved in the browser for a day's puzzle (none when they're another day's, or unreadable). */
 export function savedGuesses(stored: string, day: number): string[] {
   try {

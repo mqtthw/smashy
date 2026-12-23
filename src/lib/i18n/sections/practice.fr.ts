@@ -21,6 +21,7 @@ export const practiceFr: Record<keyof typeof practiceEn, string> = {
 
   // The board (lib/practiceBoard.ts)
   "practice.board.title": "Tableau d’entraînement",
+  "practice.board.more": "Plus d’outils",
   "practice.board.tools": "Outils du tableau",
   "practice.board.tool.select": "Déplacer",
   "practice.board.tool.pen": "Craie",

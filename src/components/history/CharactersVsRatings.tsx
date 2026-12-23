@@ -24,15 +24,15 @@ export default async function CharactersVsRatings({ game }: { game: GameKey }) {
     <section aria-labelledby="chars-vs" className="flex flex-col gap-2">
       <h2 id="chars-vs" className="font-bold">{t("history.chars.vsTitle")}</h2>
       <p className="text-sm text-muted">{t("history.chars.vsIntro", { min: MIN_SETS })}</p>
-      <ol className="card divide-y divide-line">
+      <ol className="card rec">
         {rows.map((c) => (
-          <li key={c.key} className="flex items-center gap-3 px-3 py-2.5">
+          <li key={c.key} className="flex items-center gap-3 px-4 py-2">
             <CharacterIcon game={game} character={c.key} size={28} />
             <span className="min-w-0 flex-1">
               <Link href={`/games/${game}/${c.key}`} className="block truncate font-semibold hover:underline">{characterName(game, c.key)}</Link>
               <span className="block text-meta text-muted">{t("history.chars.vsLine", { wins: c.wins, sets: c.sets, expected: num(c.expected) })}</span>
             </span>
-            <span className={`shrink-0 text-right font-bold tabular-nums ${c.per100 >= 1 ? "text-success" : c.per100 <= -1 ? "text-danger" : "text-muted"}`} title={t("history.chars.vsPer100")}>
+            <span className={`shrink-0 text-right font-display text-lg font-bold tabular-nums ${c.per100 >= 1 ? "text-success" : c.per100 <= -1 ? "text-danger" : "text-muted"}`} title={t("history.chars.vsPer100")}>
               {c.per100 > 0 ? "+" : c.per100 < 0 ? "−" : ""}
               {num(Math.abs(c.per100))}
             </span>

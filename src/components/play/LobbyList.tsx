@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useTransition } from "react";
+import EmptyNote from "@/components/social/EmptyNote";
 import CopyButton from "@/components/ui/CopyButton";
 import { closeLobby } from "@/app/play/actions";
 import GameBadge from "@/components/GameBadge";
@@ -9,10 +10,13 @@ import type { Lobby } from "@/lib/play";
 import { subscribeAsUser } from "@/lib/supabase/realtime";
 import LiveReportButton from "./LiveReportButton";
 import OpenSlippi from "./OpenSlippi";
+import PlayerName from "./PlayerName";
+import { runAction } from "@/components/ui/Toaster";
+import { isPlayGame } from "@/lib/playGames";
 import { useNow } from "./useNow";
 import { useT } from "@/lib/i18n/client";
 
-export default function LobbyList({ lobbies, viewerId, serverNow }: { lobbies: Lobby[]; viewerId: string; serverNow: number }) {
+export default function LobbyList({ lobbies, viewerId, serverNow }: { lobbies: Lobby[] | null; viewerId: string; serverNow: number }) {
   const router = useRouter();
   const now = useNow(serverNow);
   const [pending, startTransition] = useTransition();
@@ -27,28 +31,30 @@ export default function LobbyList({ lobbies, viewerId, serverNow }: { lobbies: L
     [router],
   );
 
+  if (!lobbies) return <p className="px-4 py-3 text-sm text-muted">{t("common.offline")}</p>;
   const open = lobbies.filter((l) => Date.parse(l.closesAt) > now);
-  if (open.length === 0) return <p className="px-4 py-3 text-sm text-muted">{t("play.lobbies.none")}</p>;
+  if (open.length === 0) return <EmptyNote icon="gamepad">{t("play.lobbies.none")}</EmptyNote>;
 
   return (
-    <ul className="divide-y divide-line">
+    <ul className="divide-y divide-line border-t border-line">
       {open.map((l) => {
         const minsLeft = Math.max(1, Math.round((Date.parse(l.closesAt) - now) / 60000));
         const mine = l.hostId === viewerId;
         return (
-          <li key={l.id} className="flex flex-col gap-1.5 px-4 py-3">
+          <li key={l.id} className={`flex flex-col gap-1.5 px-4 py-3 ${mine ? "rise" : ""}`}>
             <div className="flex items-center gap-2">
               <GameBadge game={l.game} />
-              <p className="min-w-0 flex-1 truncate font-semibold">{l.title}</p>
+              <p className="min-w-0 flex-1 font-semibold break-words">{l.title}</p>
               <span className="shrink-0 text-xs text-muted">{t("play.lobbies.left", { time: minsLeft >= 60 ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m` : `${minsLeft}m` })}</span>
             </div>
+            {/* The host's name opens their card: their profile and "Ask to play" (round 1625). */}
             <p className="text-xs text-muted">
-              {l.hostTag} · {l.region} · {t(`play.mode.${l.mode}`)} · {t(`play.skill.${l.skill}`)}
+              <PlayerName id={l.hostId} tag={l.hostTag} game={isPlayGame(l.game) ? l.game : null} mine={mine} /> · {l.region} · {t(`play.mode.${l.mode}`)} · {t(`play.skill.${l.skill}`)}
             </p>
-            {l.notes && <p className="text-sm">{l.notes}</p>}
-            <div className="flex items-center gap-2 text-sm">
+            {l.notes && <p className="text-sm break-words">{l.notes}</p>}
+            <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="text-muted">{t(`play.code.${l.game}`)}:</span>
-              <code className="rounded bg-surface px-1.5 py-0.5 font-mono">{l.connectInfo}</code>
+              <code className="code-plate break-all">{l.connectInfo}</code>
               <CopyButton text={l.connectInfo} />
               {l.game === "melee" && !mine && <OpenSlippi code={l.connectInfo} />}
               <span className="ml-auto">
@@ -56,13 +62,16 @@ export default function LobbyList({ lobbies, viewerId, serverNow }: { lobbies: L
                   <button
                     type="button"
                     disabled={pending}
-                    onClick={() => startTransition(() => closeLobby(l.id))}
-                    className="text-xs text-muted underline"
+                    onClick={() => {
+                      if (!window.confirm(t("play.lobbies.closeConfirm"))) return;
+                      startTransition(async () => void (await runAction(() => closeLobby(l.id))));
+                    }}
+                    className="tap -my-1 py-1 text-xs text-muted underline"
                   >
                     {t("play.lobbies.close")}
                   </button>
                 ) : (
-                  <LiveReportButton kind="lobby" targetId={l.id} />
+                  <LiveReportButton kind="lobby" targetId={l.id} className="tap text-xs text-muted hover:text-brand" />
                 )}
               </span>
             </div>

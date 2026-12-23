@@ -1,6 +1,8 @@
 "use client";
 
-import { startTransition } from "react";
+import Icon from "@/components/ui/Icon";
+import { startTransition, useState } from "react";
+import { hitSpark } from "@/lib/hitSpark";
 import { useSharedPostState } from "@/lib/sharedPostState";
 import { toggleLike } from "@/app/feed-actions";
 import { runAction } from "@/components/ui/Toaster";
@@ -24,18 +26,22 @@ export default function LikeButton({
   // copy of the post on screen (the Feed's game tabs) shows the same heart (round 638).
   const [state, setState] = useSharedPostState(`like:${postId}`, { liked, count });
 
+  // The heart pops (and the number rolls) only for a tap here, not for hearts that arrive already filled.
+  const [tapped, setTapped] = useState(false);
+
+  // The number is part of the name, so voice control and screen readers get what's on screen (round 1625).
+  const named = (label: string) => (state.count > 0 ? `${label}, ${state.count}` : label);
+
   const content = (
     <>
-      <svg viewBox="0 0 24 24" aria-hidden="true" className={`h-5 w-5 ${state.liked ? "fill-like" : "fill-none stroke-current"}`} strokeWidth={2}>
-        <path d="M12 21s-7.5-4.6-9.5-9.3C1.2 8.4 3.3 5 6.8 5c2 0 3.4 1.1 4.2 2.4C11.8 6.1 13.2 5 15.2 5c3.5 0 5.6 3.4 4.3 6.7C19.5 16.4 12 21 12 21z" />
-      </svg>
-      <span className="text-sm">{state.count > 0 ? state.count : ""}</span>
+      <Icon name="heart" filled={state.liked} className={`h-5 w-5 ${state.liked ? `text-like ${tapped ? "hit-pop" : ""}` : ""}`} />
+      <span key={state.count} className={`tabular-nums ${tapped ? "tick-in" : ""}`}>{state.count > 0 ? state.count : ""}</span>
     </>
   );
 
   if (!signedIn) {
     return (
-      <SignInLink aria-label={t("feed.like.signIn")} className="flex items-center gap-1 text-muted hover:text-like">
+      <SignInLink aria-label={named(t("feed.like.signIn"))} className="-m-2.5 flex items-center gap-1.5 p-2.5 text-muted hover:text-like">
         {content}
       </SignInLink>
     );
@@ -44,18 +50,20 @@ export default function LikeButton({
   return (
     <button
       type="button"
-      aria-label={state.liked ? t("feed.like.unlike") : t("feed.like.like")}
+      aria-label={named(t("feed.like.like"))}
       aria-pressed={state.liked}
-      onClick={() => {
+      onClick={(e) => {
         const before = state;
         const next = !state.liked;
+        setTapped(true);
+        if (next) hitSpark(e.currentTarget.querySelector("svg"));
         setState({ liked: next, count: Math.max(0, state.count + (next ? 1 : -1)) });
         startTransition(async () => {
           // On failure the heart goes back and a notice says why.
           if (!(await runAction(() => toggleLike(postId, next)))) setState(before);
         });
       }}
-      className={`-m-2.5 flex items-center gap-1 p-2.5 ${state.liked ? "text-like" : "text-muted hover:text-like"}`}
+      className={`-m-2.5 flex items-center gap-1.5 p-2.5 ${state.liked ? "text-like" : "text-muted hover:text-like"}`}
     >
       {content}
     </button>

@@ -1,6 +1,7 @@
 "use client";
 // "How it's adding up" at the top of the Log (lib/practice.ts addingUp): the player's own totals, the focuses they
 // finished or set aside, counted drills from first session to latest, and where the time went.
+import Icon from "@/components/ui/Icon";
 import { useLang, useT } from "@/lib/i18n/client";
 import { addingUp } from "@/lib/practice";
 import { focusDay, focusGoal } from "@/lib/practiceFocus";
@@ -34,13 +35,13 @@ export default function AddingUp() {
           <ul className="flex flex-col gap-1 text-sm">
             {now && (
               <li className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="min-w-0 break-words font-semibold">▸ {now.text}</span>
+                <span className="min-w-0 break-words font-semibold"><Icon name="chevronRight" /> {now.text}</span>
                 <span className="text-meta text-brand">{t("practice.sum.now", { n: focusDay(p.doc) })}</span>
               </li>
             )}
             {past.map((f) => (
               <li key={`${f.from}${f.text}`} className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="min-w-0 break-words">{f.done ? "✓" : "◦"} {f.text}</span>
+                <span className="min-w-0 break-words">{f.done ? <Icon name="check" /> : <Icon name="ring" />} {f.text}</span>
                 <span className="text-meta text-muted">
                   {t("practice.sum.days", { n: Math.max(1, Math.round((Date.parse(f.to) - Date.parse(f.from)) / DAY)) })}
                   {!f.done && ` · ${t("practice.sum.aside")}`}
@@ -58,7 +59,7 @@ export default function AddingUp() {
               <li key={d.title} className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="min-w-0 break-words">{d.title}</span>
                 <span className="tabular-nums">
-                  <span className="text-muted">{pctText(d.first)}</span> → <span className="font-bold">{pctText(d.latest)}</span> <span className="text-meta text-muted">{t("practice.sum.over", { n: d.sessions })}</span>
+                  <span className="text-muted">{pctText(d.first)}</span> <Icon name="arrowRight" /> <span className="font-bold">{pctText(d.latest)}</span> <span className="text-meta text-muted">{t("practice.sum.over", { n: d.sessions })}</span>
                 </span>
               </li>
             ))}
@@ -75,7 +76,7 @@ export default function AddingUp() {
                   <span className="min-w-0 truncate">{x.title}</span>
                   <span className="shrink-0 text-meta tabular-nums text-muted">{t("practice.log.mins", { n: x.minutes })}</span>
                 </span>
-                <span className="block h-1.5 rounded-full bg-brand/70" style={{ width: `${Math.max(4, (x.minutes / most) * 100)}%` }} aria-hidden="true" />
+                <span className="block h-1.5 rounded-[1px] fighter-stat-fill" style={{ width: `${Math.max(4, (x.minutes / most) * 100)}%` }} aria-hidden="true" />
               </li>
             ))}
           </ul>

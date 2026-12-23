@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import CopyResults from "@/components/host/CopyResults";
 import { podiumPlacements, type Podium as PodiumData } from "@/lib/brackets/podium";
 import { resultsText, type ResultsWords } from "@/lib/resultsText";
@@ -38,7 +39,7 @@ export default function Podium({ podium, name, url, words, standings }: { podium
         {tag(podium.first)}
         <span className="ml-auto flex shrink-0 items-center gap-1 text-meta font-semibold uppercase tracking-wide text-muted">
           {rest.length ? <T k="event.pic.top" values={{ n: 3 + rest.length }} /> : <T k="browse.podium.top3" />}
-          <span aria-hidden="true" className="transition-transform group-open:rotate-180 motion-reduce:transition-none">▾</span>
+          <span aria-hidden="true" className="transition-transform group-open:rotate-180 motion-reduce:transition-none"><Icon name="chevronDown" /></span>
         </span>
       </summary>
       <div className="px-3 pb-3">

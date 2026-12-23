@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { removePushSubscription } from "@/app/push-actions";
+import { clearDrafts } from "@/lib/chatOutbox";
 import { useT } from "@/lib/i18n/client";
 
 /** Turns off push notifications on this device (removes its saved subscription). Never throws. */
@@ -33,13 +34,14 @@ export default function SignOutButton({ action }: { action: () => Promise<void> 
         e.preventDefault();
         const form = e.currentTarget;
         setBusy(true);
+        clearDrafts(); // half-written messages are private too
         void forgetPushOnThisDevice().then(() => {
           ready.current = true;
           form.requestSubmit();
         });
       }}
     >
-      <button className="text-muted underline">{busy ? t("play.push.signingOut") : t("play.push.signOut")}</button>
+      <button className="min-h-10 text-muted underline hover:text-foreground">{busy ? t("play.push.signingOut") : t("play.push.signOut")}</button>
     </form>
   );
 }

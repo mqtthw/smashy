@@ -5,6 +5,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import GameBadge from "@/components/GameBadge";
+import LoadFailed from "@/components/brackets/LoadFailed";
+import EmptyState from "@/components/ui/EmptyState";
+import PageHeader from "@/components/ui/PageHeader";
 import LocalTime from "@/components/ui/LocalTime";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { unixNow } from "@/lib/format";
@@ -19,19 +22,26 @@ import { getT } from "@/lib/i18n/server";
 export const metadata: Metadata = pageMeta("Pick'em", "Pick the champion and the top 8 at the next majors, and see how you stack up against your friends and your scene.");
 
 async function Majors() {
-  const { live, upcoming } = await getMajors().catch(() => ({ live: [], upcoming: [] }));
+  const list = await getMajors().catch(() => ({ live: [], upcoming: [], failed: true as const }));
   // Pick'em reads start.gg's seeds and standings, so majors found on parry.gg aren't offered.
-  const majors = [...live, ...upcoming].filter((m) => !isParryggMajor(m.slug)).slice(0, 6);
-  const withEvents = await Promise.all(majors.map(async (m) => ({ m, events: await getMajorSinglesEvents(m.slug).catch(() => []) })));
+  const majors = [...list.live, ...list.upcoming].filter((m) => !isParryggMajor(m.slug)).slice(0, 6);
+  const withEvents = await Promise.all(majors.map(async (m) => ({ m, events: await getMajorSinglesEvents(m.slug).catch(() => null) })));
   // Events underway: how many of their sets can be picked now (the bracket read is shared and cached a minute).
   const openSets = new Map(
     await Promise.all(
-      withEvents.flatMap(({ events }) => events.filter((e) => e.state === "ACTIVE")).map(async (e) => [e.id, (await getPickemSets(e.id).catch(() => [])).filter((s) => s.status === "open").length] as const),
+      withEvents.flatMap(({ events }) => (events ?? []).filter((e) => e.state === "ACTIVE")).map(async (e) => [e.id, (await getPickemSets(e.id).catch(() => [])).filter((s) => s.status === "open").length] as const),
     ),
   );
   const now = unixNow();
-  const shown = withEvents.filter((x) => x.events.length);
-  if (!shown.length) return <p className="card p-4 text-sm text-muted"><T k="play.pickem.noMajors" /></p>;
+  const shown = withEvents.flatMap(({ m, events }) => (events?.length ? [{ m, events }] : []));
+  if (!shown.length) {
+    // start.gg not answering isn't "no majors coming up" (round 1625).
+    if ("failed" in list || withEvents.some((x) => !x.events)) {
+      const t = await getT();
+      return <LoadFailed text={t("play.pickem.cantReach")} again={t("browse.tryAgain")} />;
+    }
+    return <EmptyState title={<T k="play.pickem.noMajors" />} action={<Link href="/events" className="btn btn-md btn-outline"><T k="nav.events" /></Link>} />;
+  }
   return (
     <ul className="flex flex-col gap-3">
       {shown.map(({ m, events }) => (
@@ -49,7 +59,7 @@ async function Majors() {
               const open = e.state === "CREATED" && !!e.startAt && e.startAt > now;
               return (
                 <li key={e.id}>
-                  <Link href={`/pickem/${e.id}`} className="flex items-center gap-2 py-2 text-sm hover:underline">
+                  <Link href={`/pickem/${e.id}`} className="flex min-h-10 items-center gap-2 py-2 text-sm hover:underline">
                     <GameBadge game={e.game} />
                     <span className="min-w-0 flex-1 truncate">
                       {e.name} <span className="text-meta text-muted"><T k="play.pickem.entrants" values={{ n: e.entrants }} /></span>
@@ -102,12 +112,7 @@ async function MyPicks() {
 export default function PickemPage() {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <header>
-        <h1 className="text-2xl font-bold"><T k="play.pickem.title" /></h1>
-        <p className="text-sm text-muted">
-          <T k="play.pickem.intro" />
-        </p>
-      </header>
+      <PageHeader title={<T k="play.pickem.title" />} hint={<T k="play.pickem.intro" />} />
       <Suspense fallback={null}>
         <MyPicks />
       </Suspense>

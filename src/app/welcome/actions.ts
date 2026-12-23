@@ -1,49 +1,60 @@
 "use server";
-
-import { signinErrorPath } from "@/lib/authErrors";
-
-import { HOME_REGION, isRegion } from "@/lib/regions";
+// Joining, after sign-in (round 1628). The tag alone makes the profile (createProfile); games, birthday and area
+// are steps of their own after it, each saved as it's answered and each skippable, so someone who stops halfway
+// still has a working account.
 
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { after } from "next/server";
-import { sendWelcomeMessage } from "@/lib/welcomeMessage";
-import { recordSignupSource } from "@/lib/signupSourceServer";
-import { AGE_BLOCK_COOKIE, MIN_AGE, ageFromBirthdate, birthdateFromForm } from "@/lib/age";
+import { signinErrorPath } from "@/lib/authErrors";
+import { ADULT_AGE, AGE_BLOCK_COOKIE, MIN_AGE, ageFromBirthdate, birthdateFromForm } from "@/lib/age";
+import { parseMains } from "@/lib/characters";
 import { GAME_KEYS, type GameKey } from "@/lib/games";
 import { contactInfoReason } from "@/lib/guardrails";
 import { cleanTag, handleProblem, tagProblem } from "@/lib/handles";
-import { RETURN_COOKIE, safeReturnPath } from "@/lib/returnTo";
-import { INVITE_COOKIE } from "@/lib/invites";
+import { getLang, getT } from "@/lib/i18n/server";
 import { inviteToUse } from "@/lib/inviteRules";
+import { INVITE_COOKIE } from "@/lib/invites";
+import { HOME_REGION, isRegion } from "@/lib/regions";
+import { RETURN_COOKIE, safeReturnPath, signInPath } from "@/lib/returnTo";
+import { recordSignupSource } from "@/lib/signupSourceServer";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient, getVerifiedUserId } from "@/lib/supabase/server";
-import { getLang, getT } from "@/lib/i18n/server";
+import { handleIdeas } from "@/lib/tagIdeas";
+import { detectedRegion } from "@/lib/viewerRegion";
+import { sendWelcomeMessage } from "@/lib/welcomeMessage";
+import { readStep, stepAfter, stepPath, type WelcomeStep } from "@/lib/welcomeSteps";
 
 export type WelcomeState = { error?: string };
 
+/** The first of these handles nobody has. */
+async function firstFree(handles: string[]): Promise<string | null> {
+  const { data } = await createAdminClient().from("profiles").select("handle").in("handle", handles);
+  const used = new Set((data ?? []).map((r: { handle: string }) => r.handle));
+  return handles.find((h) => !used.has(h)) ?? null;
+}
+
+/** The handle a tag gets, shown under the box as people type. Null when the tag itself can't be used. */
+export async function handleForTag(raw: unknown): Promise<string | null> {
+  const tag = cleanTag(String(raw ?? "").slice(0, 100));
+  if (tagProblem(tag) || !(await getVerifiedUserId())) return null;
+  return firstFree(handleIdeas(tag));
+}
+
 export type HandleCheck = { state: "free" | "taken" | "invalid"; problem?: string; suggestion?: string };
 
-/**
- * Is this handle free? (round 659: the welcome step checks while people type, instead of only after
- * Create.) When it's taken, offers the first free one of a few close variants.
- */
+/** Is this handle free? For people who write their own; when it's taken, offers a close one that isn't. */
 export async function checkHandle(raw: unknown): Promise<HandleCheck> {
   const handle = String(raw ?? "").trim().toLowerCase();
   const problem = handleProblem(handle);
   if (problem) return { state: "invalid", problem };
   if (!(await getVerifiedUserId())) return { state: "invalid" };
-  const base = handle.slice(0, 17);
-  const candidates = [handle, `${base}_`, `${base}${new Date().getFullYear() % 100}`, `${base}_gg`, `${base}${Math.floor(Math.random() * 90 + 10)}`];
-  const { data } = await createAdminClient().from("profiles").select("handle").in("handle", candidates);
-  const used = new Set((data ?? []).map((r: { handle: string }) => r.handle));
-  if (!used.has(handle)) return { state: "free" };
-  const suggestion = candidates.slice(1).find((c) => !used.has(c) && !handleProblem(c));
-  return { state: "taken", suggestion };
+  const free = await firstFree([handle, ...handleIdeas(handle)]);
+  return free === handle ? { state: "free" } : { state: "taken", suggestion: free ?? undefined };
 }
 
-/** Create the profile. If the person turns out to be under 13, delete the new account right away. */
-export async function completeProfile(_prev: WelcomeState, formData: FormData): Promise<WelcomeState> {
+/** The first step: a tag makes the profile. The handle is worked out from it unless they wrote their own. */
+export async function createProfile(_prev: WelcomeState, formData: FormData): Promise<WelcomeState> {
   const userId = await getVerifiedUserId();
   if (!userId) redirect("/signin");
 
@@ -56,36 +67,19 @@ export async function completeProfile(_prev: WelcomeState, formData: FormData): 
   }
 
   const cookieStore = await cookies();
-  // The birthday is optional: without one, every age rule treats the account as a teen's.
-  const born = birthdateFromForm(formData);
-  if (born.kind === "partial") return { error: t("people.birthday.partial") };
-  if (born.kind === "bad") return { error: t("signin.badDate") };
-  const birthdate = born.kind === "date" ? born.date : null;
-
-  if (birthdate && ageFromBirthdate(birthdate) < MIN_AGE) {
-    // COPPA: don't keep accounts for under-13s. Delete it and everything tied to it.
-    await createAdminClient().auth.admin.deleteUser(userId);
-    await supabase.auth.signOut();
-    cookieStore.set(AGE_BLOCK_COOKIE, "1", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 });
-    redirect("/signin");
-  }
-
   const tag = cleanTag(String(formData.get("tag") ?? ""));
-  const homeCity = String(formData.get("home_city") ?? "").trim() || null;
-  const regionRaw = String(formData.get("region") ?? "");
-  const region = isRegion(regionRaw) ? regionRaw : HOME_REGION;
-  const games = formData.getAll("games").map(String).filter((g): g is GameKey => GAME_KEYS.includes(g as GameKey));
 
   const badTag = tagProblem(tag);
   if (badTag) return { error: badTag };
-  if (homeCity && homeCity.length > 60) return { error: t("feed.welcome.err.cityLong") };
   // Everything on a profile is public: no links, phone numbers or other contact info anywhere on it.
   if (contactInfoReason(tag)) return { error: t("feed.welcome.err.tagContact") };
-  if (homeCity && contactInfoReason(homeCity)) return { error: t("feed.welcome.err.cityContact") };
-  // No game is fine (round 461): spectators and people here for fun don't have to pick one.
-  const handle = String(formData.get("handle") ?? "").trim().toLowerCase();
-  const badHandle = handleProblem(handle);
+  // "auto" is the handle shown under the tag, kept in step by the page; a missing or taken one is replaced here,
+  // so the only handle that can be refused is one they wrote themselves.
+  const typedHandle = String(formData.get("handle") ?? "").trim().toLowerCase();
+  const auto = formData.get("auto") === "1" || !typedHandle;
+  const badHandle = auto ? null : handleProblem(typedHandle);
   if (badHandle) return { error: badHandle };
+  const wanted = auto ? [...(handleProblem(typedHandle) ? [] : [typedHandle]), ...handleIdeas(tag)] : [typedHandle];
 
   // Private beta: use the invite code (the database refuses a profile without one while invite-only is on).
   const typed = String(formData.get("invite") ?? "").trim();
@@ -94,8 +88,8 @@ export async function completeProfile(_prev: WelcomeState, formData: FormData): 
   // stops someone from joining; a typed one (private beta) still has to be right.
   const { code: invite, required } = inviteToUse(typed, cookieStore.get(INVITE_COOKIE)?.value);
   // Check the handle first, so a taken handle doesn't use up the code.
-  const { data: taken } = await createAdminClient().from("profiles").select("id").eq("handle", handle).maybeSingle();
-  if (taken && taken.id !== userId) return { error: t("feed.welcome.err.handleTaken") };
+  const handle = await firstFree(wanted);
+  if (!handle) return { error: t("feed.welcome.err.handleTaken") };
   let redeemedNow = false;
   if (invite) {
     const { data: before } = await createAdminClient().from("invite_redemptions").select("user_id").eq("user_id", userId).maybeSingle();
@@ -120,17 +114,13 @@ export async function completeProfile(_prev: WelcomeState, formData: FormData): 
     }
   };
 
-  // The birthday first, when given (it decides the profile's starting privacy).
-  const { error: dobError } = birthdate
-    ? await supabase.from("private_profile_data").upsert({ user_id: userId, date_of_birth: birthdate }, { onConflict: "user_id", ignoreDuplicates: true })
-    : { error: null };
-  if (dobError) {
-    console.error("welcome: birthdate save failed", dobError.code, dobError.message);
-    await giveCodeBack();
-    return { error: t("feed.welcome.err.birthdaySave") };
+  const row = { id: userId, tag, region: (await detectedRegion()) ?? HOME_REGION, lang: await getLang() };
+  let { error } = await supabase.from("profiles").insert({ ...row, handle });
+  // Someone took it in the last second: another one, unless they wrote it themselves.
+  if (auto && error?.code === "23505" && /handle/.test(error.message)) {
+    const other = await firstFree(handleIdeas(tag).slice(1));
+    if (other) ({ error } = await supabase.from("profiles").insert({ ...row, handle: other }));
   }
-
-  const { error } = await supabase.from("profiles").insert({ id: userId, tag, home_city: homeCity, games, handle, region, lang: await getLang() });
   if (error?.code === "23505" && /handle/.test(error.message)) {
     await giveCodeBack();
     return { error: t("feed.welcome.err.handleTaken") };
@@ -143,14 +133,99 @@ export async function completeProfile(_prev: WelcomeState, formData: FormData): 
     return { error: t("feed.welcome.err.profile") };
   }
 
-  // A brand-new profile (not a second submit): a welcome message from @smashyhq, after the page has moved on.
-  if (!error) after(() => sendWelcomeMessage(userId, tag, birthdate, t));
   // Sign-ins that don't pass through /auth/callback (Apple in the iPhone app, an emailed code) are caught here (round 1602).
   await recordSignupSource();
-
   cookieStore.delete(INVITE_COOKIE);
-  // New account: on to the page that asked them to sign in (e.g. Host an event), else their profile.
-  const back = safeReturnPath(cookieStore.get(RETURN_COOKIE)?.value);
-  cookieStore.delete(RETURN_COOKIE);
-  redirect(back ?? "/profile");
+  // In place of the tag step, so Back doesn't open a form that's already done.
+  redirect(stepPath(stepAfter("tag")), RedirectType.replace);
+}
+
+/** Signed in to the wrong account (another email, Discord instead of Google): out of it, and back to the choices. */
+export async function switchAccount() {
+  const back = safeReturnPath((await cookies()).get(RETURN_COOKIE)?.value);
+  await (await createClient()).auth.signOut({ scope: "local" });
+  redirect(back ? signInPath(back) : "/signin");
+}
+
+/** The member answering a step; without a profile they start at the tag. */
+async function member() {
+  const userId = await getVerifiedUserId();
+  if (!userId) redirect("/signin");
+  const supabase = await createClient();
+  const { data: profile } = await supabase.from("profiles").select("tag").eq("id", userId).maybeSingle();
+  if (!profile) redirect("/welcome");
+  return { userId, supabase, profile, t: await getT() };
+}
+
+/** The hello from @smashyhq, once their age is known (or left out): it differs for adults and teens. Sent once. */
+async function welcome({ userId, profile, t }: Awaited<ReturnType<typeof member>>, birthdate: string | null) {
+  after(() => sendWelcomeMessage(userId, profile.tag, birthdate, t));
+}
+
+export async function skipStep(formData: FormData) {
+  const step = readStep(formData.get("step"));
+  if (!step || step === "done") redirect(stepPath("done"));
+  if (step === "birthday") {
+    const m = await member();
+    const { data } = await m.supabase.from("private_profile_data").select("date_of_birth").eq("user_id", m.userId).maybeSingle();
+    await welcome(m, data?.date_of_birth ?? null);
+  }
+  redirect(stepPath(stepAfter(step)));
+}
+
+export async function saveGames(_prev: WelcomeState, formData: FormData): Promise<WelcomeState> {
+  const { userId, supabase, t } = await member();
+  const games = formData.getAll("games").map(String).filter((g): g is GameKey => GAME_KEYS.includes(g as GameKey));
+  const mains = parseMains(formData.get("mains")).filter((m) => games.includes(m.game));
+  const { error } = await supabase.from("profiles").update({ games, mains }).eq("id", userId);
+  if (error) return failed("games", error, t("common.tryAgain"));
+  return next("play");
+}
+
+export async function saveBirthday(_prev: WelcomeState, formData: FormData): Promise<WelcomeState> {
+  const m = await member();
+  const { userId, supabase, t } = m;
+  const born = birthdateFromForm(formData);
+  if (born.kind === "blank" || born.kind === "partial") return { error: t("feed.welcome.err.birthdayPart") };
+  if (born.kind === "bad") return { error: t("signin.badDate") };
+  if (ageFromBirthdate(born.date) < MIN_AGE) {
+    // COPPA: don't keep accounts for under-13s. Delete it and everything tied to it.
+    await createAdminClient().auth.admin.deleteUser(userId);
+    await supabase.auth.signOut();
+    (await cookies()).set(AGE_BLOCK_COOKIE, "1", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 });
+    redirect("/signin");
+  }
+  const { error } = await supabase.from("private_profile_data").insert({ user_id: userId, date_of_birth: born.date });
+  // 23505: already saved (sent twice, or an old member back on this page). It can't be changed, so carry on.
+  if (error && error.code !== "23505") return failed("birthday", error, t("feed.welcome.err.birthdaySave"));
+  if (!error) {
+    // The profile started with the teen settings (no birthday yet): an adult's opens up, as it did when the
+    // birthday was asked before the profile was made. The database keeps teens' protected whatever is sent.
+    if (ageFromBirthdate(born.date) >= ADULT_AGE) {
+      const { error: openError } = await supabase.from("profiles").update({ protected: false }).eq("id", userId);
+      if (openError) console.error("welcome: opening the profile failed", openError.code, openError.message);
+    }
+    await welcome(m, born.date);
+  }
+  return next("birthday");
+}
+
+export async function saveArea(_prev: WelcomeState, formData: FormData): Promise<WelcomeState> {
+  const { userId, supabase, t } = await member();
+  const region = String(formData.get("region") ?? "");
+  const city = String(formData.get("home_city") ?? "").trim() || null;
+  if (city && city.length > 60) return { error: t("feed.welcome.err.cityLong") };
+  if (city && contactInfoReason(city)) return { error: t("feed.welcome.err.cityContact") };
+  const { error } = await supabase.from("profiles").update({ home_city: city, ...(isRegion(region) ? { region } : {}) }).eq("id", userId);
+  if (error) return failed("area", error, t("common.tryAgain"));
+  return next("area");
+}
+
+const next = (step: WelcomeStep): never => redirect(stepPath(stepAfter(step)));
+
+/** The database's own rule messages (P0001) are written for people; anything else gets ours. */
+function failed(what: string, error: { code: string; message: string }, ours: string): WelcomeState {
+  if (error.code === "P0001") return { error: error.message };
+  console.error(`welcome: ${what} save failed`, error.code, error.message);
+  return { error: ours };
 }

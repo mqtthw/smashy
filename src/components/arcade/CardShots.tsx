@@ -66,7 +66,7 @@ const SHOTS: Shot[] = [
   { key: "higher-lower", ...GAME_LOOK.hl, above: true },
   { key: "sets", ...GAME_LOOK.sets },
   { key: "player", title: "history.arcade.player.title", line: "history.arcade.player.line", color: "#ff6b5e", art: ART.player, above: true },
-  { key: "gauntlet", ...GAUNTLET_LOOK, above: true },
+  { key: "gauntlet", ...GAUNTLET_LOOK, art: ART.gauntlet, above: true },
   // The Arcade itself: six of the painted cards side by side (put together in __cardShot).
   { key: "arcade", title: "history.arcade.title", line: "history.arcade.card.tag", color: "#ffd447", art: null },
 ];

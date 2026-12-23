@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import ZoomPan from "./ZoomPan";
+import AutoRefresh from "./AutoRefresh";
 import Icon from "@/components/ui/Icon";
-import { useRouter } from "next/navigation";
 import { useStoredState } from "@/lib/useStoredState";
 import { scoreText } from "@/lib/brackets/score";
 import { upsetFactor } from "@/lib/brackets/upset";
@@ -50,9 +50,9 @@ function PlayerRow({ p, waiting, done, highlight, otherScore = null, projected =
   if (!p && projected) {
     // The projected bracket: who the seeds say gets here (greyed and slanted, so it never reads as real).
     return (
-      <div className={`flex items-center justify-between gap-2 px-2.5 py-1.5 italic text-muted ${highlight ? "bg-brand/10" : ""}`} title={t("hostbracket.view.projectedHint")}>
+      <div className={`set-row items-center pr-2.5 italic text-muted ${highlight ? "bg-brand/10" : ""}`} title={t("hostbracket.view.projectedHint")}>
         <span className="flex min-w-0 items-baseline gap-1.5">
-          {projected.seed !== null && <span className="w-5 shrink-0 text-right font-mono text-[11px] not-italic">{projected.seed}</span>}
+          {projected.seed !== null && <span className="w-5 shrink-0 text-right text-[0.6875rem] tabular-nums not-italic">{projected.seed}</span>}
           <span className="truncate">{projected.name}</span>
         </span>
         <span className="shrink-0 text-[10px] uppercase tracking-wide not-italic">{t("hostbracket.view.projectedTag")}</span>
@@ -61,35 +61,31 @@ function PlayerRow({ p, waiting, done, highlight, otherScore = null, projected =
   }
   if (!p) {
     return (
-      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-meta italic text-muted">
+      <div className="set-row items-center pr-2.5 text-meta italic text-muted">
         <span className="truncate">{waiting ? localRound(waiting, t) : t("event.tbd")}</span>
       </div>
     );
   }
   const lost = done && !p.won;
   return (
-    <div className={`flex items-center justify-between gap-2 px-2.5 py-1.5 ${highlight ? "bg-brand/10" : ""}`}>
-      <span className={`flex min-w-0 items-baseline gap-1.5 ${lost ? "text-muted" : ""}`}>
-        {p.seed !== null && <span className="w-5 shrink-0 text-right font-mono text-[11px] text-muted">{p.seed}</span>}
+    <div className={`set-row ${highlight ? "bg-brand/10" : ""}`}>
+      <span className={`flex min-w-0 items-center gap-1.5 ${lost ? "text-muted" : ""}`}>
+        {p.seed !== null && <span className="w-5 shrink-0 text-right text-[0.6875rem] tabular-nums text-muted">{p.seed}</span>}
         <span className={`truncate ${p.won ? "font-bold" : ""}`}>
           {p.prefix && <span className="font-normal text-muted">{p.prefix} </span>}
           {p.name}
         </span>
       </span>
-      {/* Scoreboard-style: once it's over, each score sits in a box and the winner's is filled. Only
-          where there is a score to show (some start.gg sets record a winner without one). */}
-      <span
-        className={`min-w-7 shrink-0 rounded-md px-1 text-center font-mono text-meta leading-5 tabular-nums [print-color-adjust:exact] ${
-          p.score === null ? "" : !done ? "font-semibold" : p.won ? "bg-[#d4231a] font-bold text-white" : "bg-surface-2 text-muted"
-        }`}
-      >
-        {scoreText(p.score, otherScore)}
-      </span>
+      {/* Scoreboard-style: the scores fill the ends of the rows, and once it's over the winner's is a light
+          plate. Only where there is a score to show (some start.gg sets record a winner without one). */}
+      {p.score !== null && (
+        <span className={`set-score ${!done ? "set-score-live" : p.won ? "set-score-won" : ""}`}>{scoreText(p.score, otherScore)}</span>
+      )}
     </div>
   );
 }
 
-function SetCard({ s, source, query, dim = false, found = false, proj = null }: { s: BracketSet; source: BracketSource; query: string; dim?: boolean; found?: boolean; proj?: Projection | null }) {
+export function SetCard({ s, source, query, dim = false, found = false, proj = null }: { s: BracketSet; source: BracketSource; query: string; dim?: boolean; found?: boolean; proj?: Projection | null }) {
   const t = useT();
   const hit = (p: SetPlayer | null) => !!query && !!p && `${p.prefix ?? ""} ${p.name}`.toLowerCase().includes(query);
   const shown = s.state === "pending" ? proj?.get(s.id) ?? null : null;
@@ -102,19 +98,19 @@ function SetCard({ s, source, query, dim = false, found = false, proj = null }: 
     <div
       data-hit={found ? "" : undefined}
       data-open={found && s.state !== "done" ? "" : undefined}
-      className={`w-full overflow-hidden rounded-xl border bg-panel text-body ${s.state === "live" || found ? "border-brand" : "border-line"} ${found ? "ring-2 ring-brand/40" : ""} ${dim ? "opacity-30" : ""}`}
+      data-live={s.state === "live" ? "" : undefined}
+      className={`set-box text-body ${dim ? "opacity-30" : ""}`}
     >
-      <div className="flex items-center justify-between border-b border-line bg-surface px-2.5 py-0.5 text-[11px] text-muted">
+      <div className="set-head">
         <span>{s.identifier ? t("hostbracket.view.set", { id: s.identifier }) : localRound(s.roundLabel, t)}</span>
-        {s.reported ? <span className="font-semibold text-brand" title={t("hostbracket.view.reportedHint")}><Icon name="clipboard" /> {t("hostbracket.view.reported")}</span> : s.state === "live" ? <span className="font-bold text-brand">{t("hostbracket.view.live")}</span> : s.state === "done" ? (upset > 0 ? <span className="font-semibold text-foreground" title={t("hostbracket.view.upsetHint", { winner: winner!.seed ?? "", loser: loser!.seed ?? "" })}>{t("hostbracket.view.upset", { n: upset })}</span> : <span>{t("hostbracket.view.final")}</span>) : s.setup ? <span className="font-semibold text-foreground"><Icon name="pin" /> {s.setup}</span> : null}
+        {s.reported ? <span className="font-semibold text-brand" title={t("hostbracket.view.reportedHint")}><Icon name="clipboard" /> {t("hostbracket.view.reported")}</span> : s.state === "live" ? <span className="font-bold text-white"><Icon name="dot" /> {t("hostbracket.view.live")}</span> : s.state === "done" ? (upset > 0 ? <span className="font-semibold text-foreground" title={t("hostbracket.view.upsetHint", { winner: winner!.seed ?? "", loser: loser!.seed ?? "" })}>{t("hostbracket.view.upset", { n: upset })}</span> : <span>{t("hostbracket.view.final")}</span>) : s.setup ? <span className="font-semibold text-foreground"><Icon name="pin" /> {s.setup}</span> : null}
       </div>
       <PlayerRow p={s.players[0]} waiting={s.waitingOn[0]} done={s.state === "done"} highlight={hit(s.players[0]) || hit(shown?.[0] ?? null)} otherScore={s.players[1]?.score} projected={shown?.[0] ?? null} />
-      <div className="border-t border-line" />
       <PlayerRow p={s.players[1]} waiting={s.waitingOn[1]} done={s.state === "done"} highlight={hit(s.players[1]) || hit(shown?.[1] ?? null)} otherScore={s.players[0]?.score} projected={shown?.[1] ?? null} />
     </div>
   );
   return linkable(s.id) && (s.players[0] || s.players[1]) ? (
-    <Link href={setPath(source, s.id)} className="block w-full transition-opacity hover:opacity-80" aria-label={setAria(s, t)}>
+    <Link href={setPath(source, s.id)} className="block w-full" aria-label={setAria(s, t)}>
       {body}
     </Link>
   ) : (
@@ -128,24 +124,27 @@ function matches(s: BracketSet, query: string, proj: Projection | null = null) {
   return [...s.players, ...(shown ?? [])].some((p) => p && `${p.prefix ?? ""} ${p.name}`.toLowerCase().includes(query));
 }
 
-function RoundsList({ rounds, source, query, proj = null }: { rounds: BracketRound[]; source: BracketSource; query: string; proj?: Projection | null }) {
+function RoundsList({ rounds, source, query, proj = null, focus = null }: { rounds: BracketRound[]; source: BracketSource; query: string; proj?: Projection | null; focus?: string | null }) {
   const t = useT();
   const shown = rounds.map((r) => ({ ...r, sets: r.sets.filter((s) => matches(s, query, proj)) })).filter((r) => r.sets.length);
   if (!shown.length) return <p className="p-6 text-center text-muted">{query ? t("hostbracket.view.noneWithPlayer") : t("hostbracket.view.noSets")}</p>;
   return (
     <div className="flex flex-col">
       {!query && (
-        <nav aria-label={t("hostbracket.view.jump")} className="flex gap-2 overflow-x-auto border-b border-line px-4 py-2">
+        <nav aria-label={t("hostbracket.view.jump")} className="flex gap-2 overflow-x-auto border-b border-line px-4 py-2 print:hidden">
           {shown.map((r) => (
             <a key={r.key} href={`#round-${r.key}`} className="chip shrink-0 py-1 text-meta">{localRound(r.label, t)}</a>
           ))}
         </nav>
       )}
       {shown.map((r) => (
-        <section key={r.key} id={`round-${r.key}`} className="flex scroll-mt-28 flex-col gap-2 border-b border-line px-4 py-3">
-          <h3 className="text-meta font-semibold uppercase tracking-wide text-muted">{localRound(r.label, t)}</h3>
+        <section key={r.key} id={`round-${r.key}`} className="flex scroll-mt-(--bracket-bar,7rem) flex-col gap-2 border-b border-line px-4 pb-3">
+          {/* The round stays named under the search bar while its sets scroll by (round 1625). */}
+          <div className="sticky top-(--bracket-bar,3.5rem) z-[4] -mx-4 glass-sticky px-4 pb-1.5 pt-3 print:static">
+            <h3 className="bk-round">{localRound(r.label, t)}</h3>
+          </div>
           <div className="grid gap-2 sm:grid-cols-2">
-            {r.sets.map((s) => <div key={s.id} data-set={s.id}><SetCard s={s} source={source} query={query} proj={proj} /></div>)}
+            {r.sets.map((s) => <div key={s.id} data-set={s.id}><SetCard s={s} source={source} query={query} found={focus === s.id} proj={proj} /></div>)}
           </div>
         </section>
       ))}
@@ -168,7 +167,7 @@ function Tree({ rounds: listed, source, query, top8, proj = null }: { rounds: Br
           <TreeLines links={links} hot={hot} />
           {rounds.map((r) => (
             <div key={r.key} className="flex w-56 flex-col" data-top8={r.key === top8 ? "" : undefined}>
-              <p className="mb-2 truncate text-center text-meta font-semibold text-muted">{localRound(r.label, t)}</p>
+              <p className="bk-round mb-3 truncate">{localRound(r.label, t)}</p>
               <div className="flex flex-1 flex-col justify-around gap-3">
                 {r.sets.map((s) => (
                   <div key={s.id} data-set={s.id}>
@@ -196,7 +195,19 @@ function LiveStrip({ rounds, source }: { rounds: BracketRound[]; source: Bracket
     .filter((s) => s.state === "pending" && s.players[0] && s.players[1])
     .sort((a, b) => Math.abs(a.round) - Math.abs(b.round) || Number(b.winnersSide) - Number(a.winnersSide))
     .slice(0, 6);
-  if (!live.length && !next.length) return null;
+  // A live update can make this strip taller, shorter or empty while someone reads further down: keep what they're
+  // reading where it is. Most browsers do this themselves; iPhone Safari doesn't (round 1625).
+  const box = useRef<HTMLDivElement>(null);
+  const tall = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const before = tall.current;
+    const now = el.offsetHeight;
+    tall.current = now;
+    if (before === null || before === now || CSS.supports("overflow-anchor", "auto")) return;
+    if (el.getBoundingClientRect().top + before <= 0) window.scrollBy({ top: now - before, behavior: "instant" });
+  });
   const row = (title: string, sets: BracketSet[]) =>
     sets.length > 0 && (
       <div className="flex flex-col gap-1.5">
@@ -211,27 +222,15 @@ function LiveStrip({ rounds, source }: { rounds: BracketRound[]; source: Bracket
       </div>
     );
   return (
-    <section aria-label={t("hostbracket.view.liveStrip")} className="flex flex-col gap-3 border-b border-line py-3 print:hidden">
-      {row(t("hostbracket.view.liveNow"), live)}
-      {row(t("hostbracket.view.upNext"), next)}
-    </section>
+    <div ref={box}>
+      {(live.length > 0 || next.length > 0) && (
+        <section aria-label={t("hostbracket.view.liveStrip")} className="flex flex-col gap-3 border-b border-line py-3 print:hidden">
+          {row(t("hostbracket.view.liveNow"), live)}
+          {row(t("hostbracket.view.upNext"), next)}
+        </section>
+      )}
+    </div>
   );
-}
-
-/**
- * Refreshes the page every 30 seconds until the bracket is finished, while the tab is visible. Only
- * for brackets read from another site (start.gg, parry.gg): we can't hear their changes. A bracket
- * hosted on Smashy has live updates (BracketLive) and reloads only when something changed.
- */
-function AutoRefresh() {
-  const router = useRouter();
-  useEffect(() => {
-    const t = setInterval(() => {
-      if (document.visibilityState === "visible") router.refresh();
-    }, 30_000);
-    return () => clearInterval(t);
-  }, [router]);
-  return null;
 }
 
 /**
@@ -318,7 +317,7 @@ export default function BracketView({
       // and show the winners side's Top 8 from its first set.
       const base = el.getBoundingClientRect();
       left = Math.min(...cols.map((c) => c.getBoundingClientRect().left - base.left + el.scrollLeft)) - 16;
-      const firstSet = cols[0].querySelector("a, .rounded-xl");
+      const firstSet = cols[0].querySelector("a, .set-box");
       if (firstSet) top = firstSet.getBoundingClientRect().top - base.top + el.scrollTop - 48;
     }
     el.scrollTo({ left: Math.max(0, left), top: Math.max(0, top), behavior: smooth ? "smooth" : "auto" });
@@ -389,9 +388,15 @@ export default function BracketView({
   }, [view]);
 
   // Searching in the tree: other sets fade, so bring the first match into view.
-  const hits = tree && query ? bracket.rounds.reduce((n, r) => n + r.sets.filter((x) => matches(x, query, proj)).length, 0) : 0;
+  const hits = query ? bracket.rounds.reduce((n, r) => n + r.sets.filter((x) => matches(x, query, proj)).length, 0) : 0;
   const noneHere = query.length >= 2 && !bracket.rounds.some((r) => r.sets.some((x) => matches(x, query, proj)));
+  // Done once per search, side and picked set: coming back from a set's page runs this again, and used to throw the
+  // tree back to round 1 (round 1625).
+  const placed = useRef<string | null>(null);
   useEffect(() => {
+    const spot = tree ? [query, side, focus].join("\n") : null;
+    if (placed.current === spot) return;
+    placed.current = spot;
     if (!tree) return;
     const el = treeRef.current;
     // The set that matters now: their first unfinished set; if they're done, their last one.
@@ -414,7 +419,18 @@ export default function BracketView({
   const full = fullOn && tree;
   useEffect(() => {
     if (!full) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFullOn(false);
+    const onKey = (e: KeyboardEvent) => {
+      const at = document.activeElement;
+      // Esc in a filled search box clears it first.
+      if (e.key === "Escape") return at === searchRef.current && searchRef.current?.value ? undefined : setFullOn(false);
+      if (e.key !== "Tab" || !rootRef.current) return;
+      // Tab stays in here: the page behind is covered, so its links would take the focus out of sight.
+      const stops = [...rootRef.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input, [tabindex="0"]')].filter((x) => x.offsetWidth > 0);
+      const edge = e.shiftKey ? stops[0] : stops.at(-1);
+      if (at !== edge && rootRef.current.contains(at)) return;
+      e.preventDefault();
+      (e.shiftKey ? stops.at(-1) : stops[0])?.focus();
+    };
     const root = document.documentElement;
     const before = root.style.overflow;
     root.style.overflow = "hidden";
@@ -424,6 +440,17 @@ export default function BracketView({
       window.removeEventListener("keydown", onKey);
     };
   }, [full]);
+
+  // The search bar wraps to two or three lines on a phone: its real height places what sticks or lands under it.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const watch = new ResizeObserver(() => rootRef.current?.style.setProperty("--bracket-bar", `${bar.offsetHeight}px`));
+    watch.observe(bar);
+    return () => watch.disconnect();
+  }, []);
 
   // Printing: the tree is wider than a sheet of paper, so the printed bracket is always the list
   // of rounds (it's swapped in just for the print, then back).
@@ -440,9 +467,11 @@ export default function BracketView({
   }, []);
 
   return (
-    <div className={full && !printing ? "fixed inset-0 z-[70] flex flex-col bg-background pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-foreground" : undefined}>
+    <div ref={rootRef} className={full && !printing ? "fixed inset-0 z-[70] flex flex-col bg-background pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-foreground" : undefined}>
+      {/* Only for brackets read from another site (start.gg, parry.gg): we can't hear their changes. One hosted
+          on Smashy has live updates (BracketLive) and reloads only when something changed. */}
       {!bracket.finished && source !== "smashy" && <AutoRefresh />}
-      <div className="sticky top-0 z-[5] flex flex-wrap items-center gap-2 border-b border-line glass-sticky px-4 py-2 print:hidden">
+      <div ref={barRef} className="sticky top-0 z-[5] flex flex-wrap items-center gap-2 border-b border-line glass-sticky px-4 py-2 print:hidden">
         <label htmlFor="bracket-search" className="sr-only">{t("hostbracket.view.find")}</label>
         <input
           id="bracket-search"
@@ -450,8 +479,14 @@ export default function BracketView({
           type="search"
           value={raw}
           onChange={(e) => setRaw(e.target.value)}
+          // "Search" on a phone's keyboard puts the keyboard away, so what was found is on screen.
+          onKeyDown={(e) => e.key === "Enter" && window.matchMedia("(pointer: coarse)").matches && e.currentTarget.blur()}
+          enterKeyHint="search"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
           placeholder={t("hostbracket.view.find")}
-          className="field min-w-0 flex-1 py-1.5"
+          className="field min-w-0 grow basis-full py-1.5 sm:basis-0"
         />
         {myName && myHref ? (
           <Link href={`${myHref}${myHref.includes("?") ? "&" : "?"}q=${encodeURIComponent(myName)}`} className="chip py-1 text-meta">
@@ -469,7 +504,7 @@ export default function BracketView({
         )}
         {elimination && (
           <div role="group" aria-label={t("hostbracket.view.layout")} className="flex gap-1">
-            <button type="button" aria-pressed={view !== "tree"} onClick={() => setView("rounds")} className="chip py-1 text-meta">{t("hostbracket.view.rounds")}</button>
+            <button type="button" aria-pressed={view !== "tree"} onClick={() => { setView("rounds"); setFullOn(false); }} className="chip py-1 text-meta">{t("hostbracket.view.rounds")}</button>
             <button type="button" aria-pressed={view === "tree"} onClick={() => setView("tree")} className="chip py-1 text-meta">{t("hostbracket.view.tree")}</button>
           </div>
         )}
@@ -488,6 +523,8 @@ export default function BracketView({
           <Icon name="printer" /> {t("hostbracket.view.print")}
         </button>
       </div>
+      {/* What the search found, said aloud: the sets change below without the focus moving. */}
+      <p role="status" className="sr-only">{query.length < 2 ? "" : hits ? t("hostbracket.view.found", { n: hits }) : t("hostbracket.view.noneWithPlayer")}</p>
       {!bracket.finished && !query && !full && <LiveStrip rounds={bracket.rounds} source={source} />}
       {noneHere && source === "startgg" && bracket.event.groups.length > 1 && <ElsewhereInEvent bracket={bracket} query={raw.trim()} />}
       {tree && !printing ? (
@@ -503,14 +540,14 @@ export default function BracketView({
                 ))}
               </div>
             )}
-            <button type="button" onClick={() => jump("start")} className="btn btn-sm btn-outline">{t("hostbracket.view.toRound1")}</button>
+            <button type="button" onClick={() => jump("start")} className="btn btn-sm btn-outline"><Icon name="arrowLeft" /> {t("hostbracket.view.toRound1")}</button>
             {!top8Href && smallBracket ? null : top8Href ? (
               <Link href={`${top8Href}#top8`} className="btn btn-sm btn-outline">{t("hostbracket.view.toTop8")}</Link>
             ) : (
               <button type="button" onClick={() => jump("top8")} className="btn btn-sm btn-outline">{t("hostbracket.view.toTop8")}</button>
             )}
             {query ? (
-              <span className="text-meta text-muted">{hits ? t("hostbracket.view.found", { n: hits }) : t("hostbracket.view.noneInPool")}</span>
+              <span aria-hidden="true" className="text-meta text-muted">{hits ? t("hostbracket.view.found", { n: hits }) : t("hostbracket.view.noneInPool")}</span>
             ) : (
               // Only where there's room for it: beside the buttons in full screen on a large screen.
               full && <span className="text-meta text-muted max-lg:hidden">{t("hostbracket.view.dragTip")}</span>
@@ -525,11 +562,11 @@ export default function BracketView({
               {!split && losers.length > 0 ? (
                 <>
                   <div data-side="winners" className="scroll-mt-16">
-                    <h3 className="mb-2 text-meta font-semibold uppercase tracking-wide text-muted">{t("hostbracket.view.winners")}</h3>
+                    <h3 className="bk-side">{t("hostbracket.view.winners")}</h3>
                     <Tree rounds={winners} source={source} query={query} top8={top8.winners} proj={proj} />
                   </div>
                   <div data-side="losers" className="scroll-mt-16 border-t border-line pt-4">
-                    <h3 className="mb-2 text-meta font-semibold uppercase tracking-wide text-muted">{t("hostbracket.view.losers")}</h3>
+                    <h3 className="bk-side">{t("hostbracket.view.losers")}</h3>
                     <Tree rounds={losers} source={source} query={query} top8={top8.losers} proj={proj} />
                   </div>
                 </>
@@ -544,7 +581,7 @@ export default function BracketView({
       ) : (
         <>
           {path.length > 0 && !printing && <PathRow bracket={bracket} steps={path} name={path[0].me.name} focus={focus} onPick={pickStep} />}
-          <RoundsList rounds={bracket.rounds} source={source} query={printing ? "" : query} proj={printing ? null : proj} />
+          <RoundsList rounds={bracket.rounds} source={source} query={printing ? "" : query} proj={printing ? null : proj} focus={printing ? null : focus} />
         </>
       )}
     </div>

@@ -1,6 +1,7 @@
 // Smash history: the community's documentaries (Matthew, 2026-11-19: "The smash documentary and metagame ...
 // deserve to belong on the history page"). Linked to the filmmaker's own pages, where they're watched; facts
 // only (year, what each covers), in Smashy's own words.
+import Icon from "@/components/ui/Icon";
 import NewTab from "@/components/ui/NewTab";
 import { T } from "@/lib/i18n/client";
 
@@ -17,7 +18,7 @@ export default function Documentaries() {
         {FILMS.map((f) => (
           <li key={f.title} className="px-4 py-2.5">
             <a href={f.href} target="_blank" rel="noopener noreferrer" className="font-semibold hover:underline">
-              {f.title} ↗︎<NewTab />
+              {f.title}&nbsp;<Icon name="external" /><NewTab />
             </a>
             <span className="text-meta text-muted"> · {f.years}</span>
             <p className="text-sm text-muted">{f.about}</p>

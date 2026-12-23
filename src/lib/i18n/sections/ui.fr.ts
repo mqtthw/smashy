@@ -101,7 +101,7 @@ export const uiFr: Record<keyof typeof uiEn, string> = {
   "ui.guest.f.mySetsText": "Lie start.gg et vois contre qui tu joues ensuite, avec une alerte quand tu es appelé.",
 
   // Legal pages (the frame around them; the documents themselves stay English)
-  "ui.legal.back": "← Profil",
+  "ui.legal.back": "Profil",
   "ui.legal.updated": "Dernière mise à jour : {date}",
   "ui.legal.draft": "Brouillon.",
   "ui.legal.draftBody": "Ceci est un brouillon en langage simple qui n'a pas encore été relu par un juriste. Pour l'instant, il n'existe qu'en anglais.",
@@ -222,7 +222,7 @@ export const uiFr: Record<keyof typeof uiEn, string> = {
   "ui.help.kind.historyBody": "Un major manquant, un top 8 erroné, un moment qui mérite sa place dans la chronologie.",
   "ui.help.kind.feedback": "Retours",
   "ui.help.kind.feedbackBody": "Quelque chose de cassé ou de pas clair, ou une idée. Les retours honnêtes aident le plus.",
-  "ui.help.tell": "Dis-nous ↓",
+  "ui.help.tell": "Dis-nous",
   "ui.help.formTitle": "Ta suggestion",
   "ui.help.game": "Jeu",
   "ui.help.anyGame": "N'importe quel jeu",

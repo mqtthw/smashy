@@ -93,7 +93,7 @@ async function Commentary({ params, searchParams }: PageProps<"/host/[id]/commen
     const walkIn = !info?.handle;
     return (
       <section className="card flex flex-col gap-2 p-4" aria-label={tag(pid)}>
-        <h2 className="text-xl font-bold">
+        <h2 className="title-plain text-xl font-bold">
           {info?.handle ? <Link href={`/u/${info.handle}`} className="hover:underline">{tag(pid)}</Link> : tag(pid)}
         </h2>
         <p className="text-sm text-muted">

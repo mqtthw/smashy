@@ -4,12 +4,13 @@
 // standing and falling loops from Does it kill?'s files, the move and its hitboxes from Guess the move's
 // (MoveReplay.tsx), played at the game's own 60 frames a second. Your time is counted from the moment the move's first
 // frame was drawn, in frames.
+import Icon from "@/components/ui/Icon";
 import GameStage from "@/components/arcade/GameStage";
 import Link from "next/link";
 import { drawFrameAt } from "@/lib/frameLoop";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
-import { Confetti, Pips, Reveal } from "@/components/arcade/ArcadeBits";
+import { Pips, Reveal } from "@/components/arcade/ArcadeBits";
 import { MOVE_STATES, loadMoves, type MoveFile } from "@/components/arcade/MoveReplay";
 import { showToast } from "@/components/ui/Toaster";
 import { characterName } from "@/lib/characters";
@@ -21,6 +22,7 @@ import { loadOutlines, loopFrame, paintFigure, picturesReady, type Outlines } fr
 import { LATE_AFTER, ROUND, judge, medianFrames, nextRound, reactableMoves, type ReactMove, type Verdict } from "@/lib/reactionTest";
 import { useStoredState } from "@/lib/useStoredState";
 import { padEdges } from "@/lib/gamepad";
+import { EndCard, GoButton, SAID, StartCard, useBackFromAway } from "@/components/arcade/TrainerCards";
 import { usePad } from "@/components/arcade/usePad";
 import { sharpen } from "@/lib/sharpCanvas";
 
@@ -101,10 +103,16 @@ export default function ReactionTest({ autoStart = false }: { autoStart?: boolea
   const [phase, setPhase] = useState<Phase>("loading");
   const [verdicts, setVerdicts] = useState<Verdict[]>([]);
   const [over, setOver] = useState(false);
+  const [before, setBefore] = useState(0); // the best when this round began (round 1625: "New best!")
   // round 1364: the moves asked, in order, for the end card's move-by-move list.
   const [askedMoves, setAskedMoves] = useState<ReactMove[]>(first ? [first.move] : []);
   const [bestStored, setBest] = useStoredState("arcade.react.best", "0");
   const best = Number(bestStored) || 0;
+  // Read through a ref (round 1625): saving a new best must not run the last try's effect again, which dealt an 11th try.
+  const bestNow = useRef(best);
+  useEffect(() => {
+    bestNow.current = best;
+  });
   const canvas = useRef<HTMLCanvasElement>(null);
   // The round as it runs, read by the animation and the press (no re-render a frame).
   const live = useRef<{ phase: Phase; shownAt: number | null; pressedAt: number | null }>({ phase: "loading", shownAt: null, pressedAt: null });
@@ -117,7 +125,6 @@ export default function ReactionTest({ autoStart = false }: { autoStart?: boolea
     setRound(r);
     setAskedMoves((list) => (last ? [...list, r.move] : [r.move]));
     setPhase("loading");
-    live.current = { phase: "loading", shownAt: null, pressedAt: null };
   }, []);
 
   const end = useCallback((v: Verdict) => {
@@ -127,10 +134,10 @@ export default function ReactionTest({ autoStart = false }: { autoStart?: boolea
     setVerdicts((list) => {
       const next = [...list, v];
       const got = next.filter((x) => x.kind === "in").length;
-      if (next.length >= ROUND && got > Number(bestStored)) setBest(String(got));
+      if (next.length >= ROUND && got > bestNow.current) setBest(String(got));
       return next;
     });
-  }, [bestStored, setBest]);
+  }, [setBest]);
 
   const press = useCallback((at: number) => {
     const s = live.current;
@@ -142,6 +149,9 @@ export default function ReactionTest({ autoStart = false }: { autoStart?: boolea
   // The round: load its files, wait (standing), play the move, then let it finish after it's judged.
   useEffect(() => {
     if (!round) return;
+    // Set here and not where the round is dealt: until this runs, the last round's frame loop is still going, and it
+    // would take this one for its own (as in Parry.tsx).
+    live.current = { phase: "loading", shownAt: null, pressedAt: null };
     let on = true;
     let raf = 0;
     let files: Files | null = null;
@@ -211,7 +221,16 @@ export default function ReactionTest({ autoStart = false }: { autoStart?: boolea
     return () => clearTimeout(id);
   }, [phase, over, next]);
 
+  useBackFromAway(() => {
+    if (!round || (live.current.phase !== "waiting" && live.current.phase !== "move")) return;
+    const r = nextRound(MOVES, Math.random, round.move);
+    setRound(r);
+    setAskedMoves((list) => [...list.slice(0, -1), r.move]);
+    setPhase("loading");
+  });
+
   const restart = () => {
+    setBefore(best);
     setVerdicts([]);
     setOver(false);
     begin(null);
@@ -229,48 +248,35 @@ export default function ReactionTest({ autoStart = false }: { autoStart?: boolea
   const style = { "--tile": look.color } as React.CSSProperties;
   if (!started) {
     return (
-      <div className="arcade-start flex flex-col gap-3 p-4 sm:p-5" style={style}>
-        <p className="text-sm">{t("history.arcade.react.how")}</p>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => { setStarted(true); begin(null); }} className="arcade-promo-btn arcade-start-play">{t("history.arcade.play")} →</button>
-          {best > 0 && <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: best, total: ROUND })}</span>}
-        </div>
-      </div>
+      <StartCard style={style} how={t("history.arcade.react.how")} best={best} total={ROUND} onPlay={() => { setStarted(true); begin(null); setBefore(best); }} />
     );
   }
   const median = medianFrames(verdicts);
   if (finished) {
     return (
-      <div className="arcade-pop arcade-start relative flex flex-col gap-4 p-4 sm:p-5" role="status" style={style}>
-        {score >= 8 && <Confetti />}
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-5xl font-black italic tabular-nums leading-none"><span className="arcade-bump">{score}</span><span className="text-2xl text-muted">/{verdicts.length}</span></p>
-            <p className="mt-1 text-lg font-bold">{t(score >= 8 ? "history.arcade.react.rank.top" : score >= 5 ? "history.arcade.react.rank.good" : "history.arcade.react.rank.low")}</p>
-            {median !== null && <p className="mt-1 text-sm">{t("history.arcade.react.median", { n: median, ms: Math.round((median * 1000) / 60) })}</p>}
-          </div>
-          <Pips results={results} total={verdicts.length} />
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={restart} autoFocus className="arcade-promo-btn arcade-start-play">{t("history.arcade.hl.again")} →</button>
-          <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: Math.max(best, score), total: ROUND })}</span>
-          <button type="button" onClick={share} className="btn btn-md btn-outline">{t("history.arcade.share")}</button>
-          {/* On the front page (round 1559): the way on, up here; it was under the list of ten moves, off the screen. */}
-          {autoStart && <Link href="/arcade" className="btn btn-md btn-outline">{t("history.arcade.more")} →</Link>}
-        </div>
-        <ul className="flex flex-col gap-0.5 text-sm">
-          {verdicts.map((v, i) => {
-            const m = askedMoves[i];
-            if (!m) return null;
-            return (
-              <li key={i} className="flex justify-between gap-3">
-                <span>{t("history.arcade.fq.of", { char: characterName("melee", m.who) ?? m.who, move: t(MOVE[m.move] ?? "history.arcade.mv.fair") })} <span className="text-muted">· {t("history.arcade.fq.frame", { n: m.data.start })}</span></span>
-                <span className={`tabular-nums font-semibold ${v.kind === "in" ? "text-success" : "text-danger"}`}>{v.kind === "in" || v.kind === "late" ? `${v.frames} ` : ""}{v.kind === "in" ? "✓" : "✗"}</span>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      <EndCard
+        style={style}
+        results={results}
+        rank={t(score >= 8 ? "history.arcade.react.rank.top" : score >= 5 ? "history.arcade.react.rank.good" : "history.arcade.react.rank.low")}
+        detail={median !== null && <p className="mt-1 text-sm">{t("history.arcade.react.median", { n: median, ms: Math.round((median * 1000) / 60) })}</p>}
+        best={Math.max(best, score)}
+        before={before}
+        onAgain={restart}
+        onShare={share}
+        actions={/* On the front page (round 1559): the way on, up here; it was under the list of ten moves, off the screen. */
+          autoStart && <Link href="/arcade" className="btn btn-md btn-outline">{t("history.arcade.more")} <Icon name="arrowRight" /></Link>}
+      >
+        {verdicts.map((v, i) => {
+          const m = askedMoves[i];
+          if (!m) return null;
+          return (
+            <li key={i} className="flex justify-between gap-3">
+              <span>{t("history.arcade.fq.of", { char: characterName("melee", m.who) ?? m.who, move: t(MOVE[m.move] ?? "history.arcade.mv.fair") })} <span className="text-muted">· {t("history.arcade.fq.frame", { n: m.data.start })}</span></span>
+              <span className={`tabular-nums font-semibold ${v.kind === "in" ? "text-success" : "text-danger"}`}>{v.kind === "in" || v.kind === "late" ? `${v.frames} ` : ""}<Icon name={v.kind === "in" ? "check" : "close"} /></span>
+            </li>
+          );
+        })}
+      </EndCard>
     );
   }
 
@@ -288,10 +294,13 @@ export default function ReactionTest({ autoStart = false }: { autoStart?: boolea
       <button
         type="button"
         onPointerDown={(e) => press(e.timeStamp)}
-        onKeyDown={(e) => e.preventDefault()}
-        disabled={phase === "done" || phase === "loading"}
+        onClick={(e) => e.detail === 0 && press(e.timeStamp)}
+        onContextMenu={(e) => e.preventDefault()}
+        onMouseDown={(e) => e.preventDefault()} // the focus stays on Next
+        onKeyDown={(e) => (e.key === " " || e.key === "Enter") && e.preventDefault()}
+        aria-disabled={phase === "done" || phase === "loading"}
         aria-label={t("history.arcade.react.press")}
-        className="arcade-stage-screen relative block w-full overflow-hidden rounded-lg border border-white/15 bg-[#0d0b2a] disabled:cursor-default"
+        className={`arcade-stage-screen relative block w-full select-none overflow-hidden rounded border border-white/15 bg-(--inset) aria-disabled:cursor-default ${phase === "waiting" || phase === "move" ? "touch-none" : "touch-manipulation"}`}
       >
         <canvas ref={canvas} width={W} height={H} className="block h-auto w-full" />
         <span className="pointer-events-none absolute left-3 top-2 text-sm font-bold text-white/80">
@@ -304,10 +313,9 @@ export default function ReactionTest({ autoStart = false }: { autoStart?: boolea
           <span className="pointer-events-none absolute inset-x-3 bottom-2 text-center text-sm font-bold text-white/90">{t("history.arcade.react.hint")}</span>
         )}
       </button>
-      <DetailSwitch />
       {last && said && (
         <Reveal className="arcade-pop flex flex-wrap items-center gap-3" role="status">
-          <div className="min-w-0 flex-1 basis-60">
+          <div id={SAID} className="min-w-0 flex-1 basis-60">
             {/* Plain words first (round 1559): how long you took and how long you had, in seconds. The frame data,
                 which only means something to players who know it, follows in small print. */}
             <p className={`text-base font-bold ${last.kind === "in" ? "text-success" : "text-danger"}`}>
@@ -325,11 +333,13 @@ export default function ReactionTest({ autoStart = false }: { autoStart?: boolea
                   : t(last.kind === "in" ? "history.arcade.react.in" : "history.arcade.react.late", { ...said, n: last.frames })}
             </p>
           </div>
-          <button type="button" onClick={next} autoFocus className="btn btn-md btn-inverse">
+          <GoButton onGo={next} stage describedBy={SAID} className="btn btn-md btn-inverse">
             {t(verdicts.length >= ROUND ? "history.arcade.sets.results" : "history.arcade.hl.next")}
-          </button>
+          </GoButton>
         </Reveal>
       )}
+      {/* Under the result (as the replay quizzes since round 1347): above it, it pushed Next off a laptop's screen. */}
+      <DetailSwitch />
       {padOn && <p className="text-meta text-muted">{t("history.arcade.pad.react")} {t("history.arcade.pad.start")}</p>}
       <p className="text-meta text-muted">{t("history.arcade.react.note")}</p>
     </GameStage>

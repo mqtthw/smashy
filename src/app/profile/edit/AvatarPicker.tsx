@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import Avatar from "@/components/ui/Avatar";
+import { runAction, showToast } from "@/components/ui/Toaster";
 import { shrinkImage } from "@/lib/shrinkImage";
 import { deleteAvatar, uploadAvatar } from "./actions";
 import AvatarCropper from "./AvatarCropper";
@@ -38,18 +39,31 @@ export default function AvatarPicker({ tag, current }: { tag: string; current: s
     startTransition(async () => {
       const fd = new FormData();
       fd.append("file", new File([picture], "avatar.jpg", { type: "image/jpeg" }));
-      const res = await uploadAvatar(fd);
-      if (res.error) setError(res.error);
+      try {
+        const res = await uploadAvatar(fd);
+        if (res.error) setError(res.error);
+        else showToast(t("people.avatar.updated"));
+      } catch {
+        setError(t("common.offline"));
+      }
+    });
+  };
+
+  const remove = () => {
+    if (!window.confirm(t("people.avatar.removeAsk"))) return;
+    setError(null);
+    startTransition(async () => {
+      await runAction(deleteAvatar);
     });
   };
 
   return (
-    <section className="flex items-center gap-4" aria-label={t("people.avatar.aria")}>
+    <section id="edit-picture" className="flex items-center gap-4" aria-label={t("people.avatar.aria")}>
       <Avatar name={tag} src={current} size="lg" />
-      <div className="flex flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap gap-2">
           <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={(e) => pick(e.target.files?.[0])} />
-          <button type="button" disabled={pending} onClick={() => input.current?.click()} className="btn btn-sm btn-outline">
+          <button type="button" disabled={pending} aria-busy={pending} onClick={() => input.current?.click()} className="btn btn-sm btn-outline">
             {pending ? t("people.avatar.checking") : current ? t("people.avatar.change") : t("people.avatar.add")}
           </button>
           {current && (
@@ -58,7 +72,7 @@ export default function AvatarPicker({ tag, current }: { tag: string; current: s
             </button>
           )}
           {current && (
-            <button type="button" disabled={pending} onClick={() => startTransition(() => deleteAvatar())} className="btn btn-sm btn-ghost">
+            <button type="button" disabled={pending} onClick={remove} className="btn btn-sm btn-ghost">
               {t("people.avatar.remove")}
             </button>
           )}

@@ -101,7 +101,7 @@ export const uiJa: Record<keyof typeof uiEn, string> = {
   "ui.guest.f.mySetsText": "start.gg を連携すると、次の対戦相手がわかり、呼ばれたら通知が届きます。",
 
   // Legal pages (the frame around them; the documents themselves stay English)
-  "ui.legal.back": "← プロフィール",
+  "ui.legal.back": "プロフィール",
   "ui.legal.updated": "最終更新: {date}",
   "ui.legal.draft": "下書き。",
   "ui.legal.draftBody": "これはわかりやすい言葉で書いた下書きで、まだ法的なチェックを受けていません。",
@@ -222,7 +222,7 @@ export const uiJa: Record<keyof typeof uiEn, string> = {
   "ui.help.kind.historyBody": "載っていない大型大会、間違ったトップ8、年表に載せるべき出来事など。",
   "ui.help.kind.feedback": "ご意見",
   "ui.help.kind.feedbackBody": "動かないところやわかりにくいところ、アイデアなど。率直なご意見がいちばん役に立ちます。",
-  "ui.help.tell": "教える ↓",
+  "ui.help.tell": "教える",
   "ui.help.formTitle": "あなたの提案",
   "ui.help.game": "ゲーム",
   "ui.help.anyGame": "どのゲームでも",

@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import LocalTime from "@/components/ui/LocalTime";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -20,6 +21,7 @@ import { LangProvider, T } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
 import NewTab from "@/components/ui/NewTab";
 import RecentWinners from "@/components/events/RecentWinners";
+import { onHoliday } from "@/lib/weeklies";
 
 export async function generateMetadata({ params }: PageProps<"/scenes/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -73,19 +75,19 @@ async function SceneDetails({ params }: Pick<PageProps<"/scenes/[slug]">, "param
   return (
     <LangProvider lang={lang}>
     <div className="flex flex-col gap-5">
-      <header>
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-bold">{scene.name}</h1>
+      <header className="card card-cut p-4 sm:p-5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h1 className="title-plain text-3xl font-bold leading-tight sm:text-4xl">{scene.name}</h1>
           {scene.games.map((g) => <GameBadge key={g} game={g} />)}
-          {scene.status !== "active" && <span className="rounded-full border border-dashed border-muted px-2 text-xs text-muted">{t("media.scenes.waiting")}</span>}
+          {scene.status !== "active" && <span className="badge border border-line font-normal">{t("media.scenes.waiting")}</span>}
         </div>
-        <p className="text-muted">{scene.cities.join(", ")}</p>
+        <p className="mt-1 text-muted">{scene.cities.join(", ")}</p>
         {scene.description && <p className="mt-2 whitespace-pre-wrap">{scene.description}</p>}
         {links.length > 0 && (
           <ul className="mt-3 flex flex-wrap gap-2">
             {links.map((l) => (
               <li key={l.url}>
-                <a href={l.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline">{l.label} ↗︎<NewTab /></a>
+                <a href={l.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline">{l.label} <Icon name="external" /><NewTab /></a>
               </li>
             ))}
           </ul>
@@ -115,7 +117,7 @@ async function SceneDetails({ params }: Pick<PageProps<"/scenes/[slug]">, "param
                   <Link href={e.href} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-surface">
                     <span className="truncate font-semibold">{e.name}</span>
                     <span className="shrink-0 text-sm text-muted">
-                      {e.expected && t("media.scene.expected")}
+                      {e.expected && (onHoliday(e.startAt, e.tz) ? `${t("browse.expectedHoliday")} · ` : t("media.scene.expected"))}
                       {formatEventDate(e.startAt, e.tz, lang)}
                     </span>
                   </Link>
@@ -155,7 +157,7 @@ async function SceneDetails({ params }: Pick<PageProps<"/scenes/[slug]">, "param
           <ul className="flex flex-wrap gap-2">
             {members.map((m) => (
               <li key={m.handle}>
-                <Link href={`/u/${m.handle}`} className="flex items-center gap-1.5 rounded-full border border-line py-0.5 pl-0.5 pr-2.5 text-sm hover:bg-surface">
+                <Link href={`/u/${m.handle}`} className="flex items-center gap-1.5 rounded-[4px] bg-surface-2 py-0.5 pl-0.5 pr-2.5 text-sm hover:bg-[var(--btn-quiet-hi)]">
                   <Avatar name={m.tag} src={m.avatarUrl} size="sm" className="h-6 w-6" />
                   {m.tag}
                 </Link>
@@ -232,7 +234,7 @@ async function SceneDetails({ params }: Pick<PageProps<"/scenes/[slug]">, "param
 export default function ScenePage(props: PageProps<"/scenes/[slug]">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <Link href="/scenes" className="pt-2 text-sm text-muted hover:text-foreground"><T k="media.scenes.backToScenes" /></Link>
+      <Link href="/scenes" className="pt-2 text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="media.scenes.backToScenes" /></Link>
       <Suspense fallback={<PageSkeleton />}>
         <SceneDetails params={props.params} />
       </Suspense>

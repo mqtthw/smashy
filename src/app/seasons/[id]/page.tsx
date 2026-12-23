@@ -1,5 +1,6 @@
 // A season's standings: the scene's own ranking, run by its admins. Each player opens to show the events
 // that counted; below are the events and how points work. Teens' names only for signed-in viewers.
+import MoveMark from "@/components/ui/MoveMark";
 import LinkedRow from "./LinkedRow";
 import StandingsFilter from "./StandingsFilter";
 import CopyButton from "@/components/ui/CopyButton";
@@ -53,23 +54,23 @@ async function SeasonView({ params }: { params: PageProps<"/seasons/[id]">["para
 
   const playerRow = (r: ShownRow) => (
     // Each named player's row has its own address (#p-…) to link to; hidden players' rows don't (their key is an account id).
-    <li key={r.key} id={r.hidden ? undefined : standingRowId(r.key)} className={`scroll-mt-20 target:bg-brand/10 data-linked:bg-brand/10 ${r === mine ? "bg-brand/10" : ""}`} data-player={(r.hidden ? t("season.hiddenPlayer") : r.name).toLowerCase()}>
+    <li key={r.key} id={r.hidden ? undefined : standingRowId(r.key)} className={`scroll-mt-20 target:bg-brand/10 data-linked:bg-brand/10 ${r === mine ? "bg-[var(--plane-2)]" : ""}`} data-player={(r.hidden ? t("season.hiddenPlayer") : r.name).toLowerCase()}>
       <details className="group">
-        <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-2 hover:bg-surface">
-          <span className="w-8 shrink-0 text-right font-bold tabular-nums">{r.rank ?? "–"}</span>
+        <summary className="rec-row cursor-pointer list-none hover:bg-surface">
+          <span className="rec-n" data-n={r.rank ?? undefined}>{r.rank ?? "–"}</span>
           <span className="w-8 shrink-0 text-meta tabular-nums">
-            {r.movement?.kind === "up" ? <span className="text-success"><span aria-hidden="true">▲{r.movement.by}</span><span className="sr-only">{t("season.move.up", { n: r.movement.by })}</span></span>
-              : r.movement?.kind === "down" ? <span className="text-danger"><span aria-hidden="true">▼{r.movement.by}</span><span className="sr-only">{t("season.move.down", { n: r.movement.by })}</span></span>
+            {r.movement?.kind === "up" ? <><span aria-hidden="true"><MoveMark by={r.movement.by} /></span><span className="sr-only">{t("season.move.up", { n: r.movement.by })}</span></>
+              : r.movement?.kind === "down" ? <><span aria-hidden="true"><MoveMark by={-r.movement.by} /></span><span className="sr-only">{t("season.move.down", { n: r.movement.by })}</span></>
               : r.movement?.kind === "new" ? <span className="text-brand">{t("season.move.new")}</span>
               : null}
           </span>
           {/* A long tag shortens with "…", but the You badge stays in view. */}
           <span className="flex min-w-0 flex-1 items-center gap-2">
             <span className="min-w-0 truncate font-semibold">{r.hidden ? <span className="text-muted">{t("season.hiddenPlayer")}</span> : r.name}</span>
-            {r === mine && <span className="shrink-0 rounded-full border border-brand px-1.5 py-0.5 text-meta font-semibold text-brand">{t("season.you")}</span>}
+            {r === mine && <span className="shrink-0 badge border border-line">{t("season.you")}</span>}
           </span>
-          <span className="shrink-0 text-right tabular-nums">
-            <span className="font-bold">{r.points}</span>
+          <span className="fig shrink-0 text-right">
+            <b>{r.points}</b>
             <span className="block text-meta text-muted">{t("season.table.eventsShort", { n: r.events })} · {t("season.table.best", { place: place(r.best) })}</span>
           </span>
         </summary>
@@ -119,8 +120,8 @@ async function SeasonView({ params }: { params: PageProps<"/seasons/[id]">["para
         </div>
       )}
       <header className="flex flex-col gap-1">
-        <Link href="/seasons" className="text-sm text-muted hover:underline">← {t("season.title")}</Link>
-        <h1 className="flex items-center gap-2 text-2xl font-bold"><GameBadge game={season.game} /> <span className="min-w-0">{season.name}</span></h1>
+        <Link href="/seasons" className="text-sm text-muted hover:underline"><Icon name="arrowLeft" /> {t("season.title")}</Link>
+        <h1 className="title-plain flex items-center gap-2 text-2xl font-bold"><GameBadge game={season.game} /> <span className="min-w-0">{season.name}</span></h1>
         <p className="text-sm text-muted">
           {dayRange(season.startsOn, season.endsOn, lang)}
           {season.region ? ` · ${regionName(season.region)}` : ""}
@@ -140,7 +141,7 @@ async function SeasonView({ params }: { params: PageProps<"/seasons/[id]">["para
         <h2 id="standings" className="font-bold">{t("season.standings")}</h2>
         <LinkedRow />
         {mine && (
-          <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-brand/10 p-3 text-sm">
+          <p className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] bg-[var(--plane-2)] p-3 text-sm">
             <span>
               {mine.rank !== null
                 ? t("season.youRanked", { rank: mine.rank, points: t("season.pts", { n: mine.points }), events: t("season.events", { n: mine.events }) })
@@ -154,11 +155,11 @@ async function SeasonView({ params }: { params: PageProps<"/seasons/[id]">["para
         ) : (
           <div id="standings-list" className="flex flex-col gap-2">
             {rows.length > 15 && <StandingsFilter target="standings-list" label={t("season.findPlayer")} none={t("season.findNone")} />}
-            {ranked.length > 0 && <ol className="card divide-y divide-line">{ranked.map(playerRow)}</ol>}
+            {ranked.length > 0 && <ol className="card rec">{ranked.map(playerRow)}</ol>}
             {unranked.length > 0 && (
               <>
                 <h3 className="text-sm font-semibold text-muted">{t("season.unranked", { n: season.minEvents })}</h3>
-                <ul className="card divide-y divide-line">{unranked.map(playerRow)}</ul>
+                <ul className="card rec">{unranked.map(playerRow)}</ul>
               </>
             )}
           </div>
@@ -186,14 +187,14 @@ async function SeasonView({ params }: { params: PageProps<"/seasons/[id]">["para
 
       <section aria-labelledby="how-points" className="flex flex-col gap-2">
         <h2 id="how-points" className="font-bold">{t("season.howPoints")}</h2>
-        <ul className="grid grid-cols-2 gap-x-6 gap-y-0.5 text-sm sm:grid-cols-3">
+        <ul className="card grid grid-cols-2 gap-x-8 px-4 py-2 text-sm sm:grid-cols-3">
           {season.points.map(([from, pts], i) => {
             const next = season.points[i + 1]?.[0];
             const label = next && next - 1 > from ? `${place(from)}–${place(next - 1)}` : next ? place(from) : t("season.andBelow", { place: place(from) });
             return (
-              <li key={from} className="flex justify-between gap-2">
+              <li key={from} className="flex items-center justify-between gap-2 py-1">
                 <span className="text-muted">{label}</span>
-                <span className="tabular-nums">{pts}</span>
+                <span className="font-display font-bold tabular-nums">{pts}</span>
               </li>
             );
           })}

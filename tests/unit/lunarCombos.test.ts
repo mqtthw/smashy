@@ -1,6 +1,6 @@
 // Lunar Melee's combos in Reels (round 1129, src/lib/lunarCombos.ts).
 import { describe, expect, it } from "vitest";
-import { COMBOS_PER_PLAYER, comboName, comboReelRow, comboSpan, lunarComboId, mixOrder, parseLunarCombos, pickCombos, readStoredCombo } from "@/lib/lunarCombos";
+import { COMBOS_PER_PLAYER, comboName, comboReelRow, comboSpan, lunarComboId, mixOrder, parseLunarCombos, pickCombos, readStoredCombo, sortCombos } from "@/lib/lunarCombos";
 
 let n = 0;
 const clip = (over: Record<string, unknown> = {}) => ({
@@ -83,6 +83,29 @@ describe("mixOrder", () => {
 
   it("gives combos their own feed ids", () => {
     expect(lunarComboId({ id: "abc" })).toBe("lunar-abc");
+  });
+});
+
+describe("sortCombos: each combo saved once", () => {
+  const combo = (over: Record<string, unknown> = {}) => pickCombos(parseLunarCombos({ results: [clip(over)] }))[0];
+  const row = (c: ReturnType<typeof combo>, over = {}) => ({ clip_id: lunarComboId(c), hidden: false, like_count: 0, lunar: c, ...over });
+
+  it("knows a combo Lunar sent again under a new id, and saves only new ones", () => {
+    const [first, again, other] = [combo(), combo(), combo({ startFrame: 100, endFrame: 400 })];
+    expect(again.id).not.toBe(first.id);
+    expect(sortCombos([row(first)], [again, other])).toEqual({ fresh: [other], repeats: [] });
+    expect(sortCombos([], [first, again]).fresh).toEqual([first]);
+  });
+
+  it("hides the extra copies: the oldest stays, or the one with likes", () => {
+    const [a, b, c] = [combo(), combo(), combo()];
+    expect(sortCombos([row(a), row(b), row(c)], []).repeats).toEqual([lunarComboId(b), lunarComboId(c)]);
+    expect(sortCombos([row(a), row(b, { like_count: 2 }), row(c, { hidden: true })], []).repeats).toEqual([lunarComboId(a)]);
+  });
+
+  it("doesn't bring back a combo an admin hid", () => {
+    const [a, b, c] = [combo(), combo(), combo()];
+    expect(sortCombos([row(a, { hidden: true }), row(b)], [c])).toEqual({ fresh: [], repeats: [lunarComboId(b)] });
   });
 });
 

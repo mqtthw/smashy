@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,6 +18,7 @@ import { pageMeta } from "@/lib/siteMeta";
 import { getUserId } from "@/lib/supabase/server";
 import { LangProvider } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
+import Hint from "@/components/ui/Hint";
 import NewTab from "@/components/ui/NewTab";
 import MatchupLibrary from "@/components/MatchupLibrary";
 import AddGoalButton from "@/components/practice/AddGoalButton";
@@ -73,19 +75,19 @@ async function Matchup({ params }: Pick<PageProps<"/games/[game]/[character]/vs/
   return (
     <LangProvider lang={lang}>
       <header className="flex flex-col gap-2 pt-2">
-        <Link href={`/games/${game}/${character}`} className="text-sm text-muted hover:text-foreground">← {m.a}</Link>
-        <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold">
-          <CharacterIcon game={m.game} character={character} size={36} />
-          {m.a} <span className="text-muted">{t("media.mu.vs")}</span> {m.b}
-          <CharacterIcon game={m.game} character={opponent} size={36} />
+        <Link href={`/games/${game}/${character}`} className="self-start py-0.5 text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> {m.a}</Link>
+        <h1 className="versus" data-game={m.game}>
+          <span className="versus-side"><CharacterIcon game={m.game} character={character} size={64} /><span>{m.a}</span></span>{" "}
+          <span className="versus-vs">{t("media.mu.vs")}</span>{" "}
+          <span className="versus-side"><CharacterIcon game={m.game} character={opponent} size={64} /><span>{m.b}</span></span>
         </h1>
-        <p className="text-muted">
-          {t("media.mu.intro2", { game: GAMES[m.game].short })}{" "}
+        <p className="flex items-center gap-2">
           <Link href={`/games/${game}/${opponent}/vs/${character}`} className="link">{t("media.mu.otherSide", { name: m.b })}</Link>
+          <Hint>{t("media.mu.intro2", { game: GAMES[m.game].short })}</Hint>
         </p>
         {/* Into the practice tool as a goal (docs/practice-tool-plan.md). */}
         <div>
-          <AddGoalButton k="practice.link.vsGoal" values={{ a: m.a, b: m.b }} link={`/games/${game}/${character}/vs/${opponent}`} className="btn btn-sm btn-ghost" />
+          <AddGoalButton k="practice.link.vsGoal" values={{ a: m.a, b: m.b }} link={`/games/${game}/${character}/vs/${opponent}`} className="btn btn-sm btn-outline" />
         </div>
         {userId && (
           <div className="flex flex-wrap gap-2">
@@ -134,7 +136,7 @@ async function Matchup({ params }: Pick<PageProps<"/games/[game]/[character]/vs/
           <div className="flex flex-wrap gap-2">
             {discords.map((d) => (
               <a key={d.invite} href={d.invite} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline">
-                {t("media.mu.discordLink", { name: d.who })}
+                {t("media.mu.discordLink", { name: d.who })} <Icon name="external" />
               <NewTab /></a>
             ))}
           </div>

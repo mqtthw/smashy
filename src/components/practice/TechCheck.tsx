@@ -2,6 +2,7 @@
 // The tech check on the Replays page (lib/techCheck.ts, round 1388; "Tech skill" with more moves, round 1389): the tech the replays count, the latest day next to
 // earlier ones, and "Work on this", which makes it the practice focus with a short routine (the same plan as the
 // after-a-tournament helper). Counts only; the player picks.
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useT } from "@/lib/i18n/client";
@@ -72,10 +73,10 @@ export default function TechCheck({ games, me }: { games: ReplayGame[]; me: stri
       {full && <p className="text-meta text-danger" role="alert">{t("practice.techCheck.full")}</p>}
       {plan && (
         <div className="flex flex-col gap-2 border-t border-line pt-3" role="status">
-          <p className="font-bold">✓ {t("practice.after.doneTitle", { what: plan.focus })}</p>
+          <p className="font-bold"><Icon name="check" /> {t("practice.after.doneTitle", { what: plan.focus })}</p>
           {plan.routine && <p className="text-sm text-muted">{plan.days > 0 ? t("practice.after.routineDays", { name: plan.routine.name }) : t("practice.after.routineMade", { name: plan.routine.name })}</p>}
           <div className="flex flex-wrap gap-2">
-            {plan.routine && <Link href={`/practice/session?start=${plan.routine.id}`} className="btn btn-md btn-primary">▶ {t("practice.after.start")}</Link>}
+            {plan.routine && <Link href={`/practice/session?start=${plan.routine.id}`} className="btn btn-md btn-primary"><Icon name="triangleRight" /> {t("practice.after.start")}</Link>}
             <Link href="/practice" className="btn btn-md btn-ghost">{t("practice.techCheck.open")}</Link>
           </div>
         </div>

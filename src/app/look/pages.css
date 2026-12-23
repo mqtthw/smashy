@@ -1,0 +1,123 @@
+/* Visual overhaul (docs/visual-overhaul.md): the pages around the site. A page that's missing or broke, "What is
+   Smashy?", the policies, and everything on paper. */
+
+/* ---------- The slab: words on the left, one big thing on a slanted plane on the right, like the link pictures
+   (lib/ogCard.tsx). For a page that has only one thing to say. ---------- */
+:root[data-skin="melee"] {
+  & .slab {
+    --plane-w: 38%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--plane-w);
+    align-items: center;
+    min-height: 15rem;
+    background: linear-gradient(102deg, var(--card-bg) calc(100% - var(--plane-w) - 0.75rem), color-mix(in oklab, var(--sect) 45%, var(--card-bg)) calc(100% - var(--plane-w) - 0.75rem + 1px) calc(100% - var(--plane-w)), var(--sect) calc(100% - var(--plane-w) + 1px));
+  }
+  & .slab-words {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 1.75rem 0 1.75rem 1.5rem;
+  }
+  /* A damage count: how hard this page got hit. */
+  & .damage {
+    justify-self: center;
+    padding-left: 1.5rem;
+    font: italic 700 4.25rem / 1 var(--font-display);
+    letter-spacing: -0.02em;
+    color: #ffffff;
+    & small {
+      font-size: 0.5em;
+    }
+  }
+}
+@media (width < 40rem) {
+  :root[data-skin="melee"] {
+    & .slab {
+      --plane-w: 32%;
+      min-height: 14rem;
+    }
+    & .slab-words {
+      padding-left: 1rem;
+    }
+    & .damage {
+      padding-left: 0.75rem;
+      font-size: 2.125rem;
+    }
+  }
+}
+
+/* ---------- Policies and the API page: long reading ---------- */
+:root[data-skin="melee"] .legal {
+  font-size: 1rem;
+  line-height: 1.65;
+  color: #dcdff2;
+  & h1 {
+    color: var(--foreground);
+  }
+  & h2 {
+    margin-top: 1.5rem;
+    font-size: 1.1875rem;
+    line-height: 1.5rem;
+    color: var(--foreground);
+  }
+  & b {
+    color: var(--foreground);
+  }
+  & ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+  }
+  & li {
+    margin-left: 1.125rem;
+    padding-left: 0.25rem;
+    list-style: square;
+    &::marker {
+      color: var(--muted);
+    }
+  }
+  & :is(p, li) {
+    overflow-wrap: anywhere;
+  }
+  & pre {
+    border-radius: 4px;
+    background: var(--inset);
+  }
+  & code {
+    border-radius: 2px;
+  }
+}
+
+/* ---------- Paper: black on white, whatever the page ---------- */
+@media print {
+  :root[data-skin="melee"] {
+    --plane-0: #ffffff;
+    --plane-1: #ffffff;
+    --plane-2: #f2f2f2;
+    --plane-3: #e6e6e6;
+    --background: #ffffff;
+    --foreground: #000000;
+    --card-bg: #ffffff;
+    --inset: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #eeeeee;
+    --line: #cccccc;
+    --line-strong: #888888;
+    --muted: #444444;
+    --brand: #000000;
+    color-scheme: light;
+    /* the line beside the page column on a wide screen */
+    & #main {
+      border-right: 0;
+    }
+    & .legal {
+      font-size: 11pt;
+      max-width: none;
+      color: #000000;
+      & h2 {
+        break-after: avoid;
+      }
+    }
+  }
+}

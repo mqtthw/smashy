@@ -1,12 +1,16 @@
 // Two start.gg players side by side: their sets against each other (from both their histories),
 // their records and characters, and the opponents they've both played. Open to guests, with the
 // same limits as looking up one player (each player counts as one lookup).
+import Icon from "@/components/ui/Icon";
 import { localeFor } from "@/lib/i18n/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import Versus, { leadOf } from "@/components/stats/Versus";
+import ShareButton from "@/components/ui/ShareButton";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
+import StartggDown from "../StartggDown";
 import { scoreLine } from "@/lib/brackets/score";
 import { guestLookup } from "@/lib/guestLookup";
 import { combinedHeadToHead, liveOrSaved, oldestSaved, sharedOpponents } from "@/lib/playerCompare";
@@ -63,7 +67,7 @@ async function PickSecond({ a, q, t }: { a: string; q: string; t: Translate }) {
       <h1 className="text-title font-bold">{t("people.compare.title", { tag: first?.tag ?? t("people.compare.thisPlayer") })}</h1>
       <form action="/players/compare" className="flex gap-2">
         <input type="hidden" name="a" value={a} />
-        <input name="q" defaultValue={q} minLength={2} maxLength={40} required placeholder={t("people.compare.placeholder")} aria-label={t("people.compare.placeholder")} className="field min-w-0 flex-1" />
+        <input key={q} name="q" type="search" enterKeyHint="search" autoComplete="off" autoFocus={!q} defaultValue={q} minLength={2} maxLength={40} required placeholder={t("people.compare.placeholder")} aria-label={t("people.compare.placeholder")} className="field min-w-0 flex-1" />
         <button className="btn btn-md btn-primary">{t("people.search")}</button>
       </form>
       {q.trim().length >= 2 &&
@@ -93,12 +97,12 @@ async function PickSecond({ a, q, t }: { a: string; q: string; t: Translate }) {
 function Side({ p, stats, align, t }: { p: StartggPlayer; stats: PlayerStats; align: "left" | "right"; t: Translate }) {
   return (
     <div className={`flex min-w-0 flex-1 flex-col gap-1 ${align === "right" ? "items-end text-right" : ""}`}>
-      <Link href={`/players/${p.playerId}`} className="max-w-full truncate text-lg font-bold hover:underline">
+      <Link href={`/players/${p.playerId}`} className="duel-name max-w-full hover:underline">
         {p.tag}
       </Link>
       {stats.sets > 0 ? (
         <>
-          <p className="font-mono text-xl font-bold tabular-nums">
+          <p className="figs-n">
             {stats.wins}–{stats.losses}
           </p>
           <p className="text-meta text-muted">
@@ -128,11 +132,12 @@ async function Comparison({ a, b, t, lang }: { a: string; b: string; t: Translat
   // start.gg didn't answer (busy, or down): the tag Smashy saved and the saved copy of their last lookup, as
   // the player page does (round 733 and step S2; code review 2026-11-22, section 3 item 1), instead of only an error.
   const [pa2, pb2] = await Promise.all([pa ?? savedPlayer(a), pb ?? savedPlayer(b)]);
-  if (!pa2 || !pb2) return <p className="card p-4 text-sm text-muted">{t("people.startggDown")}</p>;
+  const again = `/players/compare?a=${a}&b=${b}`;
+  if (!pa2 || !pb2) return <StartggDown href={again} t={t} />;
   const [la, lb] = await Promise.all([getVisibleRecentSets(a).catch(() => null), getVisibleRecentSets(b).catch(() => null)]);
   const [ca, cb] = await Promise.all([la ? null : savedSets(a), lb ? null : savedSets(b)]);
   const [xa, xb] = [liveOrSaved(la, ca), liveOrSaved(lb, cb)];
-  if (!xa || !xb) return <p className="card p-4 text-sm text-muted">{t("people.startggDown")}</p>;
+  if (!xa || !xb) return <StartggDown href={again} t={t} />;
   return <ComparisonView a={a} b={b} pa={pa2} pb={pb2} sa={xa.sets} sb={xb.sets} savedAt={oldestSaved(xa, xb)} t={t} lang={lang} />;
 }
 
@@ -168,30 +173,32 @@ function ComparisonView({ a, b, pa, pb, sa, sb, savedAt, t, lang }: { a: string;
       )}
       <section className="card flex items-start gap-3 p-4" aria-label={t("people.compare.records")}>
         <Side p={pa} stats={computeStats(sa)} align="left" t={t} />
-        <span className="pt-1 text-sm text-muted">vs</span>
+        <span className="flex shrink-0 flex-col items-center gap-3 pt-1 text-sm text-muted">
+          vs
+          <ShareButton path={`/players/compare?a=${a}&b=${b}`} title={`${pa.tag} vs ${pb.tag}`} />
+        </span>
         <Side p={pb} stats={computeStats(sb)} align="right" t={t} />
       </section>
 
-      <section className="card flex flex-col gap-2 p-4" aria-labelledby="h2h">
+      <section className="card flex flex-col gap-3 p-4" aria-labelledby="h2h">
         <h2 id="h2h" className="font-bold">{t("people.h2h.title")}</h2>
         {h2h.meetings.length ? (
           <>
-            <p className="flex items-center justify-center gap-4 text-center">
-              <span className="min-w-0 flex-1 truncate text-right font-semibold">{pa.tag}</span>
-              <span className="font-mono text-display font-bold tabular-nums">
-                {h2h.aWins}–{h2h.bWins}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-left font-semibold">{pb.tag}</span>
-            </p>
+            <Versus left={<span className="duel-name">{pa.tag}</span>} right={<span className="duel-name">{pb.tag}</span>} a={h2h.aWins} b={h2h.bWins} lead={leadOf(h2h.aWins, h2h.bWins)} bar />
             <ul className="divide-y divide-line">
               {h2h.meetings.slice(0, 12).map((m) => (
-                <li key={m.id} className="flex items-center gap-2 py-1.5 text-sm">
-                  <span className={`w-16 shrink-0 truncate font-semibold ${m.dq ? "text-muted" : m.aWon ? "" : "text-muted"}`}>{m.dq ? "DQ" : m.aWon ? pa.tag : pb.tag}</span>
-                  <span className="min-w-0 flex-1 truncate text-muted">
-                    {m.tournamentName} · {m.round}
+                // Two lines, like the majors below (round 1625): on a phone one line left about ten letters for the tournament.
+                <li key={m.id} className="flex flex-col gap-0.5 py-2 text-sm">
+                  <span className="flex items-center gap-2">
+                    <span className={`min-w-0 flex-1 truncate font-semibold ${m.dq || !m.aWon ? "text-muted" : ""}`}>{m.dq ? "DQ" : m.aWon ? pa.tag : pb.tag}</span>
+                    <span className="shrink-0 font-bold tabular-nums">{scoreLine(m.aScore, m.bScore)}</span>
                   </span>
-                  <span className="shrink-0 font-mono tabular-nums">{scoreLine(m.aScore, m.bScore)}</span>
-                  <span className="w-16 shrink-0 text-right text-meta text-muted">{when(m.completedAt, lang)}</span>
+                  <span className="flex items-center gap-2 text-meta text-muted">
+                    <span className="min-w-0 flex-1 truncate">
+                      {m.tournamentName} · {m.round}
+                    </span>
+                    <span className="shrink-0">{when(m.completedAt, lang)}</span>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -212,13 +219,13 @@ function ComparisonView({ a, b, pa, pb, sa, sb, savedAt, t, lang }: { a: string;
           <ul className="divide-y divide-line">
             {shared.map((s) => (
               <li key={s.playerId} className="flex items-center gap-2 py-1.5 text-sm">
-                <span className="w-14 shrink-0 font-mono tabular-nums">
+                <span className={`w-14 shrink-0 font-bold tabular-nums ${s.a.wins >= s.a.losses ? "" : "text-muted"}`}>
                   {s.a.wins}–{s.a.losses}
                 </span>
                 <Link href={`/players/${s.playerId}`} className="min-w-0 flex-1 truncate text-center hover:underline">
                   {s.tag}
                 </Link>
-                <span className="w-14 shrink-0 text-right font-mono tabular-nums">
+                <span className={`w-14 shrink-0 text-right font-bold tabular-nums ${s.b.wins >= s.b.losses ? "" : "text-muted"}`}>
                   {s.b.wins}–{s.b.losses}
                 </span>
               </li>
@@ -248,8 +255,8 @@ async function Compare({ searchParams }: { searchParams: PageProps<"/players/com
 export default function ComparePage(props: PageProps<"/players/compare">) {
   return (
     <article className="flex flex-col gap-4 p-4">
-      <Link href="/search?tab=players" className="text-meta text-muted hover:text-foreground"><T k="people.findPlayer" /></Link>
-      <Suspense fallback={<CardListSkeleton count={3} label="Loading both players…" />}>
+      <Link href="/search?tab=players" className="text-meta text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="people.findPlayer" /></Link>
+      <Suspense fallback={<CardListSkeleton count={3} />}>
         <Compare searchParams={props.searchParams} />
       </Suspense>
     </article>

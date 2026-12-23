@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { repairSwissRound, startSwissRound } from "@/app/host/actions";
+import { attempt } from "./attempt";
 import { useT } from "@/lib/i18n/client";
 
 /**
@@ -18,13 +19,13 @@ export default function SwissRound({ eventId, round, rounds, open, canRepair }: 
   const last = round >= rounds;
   const run = (action: typeof startSwissRound) =>
     start(async () => {
-      const res = await action(eventId);
+      const res = await attempt(() => action(eventId), t("common.offline"));
       setError(res.error ?? null);
       if (!res.error) router.refresh();
     });
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
+    <div className="flex flex-col gap-2 card p-3">
       <p className="text-sm">
         <b>{t("hostbracket.swiss.roundOf", { round, rounds })}</b>{" "}
         {open > 0

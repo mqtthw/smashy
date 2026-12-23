@@ -154,13 +154,16 @@ export async function toChatMessages(rows: MessageRow[]): Promise<ChatMessage[]>
 export async function getConversation(id: string, viewerId: string): Promise<Conversation | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
   const supabase = await createClient();
-  const [{ data: conv }, { data: members }, { data: rows }, { data: canSend }, { data: photosAllowed }] = await Promise.all([
+  const [{ data: conv, error: convError }, { data: members, error: membersError }, { data: rows, error: rowsError }, { data: canSend }, { data: photosAllowed }] = await Promise.all([
     supabase.from("conversations").select("id, kind, title").eq("id", id).maybeSingle(),
     supabase.from("conversation_members").select("user_id, role, status, last_read_at, muted, profile:profiles ( id, tag, handle, avatar_path )").eq("conversation_id", id),
     supabase.from("messages").select(MESSAGE_COLUMNS).eq("conversation_id", id).order("created_at", { ascending: false }).limit(100),
     supabase.rpc("conversation_can_send", { conv: id }),
     supabase.rpc("conversation_allows_photos", { conv: id }),
   ]);
+  // A slow or unreachable database is "try again", not "this chat doesn't exist" (round 1625). 22P02: not a real id.
+  const failed = convError ?? membersError ?? rowsError;
+  if (failed && failed.code !== "22P02") throw failed;
   if (!conv) return null;
   type M = { user_id: string; role: "owner" | "member"; status: "active" | "request" | "left"; last_read_at: string; muted: boolean; profile: (Person & { avatar_path: string | null }) | null };
   const all = (members ?? []) as unknown as M[];

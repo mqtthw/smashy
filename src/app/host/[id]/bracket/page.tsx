@@ -62,11 +62,13 @@ async function HostedBracket({ params, searchParams }: PageProps<"/host/[id]/bra
     return (
       <LangProvider lang={lang}>
         <div className="flex flex-col gap-2 p-4">
-          <Link href={`/host/${event.id}`} className="text-sm text-muted hover:text-foreground">← {event.name}</Link>
-          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold">
+          <Link href={`/host/${event.id}`} className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> {event.name}</Link>
+          <h1 className="title-plain flex flex-wrap items-center gap-2 text-2xl font-bold">
             {event.name} <GameBadge game={event.game} />
           </h1>
+          {/* Not a dead end (round 1625): signing up and checking in are on the event's own page. */}
           <p className="text-muted">{t("hostbracket.page.notStarted")}</p>
+          <Link href={`/host/${event.id}`} className="btn btn-md btn-primary self-start">{t("entering.mysets.eventPage")}</Link>
         </div>
       </LangProvider>
     );
@@ -120,8 +122,8 @@ async function HostedBracket({ params, searchParams }: PageProps<"/host/[id]/bra
       {!bracket.finished && event.status === "in_progress" && <BracketLive eventId={event.id} />}
       <RememberBracket path={`/host/${event.id}/bracket`} title={event.name} sub={`On Smashy · ${GAMES[event.game].short}`} />
       <header className="flex flex-col gap-1 px-4 pt-4">
-        <Link href={`/host/${event.id}`} className="text-sm text-muted hover:text-foreground">← {event.name}</Link>
-        <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold">
+        <Link href={`/host/${event.id}`} className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> {event.name}</Link>
+        <h1 className="title-plain flex flex-wrap items-center gap-2 text-2xl font-bold">
           {event.name} <GameBadge game={event.game} />
         </h1>
         <div className="flex flex-wrap items-center justify-between gap-2">

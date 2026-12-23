@@ -1006,11 +1006,14 @@ export async function getPostWithReplies(id: string, userId: string | null) {
   // The post's own likes, reactions and poll only need its id: they load alongside the post (round 668).
   const mainExtras = postExtras([id], userId);
   mainExtras.catch(() => {}); // awaited below; this only keeps an early failure from going unhandled
-  const [{ data: post }, { data: replies }] = await Promise.all([
+  const [{ data: post, error }, { data: replies }] = await Promise.all([
     supabase.from("posts").select(POST_FIELDS).eq("id", id).maybeSingle(),
     // The newest 500 (a busy thread's latest replies matter most); the page sorts them itself.
     supabase.from("posts").select(POST_FIELDS).eq("parent_id", id).order("created_at", { ascending: false }).limit(500),
   ]);
+  // A slow or unreachable database isn't a missing post: the error page has "Try again" (round 1625).
+  // 22P02 is a mistyped id, which really is not found.
+  if (error && error.code !== "22P02") throw error;
   if (!post) return null;
   // The post and its replies are finished side by side (they used to wait for each other).
   const [[main], list] = await Promise.all([

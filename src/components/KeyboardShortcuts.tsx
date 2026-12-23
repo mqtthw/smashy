@@ -20,6 +20,9 @@ const SHORTCUTS: [string, MessageKey][] = [
   ["?", "ui.keys.help"],
 ];
 
+/** The first match that's actually on screen: a box folded away can't take the focus. */
+const seen = <E extends HTMLElement>(selector: string) => [...document.querySelectorAll<E>(selector)].find((el) => el.getClientRects().length > 0);
+
 /** Keyboard shortcuts for desktop (never while you're typing in a box). Press ? for the list. */
 export default function KeyboardShortcuts() {
   const t = useT();
@@ -37,7 +40,11 @@ export default function KeyboardShortcuts() {
       if (e.ctrlKey || e.metaKey || e.altKey || inFrame()) return; // no shortcuts inside another website (the bracket embed)
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
-      if (document.querySelector("dialog[open]") && e.key !== "?") return;
+      // A page that used the key itself, a held-down key, and the Arcade's games, where any key can be the answer:
+      // pressing n in a reaction test used to leave the game (round 1625).
+      if (e.defaultPrevented || e.repeat || /^\/arcade\/./.test(location.pathname)) return;
+      const open = document.querySelector("dialog[open]");
+      if (open && !(e.key === "?" && open === dialog.current)) return;
 
       if (Date.now() - pendingG.current < 1200) {
         pendingG.current = 0;
@@ -54,9 +61,10 @@ export default function KeyboardShortcuts() {
       }
       if (e.key === "?") {
         e.preventDefault();
-        setHelp((h) => !h);
+        if (open) dialog.current?.close(); // closed properly, so focus goes back where it was
+        else setHelp(true);
       } else if (e.key === "n") {
-        const box = document.querySelector<HTMLTextAreaElement>('textarea[name="body"]');
+        const box = seen<HTMLTextAreaElement>('textarea[name="body"]');
         e.preventDefault();
         if (box) {
           box.focus();
@@ -64,7 +72,7 @@ export default function KeyboardShortcuts() {
         } else router.push("/");
       } else if (e.key === "/") {
         e.preventDefault();
-        const search = document.querySelector<HTMLInputElement>('input[type="search"], input[name="q"]');
+        const search = seen<HTMLInputElement>('input[type="search"], input[name="q"]');
         if (search) search.focus();
         else router.push("/search");
       } else if (e.key === "j" || e.key === "k") {
@@ -74,7 +82,7 @@ export default function KeyboardShortcuts() {
         const current = posts.findIndex((p) => p.getBoundingClientRect().top >= 60);
         const at = current === -1 ? posts.length - 1 : current;
         const next = posts[Math.max(0, Math.min(posts.length - 1, e.key === "j" ? (posts[at].getBoundingClientRect().top < 80 ? at + 1 : at) : at - 1))];
-        next.scrollIntoView({ behavior: "smooth", block: "start" });
+        next.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
         if (!next.hasAttribute("tabindex")) next.setAttribute("tabindex", "-1");
         next.focus({ preventScroll: true });
       }
@@ -90,7 +98,7 @@ export default function KeyboardShortcuts() {
       onClose={() => setHelp(false)}
       onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
       aria-label={t("ui.keys.title")}
-      className="m-auto w-80 max-w-[90vw] rounded-2xl border border-line bg-background p-5 text-foreground backdrop:bg-black/50"
+      className="m-auto w-80 max-w-[90vw] card-cut p-5 text-foreground"
     >
       <h2 className="mb-3 text-lg font-bold">{t("ui.keys.title")}</h2>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">

@@ -17,11 +17,16 @@ export async function generateMetadata(): Promise<Metadata> {
 
 async function Gate({ searchParams }: { searchParams: PageProps<"/highlights/new">["searchParams"] }) {
   const userId = await getUserId();
-  if (!userId) redirect(signInPath("/highlights/new"));
+  const params = await searchParams;
+  if (!userId) {
+    // Back to the same character and type after signing in (round 1625).
+    const kept = Object.entries(params).flatMap(([k, v]) => (["game", "character", "vs", "type"].includes(k) && typeof v === "string" ? [[k, v]] : []));
+    redirect(signInPath(`/highlights/new${kept.length ? `?${new URLSearchParams(kept)}` : ""}`));
+  }
   const supabase = await createClient();
   const { data: p } = await supabase.from("profiles").select("games").eq("id", userId).maybeSingle();
   if (!p) redirect("/welcome");
-  const { game, character, vs, type } = await searchParams;
+  const { game, character, vs, type } = params;
   const first = GAME_KEYS.includes(game as GameKey)
     ? (game as GameKey)
     : ((p.games as string[]).find((g): g is GameKey => GAME_KEYS.includes(g as GameKey)) ?? "melee");
@@ -37,10 +42,10 @@ async function Gate({ searchParams }: { searchParams: PageProps<"/highlights/new
 
 export default function NewHighlightPage(props: PageProps<"/highlights/new">) {
   return (
-    <section className="flex flex-col gap-4 p-6">
+    <section className="flex flex-col gap-4 px-4 py-4">
       <header>
         <h1 className="text-2xl font-bold"><T k="media.hl.addTitle" /></h1>
-        <p className="text-muted"><T k="media.hl.addIntro" /></p>
+        <p className="mt-1 text-muted"><T k="media.hl.addIntro" /></p>
       </header>
       <Suspense fallback={<PageSkeleton />}>
         <Gate searchParams={props.searchParams} />

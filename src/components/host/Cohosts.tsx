@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { addCohost, removeCohost } from "@/app/host/actions";
 import type { Cohost } from "@/lib/hostedEvents";
+import { attempt } from "./attempt";
 import { useT } from "@/lib/i18n/client";
 
 /**
@@ -14,13 +15,13 @@ import { useT } from "@/lib/i18n/client";
 export default function Cohosts({ eventId, cohosts, mainHost, me }: { eventId: string; cohosts: Cohost[]; mainHost: boolean; me: string | null }) {
   const t = useT();
   const [handle, setHandle] = useState("");
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   const run = (fn: () => Promise<{ error?: string }>, ok: string, after?: () => void) =>
     start(async () => {
       setNote(null);
-      const res = await fn();
-      setNote(res.error ?? ok);
+      const res = await attempt(fn, t("common.offline"));
+      setNote(res.error ? { ok: false, text: res.error } : { ok: true, text: ok });
       if (!res.error) after?.();
     });
 
@@ -28,7 +29,7 @@ export default function Cohosts({ eventId, cohosts, mainHost, me }: { eventId: s
     <section className="card flex flex-col gap-2 p-4" aria-labelledby="cohosts">
       <h2 id="cohosts" className="flex items-center gap-2 font-bold">{t("hostrun.cohosts.title")}<Hint>{t("hostrun.cohosts.hint")}{mainHost ? t("hostrun.cohosts.onlyYou") : ""}</Hint></h2>
       {cohosts.length > 0 && (
-        <ul className="flex flex-col divide-y divide-line rounded-xl border border-line">
+        <ul className="flex flex-col divide-y divide-line card">
           {cohosts.map((c) => (
             <li key={c.userId} className="flex items-center gap-2 px-3 py-1.5 text-sm">
               <Link href={`/u/${c.handle}`} className="min-w-0 flex-1 truncate font-semibold hover:underline">{c.tag}</Link>
@@ -62,7 +63,7 @@ export default function Cohosts({ eventId, cohosts, mainHost, me }: { eventId: s
           <button type="submit" disabled={pending || !handle.trim()} className="btn btn-sm btn-primary">{t("hostrun.cohosts.add")}</button>
         </form>
       )}
-      {note && <p role="status" className="text-sm text-muted">{note}</p>}
+      {note && <p role="status" className={`text-sm ${note.ok ? "text-muted" : "text-danger"}`}>{note.text}</p>}
     </section>
   );
 }

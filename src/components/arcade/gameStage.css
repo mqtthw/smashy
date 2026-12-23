@@ -1,0 +1,17 @@
+/* The Arcade's stage (GameStage.tsx), round 1625; the rest of it is in globals.css. */
+/* On the page, the picture is never taller than the window has room for with the score bar above it and Next below
+   (a short laptop screen cut the floor off, or the result). */
+.arcade-stage:not([data-full]) .arcade-stage-screen {
+  max-width: max(18rem, calc((100dvh - 13rem) * var(--stage-ratio)));
+  margin-inline: auto;
+}
+.arcade-stage-screen {
+  -webkit-touch-callout: none;
+}
+/* The way out of full screen: a thumb's size. */
+@media (pointer: coarse) and (min-height: 541px) {
+  .arcade-stage .arcade-stage-toggle {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}

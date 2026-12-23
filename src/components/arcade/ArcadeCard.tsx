@@ -6,6 +6,8 @@
 // today's unsolved puzzle, or the Arcade once both are done. It reads only the browser's own record.
 import IntentLink from "@/components/ui/IntentLink"; // round 1566: the Arcade preloads on touch, not on sight
 import { useEffect, useState } from "react";
+import GamePhoto from "@/components/arcade/GamePhoto";
+import Icon from "@/components/ui/Icon";
 import { Pips } from "@/components/arcade/ArcadeBits";
 import { clock, dayNumber, liveStreak, readStats, untilNextPuzzle } from "@/lib/arcade";
 import { useT } from "@/lib/i18n/client";
@@ -33,20 +35,22 @@ export function ArcadePromo({ className = "" }: { className?: string }) {
   // Round 966 (Matthew: "Way too wordy, I don't like the cards up top, I do like the daily count"): the name, the
   // one line he asked for in round 947, today's count with the streak and the clock, and one button.
   return (
-    <IntentLink href="/arcade" className={`arcade-promo flex flex-col gap-2.5 p-4 ${className}`}>
+    <IntentLink href="/arcade" className={`arcade-promo ${className}`}>
+      {/* The daily puzzle's own picture (Guess the major: whose silhouette is it?), with the name on a slanted plate. */}
+      <span className="arcade-promo-art"><GamePhoto name="major" fallback={null} /></span>
       <span className="arcade-promo-title">{t("history.arcade.card.title")}</span>
-      <span className="text-base font-bold">{t("history.arcade.card.tag")}</span>
-      <span className="flex flex-col gap-1 border border-white/25 bg-[rgb(10_8_40/0.5)] p-2.5">
-        <span className="flex items-center justify-between gap-2 text-sm font-bold">
-          <span className="flex items-center gap-2">
+      <span className="arcade-promo-tag">{t("history.arcade.card.tag")}</span>
+      <span className="arcade-promo-foot">
+        <span className="arcade-promo-today">
+          <span className="arcade-promo-count">
             <Pips results={done.map((d) => d.stats.won)} total={daily.length} />
             {t("history.arcade.card.today", { n: done.length, total: daily.length })}
+          {streak > 0 && <span className="arcade-promo-streak"><Icon name="flame" /> {streak}</span>}
           </span>
-          {streak > 0 && <span>🔥 {streak}</span>}
+          <span className="arcade-promo-next">{now === null ? "\u00a0" : t("history.arcade.next", { time: clock(untilNextPuzzle(now)) })}</span>
         </span>
-        <span className="text-meta tabular-nums opacity-90">{now === null ? "\u00a0" : t("history.arcade.next", { time: clock(untilNextPuzzle(now)) })}</span>
+        <span className="arcade-promo-go">{t("history.arcade.card.play")}<Icon name="arrowRight" /></span>
       </span>
-      <span className="arcade-promo-btn self-start">{t("history.arcade.card.play")} →</span>
     </IntentLink>
   );
 }

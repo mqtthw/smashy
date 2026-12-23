@@ -84,7 +84,7 @@ export default function LuckyEventCard({ source, eventId }: { source: string; ev
           <p className="text-meta text-muted">{t("browse.lucky.gains")}</p>
           <ul className="mt-1 flex flex-wrap gap-2">
             {gains.map((g) => (
-              <li key={`${g.place}-${g.tag}`} className="rounded-lg bg-surface px-2.5 py-1 text-sm">
+              <li key={`${g.place}-${g.tag}`} className="rounded-[4px] bg-surface px-2.5 py-1 text-sm">
                 <b>{g.tag}</b> <span className="text-success tabular-nums">{signed(g.delta!)}</span>{" "}
                 <span className="text-meta text-muted">#{g.place}</span>
               </li>

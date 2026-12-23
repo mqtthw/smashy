@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SmashyTournament } from "@/lib/startgg";
-import { predictWeeklies, seriesIdFor, seriesKey } from "@/lib/weeklies";
+import { onHoliday, predictWeeklies, seriesIdFor, seriesKey } from "@/lib/weeklies";
 
 const DAY = 86400;
 
@@ -35,6 +35,21 @@ const contract = [
   tournament("The Contract #223", "San Antonio", oct12 + 14 * DAY),
   tournament("The Contract #224", "San Antonio", Date.UTC(2026, 10, 3, 1, 0) / 1000),
 ];
+
+describe("onHoliday", () => {
+  const at = (iso: string) => Date.parse(iso) / 1000;
+  it("uses the venue's own date, not UTC", () => {
+    expect(onHoliday(at("2026-12-26T01:00:00Z"), "America/New_York")).toBe(true); // Dec 25, 8 PM there
+    expect(onHoliday(at("2026-12-26T01:00:00Z"), "Europe/London")).toBe(false); // already Dec 26
+    expect(onHoliday(at("2027-01-01T10:00:00Z"), "Asia/Tokyo")).toBe(true);
+    expect(onHoliday(at("2026-12-31T16:00:00Z"), "Asia/Tokyo")).toBe(true); // Jan 1, 1 AM there
+  });
+  it("leaves ordinary days alone, and falls back to Texas time", () => {
+    expect(onHoliday(at("2026-12-23T18:00:00Z"), "America/Chicago")).toBe(false);
+    expect(onHoliday(at("2027-01-02T18:00:00Z"), "America/Chicago")).toBe(false);
+    expect(onHoliday(at("2026-12-24T18:00:00Z"), null)).toBe(true);
+  });
+});
 
 describe("seriesKey / seriesIdFor", () => {
   it.each([

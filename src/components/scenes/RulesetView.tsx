@@ -27,7 +27,7 @@ export default function RulesetView({ game, rules, notes }: { game: GameKey; rul
                     {f.type === "stages" && Array.isArray(rules[f.key]) ? (
                       <ul className="flex flex-wrap gap-2">
                         {(rules[f.key] as string[]).map((st) => (
-                          <li key={st} className="flex flex-col items-center gap-0.5 rounded-lg border border-line px-2 py-1.5 text-center text-meta">
+                          <li key={st} className="flex flex-col items-center gap-0.5 card px-2 py-1.5 text-center text-meta">
                             <StageDiagram name={st} className="h-8 w-16" />
                             {st}
                           </li>

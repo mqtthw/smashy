@@ -4,6 +4,7 @@
 // Round 1588 (Matthew: "Look at that visual from a beginner's pov - improve the visual and make it easy to
 // follow"): the boxes say what they are, a row shows its first answer and keeps the others one click away, what to
 // know about a situation sits with the situation, and notes that aren't answers are plain boxes, not red and green.
+import Icon from "@/components/ui/Icon";
 import { useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n/client";
 import { CHALK, stickerIcon } from "@/lib/practiceBoard";
@@ -34,8 +35,8 @@ function Next({ jumps, onGo }: { jumps: FlowJump[]; onGo: (id: string) => void }
     <div className="flex flex-wrap items-center gap-1.5 pt-1">
       <span className={`${LABEL} text-muted`}>{t("practice.tree.flow.next")}</span>
       {jumps.map((j) => (
-        <button key={j.id} type="button" className="rounded-full border border-line-strong bg-background px-2.5 py-0.5 text-left text-meta font-semibold normal-case hover:border-brand hover:text-brand" aria-label={t("practice.tree.flow.go", { name: j.title })} onClick={() => onGo(j.id)}>
-          {plainTitle(j.title)} <span aria-hidden="true">→</span>
+        <button key={j.id} type="button" className="chip chip-sm font-semibold normal-case" aria-label={t("practice.tree.flow.go", { name: j.title })} onClick={() => onGo(j.id)}>
+          {plainTitle(j.title)} <span aria-hidden="true"><Icon name="arrowRight" /></span>
         </button>
       ))}
     </div>
@@ -82,8 +83,8 @@ function Row({ step, onGo, open, all }: { step: FlowStep; onGo: (id: string) => 
   const acts = answers.length > 0 || step.jumps.length > 0;
   const more = step.steps.length;
   const toggle: ReactNode = more > 0 && (
-    <button type="button" className="mt-0.5 self-start rounded-full border border-line-strong px-2 py-0.5 text-meta font-semibold normal-case hover:border-brand hover:text-brand" aria-expanded={shown} onClick={() => setShown(!shown)}>
-      {shown ? "▾" : "▸"} {t("practice.tree.flow.more", { n: more })}
+    <button type="button" className="mt-0.5 self-start chip chip-sm font-semibold normal-case" aria-expanded={shown} onClick={() => setShown(!shown)}>
+      {shown ? <Icon name="chevronDown" /> : <Icon name="chevronRight" />} {t("practice.tree.flow.more", { n: more })}
     </button>
   );
   const name = (
@@ -96,20 +97,20 @@ function Row({ step, onGo, open, all }: { step: FlowStep; onGo: (id: string) => 
     <li className="flex flex-col gap-2">
       {acts ? (
         <div className={`grid grid-cols-1 gap-1.5 ${COLS} sm:items-stretch`}>
-          <div className="flex flex-col justify-center gap-0.5 rounded-lg border-l-4 border-danger bg-danger/10 px-3 py-2">
+          <div className="flex flex-col justify-center gap-0.5 flow-mark flow-danger px-3 py-2">
             <span className={`${LABEL} text-danger sm:hidden`}>{t("practice.tree.flow.when")}</span>
             {name}
             <Details lines={know} />
             {toggle}
           </div>
-          <span className="hidden items-center justify-center text-xl text-muted sm:flex" aria-hidden="true">→</span>
-          <div className="ml-5 flex flex-col justify-center gap-1 rounded-lg border-l-4 border-success bg-success/10 px-3 py-2 sm:ml-0">
+          <span className="hidden items-center justify-center text-xl text-muted sm:flex" aria-hidden="true"><Icon name="arrowRight" /></span>
+          <div className="ml-5 flex flex-col justify-center gap-1 flow-mark flow-success px-3 py-2 sm:ml-0">
             <span className={`${LABEL} text-success sm:hidden`}>{t("practice.tree.flow.do")}</span>
             <Answers answers={answers} jumps={step.jumps} all={all} onGo={onGo} />
           </div>
         </div>
       ) : (
-        <div className="flex flex-col gap-0.5 rounded-lg border border-line bg-surface/40 px-3 py-2">
+        <div className="flex flex-col gap-0.5 card px-3 py-2">
           {name}
           <Details lines={know} />
           {toggle}
@@ -149,7 +150,7 @@ export default function TreeFlow({ tree, id, onGo }: { tree: Tree; id: string; o
   return (
     <div className="flex flex-col gap-4 normal-case">
       {cards.some(several) && (
-        <button type="button" className="self-end rounded-full border border-line px-2.5 py-0.5 text-meta hover:bg-surface" aria-pressed={all} onClick={() => setAll(!all)}>
+        <button type="button" className="self-end chip chip-sm" aria-pressed={all} onClick={() => setAll(!all)}>
           {all ? t("practice.tree.flow.first") : t("practice.tree.flow.all")}
         </button>
       )}
@@ -160,20 +161,20 @@ export default function TreeFlow({ tree, id, onGo }: { tree: Tree; id: string; o
           const number = leadNumber(c.title);
           const twoBoxes = c.steps.some((s) => flowParts(s.lines).answers.length > 0 || s.jumps.length > 0);
           return (
-            <li key={c.id} className="flex flex-col gap-2.5 rounded-xl border border-line-strong p-3 sm:p-4">
+            <li key={c.id} className="flex flex-col gap-2.5 card p-3 sm:p-4">
               <button type="button" className="flex items-center gap-2 self-start text-left text-lg font-bold leading-snug hover:text-brand" onClick={() => onGo(c.id)}>
                 <Head step={c} />
                 {number && <span className="shrink-0 rounded-md bg-brand/20 px-1.5 py-0.5 text-sm tabular-nums text-brand">{number}</span>}
                 <span className="min-w-0 break-words">{number ? plainTitle(c.title) : c.title}</span>
               </button>
               {know.length > 0 && (
-                <div className="flex flex-col gap-1 rounded-lg border-l-4 border-warning bg-warning/10 px-3 py-2">
+                <div className="flex flex-col gap-1 flow-mark flow-warning px-3 py-2">
                   <span className={`${LABEL} text-warning`}>{t("practice.tree.flow.know")}</span>
                   {know.map((l, i) => <p key={i} className="break-words text-sm">{l.text}</p>)}
                 </div>
               )}
               {(answers.length > 0 || c.jumps.length > 0) && (
-                <div className="flex flex-col gap-1 rounded-lg border-l-4 border-success bg-success/10 px-3 py-2">
+                <div className="flex flex-col gap-1 flow-mark flow-success px-3 py-2">
                   <span className={`${LABEL} text-success`}>{t("practice.tree.flow.do")}</span>
                   <Answers answers={answers} jumps={c.jumps} all onGo={onGo} />
                 </div>

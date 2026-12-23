@@ -1,12 +1,14 @@
 "use client";
 // The log (docs/practice-tool-plan.md): a calendar of the last 12 weeks, counted drills over time, and each
 // session. Practice done anywhere else can be added by hand. Numbers, never grades.
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import { useState } from "react";
 import { useLang, useT } from "@/lib/i18n/client";
 import { calendar, cleanDoc, cleanSession, dayKey, docIsEmpty, drills, drillTrend, LIMITS, matchups, meleeName, newId, type PracticeSession } from "@/lib/practice";
 import { deleteSession, importSessions, logSession, updateDoc, usePractice } from "@/lib/practiceStore";
 import AddingUp from "./AddingUp";
+import { useDraft } from "./practiceHooks";
 import { pctText } from "./shared";
 
 /** A small line of a drill's hit rate session by session (0–100%), so progress shows at a glance. */
@@ -27,11 +29,14 @@ const shade = (m: number): string => (m <= 0 ? "bg-surface-2" : m < 15 ? "bg-bra
 
 function AddForm() {
   const t = useT();
-  const [what, setWhat] = useState("");
-  const [minutes, setMinutes] = useState(30);
+  const [what, setWhat] = useDraft("log.what");
+  // As typed, so it can be emptied (round 1625): clearing "30" to write 45 used to give 145.
+  const [typedMinutes, setMinutes] = useState("30");
+  const minutes = Math.max(1, Math.min(720, Math.round(Number(typedMinutes)) || 1));
   const [day, setDay] = useState(() => dayKey(new Date()));
-  const [note, setNote] = useState("");
+  const [note, setNote] = useDraft("log.note");
   const [failed, setFailed] = useState(false);
+  const [added, setAdded] = useState(false);
   const [busy, setBusy] = useState(false);
   return (
     <form
@@ -40,11 +45,13 @@ function AddForm() {
         e.preventDefault();
         if (!what.trim() || busy) return;
         setBusy(true);
+        setAdded(false);
         const [y, m, d] = day.split("-").map(Number);
         const at = new Date(y, m - 1, d, new Date().getHours(), new Date().getMinutes());
         const ok = await logSession({ id: newId(), startedAt: at.toISOString(), minutes, routine: null, blocks: [{ title: what, minutes, hits: 0, misses: 0 }], note });
         setBusy(false);
         setFailed(!ok);
+        setAdded(ok);
         if (ok) {
           setWhat("");
           setNote("");
@@ -62,7 +69,7 @@ function AddForm() {
       <div className="flex flex-wrap gap-2">
         <label className="flex w-28 flex-col gap-1 text-sm">
           {t("practice.log.addMinutes")}
-          <input className="field" type="number" min={1} max={720} value={minutes} onChange={(e) => setMinutes(Math.max(1, Math.min(720, Number(e.target.value) || 1)))} />
+          <input className="field" type="number" min={1} max={720} required value={typedMinutes} onChange={(e) => setMinutes(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           {t("practice.log.addDate")}
@@ -75,6 +82,7 @@ function AddForm() {
       </label>
       <button type="submit" className="btn btn-md btn-primary self-start" disabled={busy}>{t("practice.log.add")}</button>
       {failed && <p className="text-meta text-danger" role="alert">{t("practice.log.failed")}</p>}
+      {added && <p className="text-meta text-success" role="status"><Icon name="check" /> {t("practice.run.saved")}</p>}
     </form>
   );
 }
@@ -84,6 +92,7 @@ export default function LogTab() {
   const lang = useLang();
   const p = usePractice();
   const [shown, setShown] = useState(20);
+  const [notDeleted, setNotDeleted] = useState<string | null>(null);
   const [imported, setImported] = useState<null | "ok" | "failed" | "bad">(null);
   const weeks = calendar(p.sessions);
   const counted = drills(p.sessions);
@@ -169,13 +178,14 @@ export default function LogTab() {
                     type="button"
                     className="link text-danger"
                     onClick={() => {
-                      if (window.confirm(t("practice.log.deleteAsk"))) void deleteSession(s.id);
+                      if (window.confirm(t("practice.log.deleteAsk"))) void deleteSession(s.id).then((ok) => setNotDeleted(ok ? null : s.id), () => setNotDeleted(s.id));
                     }}
                   >
                     {t("practice.log.delete")}
                   </button>
                 </span>
               </div>
+              {notDeleted === s.id && <p className="text-meta text-danger" role="alert">{t("practice.log.failed")}</p>}
               {(s.routine || s.blocks.length > 1 || s.blocks.some((b) => b.hits + b.misses > 0)) && (
                 <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-meta text-muted">
                   {s.blocks.map((b, i) => (
@@ -214,10 +224,10 @@ export default function LogTab() {
             setTimeout(() => URL.revokeObjectURL(a.href), 1000);
           }}
         >
-          ⬇ {t("practice.backup.download")}
+          <Icon name="download" /> {t("practice.backup.download")}
         </button>
-        <label className="btn btn-sm btn-ghost cursor-pointer">
-          ⬆ {t("practice.backup.import")}
+        <label className="btn btn-sm btn-ghost cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)]">
+          <Icon name="upload" /> {t("practice.backup.import")}
           <input
             type="file"
             accept="application/json,.json"

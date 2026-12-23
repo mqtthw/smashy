@@ -1,15 +1,18 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import Icon from "@/components/ui/Icon";
+import { useActionState, useEffect, useRef, useTransition } from "react";
+import { keepValuesOnSubmit } from "@/lib/forms";
 import { setSceneMembership, uploadSceneEmoji } from "@/app/scenes/actions";
 import { useT } from "@/lib/i18n/client";
 import SignInLink from "@/components/ui/SignInLink";
+import { runAction } from "@/components/ui/Toaster";
+import { hitSpark } from "@/lib/hitSpark";
 
 /** "Join scene" / "Joined ✓", with the member count. */
 export function JoinSceneButton({ sceneId, isMember, count, signedIn }: { sceneId: string; isMember: boolean; count: number; signedIn: boolean }) {
   const t = useT();
   const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
   const label = t("media.join.members", { n: count });
   if (!signedIn) {
     return (
@@ -25,19 +28,19 @@ export function JoinSceneButton({ sceneId, isMember, count, signedIn }: { sceneI
         type="button"
         disabled={pending}
         aria-pressed={isMember}
-        onClick={() =>
+        aria-busy={pending}
+        onClick={(e) => {
+          const button = e.currentTarget;
           start(async () => {
-            const res = await setSceneMembership(sceneId, !isMember);
-            setError(res.error ?? null);
-          })
-        }
+            if ((await runAction(() => setSceneMembership(sceneId, !isMember))) && !isMember) hitSpark(button);
+          });
+        }}
         className={`btn btn-md ${isMember ? "btn-outline" : "btn-primary"}`}
       >
-        {t(isMember ? "media.join.joined" : "media.join.join")}
+        {t(isMember ? "media.join.joined" : "media.join.join")}{isMember && <> <Icon name="check" /></>}
       </button>
       <span className="text-meta text-muted">{label}</span>
       {isMember && <span className="text-meta text-muted">{t("media.join.canReact")}</span>}
-      {error && <span className="text-meta text-danger">{error}</span>}
     </div>
   );
 }
@@ -46,8 +49,16 @@ export function JoinSceneButton({ sceneId, isMember, count, signedIn }: { sceneI
 export function EmojiUploadForm({ sceneId }: { sceneId: string }) {
   const t = useT();
   const [state, action, pending] = useActionState(uploadSceneEmoji, {});
+  const form = useRef<HTMLFormElement>(null);
+  // Emptied only once it's sent: after an error the name and the picture stay.
+  const handled = useRef(state); // once per answer: Back to this page runs effects again
+  useEffect(() => {
+    if (handled.current === state) return;
+    handled.current = state;
+    if (state.ok) form.current?.reset();
+  }, [state]);
   return (
-    <form action={action} className="flex flex-col gap-2 rounded-xl border border-dashed border-line-strong p-3">
+    <form ref={form} action={action} onSubmit={keepValuesOnSubmit(action)} className="flex flex-col gap-2 rounded-xl border border-dashed border-line-strong p-3">
       <input type="hidden" name="scene_id" value={sceneId} />
       <p className="text-meta font-semibold">{t("media.emoji.add")}</p>
       <div className="flex flex-wrap items-center gap-2">
@@ -62,8 +73,8 @@ export function EmojiUploadForm({ sceneId }: { sceneId: string }) {
       <p className="text-meta text-muted">
         {t("media.emoji.help")}
       </p>
-      {state.error && <p className="text-meta text-danger">{state.error}</p>}
-      {state.ok && <p className="text-meta text-success">{t("media.emoji.submitted")}</p>}
+      {state.error && <p role="alert" className="text-meta text-danger">{state.error}</p>}
+      {state.ok && <p role="status" className="text-meta text-success">{t("media.emoji.submitted")}</p>}
     </form>
   );
 }

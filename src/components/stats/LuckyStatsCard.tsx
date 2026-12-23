@@ -23,18 +23,18 @@ export default function LuckyStatsCard({ playerId }: { playerId: string }) {
         <h2 id="lucky-title" className="text-meta font-semibold uppercase tracking-wide text-muted">{t("people.lucky.title")}</h2>
         <a href={player.url} target="_blank" rel="noopener" className="link text-meta">{t("people.lucky.open")}<NewTab /></a>
       </div>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <dl className="figs">
         {player.elo !== null && (
           <div>
-            <dt className="text-meta text-muted">{t("people.lucky.rating")}</dt>
-            <dd className="text-xl font-bold tabular-nums">{int(player.elo)}</dd>
+            <dt className="figs-l">{t("people.lucky.rating")}</dt>
+            <dd className="figs-n">{int(player.elo)}</dd>
             {player.eloRank !== null && <dd className="text-meta text-muted">{t("people.lucky.worldRank", { rank: int(player.eloRank) })}</dd>}
           </div>
         )}
         {player.points !== null && (
           <div>
-            <dt className="text-meta text-muted">{t("people.lucky.points")}</dt>
-            <dd className="text-xl font-bold tabular-nums">{int(player.points)}</dd>
+            <dt className="figs-l">{t("people.lucky.points")}</dt>
+            <dd className="figs-n">{int(player.points)}</dd>
             <dd className="text-meta text-muted">
               {[player.pointsRank !== null ? `#${int(player.pointsRank)}` : null, player.className].filter(Boolean).join(" · ")}
             </dd>
@@ -42,8 +42,8 @@ export default function LuckyStatsCard({ playerId }: { playerId: string }) {
         )}
         {player.region && player.regionRank !== null && (
           <div>
-            <dt className="text-meta text-muted">{t("people.lucky.region")}</dt>
-            <dd className="text-xl font-bold tabular-nums">#{int(player.regionRank)}</dd>
+            <dt className="figs-l">{t("people.lucky.region")}</dt>
+            <dd className="figs-n">#{int(player.regionRank)}</dd>
             <dd className="text-meta text-muted">{player.region}</dd>
           </div>
         )}
@@ -51,9 +51,9 @@ export default function LuckyStatsCard({ playerId }: { playerId: string }) {
       {player.advanced && (
         <div>
           <p className="text-meta text-muted">{t("people.lucky.advanced", { games: int(player.advanced.games) })}</p>
-          <dl className="mt-1 grid grid-cols-4 gap-2 text-center">
+          <dl className="mt-1.5 grid grid-cols-4 divide-x divide-line rounded-[2px] bg-[var(--inset)] text-center">
             {([["OPK+", player.advanced.opk], ["DEF+", player.advanced.def], ["NEU+", player.advanced.neutral], ["OVR+", player.advanced.overall]] as const).map(([label, v]) => (
-              <div key={label} className="rounded-lg bg-surface py-1.5">
+              <div key={label} className="py-2">
                 <dt className="text-meta text-muted">{label}</dt>
                 <dd className={`font-bold tabular-nums ${v >= 100 ? "text-foreground" : "text-muted"}`}>{int(v)}</dd>
               </div>

@@ -2,6 +2,7 @@
 // (Matthew's choice, 2026-12-12; KOFI_URL in lib/contact.ts). The donating part shows on the website only:
 // inside the store apps only the free ways to help are shown, since Apple's and Google's rules limit
 // payment links in apps. No perks are promised: donations pay the hosting bills, nothing else.
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import { Suspense } from "react";
 import PageHeader from "@/components/ui/PageHeader";
@@ -28,7 +29,7 @@ async function Donate() {
           {KOFI_URL ? (
             <>
               <a href={KOFI_URL} target="_blank" rel="noopener noreferrer" className="btn btn-md btn-primary btn-hero self-start">
-                {t("ui.donate.kofi")} ↗︎
+                {t("ui.donate.kofi")} <Icon name="external" />
               </a>
               <p className="text-meta text-muted">{t("ui.donate.kofiNote")}</p>
             </>
@@ -49,7 +50,7 @@ async function Donate() {
             <Link href="/help#send" className="font-semibold text-brand">{t("ui.donate.free.fix")}</Link>
           </li>
           <li className="px-4 py-3">
-            <a href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand">{t("ui.donate.free.discord")} ↗︎</a>
+            <a href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand">{t("ui.donate.free.discord")}&nbsp;<Icon name="external" /></a>
           </li>
         </ul>
       </section>

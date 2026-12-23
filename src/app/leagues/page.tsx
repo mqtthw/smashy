@@ -28,10 +28,10 @@ async function LeagueList({ searchParams }: { searchParams: PageProps<"/leagues"
         ))}
       </nav>
       {leagues.length ? (
-        <ul className="flex flex-col gap-2">
+        <ul className="card divide-y divide-line">
           {leagues.map((l) => (
             <li key={l.id}>
-              <Link href={`/leagues/${l.id}`} className="card flex flex-col gap-1 p-4 hover:bg-surface">
+              <Link href={`/leagues/${l.id}`} className="flex flex-col gap-1 px-4 py-3 hover:bg-surface">
                 <span className="flex items-center gap-2">
                   <GameBadge game={l.game} />
                   <span className="min-w-0 truncate font-bold">{l.name}</span>
@@ -46,7 +46,7 @@ async function LeagueList({ searchParams }: { searchParams: PageProps<"/leagues"
           ))}
         </ul>
       ) : (
-        <EmptyState game={game} title={t("league.list.none")} />
+        <EmptyState game={game} title={t("league.list.none")} action={<Link href="/leagues/new" className="btn btn-md btn-outline">{t("league.start")}</Link>} />
       )}
     </>
   );

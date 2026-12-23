@@ -1,26 +1,32 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n/client";
 
-const VIEW = 288; // the crop box, in CSS pixels
+const MAX_VIEW = 288; // the crop box, in CSS pixels (smaller when the window can't hold it)
 const OUT = 512; // the saved picture, in pixels
 const MAX_ZOOM = 4;
 
 type Pos = { x: number; y: number }; // where the image's top-left corner sits inside the crop box
 
 /**
- * Crop a profile picture: drag to move, the slider, scroll wheel or +/- buttons to zoom.
- * Hands back a square JPEG of what's inside the circle.
+ * Crop a profile picture: drag to move; two fingers, the slider, scroll wheel or +/- buttons to zoom.
+ * Hands back a square JPEG of what's inside the square.
  */
 export default function AvatarCropper({ src, onCancel, onDone }: { src: string; onCancel: () => void; onDone: (picture: Blob) => void }) {
   const t = useT();
+  // A 320px phone (or large text) leaves less than 288px inside the window: the box used to stick out of it (round 1625).
+  // 4.5rem is the window's own margin and padding (its classes below); this only ever runs in the browser, after a tap.
+  const [VIEW] = useState(() => Math.max(160, Math.min(MAX_VIEW, Math.floor(document.documentElement.clientWidth - 4.5 * parseFloat(getComputedStyle(document.documentElement).fontSize) - 2))));
   const dialog = useRef<HTMLDialogElement>(null);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [pos, setPos] = useState<Pos>({ x: 0, y: 0 });
-  const drag = useRef<{ id: number; startX: number; startY: number; from: Pos } | null>(null);
+  // The fingers (or mouse) on the picture, and where everything was when the last one landed or lifted.
+  const fingers = useRef(new Map<number, Pos>());
+  const grip = useRef<{ mid: Pos; apart: number; pos: Pos; zoom: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   // The picture being cropped: the original, or a rotated copy (a temporary blob: link).
   const [working, setWorking] = useState(src);
@@ -43,7 +49,7 @@ export default function AvatarCropper({ src, onCancel, onDone }: { src: string; 
     return () => {
       if (working !== src && working.startsWith("blob:")) URL.revokeObjectURL(working);
     };
-  }, [working, src]);
+  }, [working, src, VIEW]);
 
   // Turn the picture a quarter turn clockwise (makes a rotated copy, then crops that).
   const rotate = () => {
@@ -73,7 +79,19 @@ export default function AvatarCropper({ src, onCancel, onDone }: { src: string; 
       y: Math.min(0, Math.max(VIEW - img.naturalHeight * s, p.y)),
     };
   };
-  // Zoom around the middle of the circle.
+  /** The middle of the fingers inside the box, and how far apart two of them are. */
+  const measure = () => {
+    const r = box.current!.getBoundingClientRect();
+    const [a, b = a] = [...fingers.current.values()];
+    return { mid: { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top }, apart: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
+  const regrip = () => {
+    grip.current = fingers.current.size ? { ...measure(), pos, zoom } : null;
+  };
+  const lift = (id: number) => {
+    if (fingers.current.delete(id)) regrip();
+  };
+  // Zoom around the middle of the square.
   const zoomTo = (next: number) => {
     const z = Math.min(MAX_ZOOM, Math.max(1, next));
     const ratio = scaleFor(z) / scaleFor(zoom);
@@ -122,7 +140,7 @@ export default function AvatarCropper({ src, onCancel, onDone }: { src: string; 
       ref={dialog}
       onClose={onCancel}
       aria-label={t("people.crop.title")}
-      className="m-auto w-[22rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-line bg-background p-5 text-foreground backdrop:bg-black/60"
+      className="m-auto w-[22rem] max-w-[calc(100vw-2rem)] card-cut p-5 text-foreground"
     >
       <h2 className="mb-1 text-lg font-bold">{t("people.crop.title")}</h2>
       <p className="mb-3 text-meta text-muted">{t("people.crop.help")}</p>
@@ -133,17 +151,24 @@ export default function AvatarCropper({ src, onCancel, onDone }: { src: string; 
           className="relative mx-auto touch-none select-none overflow-hidden rounded-xl bg-surface-2"
           style={{ width: VIEW, height: VIEW, cursor: img ? "grab" : "default" }}
           onPointerDown={(e) => {
-            if (!img) return;
+            if (!img || fingers.current.size >= 2) return;
             e.currentTarget.setPointerCapture(e.pointerId);
-            drag.current = { id: e.pointerId, startX: e.clientX, startY: e.clientY, from: pos };
+            fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            regrip();
           }}
           onPointerMove={(e) => {
-            const d = drag.current;
-            if (!d || d.id !== e.pointerId) return;
-            setPos(clamp({ x: d.from.x + e.clientX - d.startX, y: d.from.y + e.clientY - d.startY }, zoom));
+            const g = grip.current;
+            if (!g || !fingers.current.has(e.pointerId)) return;
+            fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            const now = measure();
+            // One finger moves the picture; two also zoom it, around the spot between them.
+            const z = g.apart > 0 ? Math.min(MAX_ZOOM, Math.max(1, (g.zoom * now.apart) / g.apart)) : g.zoom;
+            const ratio = z / g.zoom;
+            setZoom(z);
+            setPos(clamp({ x: now.mid.x - (g.mid.x - g.pos.x) * ratio, y: now.mid.y - (g.mid.y - g.pos.y) * ratio }, z));
           }}
-          onPointerUp={() => (drag.current = null)}
-          onPointerCancel={() => (drag.current = null)}
+          onPointerUp={(e) => lift(e.pointerId)}
+          onPointerCancel={(e) => lift(e.pointerId)}
           ref={box}
           tabIndex={0}
           role="group"
@@ -168,12 +193,12 @@ export default function AvatarCropper({ src, onCancel, onDone }: { src: string; 
               style={{ width: img.naturalWidth * s, height: img.naturalHeight * s, transform: `translate(${pos.x}px, ${pos.y}px)` }}
             />
           )}
-          {/* The circle that becomes the picture; outside it is dimmed. */}
-          <div className="pointer-events-none absolute inset-0 rounded-full" style={{ boxShadow: "0 0 0 9999px rgb(0 0 0 / 0.5)" }} />
+          {/* The square that becomes the picture; outside it is dimmed. */}
+          <div className="pointer-events-none absolute inset-0 rounded-[4px]" style={{ boxShadow: "0 0 0 9999px rgb(0 0 0 / 0.5)" }} />
         </div>
       )}
       <div className="mt-4 flex items-center gap-3">
-        <button type="button" onClick={() => zoomTo(zoom - 0.25)} disabled={!img || zoom <= 1} className="btn btn-sm btn-ghost" aria-label={t("people.crop.zoomOut")}>−</button>
+        <button type="button" onClick={() => zoomTo(zoom - 0.25)} disabled={!img || zoom <= 1} className="btn btn-sm btn-ghost" aria-label={t("people.crop.zoomOut")}><Icon name="minus" /></button>
         <input
           type="range"
           min={1}
@@ -183,12 +208,12 @@ export default function AvatarCropper({ src, onCancel, onDone }: { src: string; 
           disabled={!img}
           onChange={(e) => zoomTo(Number(e.target.value))}
           aria-label={t("people.crop.zoom")}
-          className="flex-1"
+          className="min-w-0 flex-1"
         />
-        <button type="button" onClick={() => zoomTo(zoom + 0.25)} disabled={!img || zoom >= MAX_ZOOM} className="btn btn-sm btn-ghost" aria-label={t("people.crop.zoomIn")}>+</button>
+        <button type="button" onClick={() => zoomTo(zoom + 0.25)} disabled={!img || zoom >= MAX_ZOOM} className="btn btn-sm btn-ghost" aria-label={t("people.crop.zoomIn")}><Icon name="plus" /></button>
       </div>
-      <div className="mt-4 flex justify-end gap-2">
-        <button type="button" onClick={rotate} disabled={!img || failed} className="btn btn-sm btn-ghost mr-auto" aria-label={t("people.crop.rotateAria")}>{t("people.crop.rotate")}</button>
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={rotate} disabled={!img || failed} className="btn btn-sm btn-ghost mr-auto" aria-label={t("people.crop.rotateAria")}><Icon name="refresh" /> {t("people.crop.rotate")}</button>
         <button type="button" onClick={() => dialog.current?.close()} className="btn btn-sm btn-ghost">{t("common.cancel")}</button>
         <button type="button" onClick={save} disabled={!img || failed} className="btn btn-sm btn-primary">{t("people.crop.save")}</button>
       </div>

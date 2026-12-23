@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { addVod, removeVod } from "@/app/vods/actions";
 import { readVodLink, type VodSource } from "@/lib/vods";
 import { useT } from "@/lib/i18n/client";
@@ -12,9 +12,18 @@ export function VodForm({ source, setId }: { source: VodSource; setId: string })
   const [link, setLink] = useState("");
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // Opening the form puts the cursor in it; closing it gives focus back to its button (round 1625).
+  const button = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const was = useRef(open); // effects run again when Back shows a kept page: only a real change moves the focus
+  useEffect(() => {
+    if (was.current === open) return;
+    was.current = open;
+    (open ? input : button).current?.focus();
+  }, [open]);
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="btn btn-sm btn-outline self-start">
+      <button ref={button} type="button" onClick={() => setOpen(true)} className="btn btn-sm btn-outline self-start">
         {t("vods.add")}
       </button>
     );
@@ -43,6 +52,7 @@ export function VodForm({ source, setId }: { source: VodSource; setId: string })
       <label htmlFor={`vod-${setId}`} className="text-sm font-semibold">{t("vods.linkLabel")}</label>
       <div className="flex gap-2">
         <input
+          ref={input}
           id={`vod-${setId}`}
           value={link}
           onChange={(e) => setLink(e.target.value)}
@@ -75,11 +85,15 @@ export function RemoveVod({ id }: { id: string }) {
         onClick={() =>
           window.confirm(t("vods.removeConfirm")) &&
           start(async () => {
-            const res = await removeVod(id);
-            setError(res.error ?? null);
+            try {
+              const res = await removeVod(id);
+              setError(res.error ?? null);
+            } catch {
+              setError(t("common.offline"));
+            }
           })
         }
-        className="text-meta text-muted underline"
+        className="py-1 text-meta text-muted underline"
       >
         {pending ? t("vods.removing") : t("vods.remove")}
       </button>

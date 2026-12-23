@@ -52,12 +52,13 @@ export default function FinalsFaceOff({ sides, fromSet, replay }: { sides: [Fina
       <h2 className="font-bold">{t("history.arcade.major.finals")}</h2>
       {watch ? (
         <>
-          <ReplayQuizClip key={real ? "real" : "scene"} watch={watch} stop={0} revealed loop onLoaded={nothing} />
+          <ReplayQuizClip key={real ? "real" : "scene"} watch={watch} stop={0} revealed loop calm onLoaded={nothing} />
           <p className="text-meta text-muted">{t(real ? "history.arcade.major.finalsReal" : fromSet ? "history.arcade.major.finalsScene" : "history.arcade.major.finalsMains")}</p>
           {real && <LunarCredit />}
         </>
       ) : (
-        <div className="flex flex-wrap items-center justify-center gap-4 py-2">
+        // Round 1625: as tall as the picture that's coming, so the puzzle under it doesn't jump down.
+        <div className={`flex flex-wrap items-center justify-center gap-4 py-2 ${still && !ready ? "aspect-[16/10]" : ""}`}>
           {sides.map((s, i) => (
             <div key={i} className="flex items-center gap-4">
               {i > 0 && <span className="text-lg font-black italic text-muted">VS</span>}

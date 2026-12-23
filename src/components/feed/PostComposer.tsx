@@ -2,8 +2,8 @@
 
 import GameOptions from "@/components/GameOptions";
 
-import { useActionState, useEffect, useRef, useState } from "react";
-import { AddPhotoButton, DraftImages, imageFiles, MAX_IMAGES, useAddImages, type DraftImage } from "./ImagePicker";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { AddPhotoButton, DraftImages, MAX_IMAGES, useAddImages, type DraftImage } from "./ImagePicker";
 import { AddVideoButton, DraftVideosView, videoBusy, type DraftVideo } from "./VideoPicker";
 import { MAX_POST_VIDEOS } from "@/lib/postMedia";
 import { firstClipLinkIn } from "@/lib/reelLinks";
@@ -19,7 +19,10 @@ const mediaField = (images: DraftImage[], videos: DraftVideo[]) =>
       .map((x) => x.m),
   );
 import { createPost, createTemplatePost, suggestHandles, type ComposeState } from "@/app/feed-actions";
+import { answerOffline } from "@/lib/answerOffline";
 import { askForReviewAfterWin } from "@/lib/appReview";
+import { hitSpark } from "@/lib/hitSpark";
+import { showToast } from "@/components/ui/Toaster";
 import Avatar from "@/components/ui/Avatar";
 import { keepValuesOnSubmit } from "@/lib/forms";
 import { formatEventDate } from "@/lib/format";
@@ -64,7 +67,10 @@ export default function PostComposer({
   templates,
   placeholder,
   compact = false,
+  autoFocus = false,
 }: {
+  /** Puts the cursor in the box as it opens (a reply box someone just asked for). */
+  autoFocus?: boolean;
   /** Starts as one line and opens to three when you click into it (the Feed, round 1310: the posts sit higher). */
   compact?: boolean;
   parentId?: string;
@@ -124,7 +130,8 @@ export default function PostComposer({
 
   // @mention suggestions: when the word before the cursor starts with @, suggest people.
   const textarea = useRef<HTMLTextAreaElement>(null);
-  const [mention, setMention] = useState<{ start: number; end: number; people: { tag: string; handle: string; avatarUrl: string | null }[] } | null>(null);
+  const [mention, setMention] = useState<{ start: number; end: number; at: number; people: { tag: string; handle: string; avatarUrl: string | null }[] } | null>(null);
+  const mentionList = useId();
   const mentionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mentionAsk = useRef(0); // only the latest lookup's answer is shown (round 630)
   const lookForMention = (text: string, caret: number) => {
@@ -135,7 +142,7 @@ export default function PostComposer({
     const start = caret - m[1].length - 1;
     mentionTimer.current = setTimeout(async () => {
       const people = await suggestHandles(m[1]).catch(() => []);
-      if (ask === mentionAsk.current) setMention({ start, end: caret, people });
+      if (ask === mentionAsk.current) setMention({ start, end: caret, at: 0, people });
     }, 200);
   };
   const pickMention = (handle: string) => {
@@ -161,8 +168,9 @@ export default function PostComposer({
     if (saved) void Promise.resolve().then(() => setBody((cur) => cur || saved!));
   }, [draftKey]);
   useEffect(() => {
+    if (template) return; // a "share a result" text is on top for now: the draft under it stays saved
     try {
-      if (body.trim() && !template) window.localStorage.setItem(draftKey, body.slice(0, POST_MAX_LENGTH));
+      if (body.trim()) window.localStorage.setItem(draftKey, body.slice(0, POST_MAX_LENGTH * 10));
       else window.localStorage.removeItem(draftKey);
     } catch {}
   }, [body, draftKey, template]);
@@ -177,11 +185,17 @@ export default function PostComposer({
   };
   // Show what a hashtag like #SSBU_CLOUD will tag, before posting.
   const tagged = !character ? characterFromText(body, game === "general" ? null : game) : null;
-  const [plainState, plainAction, plainPending] = useActionState<ComposeState, FormData>(createPost, {});
-  const [tplState, tplAction, tplPending] = useActionState<ComposeState, FormData>(createTemplatePost, {});
+  const offline = () => ({ error: t("common.offline") });
+  const [plainState, plainAction, plainPending] = useActionState<ComposeState, FormData>(answerOffline(createPost, offline), {});
+  const [tplState, tplAction, tplPending] = useActionState<ComposeState, FormData>(answerOffline(createTemplatePost, offline), {});
   const action = template ? tplAction : plainAction;
   const state = template ? tplState : plainState;
   const pending = plainPending || tplPending;
+
+  // What was being written before a "share a result" text took its place: put back when that's removed or posted
+  // (round 1625; picking a result used to wipe a half-written post).
+  const under = useRef("");
+  const postButton = useRef<HTMLButtonElement>(null);
 
   // Clear the box after a successful post.
   const lastOk = useRef<number | undefined>(undefined);
@@ -189,10 +203,23 @@ export default function PostComposer({
     const ok = plainState.ok ?? 0;
     const ok2 = tplState.ok ?? 0;
     const latest = Math.max(ok, ok2);
-    if (latest && latest !== lastOk.current) {
+    if (latest > (lastOk.current ?? 0)) { // newer only: a failed post after a shared result must not count as posted
       lastOk.current = latest;
+      const problem = (ok2 > ok ? tplState : plainState).error; // it's up, but a photo or the poll isn't
+      if (!problem) {
+        hitSpark(postButton.current);
+        showToast(t("feed.compose.posted"));
+      } else if (onPosted) showToast(problem); // this box is about to close, and the message with it
+      if (ok2 > ok) {
+        setTemplate(null); // eslint-disable-line react-hooks/set-state-in-effect -- the server's answer is what empties the box
+        setBody(under.current);
+        under.current = "";
+        setSpoiler(false);
+        onPosted?.();
+        askForReviewAfterWin();
+        return;
+      }
       setBody(""); // clear the box once the server confirms the post
-      setTemplate(null);
       setImages([]);
       setVideos([]);
       setPoll(null);
@@ -204,9 +231,10 @@ export default function PostComposer({
       onPosted?.();
       askForReviewAfterWin(); // a post went up: a good moment to ask for a store rating (round 643)
     }
-  }, [plainState.ok, tplState.ok, onPosted, defaultGame]);
+  }, [plainState, tplState, onPosted, defaultGame, t]);
 
   const choose = (picked: Template) => {
+    if (!template) under.current = body;
     setTemplate(picked);
     setBody(templateText(picked, t, lang));
     setPicker(null);
@@ -214,26 +242,40 @@ export default function PostComposer({
 
   const remaining = POST_MAX_LENGTH - body.length;
   const options = picker === "placed" ? results : signups;
+  // Pressing Post with one of these says what's wrong, instead of a dead button or a post without its photo.
+  const [tried, setTried] = useState(false);
+  const problem = template
+    ? null
+    : images.some((i) => i.status === "error") || videos.some((v) => v.status === "error")
+      ? t("feed.compose.mediaFailed")
+      : poll && poll.options.filter((o) => o.trim()).length < 2
+        ? t("feed.err.pollMin")
+        : null;
+  const message = remaining < 0 ? t("feed.err.tooLong", { n: POST_MAX_LENGTH }) : ((tried && problem) || (!pending && state.error));
+  const rows = parentId ? 2 : compact && !opened && !body ? 1 : 3;
 
   return (
     <form
       action={action}
-      onSubmit={keepValuesOnSubmit(action)}
+      onSubmit={(e) => {
+        setTried(!!problem);
+        if (problem) return e.preventDefault();
+        keepValuesOnSubmit(action)(e);
+      }}
       // Drop photos anywhere on the box (desktop).
       onDragOver={(e) => {
-        if (template || !e.dataTransfer.types.includes("Files")) return;
-        e.preventDefault();
-        setDragging(true);
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault(); // always: otherwise the browser opens the dropped file in place of the page
+        if (!template) setDragging(true);
       }}
       onDragLeave={(e) => e.currentTarget.contains(e.relatedTarget as Node) || setDragging(false)}
       onDrop={(e) => {
         setDragging(false);
-        const files = imageFiles(e.dataTransfer.files);
-        if (template || !files.length) return;
+        if (!e.dataTransfer.files.length) return;
         e.preventDefault();
-        void addImages(files);
+        if (!template) void addImages(Array.from(e.dataTransfer.files));
       }}
-      // The main composer is a glass card; reply boxes stay a plain row under the post.
+      // The main composer is a card; reply boxes stay a plain row under the post.
       className={`flex flex-col gap-2 px-4 py-3 ${parentId ? "border-b border-line" : "card mx-3 mt-3"} ${dragging ? "bg-surface outline-2 -outline-offset-4 outline-dashed outline-brand" : ""}`}
     >
       {parentId && <input type="hidden" name="parent_id" value={parentId} />}
@@ -252,11 +294,11 @@ export default function PostComposer({
         <>
           <input type="hidden" name="kind" value={template.kind} />
           <input type="hidden" name="event_id" value={template.entry.eventId} />
-          <div className="flex items-center justify-between rounded-xl bg-surface px-3 py-2 text-sm">
+          <div className="flex items-center justify-between rounded-[3px] bg-surface-2 px-3 py-2 text-sm">
             <span className="truncate">
               {template.kind === "placed" ? t("feed.compose.result") : t("feed.compose.signup")}: <b>{template.entry.tournamentName}</b>
             </span>
-            <button type="button" onClick={() => { setTemplate(null); setBody(""); }} className="text-muted underline">{t("feed.compose.remove")}</button>
+            <button type="button" onClick={() => { setTemplate(null); setBody(under.current); under.current = ""; }} className="shrink-0 px-2 py-1 text-muted underline">{t("feed.compose.remove")}</button>
           </div>
         </>
       )}
@@ -270,36 +312,56 @@ export default function PostComposer({
           lookForMention(e.target.value, e.target.selectionStart);
         }}
         onKeyDown={(e) => {
-          if (!mention || !mention.people.length) return;
-          if (e.key === "Escape") setMention(null);
-          if (e.key === "Enter" || e.key === "Tab") {
+          if (!mention || !mention.people.length || e.nativeEvent.isComposing) return;
+          if (e.key === "Escape") {
+            e.preventDefault(); // only the list closes, not the "Quote post" window around it
+            setMention(null);
+          }
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault();
-            pickMention(mention.people[0].handle);
+            const n = mention.people.length;
+            setMention({ ...mention, at: (mention.at + (e.key === "ArrowDown" ? 1 : n - 1)) % n });
+          }
+          if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) {
+            e.preventDefault();
+            pickMention(mention.people[mention.at].handle);
           }
         }}
         // Paste a screenshot straight into the box.
         onPaste={(e) => {
-          const files = imageFiles(e.clipboardData.files);
-          if (template || !files.length) return;
+          if (template || !e.clipboardData.files.length || e.clipboardData.types.includes("text/plain")) return;
           e.preventDefault();
-          void addImages(files);
+          void addImages(Array.from(e.clipboardData.files));
         }}
-        maxLength={POST_MAX_LENGTH}
+        // No maxLength: it cut the end off a long paste without a word. Too long is said below, and can't be sent.
+        readOnly={pending}
+        autoFocus={autoFocus}
+        aria-autocomplete="list"
+        aria-controls={mention?.people.length ? mentionList : undefined}
+        aria-activedescendant={mention?.people.length ? `${mentionList}-${mention.at}` : undefined}
         onFocus={() => setOpened(true)}
-        rows={parentId ? 2 : compact && !opened && !body ? 1 : 3}
+        // Grows with the text where the browser can, so a longer post isn't written through a three-line slot.
+        rows={rows}
+        style={{ minHeight: `${rows}lh` }}
         placeholder={placeholder ?? t("feed.compose.placeholder")}
         aria-label={parentId ? t("feed.compose.writeReply") : t("feed.compose.writePost")}
-        className="w-full resize-none bg-transparent text-base outline-none placeholder:text-muted"
+        className="max-h-[45dvh] w-full resize-none bg-transparent text-base outline-none [field-sizing:content] placeholder:text-muted"
       />
       {mention && mention.people.length > 0 && (
-        <ul role="listbox" aria-label={t("feed.compose.mentions")} className="-mt-1 flex flex-col rounded-xl border border-line bg-background p-1 text-sm shadow">
-          {mention.people.map((p) => (
-            <li key={p.handle}>
-              <button type="button" onClick={() => pickMention(p.handle)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left hover:bg-surface">
+        <ul id={mentionList} role="listbox" aria-label={t("feed.compose.mentions")} className="menu-pop -mt-1 pop-panel flex flex-col p-1 text-sm">
+          {mention.people.map((p, i) => (
+            <li
+              key={p.handle}
+              id={`${mentionList}-${i}`}
+              role="option"
+              aria-selected={i === mention.at}
+              onMouseDown={(e) => e.preventDefault()} // the cursor stays in the text
+              onClick={() => pickMention(p.handle)}
+              className={`flex cursor-pointer items-center gap-2 rounded-[3px] px-2 py-2 hover:bg-surface ${i === mention.at ? "bg-[var(--plane-3)]" : ""}`}
+            >
                 <Avatar name={p.tag} src={p.avatarUrl} size="sm" className="h-6 w-6" />
                 <span className="truncate font-semibold">{p.tag}</span>
                 <span className="truncate text-muted">@{p.handle}</span>
-              </button>
             </li>
           ))}
         </ul>
@@ -307,21 +369,22 @@ export default function PostComposer({
       {!template && <DraftImages images={images} setImages={setImages} />}
       {!template && <DraftVideosView videos={videos} setVideos={setVideos} />}
       {!template && poll && (
-        <fieldset className="flex flex-col gap-1.5 rounded-xl border border-line p-3">
-          <legend className="px-1 text-sm font-semibold">{t("feed.poll.legend")}</legend>
+        <fieldset className="flex flex-col gap-1.5 rounded-[4px] bg-[var(--plane-2)] p-3">
+          <legend className="float-left text-sm font-semibold">{t("feed.poll.legend")}</legend>
           {poll.options.map((opt, i) => (
             <div key={i} className="flex items-center gap-2">
               <input
                 value={opt}
+                autoFocus={i !== 1} // the first when the poll opens, a new one when it's added
                 maxLength={POLL_MAX_OPTION}
                 onChange={(e) => setPoll({ ...poll, options: poll.options.map((o, j) => (j === i ? e.target.value : o)) })}
                 placeholder={t(i >= 2 ? "feed.poll.choiceOptional" : "feed.poll.choice", { n: i + 1 })}
                 aria-label={t("feed.poll.choice", { n: i + 1 })}
-                className="field flex-1 py-1.5"
+                className="field min-w-0 flex-1 py-1.5"
               />
               {i >= 2 && (
                 <button type="button" onClick={() => setPoll({ ...poll, options: poll.options.filter((_, j) => j !== i) })} className="btn btn-sm btn-ghost" aria-label={t("feed.poll.removeChoice", { n: i + 1 })}>
-                  ✕
+                  <Icon name="close" />
                 </button>
               )}
             </div>
@@ -332,7 +395,7 @@ export default function PostComposer({
             )}
             <label className="ml-auto flex items-center gap-1 text-sm text-muted">
               {t("feed.poll.openFor")}
-              <select value={poll.hours} onChange={(e) => setPoll({ ...poll, hours: Number(e.target.value) })} className="rounded-full border border-line bg-field px-2 py-1 text-sm text-foreground">
+              <select value={poll.hours} onChange={(e) => setPoll({ ...poll, hours: Number(e.target.value) })} className="field px-2 py-1 text-sm text-foreground">
                 {POLL_LENGTHS.map((h) => <option key={h} value={h}>{t(POLL_LENGTH_KEYS[h])}</option>)}
               </select>
             </label>
@@ -342,7 +405,7 @@ export default function PostComposer({
       )}
 
       {picker && (
-        <div className="max-h-56 overflow-y-auto rounded-xl border border-line">
+        <div className="max-h-56 overflow-y-auto rounded-[4px] bg-[var(--plane-2)]">
           {options.length === 0 ? (
             <p className="p-3 text-sm text-muted">
               {picker === "placed" ? t("feed.compose.noResults") : t("feed.compose.noSignups")}
@@ -366,7 +429,7 @@ export default function PostComposer({
 
       {/* One row on a computer (round 920, Matthew): tighter gaps and button padding, "Result" and "Signed up"
           without icons, and Spoiler as its eye alone (its name is the tooltip and the screen-reader label). */}
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-2 [&_.btn-sm]:px-2">
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-2 border-t border-line pt-2.5 [&_.btn-sm]:px-2">
         {!template && <AddPhotoButton full={mediaCount >= MAX_IMAGES} onFiles={addImages} />}
         {!template && <AddVideoButton setVideos={setVideos} full={videos.length >= MAX_POST_VIDEOS || mediaCount >= MAX_IMAGES} />}
         {!template && canPoll && !poll && (
@@ -382,7 +445,7 @@ export default function PostComposer({
           aria-label={t("feed.compose.spoilerLabel")}
           className={`btn btn-sm ${spoiler ? "btn-outline border-brand text-brand" : "btn-ghost"}`}
         >
-          <Icon name="eyeOff" />{spoiler && <span aria-hidden="true">✓</span>}
+          <Icon name="eyeOff" />{spoiler && <span aria-hidden="true"><Icon name="check" /></span>}
         </button>
         {!parentId && !rulesetId && !template && (
           <>
@@ -394,7 +457,7 @@ export default function PostComposer({
                 setPickedGame(true);
               }}
               aria-label={t("feed.compose.game")}
-              className="rounded-full border border-line bg-field px-2 py-1 text-sm"
+              className="field px-2 py-1 text-sm"
             >
               <option value="general">{t("feed.tab.general")}</option>
               <GameOptions />
@@ -405,7 +468,7 @@ export default function PostComposer({
                 value={character}
                 onChange={(e) => setCharacter(e.target.value)}
                 aria-label={t("feed.compose.character")}
-                className="max-w-36 rounded-full border border-line bg-field px-2 py-1 text-sm"
+                className="field max-w-36 px-2 py-1 text-sm"
               >
                 <option value="">{t("feed.compose.characterPick")}</option>
                 {CHARACTERS[game].map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
@@ -413,20 +476,23 @@ export default function PostComposer({
             )}
             {(results.length > 0 || signups.length > 0) && (
               <>
-                <button type="button" onClick={() => setPicker(picker === "placed" ? null : "placed")} className="btn btn-sm btn-outline">
+                <button type="button" onClick={() => setPicker(picker === "placed" ? null : "placed")} aria-expanded={picker === "placed"} className="btn btn-sm btn-outline">
                   {t("feed.compose.shareResult")}
                 </button>
-                <button type="button" onClick={() => setPicker(picker === "signed_up" ? null : "signed_up")} className="btn btn-sm btn-outline">
+                <button type="button" onClick={() => setPicker(picker === "signed_up" ? null : "signed_up")} aria-expanded={picker === "signed_up"} className="btn btn-sm btn-outline">
                   {t("feed.compose.iSignedUp")}
                 </button>
               </>
             )}
           </>
         )}
-        <span className={`ml-auto text-xs ${remaining < 50 ? "text-brand" : "text-muted"}`}>{remaining}</span>
-        <button disabled={pending || uploading || videoUploading || !body.trim() || (!!poll && poll.options.filter((o) => o.trim()).length < 2)} aria-busy={pending || uploading || videoUploading} className="btn btn-md btn-primary">
+        {/* Together at the right edge, also when the row wraps on a phone; the count shows once it matters (round 1625). */}
+        <span className="ml-auto flex items-center gap-2">
+        {remaining <= 100 && <span className={`text-xs tabular-nums ${remaining < 0 ? "font-semibold text-danger" : remaining < 50 ? "text-brand" : "text-muted"}`}>{remaining}</span>}
+        <button ref={postButton} disabled={pending || uploading || videoUploading || !body.trim() || remaining < 0} aria-busy={pending || uploading || videoUploading} className="btn btn-md btn-primary">
           {pending ? t("share.posting") : uploading ? t("feed.compose.addingPhotos") : videoUploading ? t("feed.compose.addingVideo") : parentId ? t("feed.compose.reply") : t("feed.compose.post")}
         </button>
+        </span>
       </div>
       {!parentId && !rulesetId && !template && !spoiler && firstClipLinkIn(body) && (
         <label className="flex items-start gap-2 text-sm">
@@ -442,7 +508,7 @@ export default function PostComposer({
           {t("feed.compose.willTag", { character: characterName(tagged.game, tagged.character) ?? tagged.character, game: GAMES[tagged.game].short })}
         </p>
       )}
-      {state.error && <p className="text-sm text-danger">{state.error}</p>}
+      {message && <p role="alert" className="text-sm text-danger">{message}</p>}
     </form>
   );
 }

@@ -33,7 +33,7 @@ export default function MoveLanes({ watch, people, figures, frame, onSeek, label
           <span className="w-16 shrink-0 truncate text-meta font-bold" style={{ color: colour }} title={tr.name}>
             {tr.name}
           </span>
-          <div className="relative h-7 flex-1 overflow-hidden rounded-md border border-white/15 bg-[#0d0b2a]">
+          <div className="relative h-7 flex-1 overflow-hidden rounded-[3px] bg-[var(--inset)]">
             {segs.map((s) => {
               const left = ((s.start - from) / width) * 100;
               const w = ((s.end - s.start + 1) / width) * 100;

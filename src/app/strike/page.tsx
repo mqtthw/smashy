@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import PageHeader from "@/components/ui/PageHeader";
-import Hint from "@/components/ui/Hint";
+import TitleHint from "@/components/ui/TitleHint";
 import Link from "next/link";
 import { Fragment, Suspense, type ReactNode } from "react";
+import Icon from "@/components/ui/Icon";
 import GameBadge from "@/components/GameBadge";
 import StageStriker from "@/components/strike/StageStriker";
 import { PageSkeleton } from "@/components/ui/Skeleton";
@@ -29,13 +30,10 @@ async function Picker({ searchParams }: { searchParams: PageProps<"/strike">["se
   if (quick) {
     return (
       <LangProvider lang={lang}>
-        <Link href="/strike" className="text-sm text-muted hover:text-foreground">{t("setroom.strike.backToPicker")}</Link>
-        <div className="flex items-center gap-2">
-          <h1 className="min-w-0 text-2xl font-bold">{t("setroom.strike.quickTitle")}</h1>
-          <GameBadge game={quick} />
-          <Hint>{t("setroom.strike.quickIntro")}</Hint>
-        </div>
+        <Link href="/strike" className="self-start py-1 text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> {t("setroom.strike.backToPicker")}</Link>
+        <TitleHint title={t("setroom.strike.quickTitle")} badge={<GameBadge game={quick} />} hint={t("setroom.strike.quickIntro")} />
         <StageStriker
+          game={quick}
           rules={{ starters: STAGES[quick], counterpicks: [], pattern: null, bans: 2, dsr: "none", bestOf: 3 }}
           gentlemans
           allStages={STAGES[quick]}
@@ -71,9 +69,9 @@ async function Picker({ searchParams }: { searchParams: PageProps<"/strike">["se
       ))}
       <section className="flex flex-col gap-2">
         <h2 className="font-bold">{t("setroom.strike.noRuleset")}</h2>
-        <div className="flex flex-wrap gap-2">
+        <div className="strike-games">
           {GAME_KEYS.filter((k) => !GAMES[k].legacy).map((k) => (
-            <Link key={k} href={`/strike?game=${k}`} className="btn btn-sm btn-outline">{GAMES[k].short}</Link>
+            <Link key={k} href={`/strike?game=${k}`} data-game={k} className="game-more-row">{GAMES[k].short} <Icon name="arrowRight" /></Link>
           ))}
         </div>
         <p className="text-meta text-muted">{withNode(t("setroom.strike.missing", { scenes: MARK }), <Link href="/scenes" className="link">{t("setroom.strike.scenes")}</Link>)}</p>

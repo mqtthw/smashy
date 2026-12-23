@@ -26,13 +26,19 @@ import { getLang, getT } from "@/lib/i18n/server";
 import { signInPath } from "@/lib/returnTo";
 import type { MessageKey } from "@/lib/i18n/core";
 import Hint from "@/components/ui/Hint";
+import Icon from "@/components/ui/Icon";
 import PageHeader from "@/components/ui/PageHeader";
 
-const GUEST_POINTS: { text: MessageKey }[] = [
-  { text: "play.guest.point1" },
-  { text: "play.guest.point2" },
-  { text: "play.guest.point3" },
+const GUEST_POINTS: { text: MessageKey; icon: "gamepad" | "chat" | "trophy" }[] = [
+  { text: "play.guest.point1", icon: "gamepad" },
+  { text: "play.guest.point2", icon: "chat" },
+  { text: "play.guest.point3", icon: "trophy" },
 ];
+/** "Open lobbies: find a match" as its name and the rest (Japanese and French write the colon their own way). */
+const nameAndRest = (s: string) => {
+  const at = s.search(/\s?[:：]/);
+  return at < 0 ? [s, ""] : [s.slice(0, at), s.slice(at).replace(/^\s?[:：]\s*/, "")];
+};
 
 export const metadata: Metadata = { title: "Play Smash online: netplay lobbies and ladders", description: "Find Super Smash Bros. netplay lobbies, ranked online ladders and chat with the smash community." };
 
@@ -61,19 +67,24 @@ async function PlayContent({ searchParams }: { searchParams: PageProps<"/play">[
     return (
       <LangProvider lang={lang}>
         {tabs}
-        <div className="card mx-3 mt-3 p-5">
+        <section className="lobby">
           {/* Round 1318: the "for members, joining is free" line is behind the "?". */}
-          <p className="flex items-center gap-2 font-semibold">{t("play.guestTitle")}<Hint>{t("play.guestBody")}</Hint></p>
+          <h2 className="lobby-title">{t("play.guestTitle")} <Hint>{t("play.guestBody")}</Hint></h2>
           {/* What members get here (round 829): the guest page was one small card over an empty screen. */}
-          <ul className="list-disc pl-5 marker:text-brand mt-3 flex flex-col gap-2 text-sm">
-            {GUEST_POINTS.map((p) => (
-              <li key={p.text} >
-                {t(p.text)}
-              </li>
-            ))}
+          <Link prefetch={false} href={signInPath(`/play?room=${room}`)} className="btn btn-lg btn-primary btn-hero self-start">{t("play.join")}</Link>
+          <ul className="lobby-points">
+            {GUEST_POINTS.map((p) => {
+              const [name, rest] = nameAndRest(t(p.text));
+              return (
+                <li key={p.text}>
+                  <span className="door-mark" aria-hidden="true"><Icon name={p.icon} /></span>
+                  <span><b>{name}</b>{rest && <span className="block text-meta text-muted first-letter:uppercase">{rest}</span>}</span>
+                </li>
+              );
+            })}
           </ul>
-          <Link prefetch={false} href={signInPath("/play")} className="mt-4 inline-block btn btn-md btn-primary">{t("play.join")}</Link>
-        </div>
+          <p className="text-meta text-muted">{t("play.guest.quiet")}</p>
+        </section>
         <OnlineLadders game={game} />
         {/* This game's top clips (round 837): the guest page ended in half a screen of empty space. */}
         <div className="mt-6">
@@ -87,8 +98,10 @@ async function PlayContent({ searchParams }: { searchParams: PageProps<"/play">[
 
   const supabase = await createClient();
   const [lobbies, chat, { data: profile }, requests, friends, settings, birthday] = await Promise.all([
-    getOpenLobbies(game),
-    getRecentChat(room),
+    // A slow database costs this part, not the page: a live refresh that failed used to swap the whole page, and
+    // whatever was being typed, for the error screen (round 1625). null: couldn't be read.
+    getOpenLobbies(game).catch(() => null),
+    getRecentChat(room).catch(() => null),
     supabase.from("profiles").select("home_city, region").eq("id", userId).maybeSingle(),
     getPlayRequests(userId),
     getPlayFriends(),
@@ -101,22 +114,22 @@ async function PlayContent({ searchParams }: { searchParams: PageProps<"/play">[
     <LangProvider lang={lang}>
       {tabs}
       {!birthday && (
-        <div className="mx-3 mt-3">
+        <div className="mx-4 mt-3">
           <AddBirthday currentYear={new Date().getFullYear()} next={`/play?room=${room}`} title={t("people.birthday.toMessageTitle")} body={t("people.birthday.toMessageBody")} />
         </div>
       )}
       <PlayNow game={playGame} myGames={myGames.filter(isPlayGame)} requests={requests} friends={friends} settings={settings} viewerId={userId} serverNow={unixNow() * 1000} />
       {/* Each part of Play is its own glass panel (round 502). Matthew tried another order (round 507) and
           went back to this one (round 509). */}
-      <section className="card mx-3 mt-3 pb-1">
+      <section className="card mx-4 mt-3 overflow-visible">
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-2">
           <h2 className="font-bold">{t("play.openLobbies")}</h2>
-          <HostLobbyForm key={room} defaultGame={game ?? "melee"} defaultRegion={profile?.home_city ?? regionName(profile?.region)} />
+          <HostLobbyForm key={room} defaultGame={game ?? "melee"} defaultRegion={profile?.home_city ?? regionName(profile?.region)} slippiCode={settings.codes.melee} hostingUntil={lobbies?.find((l) => l.hostId === userId)?.closesAt ?? null} serverNow={unixNow() * 1000} />
         </div>
         <LobbyList lobbies={lobbies} viewerId={userId} serverNow={unixNow() * 1000} />
       </section>
       <OnlineLadders game={game} />
-      <section className="card mx-3 my-3">
+      <section className="card mx-4 my-3">
         <h2 className="px-4 pt-4 font-bold">{t("play.roomChat", { room: TABS.find((tab) => tab.key === room)!.label })}</h2>
         {/* key={room}: a fresh chat (and live connection) per room */}
         <ChatRoom key={room} room={room} initial={chat} viewerId={userId} pingOn={!!playGame && settings.pingGames.includes(playGame)} />
@@ -127,7 +140,8 @@ async function PlayContent({ searchParams }: { searchParams: PageProps<"/play">[
 
 export default function PlayPage(props: PageProps<"/play">) {
   return (
-    <section>
+    // data-side-space: room for the right-hand column on wide screens from the first paint (motion.css).
+    <section data-side-space>
       <div className="px-4 pt-4 pb-2">
         <PageHeader title={<T k="nav.play" />} />
       </div>

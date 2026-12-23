@@ -3,16 +3,18 @@
 // each other across a "VS" with the characters they played. Pick the winner, see the score, and get a score
 // out of ten at the end, greeted by how it went. "Play again" asks the server for ten more. The best score is
 // kept in this browser.
+import Icon from "@/components/ui/Icon";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
 import { AnswerKeys, Confetti, KeyNum, Pips, Reveal, Missed } from "@/components/arcade/ArcadeBits";
 import NewTab from "@/components/ui/NewTab";
-import { showToast } from "@/components/ui/Toaster";
+import { Land, NextGame, shareResult } from "@/components/arcade/play";
 import { setsRank, setsShare, type ArcadeSet, type SetSide, type SetsRank } from "@/lib/arcade";
 import { challengeCode } from "@/lib/arcadeChallenge";
 import { GAMES, type GameKey } from "@/lib/games";
 import type { MessageKey } from "@/lib/i18n/base";
+import { hitSpark } from "@/lib/hitSpark";
 import { useT } from "@/lib/i18n/client";
 import { useStoredState } from "@/lib/useStoredState";
 
@@ -29,36 +31,29 @@ export default function WhoWon({ sets, seed, game, toBeat }: { sets: ArcadeSet[]
   const set = sets[at];
   const finished = answers.length >= sets.length && !picked;
   const score = answers.filter(Boolean).length;
+  const sides = useRef<HTMLDivElement>(null);
+  const said = useId();
   const pick = (side: "a" | "b") => {
     if (picked) return;
+    if (side === set.winner) hitSpark(sides.current?.querySelectorAll("button")[side === "a" ? 0 : 1]);
     const next = [...answers, side === set.winner];
     setPicked(side);
     setAnswers(next);
     if (next.length >= sets.length && next.filter(Boolean).length > best) setBest(String(next.filter(Boolean).length));
   };
-  const share = async () => {
-    try {
-      await navigator.clipboard.writeText(`${t("history.arcade.sets.title")}\n${setsShare(answers)}\nhttps://smashy.gg/arcade/sets`);
-      showToast(t("ui.copied"));
-    } catch {
-      showToast(t("ui.shareFailed"));
-    }
+  const share = () => shareResult(`${t("history.arcade.sets.title")}\n${setsShare(answers)}\nhttps://smashy.gg/arcade/sets`, t("ui.copied"), t("ui.shareFailed"));
+  const challenge = () => {
+    const code = challengeCode({ game: "melee", hard: false, hits: false, seed, score });
+    return shareResult(`${t("history.arcade.ch.text", { title: t("history.arcade.sets.title"), n: score, total: sets.length })}\nhttps://smashy.gg/arcade/sets?${game ? `game=${game}&` : ""}c=${code}`, t("history.arcade.ch.copied"), t("ui.shareFailed"));
   };
-  const challenge = async () => {
-    try {
-      const code = challengeCode({ game: "melee", hard: false, hits: false, seed, score });
-      await navigator.clipboard.writeText(`${t("history.arcade.ch.text", { title: t("history.arcade.sets.title"), n: score, total: sets.length })}\nhttps://smashy.gg/arcade/sets?${game ? `game=${game}&` : ""}c=${code}`);
-      showToast(t("history.arcade.ch.copied"));
-    } catch {
-      showToast(t("ui.shareFailed"));
-    }
-  };
-  const again = () => {
-    setAnswers([]);
-    setPicked(null);
-    if (toBeat !== null) router.push(`/arcade/sets${game ? `?game=${game}` : ""}`); // off the friend's link
-    else router.refresh(); // ten new sets
-  };
+  // Round 1625: the score card stays until the ten new sets are here (they come with a new seed, which starts this
+  // afresh). It used to go at once, and the first of the old sets showed again until they came.
+  const [dealing, startDealing] = useTransition();
+  const again = () =>
+    startDealing(() => {
+      if (toBeat !== null) router.push(`/arcade/sets${game ? `?game=${game}` : ""}`); // off the friend's link
+      else router.refresh(); // ten new sets
+    });
   if (finished) {
     const rank = setsRank(score, answers.length);
     return (
@@ -73,10 +68,11 @@ export default function WhoWon({ sets, seed, game, toBeat }: { sets: ArcadeSet[]
           <Pips results={answers} total={answers.length} />
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={again} autoFocus className="arcade-promo-btn arcade-start-play">{t("history.arcade.hl.again")} →</button>
-          <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: Math.max(best, score), total: answers.length })}</span>
+          <button type="button" onClick={again} disabled={dealing} aria-busy={dealing} autoFocus className="arcade-promo-btn arcade-start-play">{t("history.arcade.hl.again")} <Icon name="arrowRight" /></button>
+          <span className="arcade-start-best"><Icon name="star" filled /> {t("history.arcade.sets.best", { n: Math.max(best, score), total: answers.length })}</span>
           <button type="button" onClick={share} className="btn btn-md btn-outline">{t("history.arcade.share")}</button>
           <button type="button" onClick={challenge} className="btn btn-md btn-outline">{t("history.arcade.ch.send")}</button>
+          <NextGame after="/arcade/sets" />
         </div>
         {toBeat !== null && <p className="text-sm font-semibold">{t(score > toBeat ? "history.arcade.ch.won" : score === toBeat ? "history.arcade.ch.tied" : "history.arcade.ch.lost", { n: toBeat, total: sets.length })}</p>}
         {/* round 1366: the sets got wrong, their scores, and their brackets. */}
@@ -96,7 +92,7 @@ export default function WhoWon({ sets, seed, game, toBeat }: { sets: ArcadeSet[]
             {s.icons.map((src) => <img key={src} src={src} alt="" width={28} height={28} className="h-7 w-7 object-contain" />)}
           </span>
         )}
-        <span className="break-words text-base font-bold leading-tight sm:text-lg">{picked && key === set.winner && <span className="text-success">✓ </span>}{s.name}</span>
+        <span className="break-words text-base font-bold leading-tight sm:text-lg">{s.name}</span>
         {s.characters.length > 0 && <span className="text-meta text-muted">{s.characters.join(", ")}</span>}
         {picked && <span className="arcade-bump text-3xl font-black italic tabular-nums">{s.score}</span>}
         {!picked && <KeyNum n={key === "a" ? 1 : 2} />}
@@ -111,10 +107,10 @@ export default function WhoWon({ sets, seed, game, toBeat }: { sets: ArcadeSet[]
       </div>
       {toBeat !== null && answers.length === 0 && <p className="text-sm font-semibold">{t("history.arcade.ch.intro", { n: toBeat, total: sets.length })}</p>}
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-bold">{set.major}{!set.major.includes(String(set.year)) && ` (${set.year})`}</h2>
+        <Land key={set.id} as="h2" on={answers.length > 0} className="title-plain text-lg font-bold">{set.major}{!set.major.includes(String(set.year)) && ` (${set.year})`}</Land>
         <p className="text-sm text-muted">{GAMES[set.game].short} · {set.round}</p>
       </div>
-      <div key={set.id} className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-1.5 sm:gap-3">
+      <div key={set.id} ref={sides} className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-1.5 sm:gap-3">
         {!picked && <AnswerKeys keys={["a", "b"] as const} pick={pick} />}
         {side("a", set.a)}
         <span aria-hidden="true" className="arcade-vs">VS</span>
@@ -122,11 +118,11 @@ export default function WhoWon({ sets, seed, game, toBeat }: { sets: ArcadeSet[]
       </div>
       {picked && (
         <Reveal className="arcade-pop flex flex-wrap items-center gap-3" role="status">
-          <p className="text-sm font-semibold">{answers.at(-1) ? t("history.arcade.hl.right") : t("history.arcade.sets.wrong")} {t("history.arcade.sets.thisSet", { winner: set[set.winner].name, round: set.round })}</p>
-          <button type="button" onClick={() => setPicked(null)} autoFocus className="btn btn-md btn-inverse">{t(answers.length >= sets.length ? "history.arcade.sets.results" : "history.arcade.hl.next")}</button>
+          <p id={said} className="text-sm font-semibold">{answers.at(-1) ? t("history.arcade.hl.right") : t("history.arcade.sets.wrong")} {t("history.arcade.sets.thisSet", { winner: set[set.winner].name, round: set.round })}</p>
+          <button type="button" onClick={() => setPicked(null)} autoFocus aria-describedby={said} className="btn btn-md btn-inverse">{t(answers.length >= sets.length ? "history.arcade.sets.results" : "history.arcade.hl.next")}</button>
           {/* The tournament itself, to check a result that looks wrong (round 956: a winners final lost by the player
               who went on to win the tournament). A new tab, so the round isn't lost. */}
-          <a href={set.href} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-brand">{t("history.arcade.sets.bracket")} ↗︎<NewTab /></a>
+          <a href={set.href} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-brand">{t("history.arcade.sets.bracket")}&nbsp;<Icon name="external" /><NewTab /></a>
         </Reveal>
       )}
     </div>

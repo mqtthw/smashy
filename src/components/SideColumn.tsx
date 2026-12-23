@@ -51,29 +51,30 @@ export default function SideColumn() {
   const inBrowser = useSyncExternalStore(noop, () => true, () => false);
   // Round 901: other pages get no column at all, so they sit centred; an empty column left a wide dark strip.
   if (!home || !inBrowser) return null;
-  if (!data) return <div aria-hidden="true" className="hidden w-80 shrink-0 print:hidden xl:block" />;
+  if (!data) return <div aria-hidden="true" className="side-column hidden w-80 shrink-0 print:hidden xl:block" />;
 
   return (
-    <aside aria-label={t("browse.brackets.onlineToday")} className="sticky top-0 hidden h-screen w-80 shrink-0 flex-col gap-4 overflow-y-auto p-4 print:hidden xl:flex">
+    <aside aria-label={t("browse.brackets.onlineToday")} className="side-column sticky top-0 hidden h-screen w-80 shrink-0 flex-col gap-4 overflow-y-auto p-4 print:hidden xl:flex">
       {/* The Arcade's daily puzzles (round 944, Matthew: on the right "so it stands out and isn't in the way of
           the feed"). Narrower screens have no column, so the Feed keeps its own card there. */}
       <ArcadePromo />
       {/* Online brackets today (round 813, Matthew: in the side column "so the feed isn't too cluttered"). */}
       {data.online?.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <div className="flex items-baseline justify-between px-1">
-            <h2 className="font-bold">{t("browse.brackets.onlineToday")}</h2>
-            <Link href="/events?view=online" className="text-meta font-semibold text-brand">{t("browse.brackets.allOnline")}</Link>
+        <section className="side-panel">
+          <div className="side-panel-head">
+            <h2>{t("browse.brackets.onlineToday")}</h2>
+            <Link href="/events?view=online">{t("browse.brackets.allOnline")}</Link>
           </div>
-          <ul className="card flex flex-col divide-y divide-line overflow-hidden">
+          <ul>
             {data.online.map((o) => (
               <li key={o.slug}>
-                <Link href={o.href} className="flex items-center gap-3 px-3 py-2.5 hover:bg-surface">
-                  <span className="flex shrink-0 flex-col gap-1">{o.games.map((g) => <GameBadge key={g} game={g} />)}</span>
+                <Link href={o.href} className="side-row">
+                  <span className="side-row-games">{o.games.map((g) => <GameBadge key={g} game={g} />)}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{o.name}</span>
-                    <span className="block truncate text-meta text-muted">
-                      {[o.live ? t("browse.live") : formatEventTime(o.start, o.timezone, lang), o.players ? t("browse.players", { n: o.players }) : null].filter(Boolean).join(" · ")}
+                    <span className="side-row-name">{o.name}</span>
+                    <span className="side-row-sub">
+                      {o.live ? <span className="side-live">{t("browse.live")}</span> : formatEventTime(o.start, o.timezone, lang)}
+                      {o.players ? ` · ${t("browse.players", { n: o.players })}` : null}
                     </span>
                   </span>
                 </Link>
@@ -84,19 +85,19 @@ export default function SideColumn() {
       )}
       {/* Round 1087: the biggest upsets at majors lately, from the ratings from majors (Rankings → Rating). */}
       {data.upsets?.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <div className="flex items-baseline justify-between px-1">
-            <h2 className="font-bold">{t("history.rank.recentUpsets")}</h2>
-            <Link href="/rankings?view=rating" className="text-meta font-semibold text-brand">{t("history.rank.allRatings")}</Link>
+        <section className="side-panel">
+          <div className="side-panel-head">
+            <h2>{t("history.rank.recentUpsets")}</h2>
+            <Link href="/rankings?view=rating">{t("history.rank.allRatings")}</Link>
           </div>
-          <ul className="card flex flex-col divide-y divide-line overflow-hidden">
+          <ul>
             {data.upsets.map((u) => (
               <li key={`${u.winnerId}|${u.at}`}>
-                <Link href={`/players/${u.winnerId}`} className="flex items-center gap-3 px-3 py-2.5 hover:bg-surface">
-                  <GameBadge game={u.game} />
+                <Link href={`/players/${u.winnerId}`} className="side-row">
+                  <span className="side-row-games"><GameBadge game={u.game} /></span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{t("history.rank.upsetLine", { winner: u.winnerName, loser: u.loserName })}</span>
-                    <span className="block truncate text-meta text-muted">{t("history.rank.chance", { pct: Math.max(1, Math.round(u.chance * 100)) })} · {u.majorName}</span>
+                    <span className="side-row-name">{t("history.rank.upsetLine", { winner: u.winnerName, loser: u.loserName })}</span>
+                    <span className="side-row-sub">{t("history.rank.chance", { pct: Math.max(1, Math.round(u.chance * 100)) })} · {u.majorName}</span>
                   </span>
                 </Link>
               </li>

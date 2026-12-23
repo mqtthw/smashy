@@ -3,18 +3,22 @@
 // Rating view (lib/majorRatings.ts): a Glicko-2 rating from every set at majors, a rough tier, the biggest climbers and
 // the biggest upsets. Majors only; players who hide their stats aren't listed (and the list doesn't show if that can't
 // be checked).
-import Hint from "@/components/ui/Hint";
+import MoveMark from "@/components/ui/MoveMark";
+import TitleHint from "@/components/ui/TitleHint";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { GAMES, isGameKey, type GameKey } from "@/lib/games";
+import { placeKey } from "@/lib/i18n/core";
 import { getLang, getT } from "@/lib/i18n/server";
 import { MOVER_DAYS, RESULTS_COUNTED, WINDOW_DAYS, majorResults, rankingWithMovers } from "@/lib/majorRankings";
 import { CLIMB_DAYS, ratingBoard } from "@/lib/majorRatings";
+import Figure from "@/components/stats/Figure";
 import RatingTier from "@/components/history/RatingTier";
 import { playersHidingStats } from "@/lib/playerStats";
+import FindInList from "./FindInList";
 
 const SHOWN: GameKey[] = ["melee", "ultimate", "pplus", "smash64"];
 const LIST = 100;
@@ -27,11 +31,75 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const href = (game: GameKey, view: View) => `/rankings?game=${game}${view === "rating" ? "&view=rating" : ""}`;
 
+/** The find box's words, with "\u0001" where what was typed goes. */
+const findWords = (t: T) => ({ label: t("season.findPlayer"), none: t("people.search.noResults", { q: "\u0001" }), lookUp: t("people.search.lookUpQ", { q: "\u0001" }) });
+/** The name's link covers its whole row (round 1625): 22 px of text was a small thing to hit a hundred times. */
+const ROW_LINK = "block truncate font-semibold hover:underline after:absolute after:inset-0";
+
 /** Places or points up/down, or New. */
 function Moved({ value, title, t }: { value: number | null; title: string; t: T }) {
-  if (value === null) return <span className="text-brand">{t("history.rank.new")}</span>;
+  if (value === null) return <span className="moved text-brand">{t("history.rank.new")}</span>;
   if (!value) return <span className="text-muted">–</span>;
-  return <span className={value > 0 ? "text-success" : "text-danger"} title={title}>{value > 0 ? `▲${value}` : `▼${-value}`}</span>;
+  return (
+    <span>
+      {/* The triangle is only drawn: which way is said here (round 1625). */}
+      <span className="sr-only">{value > 0 ? "+" : "−"}</span>
+      <MoveMark by={value} title={title} />
+    </span>
+  );
+}
+
+/** One of the first three, on the podium over the list: a big metal place, the player, their number, and a line under it. */
+function PodiumPlace({ rank, playerId, name, moved, figure, sub }: RankRow) {
+  return (
+    <li className="podium">
+      <span className="podium-head">
+        <span className="podium-n">{rank}</span>
+        {moved}
+      </span>
+      <span className="block min-w-0">
+        <Link href={`/players/${playerId}`} className="podium-name hover:underline after:absolute after:inset-0">{name}</Link>
+        {figure}
+        <span className="podium-sub">{sub}</span>
+      </span>
+    </li>
+  );
+}
+
+type RankRow = { rank: number; playerId: string; name: string; moved: React.ReactNode; tier?: React.ReactNode; figure: React.ReactNode; sub: React.ReactNode };
+
+/**
+ * A ranking with its find box. Three or more: the first three stand on the podium and are left out of the list under it.
+ * While someone is typing, the podium goes and those three are ordinary rows again, so a search finds them too: the
+ * styles do that, by whether the box still shows its placeholder.
+ */
+function RankList({ names, rows, t }: { names: string[]; rows: RankRow[]; t: T }) {
+  const podium = rows.length >= 3 ? rows.slice(0, 3) : [];
+  return (
+    <div className="group/rank flex flex-col [&>input]:order-first [&>input]:mb-3">
+      {podium.length > 0 && (
+        <ol className="rank-list group-has-[input:not(:placeholder-shown)]/rank:hidden!">
+          {podium.map((r) => <PodiumPlace key={r.playerId} {...r} moved={r.tier ? <span className="flex items-center gap-2">{r.moved}{r.tier}</span> : r.moved} />)}
+        </ol>
+      )}
+      <FindInList names={names} {...findWords(t)}>
+        {rows.map((r, i) => (
+          <li key={r.playerId} className={`relative ${i < podium.length ? "group-has-[input:placeholder-shown]/rank:hidden" : ""}`}>
+            <span className="rec-row">
+              <span className="rec-n">{r.rank}</span>
+              {r.tier ?? <span className="w-8 shrink-0 text-center">{r.moved}</span>}
+              <span className="min-w-0 flex-1">
+                <Link href={`/players/${r.playerId}`} className={ROW_LINK}>{r.name}</Link>
+                <span className="line-clamp-2 text-meta text-muted sm:line-clamp-1">{r.sub}</span>
+              </span>
+              {r.tier && <span className="w-10 shrink-0 text-right">{r.moved}</span>}
+              <span className={`shrink-0 text-right ${r.tier ? "w-24" : ""}`}>{r.figure}</span>
+            </span>
+          </li>
+        ))}
+      </FindInList>
+    </div>
+  );
 }
 
 async function PointsView({ game, t, lang }: { game: GameKey; t: T; lang: string }) {
@@ -47,26 +115,19 @@ async function PointsView({ game, t, lang }: { game: GameKey; t: T; lang: string
       ) : !rows.length ? (
         <p className="card p-4 text-sm text-muted">{t("history.rank.none")}</p>
       ) : (
-        <ol className="card divide-y divide-line">
-          {rows.map((r) => (
-            <li key={r.playerId} className="flex items-center gap-3 px-3 py-2.5">
-              <span className="w-8 shrink-0 text-right font-black tabular-nums">{r.rank}</span>
-              <span className="w-10 shrink-0 text-center text-meta font-bold tabular-nums">
-                <Moved value={r.was === null ? null : r.was - r.rank} title={t("history.rank.movedTitle", { days: MOVER_DAYS })} t={t} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <Link href={`/players/${r.playerId}`} className="block truncate font-semibold hover:underline">{r.name}</Link>
-                <span className="block truncate text-meta text-muted">
-                  {t("history.rank.best", { place: r.best.place, major: r.best.majorName })} · {t("history.rank.results", { n: r.results.length })}
-                </span>
-              </span>
-              <span className="shrink-0 text-right">
-                <span className="block font-bold tabular-nums">{r.points.toLocaleString(lang)}</span>
-                <span className="block text-meta text-muted">{t("history.rank.pts")}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
+        <RankList
+          names={rows.map((r) => r.name)}
+          t={t}
+          rows={rows.map((r) => ({
+            rank: r.rank,
+            playerId: r.playerId,
+            name: r.name,
+            moved: <Moved value={r.was === null ? null : r.was - r.rank} title={t("history.rank.movedTitle", { days: MOVER_DAYS })} t={t} />,
+            figure: <span className="fig"><b>{r.points.toLocaleString(lang)}</b> {t("history.rank.pts")}</span>,
+            // The count first: at the end it was cut off on every phone.
+            sub: <><span className="whitespace-nowrap">{t("history.rank.results", { n: r.results.length })}</span> · {t("history.rank.best", { place: t(placeKey(r.best.place), { n: r.best.place }), major: r.best.majorName })}</>,
+          }))}
+        />
       )}
       <p className="text-meta text-muted">{t("history.rank.how")}</p>
     </>
@@ -89,36 +150,33 @@ async function RatingView({ game, t, lang }: { game: GameKey; t: T; lang: string
       ) : (
         <>
           <p className="text-meta text-muted">{t("history.rank.ratedCount", { n: board.players })}</p>
-          <ol className="card divide-y divide-line">
-            {rows.map((r) => (
-              <li key={r.playerId} className="flex items-center gap-3 px-3 py-2.5">
-                <span className="w-8 shrink-0 text-right font-black tabular-nums">{r.rank}</span>
-                <RatingTier rank={r.rank} total={board.players} t={t} />
-                <span className="min-w-0 flex-1">
-                  <Link href={`/players/${r.playerId}`} className="block truncate font-semibold hover:underline">{r.name}</Link>
-                  <span className="block truncate text-meta text-muted">{t("history.rank.record", { w: r.wins, l: r.sets - r.wins })}</span>
-                </span>
-                <span className="w-12 shrink-0 text-center text-meta font-bold tabular-nums">
-                  <Moved value={r.climb} title={t("history.rank.climbers", { days: CLIMB_DAYS })} t={t} />
-                </span>
-                <span className="shrink-0 text-right">
-                  <span className="block font-bold tabular-nums">{r.rating.toLocaleString(lang)}</span>
-                  <span className="block text-meta text-muted tabular-nums" title={t("history.rank.sure", { rd: r.rd })}>±{r.rd}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
+          <RankList
+            names={rows.map((r) => r.name)}
+            t={t}
+            rows={rows.map((r) => ({
+              rank: r.rank,
+              playerId: r.playerId,
+              name: r.name,
+              moved: <Moved value={r.climb} title={t("history.rank.climbers", { days: CLIMB_DAYS })} t={t} />,
+              tier: <RatingTier rank={r.rank} total={board.players} t={t} />,
+              figure: <span className="fig tabular-nums"><b>{r.rating.toLocaleString(lang)}</b> <span title={t("history.rank.sure", { rd: r.rd })}>±{r.rd}</span></span>,
+              sub: t("history.rank.record", { w: r.wins, l: r.sets - r.wins }),
+            }))}
+          />
         </>
       )}
       {climbers.length > 0 && (
         <section aria-labelledby="rank-climbers" className="flex flex-col gap-2">
           <h2 id="rank-climbers" className="font-bold">{t("history.rank.climbers", { days: CLIMB_DAYS })}</h2>
-          <ol className="card divide-y divide-line">
+          <ol className="card rec">
             {climbers.map((r) => (
-              <li key={r.playerId} className="flex items-center gap-3 px-3 py-2">
-                <Link href={`/players/${r.playerId}`} className="min-w-0 flex-1 truncate font-semibold hover:underline">{r.name}</Link>
-                <span className="shrink-0 font-bold tabular-nums text-success">▲{r.climb}</span>
-                <span className="w-14 shrink-0 text-right tabular-nums">{r.rating.toLocaleString(lang)}</span>
+              <li key={r.playerId}>
+                <span className="rec-row !pl-4">
+                  <Link href={`/players/${r.playerId}`} className="rec-name flex-1 truncate hover:underline after:absolute after:inset-0">{r.name}</Link>
+                  <span className="sr-only">+</span>
+                  <MoveMark by={r.climb} className="shrink-0" />
+                  <span className="fig w-14 shrink-0 text-right"><b>{r.rating.toLocaleString(lang)}</b></span>
+                </span>
               </li>
             ))}
           </ol>
@@ -127,16 +185,16 @@ async function RatingView({ game, t, lang }: { game: GameKey; t: T; lang: string
       {upsets.length > 0 && (
         <section aria-labelledby="rank-upsets" className="flex flex-col gap-2">
           <h2 id="rank-upsets" className="font-bold">{t("history.rank.upsets")}</h2>
-          <ol className="card divide-y divide-line">
+          <ol className="card rec">
             {upsets.map((u) => (
-              <li key={`${u.major}|${u.winnerId}|${u.loserId}|${u.at}`} className="flex flex-col px-3 py-2">
-                <span className="truncate">
-                  {t("history.rank.upsetLine", { winner: u.winnerName, loser: u.loserName })}
-                  <span className="text-muted"> · {t("history.rank.chance", { pct: Math.max(1, Math.round(u.chance * 100)) })}</span>
+              <li key={`${u.major}|${u.winnerId}|${u.loserId}|${u.at}`} className="flex items-center gap-3 px-4 py-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{t("history.rank.upsetLine", { winner: u.winnerName, loser: u.loserName })}</span>
+                  <span className="block truncate text-meta text-muted">
+                    {u.majorName}{u.round ? ` · ${u.round}` : ""} · {date.format(u.at)}
+                  </span>
                 </span>
-                <span className="truncate text-meta text-muted">
-                  {u.majorName}{u.round ? ` · ${u.round}` : ""} · {date.format(u.at)}
-                </span>
+                <Figure n={Math.max(1, Math.round(u.chance * 100))} text={t("history.rank.chance", { pct: Math.max(1, Math.round(u.chance * 100)) })} className="shrink-0" />
               </li>
             ))}
           </ol>
@@ -154,18 +212,18 @@ async function Rankings({ searchParams }: { searchParams: PageProps<"/rankings">
   const [t, lang] = await Promise.all([getT(), getLang()]);
   return (
     <>
-      <div className="flex items-center gap-2">
-        <h1 className="min-w-0 text-2xl font-bold">{t(view === "rating" ? "history.rank.ratingTitle" : "history.rank.title", { game: GAMES[game].short })}</h1>
-        <Hint>{view === "rating" ? t("history.rank.ratingIntro") : t("history.rank.intro", { days: WINDOW_DAYS, n: RESULTS_COUNTED })}</Hint>
-      </div>
+      <TitleHint
+        title={t(view === "rating" ? "history.rank.ratingTitle" : "history.rank.title", { game: GAMES[game].short })}
+        hint={view === "rating" ? t("history.rank.ratingIntro") : t("history.rank.intro", { days: WINDOW_DAYS, n: RESULTS_COUNTED })}
+      />
       <nav aria-label={t("history.games")} className="flex flex-wrap gap-2">
         {SHOWN.map((k) => (
           <Link key={k} href={href(k, view)} aria-current={k === game ? "page" : undefined} className="chip py-1">{GAMES[k].short}</Link>
         ))}
       </nav>
-      <nav className="flex flex-wrap gap-2">
+      <nav aria-label={t("history.rank.metaTitle")} className="subtabs">
         {(["points", "rating"] as const).map((v) => (
-          <Link key={v} href={href(game, v)} aria-current={v === view ? "page" : undefined} className="chip py-1">{t(v === "rating" ? "history.rank.viewRating" : "history.rank.viewPoints")}</Link>
+          <Link key={v} href={href(game, v)} aria-current={v === view ? "page" : undefined} className="subtab">{t(v === "rating" ? "history.rank.viewRating" : "history.rank.viewPoints")}</Link>
         ))}
       </nav>
       {view === "rating" ? <RatingView game={game} t={t} lang={lang} /> : <PointsView game={game} t={t} lang={lang} />}

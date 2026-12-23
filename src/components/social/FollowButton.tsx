@@ -5,6 +5,7 @@ import { follow, unfollow } from "@/app/follow-actions";
 import type { FollowState } from "@/lib/follows";
 import { runAction } from "@/components/ui/Toaster";
 import { useT } from "@/lib/i18n/client";
+import { hitSpark } from "@/lib/hitSpark";
 import SignInLink from "@/components/ui/SignInLink";
 
 export default function FollowButton({
@@ -37,7 +38,11 @@ export default function FollowButton({
     return (
       <button
         type="button"
-        onClick={() => act(isProtected ? "pending" : "active", () => follow(profileId))}
+        onClick={(e) => {
+          hitSpark(e.currentTarget);
+          setHover(false); // the button under the pointer turns into "Following", not straight into "Unfollow"
+          act(isProtected ? "pending" : "active", () => follow(profileId));
+        }}
         className="btn btn-md btn-inverse"
       >
         {t("feed.follow.follow")}

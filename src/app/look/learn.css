@@ -1,0 +1,1009 @@
+/* Visual overhaul (docs/visual-overhaul.md): the Learn pages. Characters, New players, Get better, Practice, Glossary,
+   stage striking, controllers. The stock icons are 64 px pictures: they're drawn at 64, 32 or 128, never in between. */
+
+/* ---------- A game's color, for its own panels (a tint of the plate and one slanted mark, never text) ---------- */
+:root[data-skin="melee"] {
+  & [data-game="melee"] { --game: var(--melee); }
+  & [data-game="ultimate"] { --game: var(--ultimate); }
+  & [data-game="pplus"] { --game: var(--pplus); }
+  & [data-game="smash64"] { --game: var(--smash64); }
+  & [data-game="brawl"] { --game: var(--brawl); }
+  & [data-game="smash4"] { --game: var(--smash4); }
+  & [data-game] {
+    --game-slab: color-mix(in srgb, var(--game) 24%, var(--plane-1));
+  }
+  & [data-game="melee"] { --game-slab: #5b3120; } /* orange mixed into navy goes to mud */
+}
+
+/* ---------- Characters: three games to pick from ---------- */
+:root[data-skin="melee"] {
+  & .game-panels {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  & .game-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--game-slab);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
+    transition: background-color 0.14s ease;
+  }
+  & .game-panel-faces {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px;
+    padding: 4px 4px 0;
+    & > span {
+      display: grid;
+      place-items: center;
+      height: 5.25rem;
+      background: var(--inset);
+    }
+  }
+  & .game-panel-plate {
+    position: relative;
+    z-index: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 1rem 1rem 1.125rem 2rem;
+    /* The game's mark: one bar, on the site's slant. */
+    &::before {
+      content: "";
+      position: absolute;
+      left: 1rem;
+      top: 1.125rem;
+      width: 6px;
+      height: 1.625rem;
+      background: var(--game);
+      transform: skewX(var(--slant));
+    }
+  }
+  & .game-panel-name {
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+  & .game-panel-count {
+    font-size: 0.9375rem;
+    color: #d5d9f2;
+  }
+  & .game-more {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  & .strike-games {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  & .game-more-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 3rem;
+    padding: 0 1rem;
+    border-radius: 3px;
+    background: var(--game-slab);
+    font-family: var(--font-display);
+    font-weight: 700;
+    white-space: nowrap;
+    transition: background-color 0.12s linear, color 0.12s linear;
+  }
+  & .game-more-count {
+    font-weight: 600;
+    color: #d5d9f2;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (hover: hover) {
+    & .game-panel:hover {
+      background: var(--select);
+      color: var(--on-select);
+      & .game-panel-count { color: #3b2a00; }
+      & .game-panel-plate::before { background: var(--on-select); }
+    }
+    & .game-more-row:hover {
+      background: var(--select);
+      color: var(--on-select);
+      & .game-more-count { color: #3b2a00; }
+    }
+  }
+  & .game-panel:focus-visible {
+    outline-offset: -3px;
+    outline-width: 3px;
+  }
+}
+@media (max-width: 639px) {
+  :root[data-skin="melee"] {
+    & .game-panels {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .game-panel-faces {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      & > span { height: 4.75rem; }
+    }
+    & .game-panel-plate {
+      flex-direction: row;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 0.875rem 2rem 0.875rem 1.875rem;
+      &::before { top: 0.875rem; }
+    }
+    & .game-more {
+      gap: 0.5rem;
+    }
+    & .game-more-row {
+      gap: 0.25rem;
+      padding: 0 0.625rem;
+      font-size: 0.875rem;
+    }
+  }
+}
+
+/* ---------- The character select grid (components/hub/FighterGrid.tsx) ---------- */
+:root[data-skin="melee"] {
+  & .fighter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.125rem, 1fr));
+    gap: 4px;
+    & > li {
+      display: grid;
+    }
+  }
+  & .fighter {
+    display: flex;
+    flex-direction: column;
+    background: var(--plane-2);
+    border-radius: 2px;
+  }
+  & .fighter-slot {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 4.75rem;
+    margin: 2px 2px 0;
+    background: var(--inset);
+  }
+  & .fighter-code {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  & .fighter-count {
+    position: absolute;
+    right: 0;
+    top: 0;
+    min-width: 1.25rem;
+    padding: 0 0.25rem;
+    background: var(--plane-2);
+    color: var(--muted);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.125rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  & .fighter-name {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    min-height: 2.25rem;
+    padding: 0.1875rem 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 0.9375rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  /* The cursor: the whole tile goes gold around its slot. */
+  & .fighter:focus-visible {
+    background: var(--select);
+    color: var(--on-select);
+    outline-offset: 1px;
+  }
+  @media (hover: hover) {
+    & .fighter:hover {
+      background: var(--select);
+      color: var(--on-select);
+    }
+  }
+  /* A smaller, quieter row of faces (New players, step 1). */
+  & .fighter-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+    gap: 3px;
+    & > span {
+      display: grid;
+      place-items: center;
+      height: 2.75rem;
+      background: var(--inset);
+    }
+  }
+}
+
+/* ---------- A fighter's page ---------- */
+:root[data-skin="melee"] {
+  & .fighter-head {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    min-height: 9.5rem;
+    /* The cut corner is drawn, not clipped: the "?" opens over the edge. */
+    background: linear-gradient(-45deg, transparent 12.7px, var(--plane-2) 13.3px);
+    & > header {
+      min-width: 0;
+      flex: 1;
+      padding: 1rem 1.25rem 1rem 0;
+    }
+  }
+  & .fighter-head-art {
+    position: relative;
+    display: grid;
+    align-self: stretch;
+    place-items: center;
+    flex-shrink: 0;
+    width: 12rem;
+    overflow: hidden;
+    isolation: isolate;
+    /* The game's plane, leaning, with its color down the edge. */
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: 0 0.75rem 0 -3rem;
+      background: var(--game);
+      transform: skewX(var(--slant));
+    }
+    &::after {
+      right: calc(0.75rem + 6px);
+      background: var(--game-slab);
+    }
+    & > img {
+      margin-right: 1rem;
+    }
+  }
+  /* One plane, one line a fact: what sets them apart. */
+  & .trait {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.75rem 0.875rem;
+    border-radius: 3px;
+    background: var(--plane-2);
+    font-size: 0.875rem;
+    & > dt {
+      font-size: 0.9375rem;
+    }
+  }
+  & .pro-con {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    & > li {
+      position: relative;
+      padding-left: 1.5rem;
+    }
+    /* A plus or a minus, drawn. */
+    & > li::before,
+    &[data-kind="strengths"] > li::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0.625rem;
+      width: 0.75rem;
+      height: 2px;
+      background: var(--mark);
+    }
+    &[data-kind="strengths"] {
+      --mark: var(--success);
+      & > li::after { transform: rotate(90deg); }
+    }
+    &[data-kind="weaknesses"] {
+      --mark: var(--danger);
+    }
+  }
+  & .fighter-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem 1.5rem;
+  }
+  & .fighter-stat-bar {
+    display: block;
+    height: 5px;
+    margin-top: 0.125rem;
+    overflow: hidden;
+    background: var(--plane-3);
+    & > span {
+      display: block;
+      height: 100%;
+      background: #9aa3ea;
+    }
+  }
+  & .fighter-stat-fill {
+    background: #9aa3ea;
+  }
+  /* Folded lists on a game's page. */
+  & .fold-card > summary {
+    border-radius: 4px;
+    &:hover {
+      background: var(--plane-2);
+    }
+  }
+  & .step-num {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 1.75rem;
+    height: 1.75rem;
+    background: var(--plane-3);
+    font-family: var(--font-display);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    transform: skewX(var(--slant));
+  }
+
+  /* One fighter against another. */
+  & .versus {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 8.5rem;
+    padding: 1rem;
+    overflow: hidden;
+    background: linear-gradient(calc(90deg - var(--slant)), var(--game-slab) 50%, var(--plane-2) 50%);
+    font-size: 1.375rem;
+    line-height: 1.1;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
+  }
+  & .versus-side {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    text-align: center;
+  }
+  & .versus-vs {
+    padding: 0.375rem 0.625rem;
+    background: var(--plane-0);
+    transform: skewX(var(--slant));
+    font-size: 1.125rem;
+    font-style: normal;
+  }
+}
+@media (min-width: 640px) {
+  /* Pixel art doubles cleanly; the drawn icons (Ultimate, Smash 4) stay at their own size. */
+  :root[data-skin="melee"] :is(.fighter-head-art, .versus-side) > img[style*="pixelated"] {
+    width: 128px !important;
+    height: 128px !important;
+  }
+}
+@media (max-width: 639px) {
+  :root[data-skin="melee"] {
+    & .fighter-head {
+      gap: 0.75rem;
+      min-height: 6.5rem;
+      & > header {
+        padding: 0.75rem 0.75rem 0.75rem 0;
+      }
+      & h1 {
+        font-size: 1.5rem;
+      }
+    }
+    & .fighter-head-art {
+      width: 6.5rem;
+      & > img {
+        margin-right: 0.875rem;
+      }
+    }
+    & .fighter-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+    }
+  }
+}
+
+/* ---------- New to Smash?: a path. The first step is the one to take; the rest wait quietly down the line. ---------- */
+:root[data-skin="melee"] {
+  & .path-step {
+    position: relative;
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    gap: 1rem;
+    padding-bottom: 2.25rem;
+    /* The line to the next step. */
+    &:not(:last-child)::before {
+      content: "";
+      position: absolute;
+      left: calc(1.25rem - 1px);
+      top: 2.5rem;
+      bottom: 0;
+      width: 2px;
+      background: var(--plane-3);
+    }
+  }
+  & .path-num {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    background: var(--plane-3);
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 700;
+    transform: skewX(var(--slant));
+  }
+  & .path-body {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.875rem;
+    /* Words that flow, so the "?" stays beside the last one when a title wraps. */
+    & > h2 {
+      display: block;
+      min-height: 2.5rem;
+      padding-top: 0.5rem;
+      font-size: 1.25rem;
+      line-height: 1.2;
+      /* It takes no width of its own (the padding below keeps its room), so it never drops to a line alone. */
+      & > .pop { margin: 0 -1.625rem 0 0.5rem; }
+    }
+  }
+  & .path-step:first-child {
+    & > .path-num {
+      top: 1.25rem;
+      background: var(--select);
+      color: var(--on-select);
+    }
+    & > .path-body {
+      gap: 1rem;
+      padding: 1.25rem 1.25rem 1.5rem;
+      background: linear-gradient(-45deg, transparent 12.7px, var(--plane-2) 13.3px);
+      & > h2 {
+        min-height: 0;
+        padding-top: 0;
+        font-size: 1.75rem;
+      }
+    }
+  }
+  & .path-step:first-child::before {
+    top: 3.75rem;
+  }
+  /* Room for the "?" after a step's title. */
+  & .path-step > .path-body > h2.font-bold:has(> .pop) {
+    padding-right: 1.625rem;
+  }
+  /* Words to look up: small plates, not links. */
+  & .word-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    & > li {
+      padding: 0.375rem 0.75rem;
+      border-radius: 3px;
+      background: var(--plane-2);
+      font-weight: 600;
+    }
+    /* On a touch screen the word fills its tile, so the whole tile is what you tap. */
+    @media (hover: none) {
+      & > li { padding: 0; }
+      & .term { min-height: 2.5rem; padding: 0 0.75rem; }
+    }
+  }
+}
+@media (max-width: 639px) {
+  :root[data-skin="melee"] {
+    & .path-step {
+      grid-template-columns: 2rem minmax(0, 1fr);
+      gap: 0.75rem;
+      &:not(:last-child)::before {
+        left: calc(1rem - 1px);
+        top: 2rem;
+      }
+    }
+    & .path-num {
+      width: 2rem;
+      height: 2rem;
+      font-size: 1.0625rem;
+    }
+    & .path-body > h2 {
+      min-height: 2rem;
+      padding-top: 0.3125rem;
+      font-size: 1.125rem;
+    }
+    /* The step to take gets the whole width, its number inside it. */
+    & .path-step:first-child {
+      display: block;
+      &::before { content: none; }
+      & > .path-num {
+        position: absolute;
+        z-index: 1;
+        left: 1rem;
+        top: 1.125rem;
+      }
+      & > .path-body {
+        padding: 1rem;
+        & > h2 {
+          min-height: 2rem;
+          padding: 0.125rem 0 0 2.75rem;
+          font-size: 1.375rem;
+        }
+        & > .btn {
+          align-self: stretch;
+        }
+      }
+    }
+  }
+}
+
+/* ---------- Get better: parts of one page, not a stack of boxes ---------- */
+:root[data-skin="melee"] {
+  & .learn-part {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding-top: 1.25rem;
+    & > h2 + p {
+      margin-top: -0.5rem;
+    }
+  }
+  & .learn-row {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: 3px;
+    background: var(--card-bg);
+    font-size: 0.9375rem;
+    &:hover {
+      background: var(--plane-2);
+      box-shadow: inset 3px 0 0 var(--select);
+    }
+  }
+}
+
+/* ---------- Glossary: a dictionary. The word on the left, what it means on the right. ---------- */
+:root[data-skin="melee"] {
+  & .gloss-bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    @media (max-height: 29.99rem) {
+      position: static; /* a phone on its side, very large text: no room to spare */
+    }
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    margin: 0 -1rem;
+    padding: 0.75rem 1rem;
+    background: var(--plane-0);
+    border-bottom: 1px solid var(--line);
+    & nav [aria-current="location"] {
+      background: var(--select);
+      color: var(--on-select);
+      font-weight: 600;
+    }
+  }
+  & .gloss-head {
+    padding: 1.25rem 0 0.5rem;
+    border-bottom: 2px solid var(--plane-3);
+    font-size: 1.375rem;
+    line-height: 1.2;
+    scroll-margin-top: 6.75rem;
+  }
+  & .gloss-term {
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--line);
+    scroll-margin-top: 7.25rem;
+    &[aria-current="true"] {
+      background: var(--plane-2);
+      box-shadow: -0.75rem 0 0 var(--plane-2), 0.75rem 0 0 var(--plane-2), -0.75rem 0 0 3px var(--select);
+      clip-path: inset(0 -0.75rem);
+    }
+  }
+  & .gloss-row {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: 0 1.25rem;
+    & > .gloss-word {
+      grid-row: 1 / span 6; /* as many answers as a word can have: meaning, links, clip */
+    }
+    & > * + * + * {
+      margin-top: 0.375rem;
+    }
+    & > :not(.gloss-word) {
+      grid-column: 2;
+      font-size: 0.9375rem;
+      line-height: 1.4375rem;
+    }
+    & > .text-meta {
+      font-size: var(--text-meta);
+    }
+  }
+  & .gloss-name {
+    display: block;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.4375rem;
+    overflow-wrap: anywhere;
+  }
+  & .gloss-tag {
+    font-size: 0.75rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  /* A clip goes under the meaning, in the same column. */
+  & .gloss-term-clip {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0.75rem;
+    & > .gloss-clip {
+      width: 100%;
+      max-width: 22rem;
+      margin-left: 12.25rem;
+    }
+  }
+}
+@media (max-width: 639px) {
+  :root[data-skin="melee"] {
+    & .gloss-row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.25rem;
+      & > .gloss-word {
+        grid-row: auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0 0.75rem;
+      }
+      & > :not(.gloss-word) {
+        grid-column: 1;
+      }
+    }
+    & .gloss-term-clip > .gloss-clip {
+      max-width: none;
+      margin-left: 0;
+    }
+  }
+}
+
+/* ---------- Stage striking ---------- */
+:root[data-skin="melee"] {
+  & .stage-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  & .stage-plate {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: var(--inset);
+    color: #aab2ee;
+  }
+  & .stage-plate-drawing {
+    width: 74%;
+    height: 74%;
+    background: none;
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+  }
+  & .stage-plate-photo {
+    position: absolute;
+    inset: 0;
+    background-position: center;
+    background-size: cover;
+  }
+  & .stage-tile {
+    position: relative;
+    display: flex;
+    width: 100%;
+    height: 100%;
+    flex-direction: column;
+    padding: 3px;
+    border-radius: 3px;
+    background: var(--plane-2);
+    text-align: center;
+    transition: background-color 0.1s linear;
+    &[aria-disabled="true"] {
+      cursor: default;
+    }
+    &:active:not([aria-disabled="true"]) {
+      transform: scale(0.98);
+    }
+    &:is([data-state="struck"], [data-state="banned"], [data-state="blocked"]) {
+      background: var(--plane-1);
+      color: var(--muted);
+      & > .stage-plate {
+        filter: grayscale(1) brightness(0.42);
+      }
+    }
+    &:is([data-state="struck"], [data-state="banned"]) > .stage-tile-name {
+      text-decoration: line-through;
+    }
+    &[data-state="picked"] {
+      background: var(--select);
+      color: var(--on-select);
+    }
+  }
+  @media (hover: hover) {
+    & .stage-tile:hover:not([aria-disabled="true"]) {
+      background: var(--select);
+      color: var(--on-select);
+    }
+  }
+  & .stage-tile-name {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    min-height: 2.5rem;
+    padding: 0.375rem 0.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  /* The strike: a red cross over the picture. */
+  & .stage-tile-x {
+    position: absolute;
+    inset: 3px 3px auto;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 9;
+    color: #ff5a4a;
+    & > svg {
+      width: 4.5rem;
+      height: 4.5rem;
+    }
+  }
+  & .stage-tile-note {
+    margin-top: -0.375rem;
+    padding: 0 0.5rem 0.5rem;
+    font-size: var(--text-meta);
+  }
+  & .strike-turn {
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  /* The stage you're playing on. */
+  & .stage-picked {
+    position: relative;
+    overflow: hidden;
+    padding: 4px;
+    background: var(--select);
+    color: var(--on-select);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
+  }
+  & .stage-picked-words {
+    padding: 0.75rem 1rem 0.75rem;
+  }
+  & .stage-picked-game {
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+  & .stage-picked-name {
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
+}
+@media (min-width: 640px) {
+  :root[data-skin="melee"] .stage-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------- Practice ---------- */
+:root[data-skin="melee"] {
+  & .chip-sm {
+    min-height: 2rem;
+    padding: 0.25rem 0.625rem;
+    font-size: 0.8125rem;
+  }
+  /* Three numbers in one quiet strip. */
+  & .today-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 1rem 0;
+    border-radius: 4px;
+    background: var(--card-bg);
+    & > div {
+      padding: 0 1rem;
+      & + div {
+        border-left: 1px solid var(--line);
+      }
+    }
+  }
+  /* Hit and Miss: two keys made for a thumb. */
+  & .hit-key {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 5.5rem;
+    border-radius: 4px;
+    background: var(--plane-2);
+    font-weight: 700;
+    &:hover {
+      background: var(--plane-3);
+    }
+    &:active {
+      transform: translateY(1px);
+    }
+  }
+  /* A step of a flow: what happened, what to do. */
+  & .flow-mark {
+    border-radius: 3px;
+    background: var(--plane-2);
+  }
+  & .flow-danger { box-shadow: inset 4px 0 0 var(--danger); }
+  & .flow-success { box-shadow: inset 4px 0 0 var(--success); }
+  & .flow-warning { box-shadow: inset 4px 0 0 var(--warning); }
+
+  /* The chalkboard: its tools on the ledge above, the slate below, one piece of furniture. */
+  & .board-tools {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.625rem;
+    margin-bottom: -0.5rem;
+    border-radius: 4px 4px 0 0;
+    background: var(--plane-2);
+  }
+  & .board-tools > :first-child {
+    gap: 0.25rem 0;
+  }
+  & .board-key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.75rem;
+    height: 2.25rem;
+    padding: 0 0.25rem;
+    border-radius: 3px;
+    color: #d5d9f2;
+    font-size: 1.125rem;
+    line-height: 1;
+    &:hover:not(:disabled, [aria-pressed="true"]) {
+      background: var(--plane-3);
+    }
+    &:disabled {
+      opacity: 0.35;
+    }
+    &[aria-pressed="true"] {
+      background: var(--select);
+      color: var(--on-select);
+    }
+  }
+  /* Sticks of chalk. */
+  & .board-chalk {
+    position: relative;
+    width: 0.875rem;
+    height: 1.75rem;
+    margin: 0 0.15rem;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: transform 0.12s var(--ease);
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -6px -3px;
+    }
+    &:is([aria-pressed="true"], [data-on]) {
+      outline: 2px solid var(--select);
+      outline-offset: 2px;
+      transform: translateY(-2px);
+    }
+    & > input {
+      z-index: 1;
+    }
+  }
+  & .board-gap {
+    width: 1px;
+    height: 1.5rem;
+    margin: 0 0.25rem;
+    background: var(--line-strong);
+  }
+  & .board-frame {
+    border: solid #4b3626;
+    border-width: 6px 6px 12px;
+    border-radius: 0 0 3px 3px;
+  }
+}
+@media (max-width: 639px) {
+  :root[data-skin="melee"] {
+    & .board-key {
+      min-width: 2.5rem;
+      height: 2.5rem;
+    }
+    & .board-chalk {
+      width: 1.125rem;
+      margin: 0 0.5rem;
+      &::before { inset: -6px -8px; }
+    }
+    & .board-key-wide {
+      display: none;
+    }
+    & .today-strip > div {
+      padding: 0 0.75rem;
+    }
+  }
+}
+
+/* ---------- Questions ---------- */
+:root[data-skin="melee"] {
+  & .faq > summary {
+    min-height: 3.25rem;
+    padding: 0.75rem 1rem;
+    font-size: 1rem;
+    &:hover {
+      background: var(--plane-2);
+    }
+  }
+  & .faq[open] > summary {
+    box-shadow: inset 3px 0 0 var(--select);
+  }
+  & .faq-answer {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.25rem 1rem 1.25rem;
+    font-size: 0.9375rem;
+    line-height: 1.5rem;
+    color: #d5d9f2;
+  }
+
+  /* Which button does what: the button drawn as a key. */
+  & .pad-keys {
+    display: grid;
+    gap: 2px;
+    & > div {
+      display: grid;
+      grid-template-columns: 4.5rem minmax(0, 1fr);
+      align-items: center;
+      gap: 0.875rem;
+      padding: 0.375rem;
+      background: var(--card-bg);
+      font-size: 0.9375rem;
+    }
+    & dt {
+      display: grid;
+      place-items: center;
+      min-height: 2rem;
+      border-radius: 2px;
+      background: var(--plane-3);
+      font-family: var(--font-display);
+      font-weight: 700;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="melee"] :is(.board-chalk, .stage-tile) {
+    transition: none;
+    transform: none;
+  }
+}

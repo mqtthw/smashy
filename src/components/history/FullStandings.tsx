@@ -27,10 +27,10 @@ export default function FullStandings({ rows, entrants, t, className = "" }: { r
       <summary className="cursor-pointer text-sm font-semibold text-brand">
         {whole ? t("history.standings.all") : t("history.standings.top", { n: STANDINGS_SIZE })}
       </summary>
-      <ol className="mt-2 flex flex-col gap-0.5 text-sm">
+      <ol className="mt-2 gap-x-8 text-sm sm:columns-2">
         {rows.map((r, i) => (
-          <li key={i} className="flex gap-3">
-            <span className="w-10 shrink-0 text-muted">{t(placeKey(r.place), { n: r.place })}</span>
+          <li key={i} className="flex break-inside-avoid gap-3 border-b border-line py-1.5">
+            <span className="w-10 shrink-0 text-right font-semibold tabular-nums text-muted">{t(placeKey(r.place), { n: r.place })}</span>
             {r.playerId ? <Link href={`/players/${r.playerId}`} className="hover:underline">{r.name}</Link> : <span>{r.name}</span>}
           </li>
         ))}

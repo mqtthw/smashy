@@ -75,7 +75,7 @@ async function Content() {
           <ol className="card divide-y divide-line">
             {STEPS.map((s, i) => (
               <li key={s.title} className="flex gap-3 px-4 py-3">
-                <span className="text-xl font-black italic text-brand" aria-hidden="true">{i + 1}</span>
+                <span className="w-5 shrink-0 text-xl font-black italic text-brand" aria-hidden="true">{i + 1}</span>
                 <span><b className="block">{t(s.title)}</b><span className="text-sm text-muted">{t(s.text)}</span></span>
               </li>
             ))}

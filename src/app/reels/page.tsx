@@ -40,7 +40,16 @@ async function Reels({ searchParams }: { searchParams: PageProps<"/reels">["sear
     return null;
   });
   after(refreshReelsIfStale); // collects new clips in the background, at most every few hours
-  if (!first) return <p className="p-6 text-muted">{(await getT())("media.reels.loadFailed")}</p>;
+  if (!first) {
+    const t = await getT();
+    return (
+      <div className="flex flex-col items-start gap-3 p-6">
+        <p role="alert" className="text-muted">{t("media.reels.loadFailed")}</p>
+        {/* A plain link on purpose: it asks the server again, even when you're already on this address. */}
+        <a href={query ? `/reels?q=${encodeURIComponent(query)}` : game ? `/reels?game=${game}` : "/reels"} className="btn btn-md btn-primary">{t("browse.tryAgain")}</a>
+      </div>
+    );
+  }
   // key: switching games starts a fresh feed
   return (
     <LangProvider lang={await getLang()}>

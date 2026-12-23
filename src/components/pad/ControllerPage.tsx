@@ -170,7 +170,7 @@ function PadCard({ pad }: { pad: Controller }) {
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => setNoRumble(!rumble(pad.key))}>
             {t("ui.ctl.rumble")}
           </button>
-          {noRumble && <span className="self-center text-meta text-muted">{t("ui.ctl.noRumble")}</span>}
+          {noRumble && <span role="status" className="self-center text-meta text-muted">{t("ui.ctl.noRumble")}</span>}
         </div>
       )}
       {pad.source === "browser" && !setting && (
@@ -201,7 +201,7 @@ function PadCard({ pad }: { pad: Controller }) {
           }}
         />
       )}
-      {savedNote && <p className="text-meta text-success">{t("ui.ctl.saved")}</p>}
+      {savedNote && <p role="status" className="cheer text-meta text-success">{t("ui.ctl.saved")}</p>}
     </li>
   );
 }
@@ -231,11 +231,24 @@ export default function ControllerPage() {
   const can = { hid: !!hid, ready: hid !== null };
   const pads = live ? controllers() : [];
   const adapters = live ? openAdapters() : [];
-  const connect = async () => setResult(await connectAdapter());
+  const [connecting, setConnecting] = useState(false);
+  const connect = async () => {
+    setConnecting(true);
+    setResult(null);
+    try {
+      setResult(await connectAdapter());
+    } finally {
+      setConnecting(false);
+    }
+  };
   // The Smashy helper (rounds 1418, 1421): for Windows, where Slippi's driver keeps browsers away from the adapter.
   const helper = live ? helperStatus() : "off";
   const helperOn = helper === "ok" || helper === "none" || helper === "busy" || helper === "slippi";
-  const showHelper = live && (helper !== "off" || location.hash === "#helper" || /Windows/.test(navigator.userAgent));
+  // Always on the page as one folded line, open for whoever uses it (round 1625): it used to appear a moment after the
+  // page, only on Windows, and push everything under it down.
+  const wantsHelper = live && (helper !== "off" || location.hash === "#helper" || /Windows/.test(navigator.userAgent));
+  const [helperOpen, setHelperOpen] = useState<boolean | null>(null);
+  const showHelper = helperOpen ?? (live && (helper !== "off" || location.hash === "#helper"));
   // Re-draw a few seconds after Turn on, to say so if the helper never answered.
   useEffect(() => {
     if (helper !== "looking") return;
@@ -267,7 +280,7 @@ export default function ControllerPage() {
             <p className="text-sm text-danger">{t("ui.ctl.noHid")}</p>
           ) : (
             <div>
-              <button type="button" className="btn btn-md btn-primary" onClick={connect}>
+              <button type="button" className="btn btn-md btn-primary" disabled={connecting} onClick={connect}>
                 {t("ui.ctl.connect")}
               </button>
             </div>
@@ -280,16 +293,16 @@ export default function ControllerPage() {
             </p>
           )}
         </div>
-        {showHelper && (
-          <div id="helper" className="card flex flex-col gap-2 p-3">
-            <h3 className="font-bold">{t("ui.ctl.helper.title")}</h3>
+          <details id="helper" className={`card scroll-mt-20 p-3 ${wantsHelper ? "" : "max-sm:hidden"}`} open={showHelper} onToggle={(e) => setHelperOpen(e.currentTarget.open)}>
+            <summary className="cursor-pointer font-bold"><h3 className="inline">{t("ui.ctl.helper.title")}</h3></summary>
+            <div className="mt-2 flex flex-col gap-2">
             <p className="text-sm">{t("ui.ctl.helper.body")}</p>
             <div>
               <button type="button" className={`btn btn-md ${helperOn ? "btn-outline" : "btn-primary"}`} onClick={() => setHelperOn(!helperOn)}>
                 {t(helperOn ? "ui.ctl.helper.off" : "ui.ctl.helper.on")}
               </button>
             </div>
-            {helperMissing() && <p className="text-sm text-danger">{t("ui.ctl.helper.missing")}</p>}
+            {helperMissing() && <p role="alert" className="text-sm text-danger">{t("ui.ctl.helper.missing")}</p>}
             <p className="text-meta text-muted">
               <a className="link" href={HELPER_DOWNLOAD}>
                 {t("ui.ctl.helper.download")}
@@ -301,8 +314,8 @@ export default function ControllerPage() {
                 {t(`ui.ctl.helper.${helper}` as MessageKey)}
               </p>
             )}
-          </div>
-        )}
+            </div>
+          </details>
         <div className="card flex flex-col gap-1 p-3">
           <h3 className="font-bold">{t("ui.ctl.pc")}</h3>
           <p className="text-sm">{t("ui.ctl.pcBody")}</p>
@@ -315,10 +328,10 @@ export default function ControllerPage() {
 
       <section aria-labelledby="ctl-use" className="flex flex-col gap-2">
         <h2 id="ctl-use" className="font-display text-lg">{t("ui.ctl.site")}</h2>
-        <dl className="grid gap-1 text-sm">
+        <dl className="pad-keys">
           {SITE.map(([k, what]) => (
-            <div key={k} className="grid grid-cols-[4.5rem_1fr] gap-2">
-              <dt className="font-bold text-brand">{k}</dt>
+            <div key={k}>
+              <dt>{k}</dt>
               <dd>{t(what)}</dd>
             </div>
           ))}

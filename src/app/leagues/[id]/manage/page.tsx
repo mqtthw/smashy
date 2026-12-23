@@ -1,4 +1,5 @@
 // The organizer's page (league step L2): seeds and divisions, then starting the league.
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -22,7 +23,7 @@ async function Manage({ params }: { params: PageProps<"/leagues/[id]/manage">["p
   return (
     <LangProvider lang={lang}>
       <header className="flex flex-col gap-1">
-        <Link href={`/leagues/${league.id}`} className="text-sm text-muted hover:underline">← {league.name}</Link>
+        <Link href={`/leagues/${league.id}`} className="text-sm text-muted hover:underline"><Icon name="arrowLeft" /> {league.name}</Link>
         <h1 className="text-2xl font-bold">{t(league.status === "signups" ? "league.manage.title" : "league.manage.titleRunning")}</h1>
         <p className="text-sm text-muted">{t("league.manage.intro")}</p>
       </header>

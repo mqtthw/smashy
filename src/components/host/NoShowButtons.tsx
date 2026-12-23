@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { reportSet } from "@/app/host/actions";
 import { imHere } from "@/app/host/live-actions";
+import { attempt } from "./attempt";
 import { useT } from "@/lib/i18n/client";
 
 /** A player at their setup says so, which stops the no-show clock for their side. */
@@ -17,11 +18,11 @@ export function HereButton({ setId }: { setId: string }) {
         disabled={pending}
         onClick={() =>
           start(async () => {
-            const res = await imHere(setId);
+            const res = await attempt(() => imHere(setId), t("common.offline"));
             setError(res.error ?? null);
           })
         }
-        className="btn btn-md btn-primary self-start"
+        className="btn btn-lg btn-primary"
       >
         {pending ? t("common.saving") : t("entering.imHere")}
       </button>
@@ -44,7 +45,7 @@ export function NoShowDq({ setId, slot, name, other }: { setId: string; slot: 1 
           window.confirm(t("hostrun.noshow.confirm", { name, other })) &&
           start(async () => {
             // The other side wins; -1 marks the disqualification.
-            const res = await reportSet(setId, slot === 1 ? 2 : 1, slot === 1 ? [-1, 0] : [0, -1]);
+            const res = await attempt(() => reportSet(setId, slot === 1 ? 2 : 1, slot === 1 ? [-1, 0] : [0, -1]), t("common.offline"));
             setError(res.error ?? null);
           })
         }

@@ -53,6 +53,7 @@ export const playnowEn = {
   // Friends
   "playnow.friends.title": "Friends",
   "playnow.friends.none": "No friends here yet. Follow players who follow you back and they show up here.",
+  "playnow.friends.find": "Find players",
   "playnow.friends.looking": "Looking to play {game}",
 
   // Slippi

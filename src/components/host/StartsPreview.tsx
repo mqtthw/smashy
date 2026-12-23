@@ -3,6 +3,7 @@
 // Under the host form's start time: "Starts in 3 days 4h", or a warning when it's too soon
 // (events must start at least 10 minutes from now).
 import { useEffect, useState } from "react";
+import LocalTime from "@/components/ui/LocalTime";
 import { startsInText } from "./StartsIn";
 import { useT } from "@/lib/i18n/client";
 
@@ -25,5 +26,6 @@ export default function StartsPreview({ iso }: { iso: string }) {
     );
   }
   const text = startsInText(ms, 366 * 86_400_000, undefined, t);
-  return text ? <span className="text-meta font-semibold text-brand">{text}</span> : null;
+  // The day of the week and the hour read back, so a wrong day or AM for PM is caught here (round 1625).
+  return <span className="text-meta font-semibold text-brand"><LocalTime iso={iso} style="dayDateTime" />{text && <> · {text}</>}</span>;
 }

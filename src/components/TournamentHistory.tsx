@@ -10,8 +10,6 @@ import { GAMES, GAME_KEYS, type GameKey } from "@/lib/games";
 import type { HistoryEntry } from "@/lib/startgg";
 import { useLang, useT } from "@/lib/i18n/client";
 
-/** Which "1st / 2nd / 3rd / 4th" phrase fits a placement (13 -> "13th", 33 -> "33rd"). */
-
 export default function TournamentHistory({
   initial,
   initialHasMore,
@@ -29,6 +27,7 @@ export default function TournamentHistory({
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [page, setPage] = useState(1);
   const [game, setGame] = useState<GameKey | "all">("all");
+  const [failed, setFailed] = useState(false);
   const [loading, startLoading] = useTransition();
 
   const gamesPlayed = GAME_KEYS.filter((g) => entries.some((e) => e.game === g));
@@ -36,10 +35,16 @@ export default function TournamentHistory({
 
   const showMore = () =>
     startLoading(async () => {
-      const next = await loadMoreHistory(page + 1);
-      setEntries((cur) => [...cur, ...next.entries]);
-      setHasMore(next.hasMore);
-      setPage((p) => p + 1);
+      setFailed(false);
+      try {
+        const next = await loadMoreHistory(page + 1);
+        setEntries((cur) => [...cur, ...next.entries]);
+        setHasMore(next.hasMore);
+        setPage((p) => p + 1);
+      } catch {
+        // No connection: say so by the button and keep what's shown, instead of the whole page's error screen.
+        setFailed(true);
+      }
     });
 
   if (entries.length === 0) {
@@ -76,7 +81,7 @@ export default function TournamentHistory({
                 <div className="w-16 shrink-0 text-center">
                   {e.placement ? (
                     <>
-                      <div className={`text-lg font-bold leading-tight ${e.placement <= 3 ? "text-brand" : ""}`}>{t(placeKey(e.placement), { n: e.placement })}</div>
+                      <div className={`rec-n !w-full !text-center ${e.placement > 3 ? "!text-foreground" : ""}`} data-n={e.placement}>{t(placeKey(e.placement), { n: e.placement })}</div>
                       <div className="text-xs text-muted">{t("people.history.of", { n: e.numEntrants ?? "?" })}</div>
                     </>
                   ) : (
@@ -99,6 +104,7 @@ export default function TournamentHistory({
         })}
       </ul>
 
+      {failed && <p role="alert" className="text-center text-sm text-danger">{t("common.offline")}</p>}
       {hasMore && (
         <button
           type="button"

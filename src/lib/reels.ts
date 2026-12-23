@@ -17,8 +17,9 @@ import { rankTopClips } from "./topClips";
 import { LIVE_SEARCHES_SITE_WIDE, LIVE_SHORT_EVERY, reelSearchFilters, reelSearchKey, takeLiveSearch, pauseLiveSearch } from "./reelSearch";
 import { mixPage, postsBefore, postsBeforeWhenClipsEnd, rankPostVideos } from "./reelMix";
 import { getReelPostVideos, type Post } from "./posts";
-import { comboReelRow, readStoredCombo, type LunarCombo } from "./lunarCombos";
+import { comboReelRow, readStoredCombo, sortCombos, type LunarCombo } from "./lunarCombos";
 import { fetchLunarCombos } from "./lunarCombosFetch";
+import { pageAll } from "./pageAll";
 
 export type { ReelPlatform } from "./reelLinks";
 
@@ -26,6 +27,7 @@ export type { ReelPlatform } from "./reelLinks";
 const REFRESH_MINUTES = 60;
 const CLIP_DAYS = 14; // how far back to look for clips
 const SHOW_DAYS = 30; // how long a clip can stay in Reels
+const LUNAR_LOOK_BACK_DAYS = 45; // saved combos to compare with (Lunar is asked for the last 30 days)
 // YouTube's rules: data from its API must be refreshed (or deleted) at least every 30 days.
 const YOUTUBE_REFRESH_DAYS = 7;
 
@@ -97,14 +99,29 @@ export async function syncReels() {
   return twitch + top + youtube + lunar;
 }
 
-/** Saves Lunar's latest best combos as reels (existing ones keep their likes; their details are refreshed). */
+/**
+ * Saves Lunar's latest best combos as reels, each once: matched by the game and the moment, not Lunar's id, which changes
+ * (the same 75 combos had been saved 1,025 times). Copies already saved are hidden, not deleted.
+ */
 async function syncLunarCombos() {
   const combos = await fetchLunarCombos();
   if (!combos.length) return 0;
   const db = createAdminClient();
-  const { error } = await db.from("reels").upsert(combos.map(comboReelRow), { onConflict: "clip_id" });
+  const saved = await pageAll((a, b) =>
+    db.from("reels").select("clip_id, hidden, like_count, lunar").eq("platform", "lunar")
+      .gt("created_at", new Date(Date.now() - LUNAR_LOOK_BACK_DAYS * 86400e3).toISOString())
+      .order("fetched_at").order("clip_id").range(a, b),
+  );
+  const { fresh, repeats } = sortCombos(saved, combos);
+  // In small groups: the ids travel in the request's address.
+  for (let i = 0; i < repeats.length; i += 100) {
+    const { error } = await db.from("reels").update({ hidden: true }).in("clip_id", repeats.slice(i, i + 100));
+    if (error) throw error;
+  }
+  if (!fresh.length) return 0;
+  const { error } = await db.from("reels").upsert(fresh.map(comboReelRow), { onConflict: "clip_id" });
   if (error) throw error;
-  return combos.length;
+  return fresh.length;
 }
 
 /** One collected Twitch clip, ready to save (title cleaned, junk flagged). */

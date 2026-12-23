@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import MainBadge from "@/components/MainBadge";
 import { badgeMain } from "@/lib/mainBadge";
 import { avatarUrl } from "@/lib/avatarLinks";
@@ -5,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFollowList } from "@/lib/follows";
 import { createClient, getUserId } from "@/lib/supabase/server";
+import EmptyNote from "./EmptyNote";
 import Avatar from "@/components/ui/Avatar";
 import { getT } from "@/lib/i18n/server";
 
@@ -20,29 +22,29 @@ export default async function FollowList({ handle, kind }: { handle: string; kin
 
   return (
     <section className="flex flex-col">
-      <header className="flex flex-col gap-2 border-b border-line p-4">
-        <Link href={`/u/${profile.handle}`} className="text-sm text-muted hover:text-foreground">← {profile.tag}</Link>
+      <header className="flex flex-col gap-1 border-b border-line px-4 pt-2">
+        <Link href={`/u/${profile.handle}`} className="back-link text-meta text-muted hover:text-foreground"><Icon name="arrowLeft" /> {profile.tag}</Link>
         <h1 className="sr-only">{profile.tag}: {kind === "followers" ? t("feed.follow.followers") : t("feed.following")}</h1>
-        <nav className="flex gap-4 text-sm">
+        <nav className="subtabs">
           {(["followers", "following"] as const).map((k) => (
-            <Link key={k} href={`/u/${profile.handle}/${k}`} aria-current={k === kind ? "page" : undefined} className={k === kind ? "font-bold" : "text-muted"}>
+            <Link key={k} href={`/u/${profile.handle}/${k}`} aria-current={k === kind ? "page" : undefined} className="subtab">
               {k === "followers" ? t("feed.follow.followers") : t("feed.following")}
             </Link>
           ))}
         </nav>
       </header>
       {profile.protected && !isMe ? (
-        <p className="p-4 text-muted">{t("feed.follow.private")}</p>
+        <EmptyNote icon="lock">{t("feed.follow.private")}</EmptyNote>
       ) : people.length === 0 ? (
-        <p className="p-4 text-muted">{kind === "followers" ? t("feed.follow.noFollowers") : t("feed.follow.notFollowing")}</p>
+        <EmptyNote icon="users">{kind === "followers" ? t("feed.follow.noFollowers") : t("feed.follow.notFollowing")}</EmptyNote>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul className="hits card mx-4 my-3 divide-y divide-line">
           {people.map((p) => (
             <li key={p.id}>
-              <Link href={`/u/${p.handle}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface">
+              <Link href={`/u/${p.handle}`} className="flex items-center gap-3">
                 <Avatar name={p.tag} src={avatarUrl(p.avatar_path)} />
                 <span className="min-w-0">
-                  <span className="block truncate font-semibold">{p.tag}</span> <MainBadge main={badgeMain(p.mains)} />
+                  <span className="flex items-center gap-1.5 font-semibold"><span className="truncate">{p.tag}</span> <MainBadge main={badgeMain(p.mains)} /></span>
                   <span className="block truncate text-sm text-muted">@{p.handle}</span>
                   {p.bio && <span className="block truncate text-sm">{p.bio}</span>}
                 </span>

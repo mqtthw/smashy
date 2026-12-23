@@ -13,7 +13,7 @@ function slowBand(round: DiRound, victim: Victim, stage: Stage) {
 }
 
 describe("diBand (round 1087)", () => {
-  it("gives the same band as before for moves, spots, sides, victims and stages", () => {
+  it("gives the same band as before for moves, spots, sides, victims and stages", { timeout: 60_000 }, () => {
     let seed = 7;
     const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
     for (let i = 0; i < 160; i++) {

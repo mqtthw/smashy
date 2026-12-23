@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -26,7 +27,7 @@ export default function RequestScenePage() {
   return (
     <section className="mx-auto flex max-w-md flex-col gap-5 p-6">
       <header>
-        <Link href="/scenes" className="text-sm text-muted hover:text-foreground"><T k="media.scenes.backToScenes" /></Link>
+        <Link href="/scenes" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="media.scenes.backToScenes" /></Link>
         <h1 className="mt-2 text-2xl font-bold"><T k="media.req.title" /></h1>
         <p className="text-muted">
           <T k="media.req.intro" />

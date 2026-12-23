@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import { localeFor } from "@/lib/i18n/core";
 import TranslateButton from "@/components/ui/TranslateButton";
@@ -6,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import EmptyNote from "@/components/social/EmptyNote";
 import PostCard from "@/components/feed/PostCard";
 import TalkComposer from "@/components/feed/TalkComposer";
 import GameBadge from "@/components/GameBadge";
@@ -58,10 +60,10 @@ async function ClipContent(props: PageProps<"/reels/[clipId]">) {
   return (
     <LangProvider lang={lang}>
     <article className="flex flex-col">
-      <div className="flex flex-col gap-3 px-4 pt-4">
+      <div className="flex flex-col gap-3 px-4 pt-1">
         {reel.lunar ? (
           // A Lunar Melee combo (round 1152): Smashy's replay player, and whose combo it is, on the reels' dark card.
-          <div className="flex flex-col gap-2 rounded-xl bg-neutral-950 p-3 text-white">
+          <div className="flex flex-col gap-2 rounded-[4px] bg-neutral-950 p-3 text-white">
             <LunarComboPlayer combo={reel.lunar} active />
             <LunarComboDetails combo={reel.lunar} />
           </div>
@@ -69,8 +71,8 @@ async function ClipContent(props: PageProps<"/reels/[clipId]">) {
           <ClipEmbed clipId={reel.clipId} platform={reel.platform} title={reel.title} autoplay />
         )}
         <div className="flex flex-col gap-1">
-          <h1 className="text-title font-bold">{reel.title || t("media.reels.untitled")}</h1>
-          {reel.title && <TranslateButton text={reel.title} source={{ kind: "reel", id: reel.clipId }} />}
+          <h1 className="title-plain text-title font-bold">{reel.title || t("media.reels.untitled")}</h1>
+          {reel.title && <div className="empty:hidden [&_button]:-my-1 [&_button]:py-1.5"><TranslateButton text={reel.title} source={{ kind: "reel", id: reel.clipId }} /></div>}
           <p className="flex flex-wrap items-center gap-x-2 text-meta text-muted">
             <GameBadge game={reel.game} />
             <span>{reel.channelName ?? reel.channelLogin}</span>
@@ -83,7 +85,7 @@ async function ClipContent(props: PageProps<"/reels/[clipId]">) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/reels" className="btn btn-sm btn-primary">{t("media.clip.keepWatching")}</Link>
+          <Link href="/reels" className="btn btn-sm btn-primary"><Icon name="triangleRight" /> {t("media.clip.keepWatching")}</Link>
           <ClipLikeButton clipId={reel.clipId} liked={!!myLike} count={reel.likes} signedIn={!!userId} />
           {reel.videoId && reel.vodOffset !== null && (
             <a
@@ -92,13 +94,13 @@ async function ClipContent(props: PageProps<"/reels/[clipId]">) {
               rel="noopener noreferrer"
               className="btn btn-sm btn-outline"
             >
-              {t("media.reels.watchFullSet")}
+              {t("media.reels.watchFullSet")} <Icon name="external" />
             <NewTab /></a>
           )}
           <ShareButton path={`/reels/${encodeURIComponent(reel.clipId)}`} title={reel.title || "A clip on Smashy"} label={t("media.reels.shareClip")} className="btn btn-sm btn-ghost" />
           {!reel.lunar && (
             <a href={clipUrl(reel)} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-ghost">
-              {t(reel.platform === "youtube" ? "media.clip.onYouTube" : "media.clip.onTwitch")}
+              {t(reel.platform === "youtube" ? "media.clip.onYouTube" : "media.clip.onTwitch")} <Icon name="external" />
             <NewTab /></a>
           )}
         </div>
@@ -121,7 +123,7 @@ async function ClipContent(props: PageProps<"/reels/[clipId]">) {
 
       <section aria-label={t("media.clip.comments")} className="border-t border-line">
         {comments.length === 0 ? (
-          <p className="p-4 text-muted">{t("media.clip.noComments")}</p>
+          <EmptyNote icon="chat">{t("media.clip.noComments")}</EmptyNote>
         ) : (
           <div className="flex flex-col divide-y divide-line">
             {comments.map((p) => <div key={p.id}><PostCard post={p} now={now} viewerId={userId} /></div>)}
@@ -145,8 +147,8 @@ async function ClipContent(props: PageProps<"/reels/[clipId]">) {
 export default function ClipPage(props: PageProps<"/reels/[clipId]">) {
   return (
     <section>
-      <div className="px-4 pt-4">
-        <Link href="/reels" className="text-meta text-muted hover:text-foreground">← Reels</Link>
+      <div className="px-4 pt-2">
+        <Link href="/reels" className="back-link text-meta text-muted hover:text-foreground"><Icon name="arrowLeft" /> Reels</Link>
       </div>
       <Suspense fallback={<ClipSkeleton />}>
         <ClipContent {...props} />

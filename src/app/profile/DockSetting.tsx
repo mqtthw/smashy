@@ -2,7 +2,9 @@
 // Pick the phone's bottom-bar tabs (round 1039, from a player in the Discord: "maybe add the feature to customize ur
 // hotbar"). Up to five, with Profile always at the end; the bar changes as you tap. Kept in this browser only, so it
 // works without an account. Phones only: bigger screens show every tab in the side bar.
+import Icon from "@/components/ui/Icon";
 import Hint from "@/components/ui/Hint";
+import NavIcon from "@/components/ui/NavIcon";
 import { DOCK_CHOICES, DOCK_DEFAULT, DOCK_KEY, DOCK_MAX, NAV_TABS, readDock, toggleDock } from "@/lib/navTabs";
 import { useT } from "@/lib/i18n/client";
 import { useStoredState } from "@/lib/useStoredState";
@@ -30,13 +32,11 @@ export default function DockSetting() {
                 aria-pressed={on}
                 disabled={full || (on && dock.length === 1)}
                 onClick={() => setStored(JSON.stringify(toggleDock(dock, tab.href)))}
-                className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold disabled:opacity-45 ${on ? "border-brand bg-brand/15 text-foreground" : "border-line text-muted"}`}
+                className="chip w-full px-3 py-2 text-left font-semibold disabled:opacity-45"
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 shrink-0 fill-current">
-                  <path d={tab.icon} fillRule="evenodd" />
-                </svg>
+                <NavIcon icon={tab.icon} className="h-5 w-5" />
                 <span className="min-w-0 flex-1 truncate">{t(tab.label)}</span>
-                <span aria-hidden="true">{on ? "✓" : ""}</span>
+                <span aria-hidden="true">{on ? <Icon name="check" /> : ""}</span>
               </button>
             </li>
           );

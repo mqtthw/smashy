@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -27,13 +28,13 @@ async function Content() {
 
 export default function DeleteAccountPage() {
   return (
-    <section className="flex flex-col gap-4 p-6">
+    <section className="flex flex-col gap-4 px-4 py-4">
       <header className="flex flex-col gap-1">
-        <Link href="/profile" className="text-meta text-muted hover:text-foreground"><T k="people.delete.back" /></Link>
+        <Link href="/profile" className="back-link text-meta text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="people.delete.back" /></Link>
         <h1 className="text-2xl font-bold"><T k="people.delete.title" /></h1>
       </header>
-      <div className="card flex flex-col gap-2 p-4 text-sm">
-        <p className="font-semibold"><T k="people.delete.lead" /></p>
+      <div className="danger-note">
+        <p className="text-base font-bold"><T k="people.delete.lead" /></p>
         <ul className="list-disc pl-5 text-muted">
           <li><T k="people.delete.item1" /></li>
           <li><T k="people.delete.item2" /></li>

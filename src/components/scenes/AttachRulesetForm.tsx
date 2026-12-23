@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { attachRuleset } from "@/app/scenes/actions";
 import { GAMES, type GameKey } from "@/lib/games";
 import { useT } from "@/lib/i18n/client";
@@ -29,7 +30,7 @@ export default function AttachRulesetForm({
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-surface p-3 text-sm">
       <p className="font-semibold">{t("media.rs.attachTitle")}</p>
-      <select value={rulesetId} onChange={(e) => setRulesetId(e.target.value)} className="field px-2 py-1">
+      <select aria-label={t("media.rs.attachTitle")} value={rulesetId} onChange={(e) => setRulesetId(e.target.value)} className="field px-2 py-1">
         {options.map((o) => (
           <option key={o.id} value={o.id}>{GAMES[o.game].short}: {o.name}</option>
         ))}
@@ -37,18 +38,18 @@ export default function AttachRulesetForm({
       <div className="flex flex-col gap-1">
         {seriesId && (
           <label className="flex items-center gap-2">
-            <input type="radio" checked={scope === "series"} onChange={() => setScope("series")} />
+            <input type="radio" name="attach-scope" checked={scope === "series"} onChange={() => setScope("series")} />
             {t("media.rs.everyWeek", { name: seriesName ?? t("media.rs.thisWeekly") })}
           </label>
         )}
         {tournamentSlug && (
           <label className="flex items-center gap-2">
-            <input type="radio" checked={scope === "tournament"} onChange={() => setScope("tournament")} />
+            <input type="radio" name="attach-scope" checked={scope === "tournament"} onChange={() => setScope("tournament")} />
             {t("media.rs.thisEventOnly")}
           </label>
         )}
       </div>
-      {error && <p className="text-danger">{error}</p>}
+      {error && <p role="alert" className="text-danger">{error}</p>}
       <button
         type="button"
         disabled={pending || !rulesetId}
@@ -56,8 +57,13 @@ export default function AttachRulesetForm({
           startTransition(async () => {
             const key = scope === "series" ? seriesId : tournamentSlug;
             if (!key) return;
-            const res = await attachRuleset(rulesetId, scope, key);
-            setError(res.error ?? null);
+            try {
+              const res = await attachRuleset(rulesetId, scope, key);
+              setError(res.error ?? null);
+            } catch (e) {
+              unstable_rethrow(e); // signed out: the action sends them to sign in
+              setError(t("common.offline"));
+            }
           })
         }
         className="self-start btn btn-sm btn-inverse"

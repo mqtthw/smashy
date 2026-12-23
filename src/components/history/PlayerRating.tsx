@@ -2,6 +2,7 @@
 // Rating list for, the tier, rating, place, 90-day change, peak and a small line of their rating by month. Read from the
 // small shared list (the top 200 per game), not the whole set, since player pages are opened often. The page only
 // renders this for players who may be shown.
+import MoveMark from "@/components/ui/MoveMark";
 import Link from "next/link";
 import { GAMES, type GameKey } from "@/lib/games";
 import { getLang, getT } from "@/lib/i18n/server";
@@ -23,7 +24,7 @@ function Spark({ months, label }: { months: [number, number][]; label: string })
   const y = (r: number) => (hi === lo ? h / 2 : h - 2 - ((r - lo) / (hi - lo)) * (h - 4));
   const points = months.map(([t, r]) => `${x(t).toFixed(1)},${y(r).toFixed(1)}`).join(" ");
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={label} className="shrink-0 text-brand">
+    <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={label} className="shrink-0 text-[var(--chart)]">
       <polyline points={points} fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
@@ -41,14 +42,14 @@ export default async function PlayerRating({ playerId }: { playerId: string }) {
   return (
     <section aria-labelledby="player-rating" className="flex flex-col gap-2 px-4 pt-4">
       <h2 id="player-rating" className="font-bold">{t("history.rank.player.title")}</h2>
-      <ul className="card divide-y divide-line">
+      <ul className="card rec">
         {rows.map(({ game, row, total }) => (
-          <li key={game} className="flex items-center gap-3 px-3 py-2.5">
+          <li key={game} className="flex items-center gap-3 px-4 py-2.5">
             <RatingTier rank={row.rank} total={total} t={t} />
             <span className="min-w-0 flex-1">
-              <span className="block font-bold tabular-nums">
-                {row.rating.toLocaleString(lang)} <span className="text-meta font-normal text-muted" title={t("history.rank.sure", { rd: row.rd })}>±{row.rd}</span>
-                {row.climb ? <span className={`ml-2 text-meta ${row.climb > 0 ? "text-success" : "text-danger"}`} title={t("history.rank.climbers", { days: CLIMB_DAYS })}>{row.climb > 0 ? `▲${row.climb}` : `▼${-row.climb}`}</span> : null}
+              <span className="fig block">
+                <b>{row.rating.toLocaleString(lang)}</b> <span className="text-meta font-normal text-muted" title={t("history.rank.sure", { rd: row.rd })}>±{row.rd}</span>
+                {row.climb ? <MoveMark by={row.climb} title={t("history.rank.climbers", { days: CLIMB_DAYS })} className="ml-2 text-meta" /> : null}
               </span>
               <Link href={`/rankings?game=${game}&view=rating`} className="block text-meta text-muted hover:underline">
                 {t("history.rank.player.place", { rank: row.rank, n: total, game: GAMES[game].short })}

@@ -2,6 +2,7 @@
 // A day's leaderboard for a daily Arcade game (round 1372, lib/arcadeScores.ts): shown once the day's run is over.
 // A signed-in player's own score is saved first (once; the database keeps the first), then the day's best twenty are
 // read, and their streak of days played, which follows them across devices. Guests see the board and a way in.
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n/client";
@@ -23,7 +24,7 @@ export default function ArcadeBoard({ game, day, total, mine, tries = false }: {
       const [rows, streak] = await Promise.all([readBoard(client, game, day), me ? readStreak(client, me, game, day) : 0]);
       if (on) setState({ rows, me, streak });
     })().catch(() => {
-      if (on) setState({ rows: [], me: null, streak: 0 });
+      if (on) setState(null); // round 1625: no board, rather than "Nobody on the board yet" when it couldn't be read
     });
     return () => {
       on = false;
@@ -45,13 +46,13 @@ export default function ArcadeBoard({ game, day, total, mine, tries = false }: {
                 <span className="w-5 shrink-0 text-right tabular-nums text-muted">{i + 1}</span>
                 <Link href={`/u/${r.handle}`} className="truncate hover:underline">{r.tag}</Link>
               </span>
-              <span className="tabular-nums">{tries ? (puzzleTries(r.score, total) === null ? "✗" : t("history.arcade.board.tries", { n: puzzleTries(r.score, total) ?? 0 })) : `${r.score}/${total}`}</span>
+              <span className="tabular-nums">{tries ? (puzzleTries(r.score, total) === null ? <Icon name="close" /> : t("history.arcade.board.tries", { n: puzzleTries(r.score, total) ?? 0 })) : `${r.score}/${total}`}</span>
             </li>
           ))}
         </ol>
       )}
       {me && streak > 0 && <p className="text-muted">{t("history.arcade.board.streak", { n: streak })}</p>}
-      {!me && <p><Link prefetch={false} href={`/signin?next=${encodeURIComponent(typeof location === "undefined" ? "/arcade" : location.pathname)}`} className="font-semibold text-brand">{t("history.arcade.board.join")}</Link></p>}
+      {!me && <p><Link prefetch={false} href={`/signin?next=${encodeURIComponent(typeof location === "undefined" ? "/arcade" : location.pathname + location.search)}`} className="font-semibold text-brand">{t("history.arcade.board.join")} <Icon name="arrowRight" /></Link></p>}
       <p className="text-meta text-muted">{t("history.arcade.board.note")}</p>
     </div>
   );

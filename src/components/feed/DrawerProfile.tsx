@@ -1,6 +1,7 @@
 // The top of the Feed's side panel (round 539): your picture, name, @handle and follow counts, like X.
 // Guests get a sign-in button instead. Like X, the other accounts saved on this device sit as small pictures in
 // the top-right corner: one tap switches (round 700); ⋯ opens Profile → Accounts to add or remove one.
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import Avatar from "@/components/ui/Avatar";
 import { avatarUrl } from "@/lib/avatarLinks";
@@ -38,7 +39,7 @@ export default async function DrawerProfile() {
             <form key={a.id} action={switchAccount}>
               <input type="hidden" name="id" value={a.id} />
               <input type="hidden" name="next" value="/" />
-              <button className="block rounded-full" aria-label={t("people.accounts.switchTo", { handle: a.handle })} title={`@${a.handle}`}>
+              <button className="block rounded-[4px]" aria-label={t("people.accounts.switchTo", { handle: a.handle })} title={`@${a.handle}`}>
                 <Avatar name={a.tag} src={avatarUrl(a.avatar)} className="h-9 w-9" />
               </button>
             </form>
@@ -47,9 +48,9 @@ export default async function DrawerProfile() {
             href="/profile#accounts"
             aria-label={t("people.accounts.switchLink")}
             title={t("people.accounts.switchLink")}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-line-strong text-lg font-bold leading-none hover:bg-surface"
+            className="flex h-9 w-9 items-center justify-center rounded-[4px] bg-surface-2 text-lg font-bold leading-none hover:bg-[var(--btn-quiet-hi)]"
           >
-            ⋯
+            <Icon name="more" />
           </Link>
         </div>
       </div>

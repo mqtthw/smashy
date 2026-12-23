@@ -1,4 +1,4 @@
-// "Nothing here yet" (round 499): a glass panel with three characters in glossy bubbles, one bold
+// "Nothing here yet" (round 499): a panel with three characters in select-screen slots, one bold
 // line, an optional short line and one button, instead of a grey sentence in a box. The characters
 // follow the game being shown, so an empty Melee board shows Melee characters. Safe on the server.
 import type { Main } from "@/lib/characters";
@@ -40,11 +40,11 @@ export default function EmptyState({ game, title, body, action }: { game?: strin
   return (
     <div className="card flex flex-col items-center gap-3 px-6 py-8 text-center">
       {icons.length > 0 && (
-        <div className="flex items-end" aria-hidden="true">
+        <div className="empty-cast flex items-end gap-1.5" aria-hidden="true">
           {icons.map((src, i) => (
-            <span key={src} className={`portrait-bubble ${i === 1 ? "z-[1] -mx-2 h-20 w-20" : "h-14 w-14"}`}>
+            <span key={src} className={`portrait-bubble ${i === 1 ? "h-16 w-16" : "h-12 w-12 opacity-70"}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt="" width={i === 1 ? 52 : 36} height={i === 1 ? 52 : 36} className={i === 1 ? "h-[52px] w-[52px]" : "h-9 w-9"} />
+              <img src={src} alt="" width={i === 1 ? 44 : 32} height={i === 1 ? 44 : 32} className={i === 1 ? "h-11 w-11" : "h-8 w-8"} />
             </span>
           ))}
         </div>

@@ -1,5 +1,6 @@
 // Smash history: a year's tally for one game (counts from the saved majors, not a ranking) and the
 // community's own rankings for that year, linked and credited (Matthew, 2026-11-17).
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import NewTab from "@/components/ui/NewTab";
 import { rankingsFor } from "@/lib/communityRankings";
@@ -37,22 +38,22 @@ export default async function YearTally({ year, game, byMajor, t }: { year: numb
               ? t("history.tally.noteHand", { n: tally.majors, game: GAMES[game].short, year })
               : t("history.tally.note", { n: tally.majors, game: GAMES[game].short, year, min: MAJOR_THRESHOLDS[game] })}</p>
           <div className="card overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="count-table w-full">
               <thead>
-                <tr className="text-left text-meta text-muted">
-                  <th scope="col" className="px-4 py-2 font-normal">{t("history.tally.player")}</th>
-                  <th scope="col" className="px-2 py-2 text-right font-normal">{t("history.tally.wins")}</th>
-                  <th scope="col" className="px-2 py-2 text-right font-normal">{t("history.tally.seconds")}</th>
-                  <th scope="col" className="px-4 py-2 text-right font-normal">{t("history.tally.top8s")}</th>
+                <tr className="text-left">
+                  <th scope="col" className="px-4 py-2">{t("history.tally.player")}</th>
+                  <th scope="col" className="px-2 py-2 text-right">{t("history.tally.wins")}</th>
+                  <th scope="col" className="px-2 py-2 text-right">{t("history.tally.seconds")}</th>
+                  <th scope="col" className="px-4 py-2 text-right">{t("history.tally.top8s")}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {rows.map((r) => (
                   <tr key={r.key}>
-                    <td className="px-4 py-1.5">{r.playerId ? <Link href={`/players/${r.playerId}`} className="hover:underline">{r.name}</Link> : r.name}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">{r.wins}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">{r.seconds}</td>
-                    <td className="px-4 py-1.5 text-right tabular-nums">{r.top8s}</td>
+                    <th scope="row" className="px-4 py-2 text-left text-[length:inherit]! text-foreground!">{r.playerId ? <Link href={`/players/${r.playerId}`} className="hover:underline">{r.name}</Link> : r.name}</th>
+                    <td className={`px-2 py-2 text-right ${r.wins ? "" : "text-muted"}`}>{r.wins}</td>
+                    <td className={`px-2 py-2 text-right ${r.seconds ? "" : "text-muted"}`}>{r.seconds}</td>
+                    <td className="px-4 py-2 text-right">{r.top8s}</td>
                   </tr>
                 ))}
               </tbody>
@@ -77,7 +78,7 @@ export default async function YearTally({ year, game, byMajor, t }: { year: numb
             <span key={`${r.game}|${r.name}`}>
               {i > 0 && " · "}
               <a href={r.url} target="_blank" rel="noopener noreferrer" className="link">
-                {r.name}{!game ? ` (${GAMES[r.game].short})` : ""} ↗︎<NewTab />
+                {r.name}{!game ? ` (${GAMES[r.game].short})` : ""}&nbsp;<Icon name="external" /><NewTab />
               </a>
             </span>
           ))}

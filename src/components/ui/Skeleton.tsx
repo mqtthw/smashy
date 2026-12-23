@@ -1,5 +1,5 @@
 // Loading placeholders: grey shapes in the layout of what's coming, so a slow page doesn't jump
-// around when it arrives. Pulses gently (not for people who've turned on "reduce motion").
+// around when it arrives. A light passes over them (motion.css; not for people who've turned on "reduce motion").
 // Screen readers hear one "Loading…" per placeholder instead of the shapes.
 import type { ReactNode } from "react";
 import { T } from "@/lib/i18n/client";
@@ -7,8 +7,8 @@ import type { MessageKey } from "@/lib/i18n/core";
 
 /** One grey block. */
 export function Bone({ className = "" }: { className?: string }) {
-  const corners = /rounded-/.test(className) ? "" : "rounded-md"; // callers can pick other corners (e.g. rounded-full)
-  return <span aria-hidden="true" className={`block ${corners} bg-line-strong/60 motion-safe:animate-pulse ${className}`} />;
+  const corners = /rounded-/.test(className) ? "" : "rounded-[2px]"; // callers can pick other corners
+  return <span aria-hidden="true" className={`block ${corners} bg-[#262b50] bone ${className}`} />;
 }
 
 /**
@@ -31,7 +31,7 @@ export function FeedSkeleton({ count = 5, label }: { count?: number; label?: str
     <Loading label={label} k="ui.loading.posts" className="divide-y divide-line">
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="flex gap-3 px-4 py-3">
-          <Bone className="h-10 w-10 shrink-0 rounded-full" />
+          <Bone className="h-10 w-10 shrink-0 rounded-[4px]" />
           <div className="flex flex-1 flex-col gap-2 pt-1">
             <Bone className="h-3 w-1/3" />
             <Bone className={`h-3 ${i % 2 ? "w-5/6" : "w-full"}`} />
@@ -69,12 +69,12 @@ export function PeopleSkeleton({ count = 6, label }: { count?: number; label?: s
     <Loading label={label} className="divide-y divide-line">
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="flex items-center gap-3 px-4 py-3">
-          <Bone className="h-10 w-10 shrink-0 rounded-full" />
+          <Bone className="h-10 w-10 shrink-0 rounded-[4px]" />
           <div className="flex flex-1 flex-col gap-2">
             <Bone className="h-3 w-1/3" />
             <Bone className="h-3 w-1/4" />
           </div>
-          <Bone className="h-8 w-20 rounded-full" />
+          <Bone className="h-8 w-20 rounded-[3px]" />
         </div>
       ))}
     </Loading>
@@ -87,8 +87,8 @@ export function ProfileSkeleton() {
     <Loading k="ui.loading.profile">
       <div className="flex flex-col gap-3 px-4 py-4">
         <div className="flex items-start justify-between">
-          <Bone className="h-16 w-16 rounded-full" />
-          <Bone className="h-9 w-24 rounded-full" />
+          <Bone className="h-16 w-16 rounded-[4px]" />
+          <Bone className="h-10 w-24 rounded-[3px]" />
         </div>
         <Bone className="h-5 w-40" />
         <Bone className="h-3 w-28" />
@@ -116,7 +116,7 @@ export function BracketSkeleton() {
         <div key={col} className="flex w-52 shrink-0 flex-col justify-around gap-3">
           <Bone className="h-3 w-24" />
           {Array.from({ length: n }, (_, i) => (
-            <div key={i} className="flex flex-col gap-1.5 rounded-lg border border-line p-2">
+            <div key={i} className="flex flex-col gap-1.5 rounded-[3px] bg-[var(--plane-1)] p-2.5">
               <Bone className="h-3 w-3/4" />
               <Bone className="h-3 w-2/3" />
             </div>
@@ -144,7 +144,7 @@ export function SetSkeleton() {
             <Bone className="h-3 w-1/3" />
           </div>
         </div>
-        <Bone className="aspect-video w-full rounded-xl" />
+        <Bone className="aspect-video w-full rounded-[4px]" />
       </div>
       <FeedSkeleton count={2} label="" />
     </Loading>
@@ -155,7 +155,7 @@ export function SetSkeleton() {
 export function ClipSkeleton({ full = false }: { full?: boolean }) {
   return (
     <Loading k="ui.loading.clip" className={full ? "flex h-full items-center justify-center bg-black p-4" : "flex flex-col gap-3 px-4 pt-4"}>
-      <Bone className={`aspect-video w-full rounded-xl ${full ? "max-w-xl opacity-30" : ""}`} />
+      <Bone className={`aspect-video w-full rounded-[4px] ${full ? "max-w-xl opacity-30" : ""}`} />
       {!full && (
         <>
           <Bone className="h-5 w-2/3" />
@@ -175,21 +175,21 @@ export function ScoreboardSkeleton() {
       <Bone className="h-7 w-2/3" />
       <div className="board flex flex-col gap-3 p-4">
         <div className="flex justify-end">
-          <Bone className="h-5 w-14 rounded-full" />
+          <Bone className="h-5 w-14" />
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
           <div className="flex flex-col gap-1.5">
-            <Bone className="h-8 w-8 rounded-full" />
+            <Bone className="h-8 w-8 rounded-[4px]" />
             <Bone className="h-5 w-3/4" />
           </div>
           <Bone className="h-9 w-20" />
           <div className="flex flex-col items-end gap-1.5">
-            <Bone className="h-8 w-8 rounded-full" />
+            <Bone className="h-8 w-8 rounded-[4px]" />
             <Bone className="h-5 w-3/4" />
           </div>
         </div>
       </div>
-      <Bone className="h-24 w-full rounded-xl" />
+      <Bone className="h-24 w-full rounded-[4px]" />
     </Loading>
   );
 }
@@ -200,8 +200,8 @@ export function PageSkeleton({ label }: { label?: string }) {
       <Bone className="h-6 w-1/2" />
       <Bone className="h-3 w-5/6" />
       <Bone className="h-3 w-2/3" />
-      <Bone className="mt-2 h-24 w-full rounded-xl" />
-      <Bone className="h-24 w-full rounded-xl" />
+      <Bone className="mt-2 h-24 w-full rounded-[4px]" />
+      <Bone className="h-24 w-full rounded-[4px]" />
     </Loading>
   );
 }

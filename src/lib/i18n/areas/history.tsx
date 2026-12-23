@@ -7,7 +7,7 @@ import { addEnglish } from "../base";
 
 addEnglish({
   "history.source": "Results from start.gg, parry.gg and Liquipedia (CC BY-SA).",
-  "history.major.back": "← Smash history",
+  "history.major.back": "Smash history",
   "history.suggest.link": "Missing a major? Suggest one",
   "history.suggest.title": "Suggest for Smash history",
   "history.suggest.intro": "Know a major or a moment that's missing from Smash history? Suggest it. A Smashy admin checks it before it shows, and it credits you.",

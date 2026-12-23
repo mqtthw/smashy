@@ -18,16 +18,16 @@ export default function BirthdateFields({ currentYear, optional = false }: { cur
   const [year, setYear] = useState("");
 
   return (
-    <div className="grid grid-cols-[2fr_1fr_1.3fr] gap-2">
-      <select name="month" required={!optional} value={month} onChange={(e) => setMonth(e.target.value)} className={field} aria-label={t("signin.month")}>
+    <div className="grid grid-cols-[2fr_1fr_1.3fr] gap-2 max-[22rem]:grid-cols-2">
+      <select name="month" autoComplete="bday-month" required={!optional} value={month} onChange={(e) => setMonth(e.target.value)} className={`${field} max-[22rem]:col-span-2`} aria-label={t("signin.month")}>
         <option value="" disabled={!optional}>{t("signin.month")}</option>
         {months.map((name, i) => <option key={i} value={i + 1}>{name}</option>)}
       </select>
-      <select name="day" required={!optional} value={day} onChange={(e) => setDay(e.target.value)} className={field} aria-label={t("signin.day")}>
+      <select name="day" autoComplete="bday-day" required={!optional} value={day} onChange={(e) => setDay(e.target.value)} className={field} aria-label={t("signin.day")}>
         <option value="" disabled={!optional}>{t("signin.day")}</option>
         {Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
       </select>
-      <select name="year" required={!optional} value={year} onChange={(e) => setYear(e.target.value)} className={field} aria-label={t("signin.year")}>
+      <select name="year" autoComplete="bday-year" required={!optional} value={year} onChange={(e) => setYear(e.target.value)} className={field} aria-label={t("signin.year")}>
         <option value="" disabled={!optional}>{t("signin.year")}</option>
         {Array.from({ length: 100 }, (_, i) => currentYear - i).map((y) => <option key={y} value={y}>{y}</option>)}
       </select>

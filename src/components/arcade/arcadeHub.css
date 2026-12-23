@@ -1,716 +1,204 @@
-/* The Arcade page's look (round 995, Matthew: "Try harder to overhaul the visuals and cards"): an arcade cabinet's
-   marquee for the hero (a gold logo, a glowing scoreboard), numbered section plates, and cards with
-   cut corners, a coloured frame, halftone pictures with drifting speed lines and a shine on hover. Plain CSS shapes,
-   no artwork from the games. Its own file with ah- names so it can't clash with the shared stylesheet (the project's Turbopack rule makes every .css file a plain stylesheet, so CSS modules aren't used). */
+/* The Arcade page (/arcade; visual overhaul, docs/visual-overhaul.md): a marquee made of the games' own pictures with
+   the day's scoreboard under it, then shelves of cards. A card is its picture and one flat colour (`--tone`, worked out
+   from the game's own in look/arcade.css); the one pointed at turns gold, like the entry under a menu's cursor.
+   The game pages' rules are in look/arcade.css. */
 
-/* ---------- The hero: a marquee ---------- */
+/* ---------- The marquee ---------- */
 .ah-hero {
+  --slab: #2f37c2;
+  --slab-edge: #0b0d20;
+  overflow: hidden;
+  color: #fff;
+  background: var(--slab);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%);
+}
+.ah-marquee {
   position: relative;
   isolation: isolate;
-  /* Round 1007: side by side while both fit, the scoreboard dropping under the logo when they don't (it covered
-     the logo's "E" at the Arcade page's usual width). */
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem 1.25rem;
   overflow: hidden;
-  padding: 1.9rem 1.9rem 1.6rem;
-  color: #fff;
-  background:
-    radial-gradient(80% 110% at 100% 0%, rgb(255 212 71 / 0.32), transparent 60%),
-    radial-gradient(60% 90% at 0% 100%, rgb(90 209 255 / 0.22), transparent 60%),
-    repeating-linear-gradient(115deg, rgb(255 255 255 / 0.05) 0 2px, transparent 2px 22px),
-    linear-gradient(115deg, #c2181a 0%, #8a1c8f 55%, #3b1fa8 100%);
-  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px));
+  min-height: 17rem;
+  display: flex;
+  align-items: center;
 }
-/* (The chasing gold lights round the edge were taken out in round 996: Matthew, "Remove the animated yellow dots".) */
-/* A few outlined shapes drifting up behind the words. */
-.ah-floaters {
+/* Three pictures from the games, cut on the slant. */
+.ah-strips {
   position: absolute;
-  inset: 0;
   z-index: -1;
-  pointer-events: none;
+  inset: 0 -2.5rem 0 51%;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 7px;
+  background: var(--slab-edge);
+  border-left: 7px solid var(--slab-edge);
+  transform: skewX(var(--slant));
   & > span {
-    position: absolute;
-    bottom: -3rem;
-    width: 1.4rem;
-    height: 1.4rem;
-    border: 2px solid rgb(255 255 255 / 0.22);
-    animation: ah-drift 11s linear infinite;
+    position: relative;
+    overflow: hidden;
+    background: #23264a;
   }
-  & > span:nth-child(1) { left: 48%; animation-delay: -2s; }
-  & > span:nth-child(2) { left: 62%; width: 0.9rem; height: 0.9rem; border-radius: 50%; animation-delay: -7s; animation-duration: 9s; }
-  & > span:nth-child(3) { left: 78%; border-color: rgb(255 212 71 / 0.35); animation-delay: -4s; animation-duration: 13s; }
-  & > span:nth-child(4) { left: 90%; width: 0.8rem; height: 0.8rem; animation-delay: -9s; }
-  & > span:nth-child(5) { left: 30%; width: 1rem; height: 1rem; border-radius: 50%; border-color: rgb(90 209 255 / 0.35); animation-delay: -5.5s; animation-duration: 12s; }
+  & .arcade-photo {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: auto;
+    max-width: none;
+    height: 100%;
+    transform: skewX(var(--unslant)) translate(var(--x), var(--y)) scale(var(--zoom));
+    transform-origin: 0 0;
+  }
+  /* Each one's fighters in the middle of its strip. */
+  & > :nth-child(1) { --zoom: 1.04; --x: -74%; --y: -53%; }
+  & > :nth-child(2) { display: none; }
+  & > :nth-child(3) { --zoom: 1.3; --x: -99%; --y: -45%; }
 }
-@keyframes ah-drift {
-  from { transform: translateY(0) rotate(0deg); opacity: 0; }
-  15% { opacity: 1; }
-  to { transform: translateY(-16rem) rotate(200deg); opacity: 0; }
+.ah-hero-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 1.5rem 0 1.5rem 1.5rem;
+}
+.ah-eyebrow {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.ah-logo {
+  margin-bottom: 1.25rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-style: italic;
+  font-size: 3.875rem;
+  line-height: 1;
+  text-transform: uppercase;
 }
 /* Back to the last game played (round 1535): a quiet line under the big button. */
 .ah-again {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  color: #fff;
-  font-weight: 800;
-  font-size: 0.85rem;
-  text-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
-  opacity: 0.9;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  margin-bottom: -0.75rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
   &:hover,
   &:focus-visible {
-    opacity: 1;
     text-decoration: underline;
+    text-underline-offset: 3px;
   }
 }
-.ah-hero-main {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.6rem;
-}
-.ah-eyebrow {
-  padding: 0.15rem 0.9rem;
-  font-size: 0.75rem;
-  font-weight: 900;
-  font-style: italic;
-  font-family: var(--font-display);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #ffd447;
-  background: #12102e;
-  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
-}
-.ah-logo {
-  font-size: clamp(2.6rem, 8vw, 3.9rem);
-  padding-right: 0.15em; /* the slant and the shadow stick out past the last letter */
-  font-weight: 900;
-  font-style: italic;
-  font-family: var(--font-display);
-  line-height: 0.9;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
-  color: transparent;
-  background: linear-gradient(180deg, #ffffff 0%, #fff6c8 42%, #ffd447 56%, #ff9d00 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  filter: drop-shadow(3px 3px 0 #12102e) drop-shadow(3px 3px 0 #c2181a);
-  transform: skewX(-6deg);
-  transform-origin: left bottom;
-  animation: ah-logo-float 3.2s ease-in-out infinite;
-}
-@keyframes ah-logo-float {
-  0%, 100% { translate: 0 0; }
-  50% { translate: 0 -3px; }
-}
-.ah-start {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  margin-top: 0.4rem;
-  padding: 0.6rem 1.4rem;
-  font-size: 1rem;
-  font-weight: 900;
-  font-style: italic;
-  font-family: var(--font-display);
-  text-transform: uppercase;
-  color: #1a1200;
-  background: linear-gradient(180deg, #fff0a0, #ffb400);
-  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
-  filter: drop-shadow(3px 3px 0 rgb(0 0 0 / 0.4));
-  transition: transform 0.18s cubic-bezier(0.2, 1.6, 0.4, 1);
-  &:hover {
-    transform: scale(1.06);
-  }
-  &:focus-visible {
-    outline: 3px solid #fff;
-    outline-offset: 3px;
-  }
-}
-.ah-blink {
-  font-size: 0.8em;
-  animation: ah-blink 1s steps(2, jump-none) infinite;
-}
-@keyframes ah-blink {
-  50% { opacity: 0; }
-}
-/* The scoreboard: three glowing readouts behind glass, in the top right corner (round 999, Matthew's sketch: no
-   description, the scoreboard moved up). */
+/* The scoreboard: today, the streak, the clock. */
 .ah-board {
-  position: relative;
-  margin-left: auto;
   display: grid;
-  grid-template-columns: repeat(3, auto);
-  gap: 0.2rem 1rem;
-  padding: 0.75rem 1rem;
-  background: rgb(8 6 30 / 0.78);
-  border: 2px solid rgb(255 212 71 / 0.55);
-  box-shadow: inset 0 0 20px rgb(0 0 0 / 0.65), 0 0 18px rgb(255 212 71 / 0.18);
-  &::after {
+  grid-template-columns: 1.7fr 0.8fr 1.2fr;
+  background: #1b2070;
+  border-top: 7px solid var(--slab-edge);
+  & > div {
+    position: relative;
+    padding: 0.875rem 1rem 1rem 1.5rem;
+  }
+  & > div + div::before {
     content: "";
     position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.045) 0 1px, transparent 1px 3px);
-  }
-  & > div {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
+    inset: 0.875rem auto 0.875rem 0;
+    width: 3px;
+    background: #3c44a8;
+    transform: skewX(var(--slant));
   }
   & dt {
-    font-size: 0.65rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #c9c3ff;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-weight: 600;
+    color: #c6cbf5;
+    white-space: nowrap;
   }
+  /* The text face: its figures are all one width, so the clock doesn't jump as it ticks. */
   & dd {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    font-size: 1.4rem;
-    font-weight: 900;
-    font-style: italic;
-    font-family: var(--font-display);
-    line-height: 1.1;
+    gap: 0.75rem;
+    margin-top: 0.125rem;
+    font-family: var(--font-sans);
+    font-weight: 700;
+    font-size: 1.75rem;
+    line-height: 1.15;
     font-variant-numeric: tabular-nums;
-    color: #ffd447;
-    text-shadow: 0 0 10px rgb(255 212 71 / 0.6);
   }
-}
-
-/* ---------- Section headings: a numbered gold plate and a line ---------- */
-.ah-head {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-size: 1.05rem;
-  font-weight: 900;
-  font-style: italic;
-  font-family: var(--font-display);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  &::after {
-    content: "";
-    flex: 1;
-    height: 2px;
-    background: linear-gradient(90deg, rgb(255 212 71 / 0.65), transparent);
+  & dd > svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-right: -0.375rem;
+    color: var(--select);
   }
-}
-.ah-num {
-  padding: 0.05rem 0.65rem;
-  font-size: 0.8rem;
-  color: #12102e;
-  background: #ffd447;
-  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
-}
-
-/* ---------- Cards ---------- */
-.ah-pop {
-  animation: ah-rise 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
-  transition: filter 0.2s ease;
-  &:hover {
-    filter: drop-shadow(0 12px 22px color-mix(in srgb, var(--tile) 45%, transparent));
-  }
-}
-@keyframes ah-rise {
-  from { opacity: 0; transform: translateY(16px) scale(0.97); }
-  to { opacity: 1; transform: none; }
-}
-/* The frame: the card's colour showing round a dark inside, both with the top-right and bottom-left corners cut. */
-.ah-card {
-  --cut: 14px;
-  display: flex;
-  height: 100%;
-  padding: 2px;
-  background: linear-gradient(140deg, color-mix(in srgb, var(--tile) 75%, #fff), color-mix(in srgb, var(--tile) 30%, #2a2466) 60%);
-  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
-  transition: transform 0.2s cubic-bezier(0.2, 1.5, 0.4, 1);
-  &:hover {
-    transform: translateY(-6px);
-  }
-  &:focus-visible {
-    outline: none;
-    background: #fff;
-  }
-}
-.ah-inner {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--tile) 12%, #1a1745), #110e30 70%);
-  clip-path: polygon(0 0, calc(100% - var(--cut) + 1px) 0, 100% calc(var(--cut) - 1px), 100% 100%, calc(var(--cut) - 1px) 100%, 0 calc(100% - var(--cut) + 1px));
-}
-/* The picture: the game's colour, halftone dots, speed lines drifting by, a slanted bottom edge. */
-.ah-art {
-  position: relative;
-  display: grid;
-  place-items: center;
-  grid-template-rows: 100%;
-  height: 7.5rem;
-  flex-shrink: 0;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 1px 1px, rgb(18 16 46 / 0.22) 1.1px, transparent 1.6px) 0 0 / 7px 7px,
-    linear-gradient(160deg, color-mix(in srgb, var(--tile) 88%, #fff), color-mix(in srgb, var(--tile) 52%, #12102e));
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), 0 100%);
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.16) 0 3px, transparent 3px 20px);
-    background-size: 200% 100%;
-    animation: ah-lines 6s linear infinite;
-  }
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.5) 50%, transparent 65%);
-    transform: translateX(-130%);
-    pointer-events: none;
-  }
-  & > svg,
-  & > canvas {
-    position: relative;
-    height: 100%;
-    width: auto;
-    /* Never wider than the card (round 1540: a drawn picture is wider than tall, so a tall picture area on a narrow
-       card, as the three daily cards side by side on a computer, cut both its ends off); it shrinks to fit instead. */
-    max-width: 100%;
-    filter: drop-shadow(3px 3px 0 rgb(0 0 0 / 0.22));
-    transition: transform 0.25s cubic-bezier(0.2, 1.5, 0.4, 1);
-  }
-}
-@keyframes ah-lines {
-  to { background-position: -100% 0; }
-}
-.ah-card:hover .ah-art::after {
-  transform: translateX(130%);
-  transition: transform 0.7s ease;
-}
-.ah-card:hover .ah-art > svg,
-.ah-card:hover .ah-art > canvas {
-  transform: scale(1.08) rotate(-2deg);
-}
-/* A card whose picture is a photo of the game (round 1106, the replay player's): it fills the space, and what's
-   drawn over it (the play button) sits on top of it. */
-.ah-art > .ah-photo,
-.ah-art > .arcade-photo {
-  grid-area: 1 / 1;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-/* Round 1170: the scenes painted from the game (GamePhoto) lean in a little on hover, as the drawn pictures do. */
-.ah-art > .arcade-photo {
-  position: relative; /* over the drifting speed lines, which would stripe the picture */
-  transition: transform 0.35s cubic-bezier(0.2, 1.2, 0.4, 1);
-}
-.ah-card:hover .ah-art > .arcade-photo {
-  transform: scale(1.06);
-}
-.ah-art > .ah-over {
-  grid-area: 1 / 1;
-  height: 100%;
-}
-.ah-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.75rem 0.9rem 0.85rem;
-}
-.ah-title {
-  font-size: 1.1rem;
-  font-weight: 900;
-  font-style: italic;
-  font-family: var(--font-display);
-  line-height: 1.15;
-  text-transform: uppercase;
-  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.45);
-  &::after {
-    content: "";
-    display: block;
-    width: 2.2rem;
-    height: 3px;
-    margin-top: 0.35rem;
-    background: var(--tile);
-    transform: skewX(-20deg);
-    transition: width 0.25s ease;
-  }
-}
-.ah-card:hover .ah-title::after {
-  width: 4rem;
-}
-.ah-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: auto;
-  padding-top: 0.5rem;
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-/* round 1364: how hard a game is, as three rising bars. */
-.ah-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.ah-level {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 0.8rem;
-  & > span {
-    width: 4px;
-    background: rgb(255 255 255 / 0.22);
-    &:nth-child(1) { height: 40%; }
-    &:nth-child(2) { height: 70%; }
-    &:nth-child(3) { height: 100%; }
-    &[data-on] { background: var(--tile); }
-  }
-}
-.ah-play {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.25rem 1rem;
-  font-size: 0.8rem;
-  font-weight: 900;
-  font-style: italic;
-  font-family: var(--font-display);
-  text-transform: uppercase;
-  color: #12102e;
-  background: var(--tile);
-  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
-  & > span {
-    transition: transform 0.2s ease;
-  }
-}
-.ah-card:hover .ah-play > span {
-  transform: translateX(4px);
-}
-
-/* The daily puzzles: bigger, with a "Daily #N" plate and a stamp for today. */
-.ah-big {
-  --cut: 20px;
-  & .ah-art {
-    height: 10.5rem;
-  }
-  & .ah-title {
-    font-size: 1.6rem;
-  }
-}
-.ah-badge {
-  position: absolute;
-  top: 0.6rem;
-  left: 0.7rem;
-  z-index: 1;
-  padding: 0.1rem 0.75rem;
-  font-size: 0.72rem;
-  font-weight: 900;
-  font-style: italic;
-  font-family: var(--font-display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--tile);
-  background: #12102e;
-  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
-}
-.ah-stamp {
-  position: absolute;
-  top: 0.6rem;
-  right: 1.6rem;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 2.4rem;
-  height: 2.4rem;
-  font-size: 1.2rem;
-  font-weight: 900;
-  border-radius: 50%;
-  transform: rotate(-12deg);
-}
-.ah-won {
-  color: #12102e;
-  background: #4ade80;
-  box-shadow: 0 0 0 3px #12102e;
-}
-.ah-missed {
-  color: #fff;
-  background: #6b6690;
-  box-shadow: 0 0 0 3px #12102e;
-}
-.ah-waiting {
-  width: 1.1rem;
-  height: 1.1rem;
-  top: 0.9rem;
-  background: #fff;
-  box-shadow: 0 0 0 3px #12102e;
-  &::after {
-    content: "";
-    position: absolute;
-    inset: -3px;
-    border: 3px solid #fff;
-    border-radius: 50%;
-    animation: ah-ping 1.4s ease-out infinite;
-  }
-}
-@keyframes ah-ping {
-  from { transform: scale(1); opacity: 0.9; }
-  to { transform: scale(2.6); opacity: 0; }
-}
-
-/* A wide card left alone at the end of a two-column phone grid takes the whole row (round 1346). */
-.ah-wide:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-}
-/* A wide card (Which is safer on shield?, alone on its row): the picture on the left. */
-@media (min-width: 640px) {
-  .ah-wide {
-    grid-column: 1 / -1;
-    & .ah-inner {
-      flex-direction: row;
+  & .arcade-pips {
+    height: 1.125rem;
+    gap: 0.3rem;
+    & > span:not([class]) {
+      background: #3c44a8;
     }
-    & .ah-art {
-      width: 42%;
-      height: auto;
-      min-height: 7.5rem;
-      clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+    & > span {
+      width: 1.125rem;
     }
   }
 }
 
-/* Phones: small cards two to a row, with shorter pictures and titles; the daily cards keep their size. */
-@media (max-width: 639px) {
-  .ah-hero {
-    padding: 1.5rem 1.2rem 1.2rem;
-  }
-  /* The full width of the banner, its three numbers spread out; the four daily pips shorter (round 1038). */
-  .ah-board {
-    width: 100%;
-    justify-content: space-between;
-    gap: 0.2rem 0.75rem;
-    padding: 0.7rem 0.85rem;
-    & dd {
-      font-size: 1.25rem;
-      gap: 0.35rem;
-    }
-    & dt {
-      white-space: nowrap;
-    }
-    & .arcade-pips {
-      gap: 0.2rem;
-      & > span {
-        width: 0.8rem;
-      }
-    }
-  }
-  .ah-card:not(.ah-big) {
-    --cut: 10px;
-    & .ah-art {
-      height: 5.25rem;
-    }
-    & .ah-body {
-      padding: 0.6rem 0.65rem 0.7rem;
-    }
-    & .ah-title {
-      font-size: 0.92rem;
-    }
-    & .ah-foot {
-      font-size: 0.72rem;
-    }
-  }
-  .ah-big .ah-title {
-    font-size: 1.35rem;
-  }
-}
-
-/* Touch screens: a hover effect would stay on after a tap. */
-@media (hover: none) {
-  .ah-card:hover,
-  .ah-card:hover .ah-art > svg,
-  .ah-card:hover .ah-art > canvas,
-  .ah-start:hover {
-    transform: none;
-  }
-  .ah-pop:hover {
-    filter: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ah-floaters > span,
-  .ah-logo,
-  .ah-blink,
-  .ah-art::before,
-  .ah-waiting::after,
-  .ah-pop {
-    animation: none !important;
-  }
-  .ah-floaters {
-    display: none;
-  }
-  .ah-card:hover,
-  .ah-card:hover .ah-art > svg,
-  .ah-card:hover .ah-art > canvas,
-  .ah-card:hover .ah-art::after {
-    transform: none;
-  }
-}
-
-/* Round 1179: the Guess the major card's picture, today's grand finalists: each one's character icon and tag, sliding
-   in from their side, "VS" between them. */
-.ah-finals {
-  position: relative;
-  grid-area: 1 / 1;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  width: 100%;
-  height: 100%;
-  padding: 1.6rem 0.75rem 0.4rem;
-  color: #12102e;
-}
-.ah-finalist {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.15rem;
-  animation: ah-finalist-in 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both;
-  --from: -40%;
-  & img {
-    width: 4rem;
-    height: 4rem;
-    object-fit: contain;
-    filter: drop-shadow(0 3px 0 rgb(18 16 46 / 0.35));
-  }
-  & span {
-    max-width: 100%;
-    overflow: hidden;
-    padding: 0 0.3rem;
-    font-size: 0.8rem;
-    font-weight: 900;
-    font-style: italic;
-    font-family: var(--font-display);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  &:nth-child(2) {
-    --from: 40%;
-  }
-}
-.ah-vs {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) rotate(-8deg);
-  padding: 0 0.4rem;
-  background: #12102e;
-  color: #fff;
-  font-size: 1.05rem;
-  font-weight: 900;
-  font-style: italic;
-  font-family: var(--font-display);
-}
-@keyframes ah-finalist-in {
-  from {
-    opacity: 0;
-    transform: translateX(var(--from));
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ah-finalist {
-    animation: none;
-  }
-}
-
-/* ---------- Shelves (round 1539, Matthew: "the games are listed unorganized and are tedious to scroll through") ----------
-   A bar that stays at the top of the screen and jumps to each shelf; each shelf one row of cards that swipes sideways,
-   with arrows on a computer. The cards on a shelf are tiles: picture, title, difficulty and best, no Play pill. */
+/* ---------- The bar of shelves: the site's tabs, kept at the top of the screen ---------- */
 .ah-jump {
   position: sticky;
   top: 0;
   z-index: 20;
   display: flex;
-  gap: 0.4rem;
+  gap: 2px;
   overflow-x: auto;
   scrollbar-width: none;
-  margin: -0.5rem -1rem 0;
-  padding: 0.55rem 1rem 0.65rem;
-  background: linear-gradient(180deg, rgb(13 11 42 / 0.97) 75%, rgb(13 11 42 / 0));
+  margin: -0.75rem -1rem -0.5rem;
+  padding: 0.625rem 1.25rem;
+  background: var(--plane-0);
   &::-webkit-scrollbar {
     display: none;
   }
-  & > a {
-    flex: none;
-    padding: 0.32rem 0.95rem;
-    font-size: 0.8rem;
-    font-weight: 900;
-    font-style: italic;
-    font-family: var(--font-display);
-    text-transform: uppercase;
-    color: var(--muted);
-    background: rgb(255 255 255 / 0.07);
-    clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
-    transition: color 0.15s ease, background 0.15s ease;
-    &:hover,
-    &:focus-visible {
-      color: var(--foreground);
-      background: rgb(255 255 255 / 0.14);
-    }
-    &[data-on] {
-      color: #12102e;
-      background: #ffd447;
-    }
-  }
 }
+
+/* ---------- Shelves (round 1539): one row of cards each, swiped sideways, with arrows on a computer ---------- */
 .ah-shelf {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-  scroll-margin-top: 3.25rem;
+  gap: 0.75rem;
+  scroll-margin-top: 4rem;
 }
 .ah-shelf-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 0.75rem;
-  & > .ah-head {
-    flex: 1;
-    min-width: 0;
-  }
+  min-height: 2.25rem;
+}
+:root[data-skin="melee"] .ah-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-size: 1.375rem;
+  line-height: 1.2;
+}
+.ah-num {
+  font-size: 1.0625rem;
+  font-style: normal;
+  color: var(--muted);
 }
 .ah-arrows {
   display: none;
-  gap: 0.35rem;
+  gap: 2px;
   & > button {
-    width: 2rem;
-    height: 2rem;
     display: grid;
     place-items: center;
-    padding-bottom: 0.15rem;
-    font-size: 1.4rem;
-    font-weight: 900;
-    line-height: 1;
+    width: 2.5rem;
+    height: 2.25rem;
+    font-size: 1.125rem;
+    background: var(--plane-2);
     color: var(--foreground);
-    background: rgb(255 255 255 / 0.07);
-    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
-    transition: color 0.15s ease, background 0.15s ease;
-    &:hover,
-    &:focus-visible {
-      color: #12102e;
-      background: #ffd447;
+    transition: background-color 0.14s ease;
+    &:first-child { border-radius: 3px 0 0 3px; }
+    &:last-child { border-radius: 0 3px 3px 0; }
+    &:hover {
+      background: var(--plane-3);
     }
   }
 }
@@ -721,39 +209,234 @@
 }
 .ah-row {
   display: flex;
-  gap: 0.8rem;
+  gap: 0.75rem;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
   scroll-padding-inline: 1rem;
   scrollbar-width: none;
-  /* Out to the screen's edges, with room for a card lifting on hover. */
-  margin: -0.6rem -1rem -0.8rem;
-  padding: 0.6rem 1rem 0.8rem;
+  margin-inline: -1rem;
+  padding-inline: 1rem;
   &::-webkit-scrollbar {
     display: none;
   }
   & > li {
-    flex: 0 0 13.5rem;
+    flex: 0 0 15rem;
     scroll-snap-align: start;
   }
-  & .ah-card .ah-art {
-    height: 8rem;
+}
+
+/* ---------- Cards ---------- */
+.ah-pop {
+  animation: ah-rise 0.3s var(--ease) both;
+}
+@keyframes ah-rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
+.ah-card {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  background: var(--tone);
+  color: var(--tone-ink);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
+  &:focus-visible {
+    outline: none;
+    --tone: var(--select);
+    --tone-ink: var(--on-select);
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 3px solid #fff;
+    }
+  }
+  @media (hover: hover) {
+    &:hover {
+      --tone: var(--select);
+      --tone-ink: var(--on-select);
+    }
   }
 }
-.ah-row:not(.ah-row-big) {
+.ah-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  grid-template-rows: 100%;
+  height: 9rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: var(--tone-lit);
+  & > svg,
+  & > canvas {
+    position: relative;
+    height: 100%;
+    width: auto;
+    /* Never wider than the card (round 1540: a drawn picture is wider than tall). */
+    max-width: 100%;
+    transition: transform 0.25s var(--ease);
+  }
+}
+/* A picture of the game itself fills the space, and what's drawn over it (the replay's play button) sits on top. */
+.ah-art > :is(.ah-photo, .arcade-photo) {
+  position: relative;
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.25s var(--ease);
+}
+.ah-art > .ah-over {
+  grid-area: 1 / 1;
+  height: 100%;
+}
+@media (hover: hover) {
+  .ah-card:hover .ah-art > :is(svg, canvas, .ah-photo, .arcade-photo) {
+    transform: scale(1.05);
+  }
+}
+/* The plate: title, how hard and what's been done, and the same play mark on every card. */
+.ah-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 1fr auto;
+  gap: 0.375rem 0.5rem;
+  padding: 0.75rem 0.875rem 0.875rem;
+}
+.ah-title {
+  min-height: 2.3em;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-style: italic;
+  font-size: 1.0625rem;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+.ah-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+  min-height: 1.25rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 700;
+}
+/* How hard a game is (round 1364): three rising bars. */
+.ah-level {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 0.875rem;
+  & > span {
+    width: 5px;
+    background: var(--tone-ink);
+    opacity: 0.3;
+    &:nth-child(1) { height: 45%; }
+    &:nth-child(2) { height: 72%; }
+    &:nth-child(3) { height: 100%; }
+    &[data-on] { opacity: 1; }
+  }
+}
+.ah-play {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: #0b0d20;
+  color: #fff;
+  font-size: 1.25rem;
+  clip-path: polygon(8.5px 0, 100% 0, calc(100% - 8.5px) 100%, 0 100%);
+}
+/* A daily puzzle's games: the marks of the scoreboard, dim until today's is finished: full when solved, a stub when
+   missed. */
+.ah-games {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.75rem;
+  & > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  & i {
+    width: 0.5rem;
+    height: 0.8125rem;
+    background: var(--tone-ink);
+    opacity: 0.3;
+    transform: skewX(var(--slant));
+  }
+  & [data-day] i {
+    opacity: 1;
+  }
+  & [data-day="won"] i {
+    width: 0.875rem;
+  }
+  & [data-day="missed"] i {
+    width: 0.875rem;
+    height: 0.25rem;
+    align-self: flex-end;
+    margin-bottom: 0.25rem;
+  }
+}
+.ah-badge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  padding: 0.25rem 1rem 0.25rem 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--tone);
+  color: var(--tone-ink);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 5.5px) 100%, 0 100%);
+}
+/* Finished for today. */
+.ah-stamp {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2rem;
+  font-size: 1.375rem;
+  color: #0b0d20;
+  background: var(--success);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 6.8px 100%);
+}
+.ah-missed {
+  background: #c9cee9;
+}
+
+/* The daily puzzles: three big cards side by side on a computer, nothing hidden. */
+.ah-row-big {
+  & .ah-art {
+    height: 11rem;
+  }
+  & .ah-title {
+    font-size: 1.25rem;
+  }
+  /* The games along the bottom, the play mark beside the title. */
+  & .ah-meta {
+    grid-column: 1 / -1;
+    column-gap: 0.5rem;
+  }
+  & .ah-games {
+    column-gap: 0.5rem;
+  }
   & .ah-play {
-    display: none;
-  }
-  & .ah-card .ah-body {
-    gap: 0.25rem;
-    padding: 0.6rem 0.75rem 0.7rem;
-  }
-  & .ah-card .ah-foot {
-    padding-top: 0.2rem;
+    grid-row: 1;
   }
 }
-/* The daily puzzles on a computer: three big cards side by side, nothing hidden. */
 @media (min-width: 640px) {
   .ah-row-big {
     display: grid;
@@ -761,23 +444,224 @@
     overflow: visible;
     margin: 0;
     padding: 0;
-    & .ah-card .ah-art {
-      height: 10.5rem;
-    }
   }
 }
-/* Phones: two tiles and a bit of the next in view, so the row reads as one you swipe; the daily cards wide. */
-@media (max-width: 639px) {
-  .ah-row > li {
-    flex-basis: 10.5rem;
+
+/* Today's grand finalists on the Guess the major card (round 1179): each one's character and tag, "VS" between them. */
+.ah-finals {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  color: #fff;
+  /* One side darker, split on the slant. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 -3rem 0 50%;
+    background: var(--tone);
+    border-left: 4px solid #0b0d20;
+    transform: skewX(var(--slant));
   }
-  .ah-row .ah-card .ah-art {
-    height: 6.25rem;
+}
+.ah-finalist {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  & img {
+    position: absolute;
+    left: 50%;
+    bottom: 1.5rem;
+    width: 6.75rem;
+    max-width: none;
+    height: 6.75rem;
+    margin-left: -3.375rem;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+  & span {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    padding: 0.125rem 0.375rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 700;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: #0b0d20;
+  }
+}
+.ah-vs {
+  position: absolute;
+  top: 52%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0.125rem 0.6rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-style: italic;
+  font-size: 1rem;
+  background: #0b0d20;
+  color: #fff;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+
+/* ---------- Phones: the pictures on top, the name on a slab stepping up into them; two cards and a bit of the next in
+   view, so a row reads as one you swipe ---------- */
+@media (max-width: 639px) {
+  .ah-marquee {
+    display: block;
+    min-height: 0;
+    padding-top: 9.25rem;
+  }
+  .ah-strips {
+    inset: 0 -2rem auto;
+    height: 11rem;
+    grid-template-columns: 1.2fr 1fr 1.1fr;
+    border: 0;
+    & > :nth-child(1) { --zoom: 1.05; --x: -71%; --y: -52%; }
+    & > :nth-child(2) { display: block; --zoom: 1.15; --x: -52%; --y: -50%; }
+    & > :nth-child(3) { --zoom: 1.3; --x: -87%; --y: -57%; }
+  }
+  .ah-hero-main {
+    position: relative;
+    padding: 0 1rem 1.25rem;
+    background: var(--slab);
+  }
+  .ah-eyebrow {
+    order: 1;
+    margin: 0.25rem 0 0.875rem;
+  }
+  .ah-hero-main > :is(.btn, .ah-again) {
+    order: 2;
+  }
+  .ah-logo {
+    position: relative;
+    margin: -1.75rem 0 0;
+    padding: 0.5rem 1.25rem 0 0;
+    font-size: 3.25rem;
+    &::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: 0 0 0 -4rem;
+      background: var(--slab);
+      box-shadow: 7px 0 0 var(--slab-edge);
+      transform: skewX(var(--slant));
+    }
+  }
+  .ah-board {
+    grid-template-columns: auto auto auto;
+    & > div {
+      padding: 0.75rem 0.5rem 0.875rem 1rem;
+    }
+    & dt {
+      font-size: 0.75rem;
+    }
+    & dd {
+      gap: 0.5rem;
+      font-size: 1.3125rem;
+    }
+    & dd > svg {
+      width: 1.125rem;
+      height: 1.125rem;
+    }
+    & .arcade-pips {
+      height: 0.875rem;
+      gap: 0.2rem;
+      & > span {
+        width: 0.6rem;
+      }
+    }
+  }
+  .ah-row {
+    gap: 0.5rem;
+    & > li {
+      flex-basis: 10.75rem;
+    }
+  }
+  .ah-row:not(.ah-row-big) {
+    & .ah-art {
+      height: 6.5rem;
+    }
+    & .ah-body {
+      padding: 0.625rem 0.625rem 0.75rem;
+    }
+    & .ah-title {
+      font-size: 0.875rem;
+    }
+    & .ah-play {
+      width: 2rem;
+      height: 2.125rem;
+      font-size: 1rem;
+      clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+    }
   }
   .ah-row-big > li {
-    flex-basis: 84%;
+    flex-basis: 80%;
   }
-  .ah-row-big .ah-card .ah-art {
-    height: 9rem;
+  .ah-row-big .ah-title {
+    min-height: 0;
+    font-size: 1.375rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ah-pop {
+    animation: none;
+  }
+  .ah-art > * {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+/* Placeholder cards while the page loads (HubSkeleton, round 1625): as tall as the real ones, so nothing jumps. */
+/* Picture + the plate's padding + a two-line title + the line under it. */
+.ah-row > .ah-bone,
+.ah-row > .ah-bone-big {
+  flex: 0 0 15rem;
+  height: 14.7rem;
+}
+.ah-row > .ah-bone-big {
+  height: 17.125rem;
+}
+@media (max-width: 639px) {
+  .ah-row > .ah-bone {
+    flex-basis: 10.75rem;
+    height: 11.5rem;
+  }
+  .ah-row > .ah-bone-big {
+    flex-basis: 80%;
+    height: 16.75rem;
+  }
+}
+
+/* Very large text (200%): the banner's words wrap inside it instead of running off its edge (round 1625). At the
+   usual sizes everything fits on one line and nothing changes. */
+.ah-hero-main {
+  max-width: 100%;
+  & > * {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  & .ah-logo {
+    font-size: min(3.875rem, 15vw);
+    overflow-wrap: normal;
+  }
+}
+@media (max-width: 639px) {
+  .ah-hero-main .ah-logo {
+    font-size: min(3.25rem, 15vw);
+  }
+}
+@media (max-width: 17rem) {
+  .ah-board {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

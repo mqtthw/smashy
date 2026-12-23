@@ -4,6 +4,7 @@
 // who met in grand finals twice or more that year. Shown with a game picked; players who asked not to be listed are left out,
 // and nothing shows if that can't be checked.
 import Link from "next/link";
+import Figure from "@/components/stats/Figure";
 import { GAMES, type GameKey } from "@/lib/games";
 import { majorHref } from "@/lib/handMajors";
 import { defensesIn, firstWins, firstWinsIn, majorReturns, nameHref, rivalriesIn, titleDefenses, winBrackets, type FirstWin } from "@/lib/historyFirsts";
@@ -39,7 +40,7 @@ export default async function Breakthroughs({ year, game, t }: { year: number; g
         <section aria-labelledby="history-firsts" className="flex flex-col gap-2">
           <h2 id="history-firsts" className="font-bold">{t("history.firsts.title", { year, game: short })}</h2>
           <p className="text-meta text-muted">{t("history.firsts.note", { game: short })}</p>
-          <ul className="card divide-y divide-line text-sm">
+          <ul className="card rec">
             {shownFirsts.map((w) => (
               <li key={w.key} className="flex flex-wrap items-baseline gap-x-2 px-4 py-2">
                 <span className="font-semibold">{who(w)}</span>
@@ -53,15 +54,13 @@ export default async function Breakthroughs({ year, game, t }: { year: number; g
         <section aria-labelledby="history-defenses" className="flex flex-col gap-2">
           <h2 id="history-defenses" className="font-bold">{t("history.defenses.title", { year, game: short })}</h2>
           <p className="text-meta text-muted">{t("history.defenses.note", { game: short })}</p>
-          <ul className="card divide-y divide-line text-sm">
+          <ul className="card rec">
             {shownDefenses.map((d) => (
               <li key={d.majorSlug} className="flex flex-wrap items-baseline gap-x-2 px-4 py-2">
                 <span className="font-semibold">{who(d)}</span>
                 <span>{major(d.majorSlug, d.majorName)}</span>
-                <span className="text-meta text-muted">
-                  {t("history.defenses.previous", { name: d.previousName })}
-                  {d.streak > 2 && <> · {t("history.defenses.streak", { n: d.streak })}</>}
-                </span>
+                <span className="text-meta text-muted">{t("history.defenses.previous", { name: d.previousName })}</span>
+                {d.streak > 2 && <Figure n={d.streak} text={t("history.defenses.streak", { n: d.streak })} className="ml-auto" />}
               </li>
             ))}
           </ul>
@@ -71,7 +70,7 @@ export default async function Breakthroughs({ year, game, t }: { year: number; g
         <section aria-labelledby="history-returns" className="flex flex-col gap-2">
           <h2 id="history-returns" className="font-bold">{t("history.returns.title", { year, game: short })}</h2>
           <p className="text-meta text-muted">{t("history.returns.note", { game: short })}</p>
-          <ul className="card divide-y divide-line text-sm">
+          <ul className="card rec">
             {shownReturns.map((r) => (
               <li key={r.majorSlug} className="flex flex-wrap items-baseline gap-x-2 px-4 py-2">
                 <span className="font-semibold">{who(r)}</span>
@@ -86,12 +85,12 @@ export default async function Breakthroughs({ year, game, t }: { year: number; g
         <section aria-labelledby="history-rivals" className="flex flex-col gap-2">
           <h2 id="history-rivals" className="font-bold">{t("history.rivals.title", { year, game: short })}</h2>
           <p className="text-meta text-muted">{t("history.rivals.note")}</p>
-          <ul className="card divide-y divide-line text-sm">
+          <ul className="card rec">
             {shownRivals.map((r) => (
               <li key={`${r.a.key}|${r.b.key}`} className="flex flex-col gap-0.5 px-4 py-2">
                 <span className="flex flex-wrap items-baseline gap-x-2">
                   <span className="font-semibold">{who(r.a)}</span>
-                  <span className="tabular-nums">{r.aWins}–{r.bWins}</span>
+                  <span className="fig"><b>{r.aWins}–{r.bWins}</b></span>
                   <span className="font-semibold">{who(r.b)}</span>
                   <span className="text-meta text-muted">· {t("history.rivals.count", { n: r.finals.length })}</span>
                 </span>

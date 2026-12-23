@@ -1,11 +1,11 @@
 // Link preview for a profile: tag, @handle, city, games and bio.
-// Drawn in the menu-skin frame of lib/ogCard.tsx (round 1244). Next names the picture by a fingerprint of THIS file, so
-// after a look change in ogCard, edit this note too (CARD_LOOK below) or Discord keeps showing its old copy.
-// CARD_LOOK: 2
 // Read as a guest: teen profiles (hidden from guests) get the generic card, same as a missing one.
+// Drawn in the frame of lib/ogCard.tsx. Next names the picture by a fingerprint of THIS file, so after a look
+// change in ogCard, edit this note too (CARD_LOOK below) or Discord keeps showing its old copy.
+// CARD_LOOK: 4 (the visual overhaul: a slanted plane in the section's color)
 import { GAMES, isGameKey } from "@/lib/games";
 import { avatarForCard } from "@/lib/avatars";
-import { clip, GAME_COLOR, INK, LetterAvatar, MUTED, OG_SIZE, OG_TYPE, Pill, NO_STORE, renderOg, SHORT_CARD, siteCard, SLANT } from "@/lib/ogCard";
+import { clip, fitWidth, GAME_COLOR, GameTag, Letter, lines, MUTED, OG_SIZE, OG_TYPE, NO_STORE, oneLine, renderOg, SHORT_CARD, siteCard } from "@/lib/ogCard";
 import { createGuestClient, hasSupabase } from "@/lib/supabase/guest";
 
 export const alt = "A player on Smashy";
@@ -27,31 +27,28 @@ export default async function Image({ params }: { params: Promise<{ handle: stri
   const games = (p.games ?? []).filter(isGameKey);
   const sub = [`@${p.handle}`, p.home_city].filter(Boolean).join(" · ");
 
+  const tag = clip(p.tag, 30);
   return renderOg({
     cacheControl: SHORT_CARD,
     label: "Player",
+    section: "feed",
+    // Without a picture of their own, their letter on the plane.
+    picture,
+    subject: picture ? null : <Letter name={p.tag} size={360} />,
     children: (
-      <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 32 }}>
-          {picture ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={picture} alt="" width={150} height={150} style={{ width: 150, height: 150, borderRadius: 4, border: "3px solid #ffd447", objectFit: "cover" }} />
-          ) : (
-            <LetterAvatar name={p.tag} size={150} />
-          )}
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ ...SLANT, display: "flex", fontSize: p.tag.length > 16 ? 60 : 84, color: "#ffffff", letterSpacing: 1, lineHeight: 1.05 }}>{clip(p.tag, 30)}</div>
-            <div style={{ display: "flex", fontSize: 32, color: MUTED }}>{sub}</div>
-          </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 26 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ ...oneLine, fontWeight: 700, fontSize: fitWidth(tag, 570, 120, 48), lineHeight: 1.1 }}>{tag}</div>
+          <div style={{ ...oneLine, fontSize: 36, color: MUTED }}>{sub}</div>
         </div>
         {games.length > 0 && (
-          <div style={{ display: "flex", gap: 14 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
             {games.map((g) => (
-              <Pill key={g} color={GAME_COLOR[g]}>{GAMES[g].short}</Pill>
+              <GameTag key={g} color={GAME_COLOR[g]}>{GAMES[g].short}</GameTag>
             ))}
           </div>
         )}
-        {p.bio && <div style={{ display: "flex", fontSize: 32, lineHeight: 1.35, color: INK }}>{clip(p.bio, 150)}</div>}
+        {p.bio && <div style={{ ...lines(2), fontSize: 34, lineHeight: 1.3 }}>{clip(p.bio, 80)}</div>}
       </div>
     ),
   });

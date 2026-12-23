@@ -1,8 +1,7 @@
 // The scoreboard: the dark panel that is a set. Two players, a big score between them you can read
 // at arm's length, and a status pill. Used on the set page, in the live set room, on a player's
 // "your set" card, in the stage striker and in the demo, so a set looks the same everywhere.
-// It sits on a "board" (globals.css): a dark island where the ordinary color classes (text-muted,
-// btn-inverse, btn-outline…) take their dark values, in both themes.
+// It sits on a "board" (globals.css): a plate one step above a card, with the score in a dark slot.
 import type { ReactNode } from "react";
 import LiveDot from "@/components/ui/LiveDot";
 import { T } from "@/lib/i18n/client";
@@ -10,10 +9,10 @@ import type { MessageKey } from "@/lib/i18n/core";
 
 export type BoardStatus = "live" | "ready" | "reported" | "waiting" | "final";
 
-const QUIET = "ring-1 ring-inset ring-line-strong text-muted";
+const QUIET = "border border-line font-normal";
 const PILL: Record<Exclude<BoardStatus, "live">, { text: MessageKey; tone: string }> = {
   ready: { text: "event.board.ready", tone: "bg-foreground text-background" },
-  reported: { text: "event.board.reported", tone: "ring-1 ring-inset ring-line-strong" },
+  reported: { text: "event.board.reported", tone: "bg-surface-2" },
   waiting: { text: "event.board.waiting", tone: QUIET },
   final: { text: "event.board.final", tone: QUIET },
 };
@@ -73,10 +72,11 @@ export default function Scoreboard({
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
         {side(left, 1)}
         {scored ? (
-          <span className={`whitespace-nowrap font-mono font-bold leading-none tabular-nums ${digits ? "text-4xl" : "text-2xl"}`}>
-            <span className={dim(1)}>{left.score}</span>
+          <span className={`board-score whitespace-nowrap font-mono font-bold leading-none tabular-nums ${digits ? "text-4xl" : "text-2xl"}`}>
+            {/* A game just won ticks in, on a running set only (round 1625). */}
+            <span key={`l${left.score}`} className={`${dim(1)} ${status === "live" ? "tick-in" : ""}`}>{left.score}</span>
             <span className="px-1 text-muted">–</span>
-            <span className={dim(2)}>{right.score}</span>
+            <span key={`r${right.score}`} className={`${dim(2)} ${status === "live" ? "tick-in" : ""}`}>{right.score}</span>
           </span>
         ) : (
           <span className="text-sm font-semibold text-muted">vs</span>

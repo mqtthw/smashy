@@ -1,8 +1,9 @@
 "use client";
 // The Tree tab (lib/practiceTree.ts): the player's own outline. Characters at the top, areas under them, their own
 // notes under those. Click a character to open its tree; open any branch as the page; search across all of it.
+import UiIcon from "@/components/ui/Icon";
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 import { CHARACTERS } from "@/lib/characters";
 import { GAME_KEYS, GAMES, type GameKey } from "@/lib/games";
 import { useT } from "@/lib/i18n/client";
@@ -70,11 +71,11 @@ export function NowInTree({ onOpen }: { onOpen: () => void }) {
                 <Icon icon={path[0].icon} size={20} />
                 <Dot mark={1} label={t(MARK_NAME[1])} />
                 <span className="min-w-0 break-words text-sm">
-                  {path.slice(0, -1).map((x) => `${x.title} › `).join("")}
+                  {path.slice(0, -1).map((x) => <Fragment key={x.id}>{x.title} <UiIcon name="chevronRight" /> </Fragment>)}
                   <span className="font-semibold">{n.title}</span>
                 </span>
               </button>
-              {run && <Link href={`/practice/session?start=${run.id}`} className="btn btn-sm btn-outline shrink-0" aria-label={t("practice.tree.routineStart", { name: run.name })} title={t("practice.tree.routineStart", { name: run.name })}>▶</Link>}
+              {run && <Link href={`/practice/session?start=${run.id}`} className="btn btn-sm btn-outline shrink-0" aria-label={t("practice.tree.routineStart", { name: run.name })} title={t("practice.tree.routineStart", { name: run.name })}><UiIcon name="triangleRight" /></Link>}
             </li>
           );
         })}
@@ -88,14 +89,14 @@ function CharacterPicker({ onPick, onClose }: { onPick: (game: GameKey, key: str
   const t = useT();
   const [game, setGame] = useState<GameKey>("melee");
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
+    <div className="flex flex-col gap-2 card p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold">{t("practice.tree.pick")}</p>
         <button type="button" className="btn btn-sm btn-ghost" onClick={onClose}>{t("practice.tree.done")}</button>
       </div>
       <div className="flex flex-wrap gap-1">
         {GAME_KEYS.map((g) => (
-          <button key={g} type="button" aria-pressed={game === g} className={`rounded-full border px-2 py-0.5 text-meta ${game === g ? "border-brand bg-brand/15 font-semibold" : "border-line hover:bg-surface"}`} onClick={() => setGame(g)}>
+          <button key={g} type="button" aria-pressed={game === g} className="chip chip-sm" onClick={() => setGame(g)}>
             {GAMES[g].short}
           </button>
         ))}
@@ -143,12 +144,12 @@ function AddForm({ placeholder, ideas, onAdd, onClose, onCharacter }: { placehol
       {(ideas.length > 0 || onCharacter) && (
         <div className="flex flex-wrap items-center gap-1">
           {ideas.map((idea) => (
-            <button key={idea} type="button" className="rounded-full border border-line px-2 py-0.5 text-meta hover:bg-surface" onClick={() => onAdd(idea)}>
+            <button key={idea} type="button" className="chip chip-sm" onClick={() => onAdd(idea)}>
               + {idea}
             </button>
           ))}
           {onCharacter && (
-            <button type="button" className="rounded-full border border-line px-2 py-0.5 text-meta hover:bg-surface" onClick={onCharacter}>
+            <button type="button" className="chip chip-sm" onClick={onCharacter}>
               + {t("practice.tree.charHere")}
             </button>
           )}
@@ -198,7 +199,7 @@ function NodePanel({ node, tree, onOpen, onAdd, onGone, isPage }: { node: TreeNo
   };
   const small = "btn btn-sm btn-ghost px-2";
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface/40 p-3">
+    <div className="flex flex-col gap-2 card p-3">
       <label className="flex flex-col gap-1 text-meta font-semibold">
         {t("practice.tree.name")}
         <input className="field py-1 text-sm font-normal" value={title} maxLength={TREE.title} onChange={(e) => setTitle(e.target.value)} onBlur={saveTitle} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
@@ -226,13 +227,13 @@ function NodePanel({ node, tree, onOpen, onAdd, onGone, isPage }: { node: TreeNo
               {p.doc.routines.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>
           </label>
-          {routine && <Link href={`/practice/session?start=${routine.id}`} className="btn btn-sm btn-primary">▶ {t("practice.tree.routineStart", { name: routine.name })}</Link>}
+          {routine && <Link href={`/practice/session?start=${routine.id}`} className="btn btn-sm btn-primary"><UiIcon name="triangleRight" /> {t("practice.tree.routineStart", { name: routine.name })}</Link>}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t("practice.tree.mark")}>
         <span className="text-meta font-semibold">{t("practice.tree.mark")}</span>
         {([0, 1, 2, 3] as Mark[]).map((m) => (
-          <button key={m} type="button" aria-pressed={node.mark === m} className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-meta ${node.mark === m ? "border-brand bg-brand/15 font-semibold" : "border-line hover:bg-surface"}`} onClick={() => setTree((x) => patchNode(x, node.id, { mark: m }))}>
+          <button key={m} type="button" aria-pressed={node.mark === m} className="chip chip-sm" onClick={() => setTree((x) => patchNode(x, node.id, { mark: m }))}>
             {m > 0 && <span className="inline-block h-2.5 w-2.5 rounded-full border border-black/30" style={{ background: MARK_COLOR[m] }} aria-hidden="true" />}
             {t(MARK_NAME[m])}
           </button>
@@ -242,19 +243,19 @@ function NodePanel({ node, tree, onOpen, onAdd, onGone, isPage }: { node: TreeNo
         <button type="button" className="btn btn-sm btn-outline" disabled={path.length >= TREE.depth} title={path.length >= TREE.depth ? t("practice.tree.deep") : undefined} onClick={onAdd}>
           + {t("practice.tree.addUnder")}
         </button>
-        {!isPage && <button type="button" className="btn btn-sm btn-outline" onClick={onOpen}>⤢ {t("practice.tree.open")}</button>}
-        <button type="button" className={small} disabled={i <= 0} aria-label={t("practice.tree.up")} title={t("practice.tree.up")} onClick={() => setTree((x) => moveNode(x, node.id, -1))}>↑</button>
-        <button type="button" className={small} disabled={i < 0 || i >= sibs.length - 1} aria-label={t("practice.tree.down")} title={t("practice.tree.down")} onClick={() => setTree((x) => moveNode(x, node.id, 1))}>↓</button>
+        {!isPage && <button type="button" className="btn btn-sm btn-outline" onClick={onOpen}><UiIcon name="expand" /> {t("practice.tree.open")}</button>}
+        <button type="button" className={small} disabled={i <= 0} aria-label={t("practice.tree.up")} title={t("practice.tree.up")} onClick={() => setTree((x) => moveNode(x, node.id, -1))}><UiIcon name="arrowUp" /></button>
+        <button type="button" className={small} disabled={i < 0 || i >= sibs.length - 1} aria-label={t("practice.tree.down")} title={t("practice.tree.down")} onClick={() => setTree((x) => moveNode(x, node.id, 1))}><UiIcon name="arrowDown" /></button>
         {!isPage && (
           <>
-            <button type="button" className={small} disabled={!node.parent} aria-label={t("practice.tree.out")} title={t("practice.tree.out")} onClick={() => setTree((x) => outdent(x, node.id))}>⇤</button>
-            <button type="button" className={small} disabled={i <= 0 || indent(tree, node.id) === tree} aria-label={t("practice.tree.in")} title={t("practice.tree.in")} onClick={() => setTree((x) => indent(x, node.id))}>⇥</button>
+            <button type="button" className={small} disabled={!node.parent} aria-label={t("practice.tree.out")} title={t("practice.tree.out")} onClick={() => setTree((x) => outdent(x, node.id))}><UiIcon name="outdent" /></button>
+            <button type="button" className={small} disabled={i <= 0 || indent(tree, node.id) === tree} aria-label={t("practice.tree.in")} title={t("practice.tree.in")} onClick={() => setTree((x) => indent(x, node.id))}><UiIcon name="indent" /></button>
           </>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-1">
         <button type="button" className="btn btn-sm btn-ghost" disabled={hasGoal} onClick={() => setGoalFull(!addGoal({ text: goalText, cue: "" }))}>
-          {hasGoal ? `✓ ${t("practice.tree.goalDone")}` : `🎯 ${t("practice.tree.goal")}`}
+          {hasGoal ? <><UiIcon name="check" /> {t("practice.tree.goalDone")}</> : <><UiIcon name="target" /> {t("practice.tree.goal")}</>}
         </button>
         <button
           type="button"
@@ -273,7 +274,7 @@ function NodePanel({ node, tree, onOpen, onAdd, onGone, isPage }: { node: TreeNo
             }
           }}
         >
-          {copied ? `✓ ${t("practice.share.copied")}` : `⤴ ${t("practice.tree.share")}`}
+          {copied ? <><UiIcon name="check" /> {t("practice.share.copied")}</> : <><UiIcon name="share" /> {t("practice.tree.share")}</>}
         </button>
         <button
           type="button"
@@ -290,7 +291,7 @@ function NodePanel({ node, tree, onOpen, onAdd, onGone, isPage }: { node: TreeNo
             setOnBoard(ok ? "done" : "full");
           }}
         >
-          ▦ {t("practice.tree.board")}
+          <UiIcon name="grid" /> {t("practice.tree.board")}
         </button>
         {!routine && (
           <button
@@ -306,7 +307,7 @@ function NodePanel({ node, tree, onOpen, onAdd, onGone, isPage }: { node: TreeNo
               setMade(ok ? "done" : "full");
             }}
           >
-            ⏱ {t("practice.tree.makeRoutine")}
+            <UiIcon name="clock" /> {t("practice.tree.makeRoutine")}
           </button>
         )}
         {sure ? (
@@ -322,12 +323,12 @@ function NodePanel({ node, tree, onOpen, onAdd, onGone, isPage }: { node: TreeNo
         )}
       </div>
       {goalFull && <p className="text-meta text-danger" role="alert">{t("practice.goals.full", { n: LIMITS.goals })}</p>}
-      {made === "done" && <p className="text-meta" role="status">✓ {t("practice.tree.routineMade")}</p>}
+      {made === "done" && <p className="text-meta" role="status"><UiIcon name="check" /> {t("practice.tree.routineMade")}</p>}
       {made === "full" && <p className="text-meta text-danger" role="alert">{t("practice.routines.full", { n: LIMITS.routines })}</p>}
       {onBoard === "full" && <p className="text-meta text-danger" role="alert">{t("practice.board.map.full")}</p>}
       {onBoard === "done" && (
         <p className="text-meta" role="status">
-          ✓ {t("practice.tree.boardDone")}{" "}
+          <UiIcon name="check" /> {t("practice.tree.boardDone")}{" "}
           {childrenOf(tree, node.id).length > boardMost && `${t("practice.tree.boardSome", { n: boardMost })} `}
           <button
             type="button"
@@ -374,7 +375,7 @@ function SharedBranchCard({ onAdded }: { onAdded: (id: string) => void }) {
   };
   const depth = (i: number): number => (b && i > 0 && b[i].parent >= 0 ? 1 + depth(b[i].parent) : 0);
   return (
-    <section aria-labelledby="sharedbranch" className="card flex flex-col gap-2 border-brand p-4">
+    <section aria-labelledby="sharedbranch" className="card flex flex-col gap-2 card-cut p-4">
       <h2 id="sharedbranch" className="font-bold">{t("practice.tree.shared.title")}</h2>
       {!b ? (
         <p className="text-sm text-danger">{t("practice.share.broken")}</p>
@@ -604,7 +605,7 @@ export default function TreeTab() {
                   onPointerUp={endDrag}
                   onPointerCancel={() => setDrag(null)}
                 >
-                  ⠿
+                  <UiIcon name="grip" />
                 </span>
                 <button
                   type="button"
@@ -614,7 +615,7 @@ export default function TreeTab() {
                   disabled={!count}
                   onClick={() => setOpen((s) => (isOpen ? s.delete(n.id) : s.add(n.id)))}
                 >
-                  {count ? (isOpen ? "▾" : "▸") : "·"}
+                  {count ? (isOpen ? <UiIcon name="chevronDown" /> : <UiIcon name="chevronRight" />) : "·"}
                 </button>
                 <button
                   type="button"
@@ -639,7 +640,7 @@ export default function TreeTab() {
                 </button>
                 {run && (
                   <Link href={`/practice/session?start=${run.id}`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-brand hover:bg-surface" aria-label={t("practice.tree.routineStart", { name: run.name })} title={t("practice.tree.routineStart", { name: run.name })}>
-                    ▶
+                    <UiIcon name="triangleRight" />
                   </Link>
                 )}
                 {count > 0 && <span className="shrink-0 text-meta text-muted tabular-nums">{count}</span>}
@@ -699,7 +700,7 @@ export default function TreeTab() {
                       <Icon icon={path[0].icon} size={20} />
                       <span className="min-w-0">
                         <span className="block break-words text-sm">
-                          {path.slice(0, -1).map((x) => `${x.title} › `).join("")}
+                          {path.slice(0, -1).map((x) => <Fragment key={x.id}>{x.title} <UiIcon name="chevronRight" /> </Fragment>)}
                           <span className="font-semibold">{n.title}</span>
                         </span>
                         {n.note && <span className="block truncate text-meta text-muted">{n.note.split("\n")[0]}</span>}
@@ -759,7 +760,7 @@ export default function TreeTab() {
               {here.slice(0, -1).map((n) => (
                 <span key={n.id} className="flex items-center gap-1">
                   <button type="button" className="link" onClick={() => go(n.id)}>{n.title}</button>
-                  <span aria-hidden="true" className="text-muted">›</span>
+                  <span aria-hidden="true" className="text-muted"><UiIcon name="chevronRight" /></span>
                 </span>
               ))}
             </nav>
@@ -779,7 +780,7 @@ export default function TreeTab() {
                   </span>
                 ) : null,
               )}
-              <button type="button" className="btn btn-sm btn-ghost" aria-pressed={sel === at.id} onClick={() => setSel(sel === at.id ? null : at.id)}>✎ {t("practice.tree.edit")}</button>
+              <button type="button" className="btn btn-sm btn-ghost" aria-pressed={sel === at.id} onClick={() => setSel(sel === at.id ? null : at.id)}><UiIcon name="edit" /> {t("practice.tree.edit")}</button>
             </div>
           </div>
           {at.note && sel !== at.id && <p className="whitespace-pre-wrap break-words text-sm text-muted">{at.note}</p>}
@@ -788,16 +789,16 @@ export default function TreeTab() {
           {inside.length > 0 && (
             <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t("practice.tree.view")}>
               {(["list", "flow"] as const).map((v) => (
-                <button key={v} type="button" aria-pressed={view === v} title={v === "flow" ? t("practice.tree.flow.tip") : undefined} className={`rounded-full border px-2.5 py-0.5 text-meta ${view === v ? "border-brand bg-brand/15 font-semibold" : "border-line hover:bg-surface"}`} onClick={() => setView(v)}>
-                  {v === "list" ? "☰" : "⇢"} {t(v === "list" ? "practice.tree.view.list" : "practice.tree.view.flow")}
+                <button key={v} type="button" aria-pressed={view === v} title={v === "flow" ? t("practice.tree.flow.tip") : undefined} className="chip chip-sm" onClick={() => setView(v)}>
+                  {v === "list" ? <UiIcon name="menu" /> : <UiIcon name="flow" />} {t(v === "list" ? "practice.tree.view.list" : "practice.tree.view.flow")}
                 </button>
               ))}
             </div>
           )}
           {view === "list" && inside.length > childrenOf(tree, at.id).length && (
             <div className="flex flex-wrap gap-1.5">
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOpen((s) => inside.forEach((id) => s.add(id)))}>▾ {t("practice.tree.expand")}</button>
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOpen((s) => inside.forEach((id) => s.delete(id)))}>▸ {t("practice.tree.collapse")}</button>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOpen((s) => inside.forEach((id) => s.add(id)))}><UiIcon name="chevronDown" /> {t("practice.tree.expand")}</button>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOpen((s) => inside.forEach((id) => s.delete(id)))}><UiIcon name="chevronRight" /> {t("practice.tree.collapse")}</button>
             </div>
           )}
           {view === "flow" && inside.length > 0 ? <TreeFlow key={at.id} tree={tree} id={at.id} onGo={go} /> : rows(at.id, 0)}

@@ -6,7 +6,7 @@
 import { hiddenTeamCount } from "@/lib/hiddenTeams";
 import { GAMES, isGameKey } from "@/lib/games";
 import { HANDLE_RE } from "@/lib/handles";
-import { BRAND, clip, fitWidth, GAME_COLOR, MUTED, oneLine, renderOg } from "@/lib/ogCard";
+import { BRAND, clip, DISPLAY, fitBox, fitWidth, GAME_COLOR, lines, MUTED, ON_TINT, oneLine, renderOg } from "@/lib/ogCard";
 import { isUuid } from "@/lib/siteMeta";
 import { createGuestClient, hasSupabase } from "@/lib/supabase/guest";
 import { isLang, localeFor, translate, type Lang, type MessageKey, type Values } from "@/lib/i18n/core";
@@ -59,19 +59,27 @@ export async function GET(request: Request, { params }: RouteContext<"/host/[id]
   // Members plus walk-ins (players the TO added by name), as the event page counts them.
   const players = (e.entrants?.[0]?.count ?? 0) + (e.guests?.[0]?.count ?? 0) + (await hiddenTeamCount(id).catch(() => 0));
 
+  const name = clip(teamName ?? player.tag, 30);
+  const placeText = ordinalFor(lang, place);
   const image = await renderOg({
     label: [game ? GAMES[game].short : null, tr("event.pic.result")].filter(Boolean).join(" · "),
     accent,
+    section: "events",
+    edge: 740,
+    subject: (
+      <div style={{ ...DISPLAY, textTransform: "none", display: "flex", flexDirection: "column", alignItems: "center" }}>
+        <div style={{ display: "flex", fontSize: fitWidth(placeText, 330, 210, 90), lineHeight: 1, color: place === 1 ? BRAND : "#ffffff" }}>{placeText}</div>
+        {players >= place && <div style={{ display: "flex", fontSize: 58, color: ON_TINT }}>{tr("event.pic.of", { n: players })}</div>}
+      </div>
+    ),
     children: (
-      <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 24 }}>
-          <div style={{ display: "flex", fontSize: 150, lineHeight: 1, color: place <= 3 ? accent : "#ffffff", letterSpacing: -3 }}>{ordinalFor(lang, place)}</div>
-          {players >= place && <div style={{ display: "flex", fontSize: 44, color: MUTED }}>{tr("event.pic.of", { n: players })}</div>}
-        </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
         {/* Sized by how wide the tag is (WWWW is far wider than iiii), cut off with "…" if still too wide. */}
-        <div style={{ ...oneLine, fontSize: fitWidth(clip(teamName ?? player.tag, 30), 1040, 84, 40), color: "#ffffff", lineHeight: 1.1 }}>{clip(teamName ?? player.tag, 30)}</div>
-        {/* The event name is shortened on its own, so the date always shows. */}
-        <div style={{ ...oneLine, fontSize: 32, color: MUTED }}>{`${clip(e.name, 44)} · ${when}`}</div>
+        <div style={{ ...oneLine, fontWeight: 700, fontSize: fitWidth(name, 580, 130, 40), lineHeight: 1.1 }}>{name}</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <div style={{ ...lines(2), fontSize: fitBox(clip(e.name, 60), 580, 110, 44, 34), lineHeight: 1.2 }}>{clip(e.name, 60)}</div>
+          <div style={{ display: "flex", fontSize: 34, color: MUTED }}>{when}</div>
+        </div>
       </div>
     ),
   });

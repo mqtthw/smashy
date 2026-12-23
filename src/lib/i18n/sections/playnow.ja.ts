@@ -48,6 +48,7 @@ export const playnowJa: Record<keyof typeof playnowEn, string> = {
 
   "playnow.friends.title": "フレンド",
   "playnow.friends.none": "まだフレンドがいません。相互フォローになるとここに表示されます。",
+  "playnow.friends.find": "プレイヤーを探す",
   "playnow.friends.looking": "{game}の対戦相手募集中",
 
   "playnow.slippi.open": "Slippiを開く",

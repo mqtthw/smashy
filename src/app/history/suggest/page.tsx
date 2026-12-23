@@ -1,5 +1,6 @@
 // Suggest a missing major for Smash history (docs/archive-plan.md, step A4). A site admin reviews it
 // before it shows; the viewer's own suggestions are listed with where they stand.
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -69,7 +70,7 @@ async function Suggest({ searchParams }: { searchParams: PageProps<"/history/sug
 export default function SuggestMajorPage(props: PageProps<"/history/suggest">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <Link href="/history" className="text-sm text-muted hover:text-foreground"><T k="history.major.back" /></Link>
+      <Link href="/history" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="history.major.back" /></Link>
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold"><T k="history.suggest.title" /></h1>
         <p className="text-sm text-muted"><T k="history.suggest.intro" /></p>

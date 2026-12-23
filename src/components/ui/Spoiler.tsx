@@ -5,7 +5,7 @@ import { useT } from "@/lib/i18n/client";
 
 // Spoiler mode is an attribute on <html> (set before the page paints; see app/layout.tsx and the
 // Spoiler mode switch on Profile). Components follow it so hidden results are hidden for everyone,
-// including keyboard and screen-reader users, not just blurred.
+// including keyboard and screen-reader users, not just out of sight.
 function subscribeMode(cb: () => void) {
   window.addEventListener("smashy:spoiler-toggle", cb);
   window.addEventListener("storage", cb);
@@ -17,10 +17,10 @@ function subscribeMode(cb: () => void) {
 const modeOn = () => document.documentElement.hasAttribute("data-spoiler-mode");
 
 /**
- * Hides its contents behind a blur until tapped.
+ * Hides its contents behind a solid cover until tapped.
  * - A post the author marked as a spoiler: always hidden at first.
  * - `results` (placements, set scores): hidden only when the reader turned on Spoiler mode. The CSS
- *   in globals.css checks <html data-spoiler-mode>, so results never flash on screen.
+ *   in look/surfaces.css checks <html data-spoiler-mode>, so results never flash on screen.
  * While hidden, the contents are `inert`: no tabbing into links or buttons, and screen readers skip them.
  */
 export default function Spoiler({ children, results = false, label }: { children: React.ReactNode; results?: boolean; label?: string }) {
@@ -43,7 +43,7 @@ export default function Spoiler({ children, results = false, label }: { children
             setOpen(true);
           }}
         >
-          <span className="rounded-full bg-background/90 px-3 py-1 text-sm font-semibold text-foreground shadow">{t("ui.spoilerTap", { label: label ?? t("ui.spoiler") })}</span>
+          <span className="rounded-[3px] bg-[var(--btn-quiet)] px-3 py-1.5 text-sm font-semibold text-foreground">{t("ui.spoilerTap", { label: label ?? t("ui.spoiler") })}</span>
         </button>
       )}
     </div>

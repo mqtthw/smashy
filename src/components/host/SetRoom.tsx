@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useState, useTransition, type ReactNode } from "react";
 import { finishSet, hostRecordGame, liveMove, saveConnectCode } from "@/app/host/live-actions";
 import { useT } from "@/lib/i18n/client";
+import { attempt } from "@/components/host/attempt";
 import Scoreboard from "@/components/host/Scoreboard";
 import StageDiagram from "@/components/strike/StageDiagram";
 import CopyButton from "@/components/ui/CopyButton";
@@ -49,6 +50,7 @@ export default function SetRoom({
   const t = useT();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [tapped, setTapped] = useState<string | null>(null); // the stage or winner just pressed, marked while it's being sent
   const [code, setCode] = useState(me && codes ? (codes[me - 1] ?? "") : "");
 
   // Live updates: refresh when this set changes (the other player moved, or the host stepped in).
@@ -64,13 +66,17 @@ export default function SetRoom({
   const run = (fn: () => Promise<{ error?: string }>) =>
     start(async () => {
       setError(null);
-      const res = await fn();
+      const res = await attempt(fn, t("common.offline"));
+      setTapped(null);
       if (res.error) {
         setError(res.error);
         router.refresh();
       }
     });
-  const move = (action: LiveAction) => run(() => liveMove(setId, action));
+  const move = (action: LiveAction) => {
+    setTapped("stage" in action ? action.stage : "winner" in action ? `w${action.winner}` : null);
+    run(() => liveMove(setId, action));
+  };
 
   const phase = livePhase(rules, bestOf, live);
   const [s1, s2] = liveScore(live);
@@ -99,14 +105,17 @@ export default function SetRoom({
             <button
               type="button"
               disabled={!can || pending}
+              aria-busy={(pending && tapped === st) || undefined}
               onClick={() => onPick?.(st)}
-              className={`relative flex w-full flex-col items-center gap-1 rounded-xl border-2 px-2 pt-2 pb-2.5 text-center font-semibold transition ${
-                out ? "border-line text-muted opacity-60" : can ? "border-line-strong hover:bg-surface active:scale-[0.98]" : "border-line opacity-70"
-              }`}
+              data-out={out ? "" : undefined}
+              className={`stage-pick h-full ${pending && tapped === st ? "text-foreground! outline-2 -outline-offset-2 outline-[var(--select)]" : ""}`}
             >
-              <StageDiagram name={st} className="h-14 w-28" />
+              {/* The cross is over the picture: over the whole tile it landed on names that take two lines. */}
+              <span className="relative">
+                <StageDiagram name={st} className="h-14 w-28" />
+                {out && <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-5xl font-black text-danger/70"><Icon name="close" /></span>}
+              </span>
               <span className="leading-tight">{st}</span>
-              {out && <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-5xl font-black text-danger/70">✕</span>}
               {out && <span className="sr-only">{t("setroom.struckOrBanned")}</span>}
             </button>
           </li>
@@ -114,6 +123,22 @@ export default function SetRoom({
       })}
     </ul>
   );
+
+  const who = (p: PlayerSlot) => (p === me ? t("setroom.you") : names[p - 1]);
+  // What the other player reported is part of it: answering that is the listener's next move.
+  const said = live.report;
+  const reported = !said ? ""
+    : said.disputed ? t(isHost ? "setroom.disputedHost" : "setroom.disputed", { game: live.games.length + 1 })
+    : !me ? t("setroom.reportedWaiting", { name: names[said.by - 1] })
+    : said.by === me ? t("setroom.waitingConfirm", { name: names[me === 1 ? 1 : 0] })
+    : said.winner === me ? t("setroom.saysYouWon", { name: names[said.by - 1] })
+    : t("setroom.saysTheyWon", { name: names[said.by - 1] });
+  const spoken =
+    phase.kind === "strike" ? t("setroom.strike", { name: who(phase.turn), n: phase.count })
+    : phase.kind === "ban" ? t(phase.turn === me ? "setroom.banMe" : "setroom.ban", { name: who(phase.turn), game: live.games.length, n: phase.count })
+    : phase.kind === "pick" ? t("setroom.pick", { name: who(phase.turn), game: live.games.length + 1 })
+    : phase.kind === "play" ? `${t("setroom.game", { n: phase.game })}: ${phase.stage}. ${reported}`
+    : t("setroom.wins", { name: names[phase.winner - 1], a: Math.max(s1, s2), b: Math.min(s1, s2) });
 
   let body: React.ReactNode;
   if (phase.kind === "strike") {
@@ -142,15 +167,17 @@ export default function SetRoom({
   } else if (phase.kind === "play") {
     const r = live.report;
     const them: PlayerSlot | null = me ? (me === 1 ? 2 : 1) : null;
+    // The answer you gave stays lit (at once, while it's being sent), so a wrong tap is seen and can be changed.
+    const mark = (p: PlayerSlot) => (pending && tapped ? tapped === `w${p}` : r?.winner === p);
     body = (
       <>
-        <div className="rounded-xl border-2 border-foreground p-4 text-center">
+        <div className="card card-cut p-4 text-center">
           <p className="text-meta uppercase tracking-wide text-muted">{t("setroom.game", { n: phase.game })}</p>
           <StageDiagram name={phase.stage} className="mx-auto my-1 h-20 w-40" />
           <p className="text-2xl font-bold">{phase.stage}</p>
         </div>
         {r?.disputed ? (
-          <p className="rounded-lg bg-surface p-3 text-sm">
+          <p className="rounded-[4px] bg-[var(--plane-2)] p-3 text-sm">
             {t(isHost ? "setroom.disputedHost" : "setroom.disputed", { game: phase.game })}
           </p>
         ) : me && them ? (
@@ -172,8 +199,8 @@ export default function SetRoom({
             <div className="flex flex-col gap-2">
               <p className="text-center">{r ? t("setroom.waitingConfirm", { name: names[them - 1] }) : t("setroom.whoWonGame")}</p>
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" disabled={pending} onClick={() => move({ type: "report", winner: me })} aria-pressed={r?.winner === me} className="btn btn-lg btn-outline">{t("setroom.iWon")}</button>
-                <button type="button" disabled={pending} onClick={() => move({ type: "report", winner: them })} aria-pressed={r?.winner === them} className="btn btn-lg btn-outline">{t("setroom.theyWon", { name: names[them - 1] })}</button>
+                <button type="button" disabled={pending} onClick={() => move({ type: "report", winner: me })} aria-pressed={mark(me)} className="ev-pick btn btn-lg btn-outline min-w-0 whitespace-normal wrap-anywhere">{t("setroom.iWon")}</button>
+                <button type="button" disabled={pending} onClick={() => move({ type: "report", winner: them })} aria-pressed={mark(them)} className="ev-pick btn btn-lg btn-outline min-w-0 whitespace-normal wrap-anywhere">{t("setroom.theyWon", { name: names[them - 1] })}</button>
               </div>
             </div>
           )
@@ -184,7 +211,7 @@ export default function SetRoom({
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3 text-sm">
             <span className="text-muted">{t("hostbracket.set.recordGame", { n: phase.game })}</span>
             {([1, 2] as const).map((p) => (
-              <button key={p} type="button" disabled={pending} onClick={() => run(() => hostRecordGame(setId, p))} className="btn btn-sm btn-outline">{names[p - 1]}</button>
+              <button key={p} type="button" disabled={pending} onClick={() => window.confirm(`${t("setroom.game", { n: phase.game })}: ${t("setroom.theyWon", { name: names[p - 1] })}?`) && run(() => hostRecordGame(setId, p))} className="btn btn-md btn-outline whitespace-normal wrap-anywhere">{names[p - 1]}</button>
             ))}
           </div>
         )}
@@ -193,7 +220,7 @@ export default function SetRoom({
   } else {
     body = (
       <>
-        <p className="rounded-xl border-2 border-foreground p-4 text-center text-xl font-bold"><Icon name="trophy" /> {t("setroom.wins", { name: names[phase.winner - 1], a: Math.max(s1, s2), b: Math.min(s1, s2) })}</p>
+        <p className="cheer card card-cut p-4 text-center text-xl font-bold"><Icon name="trophy" /> {t("setroom.wins", { name: names[phase.winner - 1], a: Math.max(s1, s2), b: Math.min(s1, s2) })}</p>
         {/* This room only shows while the bracket hasn't recorded the set. If it's still here a few
             seconds after the last game, that save was interrupted: let a player or the TO finish it. */}
         {stuck && (me || isHost) && (
@@ -209,7 +236,9 @@ export default function SetRoom({
   }
 
   return (
-    <div className="flex flex-col gap-4" aria-live="polite">
+    <div className="flex flex-col gap-4">
+      {/* One line for screen readers when the turn or the game changes (the whole room used to be read out each time). */}
+      <p className="sr-only" role="status">{spoken}</p>
       {/* Live only once someone has made a move here; a set reported as a final score never is. */}
       <Scoreboard
         status={over ? "final" : started ? "live" : Object.keys(live.finals ?? {}).length > 0 ? "reported" : "ready"}
@@ -243,7 +272,7 @@ export default function SetRoom({
               }}
             >
               <label className="text-muted" htmlFor="my-code">{t("setroom.yourCode")}</label>
-              <input id="my-code" value={code} onChange={(e) => setCode(e.target.value)} maxLength={40} placeholder={t("setroom.codeExample")} className="field min-w-0 flex-1 py-1 font-mono" />
+              <input id="my-code" value={code} onChange={(e) => setCode(e.target.value)} maxLength={40} placeholder={t("setroom.codeExample")} autoComplete="off" autoCapitalize="characters" spellCheck={false} className="field min-w-0 flex-1 py-1 font-mono" />
               <button disabled={pending || code === (codes[me - 1] ?? "")} className="btn btn-sm btn-outline">{t("common.save")}</button>
             </form>
           )}
@@ -251,6 +280,7 @@ export default function SetRoom({
       )}
 
       {body}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
 
       {live.games.length > 0 && (
         <ol className="flex flex-col gap-1 text-sm text-muted">
@@ -259,7 +289,6 @@ export default function SetRoom({
           ))}
         </ol>
       )}
-      {error && <p className="text-sm text-danger">{error}</p>}
     </div>
   );
 }

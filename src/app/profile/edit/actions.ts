@@ -90,5 +90,5 @@ export async function updateProfile(_prev: EditState, formData: FormData): Promi
   const { error } = await supabase.from("profiles").update({ tag, handle, home_city: homeCity, bio, crew, lfg_doubles: lfgDoubles, games, protected: isProtected, mains, ...socials, ...(region ? { region } : {}) }).eq("id", userId);
   // The database's own rule messages (e.g. no contact info on profiles) are written for people.
   if (error) return { error: error.code === "23505" ? t("people.err.handleTaken") : error.code === "P0001" ? error.message : t("people.err.couldntSave") };
-  redirect(`/u/${handle}`);
+  redirect(`/u/${handle}?saved=1`); // the page says "Profile saved" (components/profile/SavedNote.tsx)
 }

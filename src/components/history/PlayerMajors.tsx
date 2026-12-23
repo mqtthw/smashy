@@ -1,5 +1,6 @@
 // A player's placings at the majors in Smash history (docs/archive-plan.md, steps A5 and H3): facts from
 // the saved top 8s and full standings (top 64), one combined list newest first (Matthew, 2026-11-19). Shown on player pages only when the player may be shown at all.
+import Icon from "@/components/ui/Icon";
 import Hint from "@/components/ui/Hint";
 import Link from "next/link";
 import GameBadge from "@/components/GameBadge";
@@ -66,15 +67,15 @@ export default async function PlayerMajors({ playerId }: { playerId: string }) {
         <Hint>{t("history.player.note")} <Link href="/history" className="link">{t("history.title")}</Link></Hint>
       </h2>
       {/* The three counts as tiles (round 1319): the number big, its word under it. */}
-      <ul className="grid grid-cols-3 gap-2">
+      <ul className="figs">
         {[
           { n: rows.length, text: t("history.player.majors", { n: rows.length }) },
           ...(top8s > 0 ? [{ n: top8s, text: t("history.player.summary", { n: top8s }) }] : []),
           ...(wins > 0 ? [{ n: wins, text: t("history.player.wins", { n: wins }) }] : []),
         ].map(({ n, text }) => (
-          <li key={text} className="flex flex-col rounded-xl border border-line px-3 py-2">
-            <span className="font-mono text-xl font-bold tabular-nums">{n}</span>
-            <span className="text-meta text-muted">{text.replace(String(n), "").trim()}</span>
+          <li key={text}>
+            <span className="figs-n">{n}</span>
+            <span className="figs-l">{text.replace(String(n), "").trim()}</span>
           </li>
         ))}
       </ul>
@@ -93,7 +94,7 @@ export default async function PlayerMajors({ playerId }: { playerId: string }) {
             <li key={game} className="flex flex-wrap items-center gap-x-2">
               {multiGame && <span className="font-semibold">{GAMES[game].short}</span>}
               <span className="text-muted">{t("history.name.played")}</span>
-              <CharacterStocks game={game} names={mains} size={18} />
+              <CharacterStocks game={game} names={mains} size={24} />
               <span>{mains.join(", ")}</span>
             </li>
           ))}
@@ -150,7 +151,7 @@ export default async function PlayerMajors({ playerId }: { playerId: string }) {
               {/* Only when this player's majors span more than one game (round 835): otherwise every row said the
                   same "Melee", already said above, and took room from the event name. */}
               {/* Characters after the name (round 897): a fixed slot before it left a blank column on rows without them. */}
-              {r.characters?.length ? <CharacterStocks game={r.game} names={r.characters} /> : null}
+              {r.characters?.length ? <CharacterStocks game={r.game} names={r.characters} size={20} /> : null}
               {multiGame && <GameBadge game={r.game} />}
             </Link>
           </li>
@@ -163,7 +164,7 @@ export default async function PlayerMajors({ playerId }: { playerId: string }) {
             {rows.length > SHOWN && (
               <details className="group">
                 <summary className="cursor-pointer list-none text-sm font-semibold text-brand hover:underline [&::-webkit-details-marker]:hidden">
-                  {t("history.player.more", { n: rows.length - SHOWN })} <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-180">▾</span>
+                  {t("history.player.more", { n: rows.length - SHOWN })} <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-180"><Icon name="chevronDown" /></span>
                 </summary>
                 <ul className="card mt-2 divide-y divide-line">{rows.slice(SHOWN).map(row)}</ul>
               </details>

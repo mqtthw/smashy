@@ -40,7 +40,7 @@ export default async function PlayerLiveCard({ playerId, tag }: { playerId: stri
   }
 
   return (
-    <section className="mx-4 mt-3 rounded-xl border border-line bg-surface p-3">
+    <section className="mx-4 mt-3 card p-3">
       <div className="flex flex-wrap items-center gap-1.5 text-meta">
         {live.status !== "out" && <LiveDot />}
         {live.game && <GameBadge game={live.game} />}

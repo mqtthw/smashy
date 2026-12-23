@@ -23,8 +23,8 @@ export default async function CharacterYears({ game, character, name, t, majors:
           return (
             <li key={y.year} className="flex items-center gap-3">
               <Link href={`/history?year=${y.year}&game=${game}`} className="w-10 shrink-0 tabular-nums hover:underline">{y.year}</Link>
-              <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-surface" aria-hidden>
-                <span className="block h-full rounded-full bg-brand" style={{ width: `${Math.round(share * 100)}%` }} />
+              <span className="bar min-w-0 flex-1" aria-hidden>
+                <span style={{ width: `${Math.round(share * 100)}%` }} />
               </span>
               <span className="w-24 shrink-0 text-right tabular-nums text-muted">{t("history.charYears.count", { n: y.n, total: y.known })}</span>
             </li>

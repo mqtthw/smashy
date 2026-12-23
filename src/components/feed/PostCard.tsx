@@ -42,7 +42,7 @@ const REMOVAL_REASONS: Record<string, MessageKey> = {
 function EventCard({ card }: { card: NonNullable<Post["card"]> }) {
   const placed = card.template === "placed" && card.placement;
   return (
-    <Link href={`/events/${card.tournamentSlug}`} className="mt-2 flex items-center gap-3 rounded-xl border border-line p-3 hover:bg-surface">
+    <Link href={`/events/${card.tournamentSlug}`} className="post-embed mt-2 flex items-center gap-3 p-3">
       <div className="w-14 shrink-0 text-center">
         {placed ? (
           <>
@@ -59,7 +59,7 @@ function EventCard({ card }: { card: NonNullable<Post["card"]> }) {
           {card.eventName}
           {card.eventName && card.eventStartAt && " · "}
           {card.eventStartAt && <LocalTime iso={card.eventStartAt} style="eventDate" />}
-          {placed && <> · <T k="feed.card.verified" /></>}
+          {placed && <> · <Icon name="check" /> <T k="feed.card.verified" /></>}
         </p>
       </div>
     </Link>
@@ -90,7 +90,7 @@ export default function PostCard({
   const content = (
     <>
       {post.title && (
-        <div className="mt-0.5">
+        <div className="mt-1 break-words">
           {post.flair && (
             <TLink
               href={`/discuss?${post.game === "general" ? "" : `game=${post.game}&`}flair=${post.flair}`}
@@ -107,7 +107,7 @@ export default function PostCard({
           )}
         </div>
       )}
-      <div className={`mt-0.5 ${post.title && !full ? "line-clamp-4" : ""}`}>
+      <div className={`${post.title ? "mt-1" : "mt-0.5"} ${post.title && !full ? "line-clamp-4" : ""}`}>
         <LinkifiedText text={post.removedReason ? post.body : withoutEmbeddedLinkLines(post.body)} game={post.game === "general" ? null : post.game} players={post.mentioned} />
       </div>
       {!post.removedReason && <TranslateButton text={post.title ? `${post.title}\n\n${post.body}` : post.body} source={{ kind: "post", id: post.id }} />}
@@ -131,7 +131,7 @@ export default function PostCard({
     </>
   );
   return (
-    <article className="flex flex-col px-4 py-3">
+    <article className="flex flex-col px-4 py-3.5">
       {repostedBy && (
         <p className="mb-1 ml-8 text-xs font-semibold text-muted">
           <Icon name="repeat" /> <Link href={`/u/${repostedBy.handle}`} className="hover:underline">{repostedBy.tag}</Link> <T k="feed.card.reposted" />
@@ -148,11 +148,11 @@ export default function PostCard({
         <Avatar name={post.author.tag} src={post.author.avatarUrl} />
       </TLink>
       <div className="min-w-0 flex-1">
-        <header className="flex items-center gap-1.5 text-sm">
+        <header className="flex min-h-5 items-center gap-1.5 text-sm">
           {/* The name wins the space on small screens; @handle and city show when there's room. */}
           {/* Never squeezed below 3.5rem, or below the name itself when it's shorter (round 833): a flat
               3.5rem left a gap after short names like "blair", before the character icon. */}
-          <Link href={`/u/${post.author.handle}`} className="truncate font-bold hover:underline" style={{ minWidth: `min(3.5rem, ${Array.from(post.author.tag).length * 0.75}ch)` }}>{post.author.tag}</Link>
+          <Link href={`/u/${post.author.handle}`} className="-my-1 truncate py-1 font-bold hover:underline" style={{ minWidth: `min(3.5rem, ${Array.from(post.author.tag).length * 0.75}ch)` }}>{post.author.tag}</Link>
           <MainBadge main={post.author.main} />
           <span className="hidden truncate text-muted sm:inline">@{post.author.handle}</span>
           {post.author.homeCity && <span className="hidden truncate text-muted sm:inline">· {post.author.homeCity}</span>}
@@ -163,7 +163,9 @@ export default function PostCard({
             {post.game !== "general" && !post.parentId && post.character && (
               <Link
                 href={post.vsCharacter ? `/games/${post.game}/${post.character}/vs/${post.vsCharacter}` : `/games/${post.game}/${post.character}`}
-                className="badge block min-w-[3rem] shrink-[100] truncate border border-line font-normal hover:bg-surface max-[359px]:hidden"
+                // Never squeezed below 3rem, or below a short name ("Fox") itself.
+                style={{ minWidth: post.vsCharacter ? "3rem" : `min(3rem, calc(${(characterName(post.game, post.character) ?? post.character).length * 0.75}ch + 0.875rem))` }}
+                className="badge block shrink-[100] truncate border border-line font-normal hover:bg-surface max-[359px]:hidden"
               >
                 {characterName(post.game, post.character) ?? post.character}
                 {post.vsCharacter && ` vs ${characterName(post.game, post.vsCharacter) ?? post.vsCharacter}`}
@@ -190,31 +192,35 @@ export default function PostCard({
         {post.spoiler ? <Spoiler>{content}</Spoiler> : content}
 
         {post.removedReason ? (
-          <p className="mt-2 rounded-lg bg-surface px-3 py-2 text-xs text-muted">
+          <p className="mt-2 rounded-[3px] bg-surface px-3 py-2 text-xs text-muted">
             <b className="text-foreground"><T k="feed.card.removedTitle" /></b>{" "}
             <TWith k="feed.card.removedBody" inner={{ reason: REMOVAL_REASONS[post.removedReason] ?? "feed.removal.other" }} />
           </p>
         ) : (
         <>
-        <footer className="mt-2 flex items-center gap-6">
+        {/* The emoji button sits at the end of this row, and takes a line of its own only when its emojis don't fit
+            (round 1625: every post was a line taller for it). Its picker opens from the row's left edge ("static"),
+            or it would hang off the side of a phone. */}
+        <footer className="relative flex flex-wrap items-end gap-x-2 gap-y-2 [&>div:last-child]:static [&>div:last-child]:mt-0 [&>div:last-child>[role=dialog]]:max-w-full">
+          <div className="post-actions min-w-44 max-w-[19rem] flex-1">
           {!post.parentId &&
             (showReplyLink ? (
-              <TLink href={`/post/${post.id}`} className="-m-2.5 flex items-center gap-1 p-2.5 text-sm text-muted hover:text-foreground" labelKey="feed.card.replies">
-                <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth={2}>
-                  <path d="M4 5h16v11H8l-4 4z" />
-                </svg>
+              <TLink href={`/post/${post.id}`} className="-m-2.5 flex items-center gap-1.5 p-2.5 text-muted hover:text-foreground">
+                <Icon name="chat" className="h-5 w-5" />
+                <span className="sr-only"><T k="feed.card.replies" /></span>
                 {post.replyCount > 0 ? post.replyCount : ""}
               </TLink>
             ) : (
-              <span className="text-sm text-muted"><T k="feed.card.replyCount" values={{ n: post.replyCount }} /></span>
+              <span className="mr-4 whitespace-nowrap text-muted"><T k="feed.card.replyCount" values={{ n: post.replyCount }} /></span>
             ))}
           {!post.parentId && (
             <RepostButton postId={post.id} reposted={post.repostedByMe} count={post.repostCount} signedIn={!!viewerId} game={post.game} />
           )}
           <LikeButton postId={post.id} liked={post.likedByMe} count={post.likeCount} signedIn={!!viewerId} />
           <TShareButton path={`/post/${post.parentId ?? post.id}`} title={post.title ?? `${post.author.tag} on Smashy`} labelKey="feed.card.share" />
+          </div>
+          <ReactionBar postId={post.id} reactions={post.reactions} signedIn={!!viewerId} />
         </footer>
-        <ReactionBar postId={post.id} reactions={post.reactions} signedIn={!!viewerId} />
         </>
         )}
       </div>
@@ -226,16 +232,16 @@ export default function PostCard({
 /** A Reels clip quoted in a post: its still, title and channel, opening the clip's page. */
 function ReelQuoteCard({ reel }: { reel: NonNullable<Post["quoteReel"]> }) {
   if (reel === "unavailable") {
-    return <div className="mt-2 rounded-xl border border-line px-3 py-2 text-sm text-muted"><T k="feed.card.clipUnavailable" /></div>;
+    return <div className="post-embed mt-2 px-3 py-2 text-sm text-muted"><T k="feed.card.clipUnavailable" /></div>;
   }
   return (
-    <Link href={`/reels/${encodeURIComponent(reel.clipId)}`} className="mt-2 flex items-center gap-3 overflow-hidden rounded-xl border border-line hover:bg-surface">
+    <Link href={`/reels/${encodeURIComponent(reel.clipId)}`} className="post-embed mt-2 flex items-center gap-3 overflow-hidden">
       <span className="relative aspect-video w-32 shrink-0 bg-black">
         {reel.thumbnailUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={reel.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
         )}
-        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-xl text-white drop-shadow">▶</span>
+        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-xl text-white"><Icon name="triangleRight" /></span>
       </span>
       <span className="min-w-0 py-2 pr-3">
         <span className="block text-meta text-muted"><T k="feed.card.clipFrom" values={{ channel: reel.channelName ?? "Twitch" }} /></span>
@@ -254,8 +260,8 @@ function SetQuoteCard({ set }: { set: NonNullable<Post["quoteSet"]> }) {
     </div>
   );
   return (
-    <Link href={`/sets/${set.source}/${encodeURIComponent(set.externalId)}`} className="mt-2 block overflow-hidden rounded-xl border border-line hover:bg-surface">
-      <div className="border-b border-line bg-surface px-3 py-1 text-meta text-muted">
+    <Link href={`/sets/${set.source}/${encodeURIComponent(set.externalId)}`} className="post-embed mt-2 block overflow-hidden">
+      <div className="border-b border-line px-3 py-1.5 text-meta text-muted">
         <span className="font-semibold text-foreground">{set.roundLabel ?? "Set"}</span>
         {[set.eventName, set.tournamentName].filter(Boolean).map((t) => ` · ${t}`).join("")}
       </div>
@@ -270,10 +276,10 @@ function SetQuoteCard({ set }: { set: NonNullable<Post["quoteSet"]> }) {
 /** The embedded card inside a quote post. */
 function QuoteCard({ quote, now }: { quote: NonNullable<Post["quote"]>; now: number }) {
   if (quote === "unavailable") {
-    return <p className="mt-2 rounded-xl border border-line px-3 py-2 text-sm text-muted"><T k="feed.card.postUnavailable" /></p>;
+    return <p className="post-embed mt-2 px-3 py-2 text-sm text-muted"><T k="feed.card.postUnavailable" /></p>;
   }
   return (
-    <Link href={`/post/${quote.id}`} className="mt-2 flex gap-3 rounded-xl border border-line px-3 py-2 hover:bg-surface">
+    <Link href={`/post/${quote.id}`} className="post-embed mt-2 flex gap-3 px-3 py-2.5">
       <span className="min-w-0 flex-1">
         <span className="block text-sm">
           <b>{quote.author.tag}</b> <span className="text-muted">@{quote.author.handle} · <TimeAgo at={quote.createdAt} serverNow={now} /></span>
@@ -301,7 +307,7 @@ function QuoteCard({ quote, now }: { quote: NonNullable<Post["quote"]>; now: num
         <span className="relative h-16 w-16 shrink-0 self-center overflow-hidden rounded-lg bg-black">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={quote.videoPoster} alt="" loading="lazy" className="h-full w-full object-cover" />
-          <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-xl text-white drop-shadow">▶</span>
+          <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-xl text-white"><Icon name="triangleRight" /></span>
           <span className="sr-only"><T k="feed.video.button" /></span>
         </span>
       )}

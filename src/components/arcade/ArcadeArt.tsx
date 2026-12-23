@@ -42,6 +42,12 @@ export const ART = {
       {[0, 1, 2].map((i) => <rect key={i} x={150} y={22 + i * 20} width={34} height={11} fill="#fff" opacity={0.9 - i * 0.25} transform="skewX(-12)" />)}
     </svg>
   ),
+  gauntlet: (
+    <svg viewBox="0 0 200 110" aria-hidden="true">
+      {[0, 1, 2, 3, 4].map((i) => <rect key={i} x={18 + i * 34} y={40} width={28} height={28} rx={5} fill={i === 2 ? "#ff5a4f" : i === 4 ? ink : "#fff"} opacity={0.9} />)}
+      <text x={162} y={63} fontSize="22" fontWeight="900" fontStyle="italic" fill="#fff">?</text>
+    </svg>
+  ),
   hl: (
     <svg viewBox="0 0 200 110" aria-hidden="true">
       <rect x={42} y={52} width={44} height={58} fill={ink} />
@@ -209,7 +215,11 @@ export const ART = {
   ),
 };
 
-export type QuizLook = { title: MessageKey; line: MessageKey; color: string; art: React.ReactNode };
+/** `flat`: another colour for its card and title band, where its own is gold (gold means "picked" on the site), red (what to press), or its neighbor's on a shelf. */
+export type QuizLook = { title: MessageKey; line: MessageKey; color: string; flat?: string; art: React.ReactNode };
+/** The two daily puzzles. */
+export const MAJOR_LOOK: QuizLook = { title: "history.arcade.major.title", line: "history.arcade.major.line", color: "#ffd447", flat: "#5ad1ff", art: ART.major };
+export const PLAYER_LOOK: QuizLook = { title: "history.arcade.player.title", line: "history.arcade.player.line", color: "#ff6b5e", flat: "#ff9ad5", art: <span className="arcade-shadowed" aria-hidden="true"><GamePhoto name="major" fallback={ART.player} /></span> };
 export const QUIZ_LOOK: Record<"frames" | "move" | "kill" | "shield", QuizLook> = {
   kill: { title: "history.arcade.fq.kill.title", line: "history.arcade.fq.kill.line", color: "#9dff6a", art: ART.kill },
   move: { title: "history.arcade.fq.move.title", line: "history.arcade.fq.move.line", color: "#ff9ad5", art: ART.move },
@@ -222,11 +232,13 @@ export const GAUNTLET_LOOK: QuizLook = {
   title: "history.arcade.gauntlet.title",
   line: "history.arcade.gauntlet.line",
   color: "#ffd447",
+  flat: "#7dff9a",
+  // Four painted scenes and the one still to come, cut on the slant (plain shapes don't show behind them).
   art: (
-    <svg viewBox="0 0 200 110" aria-hidden="true">
-      {[0, 1, 2, 3, 4].map((i) => <rect key={i} x={18 + i * 34} y={40} width={28} height={28} rx={5} fill={i === 2 ? "#ff5a4f" : i === 4 ? ink : "#fff"} opacity={0.9} />)}
-      <text x={162} y={63} fontSize="22" fontWeight="900" fontStyle="italic" fill="#fff">?</text>
-    </svg>
+    <span className="arcade-five" aria-hidden="true">
+      {["react", "l-cancel", "parry", "punish"].map((name) => <span key={name} data-pic={name}><GamePhoto name={name} fallback={null} /></span>)}
+      <span>?</span>
+    </span>
   ),
 };
 
@@ -238,6 +250,7 @@ export const GAME_LOOK: Record<"getup" | "dodge" | "ledge" | "utech" | "techread
     title: "history.arcade.gu.title",
     line: "history.arcade.gu.line",
     color: "#f2c14e",
+    flat: "#c58bff",
     art: (
       <GamePhoto
         name="getup"
@@ -297,6 +310,7 @@ export const GAME_LOOK: Record<"getup" | "dodge" | "ledge" | "utech" | "techread
     title: "history.arcade.ut.title",
     line: "history.arcade.ut.line",
     color: "#c58bff",
+    flat: "#ff9ad5",
     art: (
       <GamePhoto
         name="tech"
@@ -379,6 +393,7 @@ export const GAME_LOOK: Record<"getup" | "dodge" | "ledge" | "utech" | "techread
     title: "history.arcade.lc.title",
     line: "history.arcade.lc.line",
     color: "#ff9d5c",
+    flat: "#ff9ad5",
     art: (
       <GamePhoto
         name="l-cancel"
@@ -404,15 +419,15 @@ export const GAME_LOOK: Record<"getup" | "dodge" | "ledge" | "utech" | "techread
   ultdi: { title: "history.arcade.di.title", line: "history.arcade.di.line", color: "#c58bff", art: <GamePhoto name="ult-di" fallback={<svg viewBox="0 0 200 110" aria-hidden="true"><rect x={60} y={90} width={80} height={6} fill={ink} /><path d="M100 86C112 40 150 22 190 18" fill="none" stroke="#fff" strokeWidth={3} strokeDasharray="6 5" /><path d="M100 86C96 44 116 14 150 4" fill="none" stroke={ink} strokeWidth={5} /><circle cx={100} cy={82} r={9} fill={ink} /></svg>} /> },
   punish: { title: "history.arcade.punish.title", line: "history.arcade.punish.line", color: "#ff8a5c", art: ART.punish },
   exchange: { title: "history.arcade.exchange.title", line: "history.arcade.exchange.line", color: "#5ad1ff", art: ART.exchange },
-  name: { title: "history.arcade.name.title", line: "history.arcade.name.line", color: "#ffd447", art: ART.name },
-  react: { title: "history.arcade.react.title", line: "history.arcade.react.line", color: "#7dff9a", art: ART.react },
-  stage: { title: "history.arcade.stage.title", line: "history.arcade.stage.line", color: "#5ad1ff", art: ART.stage },
+  name: { title: "history.arcade.name.title", line: "history.arcade.name.line", color: "#ffd447", flat: "#ff9ad5", art: ART.name },
+  react: { title: "history.arcade.react.title", line: "history.arcade.react.line", color: "#7dff9a", flat: "#6aa7ff", art: ART.react },
+  stage: { title: "history.arcade.stage.title", line: "history.arcade.stage.line", color: "#5ad1ff", flat: "#ffa040", art: ART.stage },
 };
 
 /** A game page's title (round 972): its card's picture and colour in a band, the title and one line over it. */
 export function ArcadeBanner({ look }: { look: QuizLook }) {
   return (
-    <header className="arcade-banner" style={{ "--tile": look.color } as React.CSSProperties}>
+    <header className="arcade-banner" style={{ "--tile": look.flat ?? look.color } as React.CSSProperties}>
       <span className="arcade-banner-art">{look.art}</span>
       <h1 className="arcade-banner-title"><T k={look.title} /></h1>
       <p className="arcade-banner-line"><T k={look.line} /></p>

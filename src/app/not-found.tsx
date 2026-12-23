@@ -15,28 +15,31 @@ const PLACES = [
 
 /**
  * Round 907 (checklist.design's 404 list): a search box, for when the visitor knows what they were after, and a
- * way to tell Smashy about the broken link, beside the way home and the main places.
+ * way to tell Smashy about the broken link, after the way home, with the main places.
  */
 async function NotFoundBody() {
   const t = await getT();
   return (
-    <div className="px-4 py-16 text-center">
-      <h1 className="text-title font-bold">{t("ui.notFound.title")}</h1>
-      <p className="mt-2 text-muted">{t("ui.notFound.body")}</p>
-      <form action="/search" method="get" role="search" className="mx-auto mt-6 flex max-w-sm gap-2">
+    <div className="flex flex-col gap-4 p-4">
+      <div className="slab">
+        <div className="slab-words">
+          <h1 className="text-2xl font-bold">{t("ui.notFound.title")}</h1>
+          <p className="text-muted">{t("ui.notFound.body")}</p>
+          <Link href="/" className="btn btn-md btn-primary">{t("ui.error.home")}</Link>
+        </div>
+        <span className="damage" aria-hidden="true">404<small>%</small></span>
+      </div>
+      <form action="/search" method="get" role="search" className="flex gap-2">
         <input type="search" name="q" aria-label={t("feed.search")} placeholder={t("ui.notFound.searchPlaceholder")} className="field min-w-0 flex-1" />
         <button type="submit" className="btn btn-md btn-outline">{t("feed.search")}</button>
       </form>
-      <div className="mt-4 flex justify-center">
-        <Link href="/" className="btn btn-md btn-primary">{t("ui.error.home")}</Link>
-      </div>
-      <nav className="mt-6 flex flex-wrap justify-center gap-2">
+      <nav className="flex flex-wrap gap-2">
         {PLACES.map((p) => (
           <Link key={p.href} href={p.href} className="chip">{t(p.k)}</Link>
         ))}
       </nav>
-      <p className="mt-6 text-sm text-muted">
-        <Link href="/help" className="link">{t("ui.notFound.report")}</Link>
+      <p className="text-sm text-muted">
+        <Link href="/help?kind=feedback#send" className="link inline-block py-1">{t("ui.notFound.report")}</Link>
       </p>
     </div>
   );

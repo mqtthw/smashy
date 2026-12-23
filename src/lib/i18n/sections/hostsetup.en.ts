@@ -92,10 +92,10 @@ export const hostsetupEn = {
   "hostsetup.mine.checkInNow": "Check in now",
   "hostsetup.mine.hosting": "You're hosting",
   "hostsetup.mine.cohost": "You're a co-TO",
-  "hostsetup.mine.checkedIn": "✓ Checked in",
+  "hostsetup.mine.checkedIn": "Checked in",
   "hostsetup.mine.signedUp": "Signed up",
   "hostsetup.mine.youreUp": "You're up!",
-  "hostsetup.mine.pending": "⏳ Results pending",
+  "hostsetup.mine.pending": "Results pending",
   "hostsetup.mine.startgg": "Signed up on start.gg",
 
   // A profile's Events tab
@@ -156,7 +156,7 @@ export const hostsetupEn = {
   "hostsetup.about.resultsFile": "The results file",
 
   // "Your first night" (a checklist for organizers)
-  "hostsetup.guide.back": "← Run your weekly on Smashy",
+  "hostsetup.guide.back": "Run your weekly on Smashy",
   "hostsetup.guide.title": "Your first night",
   "hostsetup.guide.print": "Print this checklist",
   "hostsetup.guide.intro": "A checklist for running your first bracket on Smashy. Button names are written the way they appear on your event page.",
@@ -198,7 +198,7 @@ export const hostsetupEn = {
   "hostsetup.guide.trouble.leaveFix": "Open their next set and DQ them. They are out of the bracket and their opponent moves on.",
   "hostsetup.guide.host": "Host an event",
   "hostsetup.guide.tryDemo": "Try a demo bracket",
-  "hostsetup.rf.back": "← Run your weekly on Smashy",
+  "hostsetup.rf.back": "Run your weekly on Smashy",
   "hostsetup.rf.title": "The results file",
   "hostsetup.rf.introBefore": "Every bracket hosted on Smashy has a public results file: its players, seeds, placements and every set. It is written in the",
   "hostsetup.rf.introAfter": "(version 1.0), a shared JSON format for bracket data, so a ranking site or any other tool can read results straight from Smashy.",
@@ -281,7 +281,7 @@ export const hostsetupEn = {
   "hostsetup.demo.winnersSide": "Winners side",
   "hostsetup.demo.losersSide": "Losers side",
   "hostsetup.demo.title": "Try a bracket",
-  "hostsetup.demo.back": "← Run your weekly on Smashy",
+  "hostsetup.demo.back": "Run your weekly on Smashy",
   "hostsetup.demo.intro": "A made-up 8-player Melee bracket: double elimination, a round robin or Swiss, best of 3. You're one of the players. Strike stages and report your games like you would on your phone at a local, then switch to the TO's screen to see what running it looks like, or to sign-ups and seeding to check people in and start it your way.",
   "hostsetup.demo.nothingSaved": "Nothing here is saved, and you don't need an account. Reload the page to start over.",
   "hostsetup.error.title": "This page didn't load",

@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import GameBadge from "@/components/GameBadge";
 import LocalTime from "@/components/ui/LocalTime";
@@ -67,7 +68,7 @@ export default async function EventBrackets({
                 </p>
               </div>
               {mine.has(b.id) ? (
-                <span className="shrink-0 text-sm font-semibold">{t("event.brackets.youreIn")}</span>
+                <span className="shrink-0 text-sm font-semibold"><Icon name="check" /> {t("event.brackets.youreIn")}</span>
               ) : signedIn && joinable && !here && b.teamSize === 2 ? (
                 // Doubles needs a partner's name, so signing up happens on that bracket's page.
                 <Link href={`/host/${b.id}`} className="btn btn-sm btn-primary shrink-0" aria-label={t("event.brackets.signUpFor", { label: b.label })}>

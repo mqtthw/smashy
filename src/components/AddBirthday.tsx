@@ -19,8 +19,8 @@ export default function AddBirthday({ currentYear, next, title, body }: { curren
       <h2 className="font-semibold">{title ?? t("people.birthday.addTitle")}</h2>
       <p className="text-sm text-muted">{body ?? t("people.birthday.addBody")}</p>
       <BirthdateFields currentYear={currentYear} />
-      {state.error && <p className="text-sm text-danger">{state.error}</p>}
-      <button disabled={pending} className="btn btn-md btn-inverse self-start">{t("people.birthday.save")}</button>
+      {state.error && <p role="alert" className="text-sm text-danger">{state.error}</p>}
+      <button disabled={pending} aria-busy={pending} className="btn btn-md btn-inverse self-start">{pending ? t("common.saving") : t("people.birthday.save")}</button>
       <p className="text-meta text-muted">{t("people.birthday.adultTip")}</p>
     </form>
   );

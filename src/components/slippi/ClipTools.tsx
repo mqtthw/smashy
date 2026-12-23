@@ -1,6 +1,7 @@
 "use client";
 // A saved replay clip's owner tools (round 1043): post it to the feed with your own words, rename it, delete it.
 // Used on the clip's page and in the replay player right after saving a clip.
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -20,7 +21,7 @@ export function PostClipForm({ id, title, onPosted }: { id: string; title: strin
   if (posted !== undefined) {
     return (
       <p className="text-sm font-semibold text-success" role="status">
-        ✓ {t("play.clip.posted")} {posted && <Link href={`/post/${posted}`} className="text-brand underline">{t("play.clip.seePost")}</Link>}
+        <Icon name="check" /> {t("play.clip.posted")} {posted && <Link href={`/post/${posted}`} className="text-brand underline">{t("play.clip.seePost")}</Link>}
       </p>
     );
   }

@@ -1,19 +1,11 @@
 import { GAMES, type GameKey } from "@/lib/games";
 
-const colors: Record<GameKey, string> = {
-  melee: "bg-melee/15 text-melee",
-  ultimate: "bg-ultimate/15 text-ultimate",
-  pplus: "bg-pplus/15 text-pplus",
-  smash64: "bg-smash64/15 text-smash64",
-  brawl: "bg-brawl/15 text-brawl",
-  smash4: "bg-smash4/15 text-smash4",
-};
-
+/** Which game: a tint of its color with a bar of it down the left (look/icons.css). */
 export default function GameBadge({ game, entrants }: { game: GameKey; entrants?: number | null }) {
   return (
-    <span className={`badge ${colors[game]}`}>
+    <span className="badge game-badge" data-game={game}>
       {GAMES[game].short}
-      {entrants ? <span className="font-normal opacity-80">· {entrants}</span> : null}
+      {entrants ? <span className="font-normal">· {entrants}</span> : null}
     </span>
   );
 }

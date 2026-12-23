@@ -3,6 +3,7 @@
 // from Smash history's records, sent "←" to player search). When this tab reached the page from another
 // Smashy page it reads "← Back" and returns there, scroll position and all; opened from outside (a
 // shared link, a new tab) it is the page's usual link, e.g. "← Find a player".
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
@@ -43,13 +44,13 @@ export default function BackLink({ href, label, className = "" }: { href: string
   if (canGoBack) {
     return (
       <button type="button" onClick={() => router.back()} className={className}>
-        ← {t("common.back")}
+        <Icon name="arrowLeft" /> {t("common.back")}
       </button>
     );
   }
   return (
     <Link href={href} className={className}>
-      {t(label)}
+      <Icon name="arrowLeft" /> {t(label)}
     </Link>
   );
 }

@@ -40,7 +40,7 @@ export const hostrunEs: Record<keyof typeof hostrunEn, string> = {
   "hostrun.panel.shuffle": "Mezclar",
   "hostrun.panel.seedingSaved": "Seeding guardado.",
   "hostrun.panel.saveSeeding": "Guardar seeding",
-  "hostrun.panel.in": "✓ check-in",
+  "hostrun.panel.in": "check-in",
   "hostrun.panel.placedAt": "Quedó {place} en {name}",
   "hostrun.panel.recordTitle": "Sets ganados–perdidos en Smashy",
   "hostrun.panel.checkedIn": "Check-in de {tag} hecho.",
@@ -123,7 +123,7 @@ export const hostrunEs: Record<keyof typeof hostrunEn, string> = {
   "hostrun.cohosts.handlePlaceholder": "@usuario",
   "hostrun.cohosts.add": "Agregar co-organizador",
   // Discord (DiscordCard)
-  "hostrun.discord.connected": "· conectado ✓",
+  "hostrun.discord.connected": "· conectado",
   "hostrun.discord.pitch": "· publica los llamados de sets y los resultados en tu servidor",
   "hostrun.discord.connectedHint": "Este evento publica en tu canal de Discord cuando empieza el bracket, cuando se llaman los sets, y los resultados. Sus brackets extra también publican ahí. Smashy nunca menciona a nadie y no lee nada de tu servidor.",
   "hostrun.discord.callsOn": "Se publicarán los llamados de sets.",

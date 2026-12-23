@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { copyBracketToChallonge, setPrName } from "@/app/host/actions";
 import Icon from "@/components/ui/Icon";
+import { attempt } from "./attempt";
 import { useT } from "@/lib/i18n/client";
 import type { PrRow } from "@/lib/prNames";
 import NewTab from "@/components/ui/NewTab";
@@ -72,7 +73,7 @@ export default function ChallongeCopy({ eventId, url, canCopy, prRows = [] }: { 
         onClick={() =>
           start(async () => {
             setError(null);
-            const res = await copyBracketToChallonge(eventId);
+            const res = await attempt(() => copyBracketToChallonge(eventId), t("common.offline"));
             if (res.url) setLink(res.url);
             else setError(res.error ?? t("hostbracket.challonge.failed"));
           })
@@ -89,7 +90,7 @@ export default function ChallongeCopy({ eventId, url, canCopy, prRows = [] }: { 
       </button>
       <p className="text-meta text-muted">{t("hostbracket.challonge.hint")}</p>
       {prRows.length > 0 && (
-        <details className="rounded-xl border border-line p-3">
+        <details className="card p-3">
           <summary className="cursor-pointer text-sm font-semibold">
             {t("hostbracket.pr.title")} <span className="font-normal text-muted">{t("hostbracket.pr.set", { n: prRows.filter((r) => r.prName).length, total: prRows.length })}</span>
           </summary>

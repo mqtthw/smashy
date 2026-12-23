@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -27,7 +28,7 @@ export default function NewMessagePage() {
   return (
     <section className="flex flex-col gap-4 p-4">
       <header className="flex flex-col gap-1">
-        <Link href="/messages" className="text-meta text-muted hover:text-foreground"><T k="play.msg.backToMessages" /></Link>
+        <Link href="/messages" className="back-link text-meta text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="play.msg.backToMessages" /></Link>
         <h1 className="text-2xl font-bold"><T k="play.msg.new" /></h1>
         <p className="text-sm text-muted"><T k="play.msg.newIntro" /></p>
       </header>

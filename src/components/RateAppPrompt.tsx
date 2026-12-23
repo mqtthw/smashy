@@ -4,12 +4,13 @@
 // up in Google Play searches. "Not now" asks again in 60 days; tapping "Rate" never asks again. No reward is
 // offered (Google's rule). Not on iPhone: Apple's rule 5.6.1 only allows its own built-in rating prompt, which
 // needs a change inside the app (the next app build), so nothing shows there.
+import Icon from "@/components/ui/Icon";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PLAY_STORE_URL } from "@/lib/contact";
 import { useT } from "@/lib/i18n/client";
 import { appPlatform } from "@/lib/nativePush";
-import { SIGNING_UP } from "./InstallPrompt";
+import { SHOWS_ON } from "./InstallPrompt";
 
 const OPENS_KEY = "smashy-app-opens";
 const DISMISSED_KEY = "smashy-rate-dismissed"; // when "Not now" was tapped (ms)
@@ -49,7 +50,9 @@ export default function RateAppPrompt() {
     return () => clearTimeout(timer);
   }, []);
 
-  if (!show || SIGNING_UP.test(pathname ?? "")) return null;
+  // Only on the Feed and Events, like the app banner (round 1625): anywhere else it could land on a clip, a game or a
+  // message being written. It waits until you're on one of them.
+  if (!show || !SHOWS_ON.test(pathname ?? "")) return null;
   const remember = (key: string, value: string) => {
     setShow(false);
     try {
@@ -58,17 +61,19 @@ export default function RateAppPrompt() {
   };
 
   return (
-    <div role="dialog" aria-label={t("ui.rate.title")} className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 flex items-center gap-3 rounded-2xl border border-line bg-background p-3 shadow-xl md:hidden">
+    <div role="region" aria-label={t("ui.rate.title")} className="fixed inset-x-3 bottom-[calc(var(--dock-gap)+var(--dock-h,4.5rem)+0.5rem)] toast-in z-40 flex items-center gap-3 pop-panel p-3 md:hidden">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/icon" alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-xl" />
-      <div className="min-w-0 flex-1 text-sm">
-        <p className="font-bold">{t("ui.rate.title")}</p>
-        <p className="text-muted">{t("ui.rate.body")}</p>
+      <img src="/icon" alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-[4px] max-[359px]:hidden" />
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1 basis-32 text-sm">
+          <p className="font-bold">{t("ui.rate.title")}</p>
+          <p className="text-muted">{t("ui.rate.body")}</p>
+        </div>
+        <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" onClick={() => remember(RATED_KEY, "1")} className="btn btn-sm btn-primary shrink-0">
+          {t("ui.rate.rate")}
+        </a>
       </div>
-      <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" onClick={() => remember(RATED_KEY, "1")} className="btn btn-sm btn-primary shrink-0">
-        {t("ui.rate.rate")}
-      </a>
-      <button type="button" onClick={() => remember(DISMISSED_KEY, String(Date.now()))} aria-label={t("ui.install.notNow")} className="shrink-0 rounded-full p-1 text-muted hover:bg-surface">✕</button>
+      <button type="button" onClick={() => remember(DISMISSED_KEY, String(Date.now()))} aria-label={t("ui.install.notNow")} className="-my-2 -mr-1.5 grid h-10 w-10 shrink-0 place-items-center rounded-[3px] text-muted hover:bg-surface"><Icon name="close" /></button>
     </div>
   );
 }

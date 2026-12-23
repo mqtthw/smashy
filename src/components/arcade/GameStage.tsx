@@ -6,6 +6,8 @@
 // browser allows it (Android, computers) the browser's own bars go too; iPhone Safari keeps its own. On a touch
 // screen it goes full screen by itself when a game starts, until the player leaves it with the button once (kept in
 // this browser); the button turns it back on.
+import Icon from "@/components/ui/Icon";
+import "./gameStage.css";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useT } from "@/lib/i18n/client";
 
@@ -25,6 +27,7 @@ export default function GameStage({ bar, children, ratio, playing = true, pads =
   const t = useT();
   const [full, setFull] = useState(false);
   const was = useRef(false);
+  const stage = useRef<HTMLDivElement>(null);
   const enter = useCallback(() => {
     setFull(true);
     browserFull(true);
@@ -74,20 +77,37 @@ export default function GameStage({ bar, children, ratio, playing = true, pads =
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [full, leave]);
+  // Full screen covers the page, so the page behind is out of reach too (round 1625): Tab and a screen reader's swipes
+  // went on into links nobody could see. Notices (anything read out as it changes) stay on.
+  useEffect(() => {
+    if (!full) return;
+    const off: HTMLElement[] = [];
+    for (let el: HTMLElement | null = stage.current; el && el !== document.body; el = el.parentElement) {
+      for (const other of el.parentElement?.children ?? []) {
+        if (other === el || !(other instanceof HTMLElement) || other.inert || /^(SCRIPT|STYLE|NEXT)/.test(other.tagName)) continue;
+        if (other.matches("[aria-live], [role=status], [role=alert]") || other.querySelector("[aria-live], [role=alert]")) continue;
+        other.inert = true;
+        off.push(other);
+      }
+    }
+    return () => {
+      for (const el of off) el.inert = false;
+    };
+  }, [full]);
   const toggle = () => {
     localStorage.setItem(KEY, full ? "0" : "1");
     if (full) leave();
     else enter();
   };
   return (
-    <div className={`arcade-stage ${className}`} data-full={full || undefined} data-pads={pads || undefined} style={{ ...style, "--stage-ratio": ratio } as CSSProperties}>
+    <div ref={stage} className={`arcade-stage ${className}`} data-full={full || undefined} data-pads={pads || undefined} style={{ ...style, "--stage-ratio": ratio } as CSSProperties}>
       <div className="arcade-stage-bar">
         {bar}
-        <button type="button" className="arcade-stage-toggle" onClick={toggle} aria-pressed={full} aria-label={t(full ? "history.arcade.full.exit" : "history.arcade.full.enter")} title={t(full ? "history.arcade.full.exit" : "history.arcade.full.enter")}>
+        <button type="button" className="arcade-stage-toggle" onClick={toggle} aria-label={t(full ? "history.arcade.full.exit" : "history.arcade.full.enter")} title={t(full ? "history.arcade.full.exit" : "history.arcade.full.enter")}>
           {full ? (
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            <Icon name="close" className="text-lg" />
           ) : (
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg>
+            <Icon name="expand" className="text-lg" />
           )}
         </button>
       </div>
@@ -106,9 +126,9 @@ export function GameOptions({ children }: { children: ReactNode }) {
   return (
     <div className="game-options" data-open={open || undefined}>
       <button type="button" className="arcade-pick game-options-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+        <Icon name="settings" />
         {t("history.arcade.options")}
-        <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+        <span aria-hidden="true">{open ? <Icon name="chevronUp" /> : <Icon name="chevronDown" />}</span>
       </button>
       <div className="game-options-body">{children}</div>
     </div>

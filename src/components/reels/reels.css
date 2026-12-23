@@ -1,0 +1,55 @@
+/* Reels: how big a clip is on screens that are wide but not tall (round 1625). A wide clip took the full width whatever
+   the height, so in a low window or on a phone on its side it ran under the title and the buttons. */
+
+/* Computers and tablets: as wide as fits, and never taller than the space left for it. */
+@media (width >= 48rem) {
+  .reel-player {
+    container-type: size;
+  }
+  .reel-frame-wide {
+    width: min(100cqw, 100cqh * 16 / 9);
+  }
+  .reel-frame-combo {
+    width: min(100cqw, 48rem, (100cqh - 2.5rem) * 1.6);
+  }
+}
+
+/* A phone on its side, or a very low window: the clip on the left, its title and buttons beside it. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .reel {
+    flex-direction: row;
+    justify-content: flex-start;
+  }
+  .reel-player {
+    container-type: size;
+    flex: 1 1 0;
+    padding: 3.5rem 0 0.5rem 0.75rem;
+  }
+  .reel-frame-wide {
+    aspect-ratio: 16 / 9;
+    width: min(100cqw, 100cqh * 16 / 9);
+    height: auto;
+  }
+  .reel-frame-tall {
+    height: 100cqh;
+    max-height: none;
+  }
+  .reel-frame-combo {
+    width: min(100cqw, (100cqh - 2.5rem) * 1.6);
+  }
+  .reel-details {
+    width: min(22rem, 46%);
+    justify-content: center;
+    padding: 3.5rem 0.75rem 0.5rem;
+  }
+  /* There's no empty space to fill here. */
+  .reel-fit {
+    display: none;
+  }
+}
+/* Room for the previous / next buttons on the right edge. */
+@media (orientation: landscape) and (max-height: 32rem) and (width >= 48rem) {
+  .reel-details {
+    padding-right: 4rem;
+  }
+}

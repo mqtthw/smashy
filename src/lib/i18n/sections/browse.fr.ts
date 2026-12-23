@@ -3,13 +3,14 @@ import type { browseEn } from "./browse.en";
 
 export const browseFr: Record<keyof typeof browseEn, string> = {
   // Shared
-  "browse.live": "● En direct",
+  "browse.live": "En direct",
   "browse.expected": "Prévu",
+  "browse.expectedHoliday": "Prévu · jour de fête",
   "browse.locationTba": "Lieu à confirmer",
   "browse.tba": "À confirmer",
   "browse.tryAgain": "Réessayer",
   "browse.openMaps": "Ouvrir dans Maps",
-  "browse.allEvents": "← Tous les tournois",
+  "browse.allEvents": "Tous les tournois",
   "browse.results": "Résultats",
   "browse.bracket": "Bracket",
   "browse.bracketArrow": "Bracket",
@@ -80,6 +81,10 @@ export const browseFr: Record<keyof typeof browseEn, string> = {
   "browse.list.city": "Ville",
   "browse.list.allOf": "Tout : {region}",
   "browse.list.noMatch": "Aucun tournoi à venir ne correspond à ces filtres. Essaie un autre jeu ou une autre ville.",
+  "browse.list.clear": "Effacer les filtres",
+  "browse.list.nearBlocked": "La localisation est désactivée pour Smashy dans ce navigateur. Autorise-la dans ses réglages, ou choisis une ville.",
+  "browse.list.none": "Rien de prévu en ce moment ({region})",
+  "browse.list.seeOnline": "Voir les brackets en ligne",
   "browse.cal.toggle": "Calendrier",
   "browse.cal.label": "Calendrier des tournois",
   "browse.cal.prev": "Mois précédent",
@@ -94,10 +99,10 @@ export const browseFr: Record<keyof typeof browseEn, string> = {
 
   // Who's going
   "browse.going.label": "Qui y va",
-  "browse.going.youreGoing": "✓ Tu y vas",
+  "browse.going.youreGoing": "Tu y vas",
   "browse.going.imGoing": "J'y vais",
   "browse.going.interested": "Intéressé",
-  "browse.going.youreInterested": "✓ Intéressé",
+  "browse.going.youreInterested": "Intéressé",
   "browse.going.interestedCount": "1 personne est intéressée.|{n} personnes sont intéressées.",
   "browse.going.nobody": "Personne sur Smashy n'a encore dit y aller.",
   "browse.going.youFirst": "Tu es le premier sur Smashy à dire que tu y vas.",
@@ -158,7 +163,7 @@ export const browseFr: Record<keyof typeof browseEn, string> = {
   "browse.event.timesLocal": "Les heures de début sont à l'heure locale du lieu ({zone}).",
   "browse.event.signedUp": "{n} inscrits",
   "browse.event.noSignups": "Pas encore d'inscrits",
-  "browse.event.pending": "⏳ Résultats en attente : pas encore reportés sur start.gg.",
+  "browse.event.pending": "Résultats en attente : pas encore reportés sur start.gg.",
   "browse.event.earlier": "Brackets précédents ({n})",
 
   // An expected weekly
@@ -173,10 +178,16 @@ export const browseFr: Record<keyof typeof browseEn, string> = {
   "browse.weekly.about": "environ {n} joueurs",
   "browse.weekly.small": "petit bracket",
   "browse.weekly.lastTime": "La dernière fois",
+  "browse.weekly.holiday": "Cette date tombe un jour de fête, le tournoi n'aura peut-être pas lieu.",
+  "browse.weekly.holidayBody": "Vérifie auprès de l'organisateur avant d'y aller.",
+  "browse.weekly.first": "C'est ta première fois ?",
+  "browse.weekly.first.normal": "Dans un bracket complet en double élimination, un joueur sur quatre perd ses deux sets. C'est le format, pas toi.",
+  "browse.weekly.first.goal": "Fixe-toi un petit objectif, comme gagner une partie ou proposer des friendlies à quelqu'un.",
+  "browse.weekly.first.more": "Comment se passe un local",
 
   // Brackets page
   "browse.brackets.title": "Brackets",
-  "browse.brackets.back": "← Brackets",
+  "browse.brackets.back": "Brackets",
   "browse.brackets.intro": "Une façon plus rapide de suivre les brackets. Trouve un joueur, appuie sur un set pour voir le détail game par game, et parles-en.",
   "browse.brackets.footer": "Chaque page de tournoi sur Smashy a aussi ses brackets. Fonctionne avec start.gg et parry.gg.",
   "browse.brackets.pastePlaceholder": "Colle un lien start.gg ou parry.gg",
@@ -194,7 +205,7 @@ export const browseFr: Record<keyof typeof browseEn, string> = {
   "browse.bracket.loadFailed": "Impossible de charger ce bracket depuis {source} pour le moment. Réessaie dans une minute.",
   "browse.bracket.via": "via {source}",
   "browse.bracket.share": "Partager le bracket",
-  "browse.openOn": "Ouvrir sur {source} ↗︎",
+  "browse.openOn": "Ouvrir sur {source}",
   "browse.bracket.pending": "Résultats en attente : aucun score reporté sur {source} pour l'instant. Certains organisateurs les entrent après le tournoi ; cette page se met à jour quand c'est fait.",
   "browse.bracket.starts": "Commence {when}. Le seeding peut encore changer d'ici là.",
   "browse.bracket.scheduled": "Prévu à {time}. En attente du lancement par l'organisateur.",
@@ -218,7 +229,7 @@ export const browseFr: Record<keyof typeof browseEn, string> = {
   "browse.set.onChannel": "{title} sur {channel}",
   "browse.set.fromStream": "Tiré du stream de {channel}.",
   "browse.set.fromStreamEstimated": "Tiré du stream de {channel}. L'heure de début est estimée à partir de la fin du set, tu devras peut-être avancer un peu.",
-  "browse.set.openTwitch": "Ouvrir sur Twitch ↗︎",
+  "browse.set.openTwitch": "Ouvrir sur Twitch",
   "browse.set.streamedOn": "Ce set a été streamé sur {link}.",
   "browse.set.streamedGone": "Ce set a été streamé sur {link}, mais l'enregistrement n'est plus disponible. Twitch les garde de 7 à 60 jours.",
   "browse.set.viewInBracket": "Voir dans le bracket",
@@ -238,7 +249,7 @@ export const browseFr: Record<keyof typeof browseEn, string> = {
   "browse.set.err.postFailed": "Impossible de publier. Réessaie.",
 
   // Rulesets
-  "browse.ruleset.backScenes": "← Scènes",
+  "browse.ruleset.backScenes": "Scènes",
   "browse.ruleset.scene": "Scène de {scene}",
   "browse.ruleset.version": "version {n}",
   "browse.ruleset.published": "publiée le",

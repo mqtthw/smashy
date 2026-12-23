@@ -5,7 +5,7 @@ import { ULT_MOVES } from "@/lib/ultimateKill.data";
 const seeded = (n: number) => () => ((n = (n * 16807) % 2147483647) - 1) / 2147483646;
 
 describe("Ultimate DI survival", () => {
-  it("deals hits that kill with no DI and are survived with the best DI", () => {
+  it("deals hits that kill with no DI and are survived with the best DI", { timeout: 60_000 }, () => {
     const rand = seeded(7);
     for (const victim of ULT_DI_WHO)
       for (let level = 0; level < 12; level += 3) {

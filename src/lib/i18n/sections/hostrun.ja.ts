@@ -40,7 +40,7 @@ export const hostrunJa: Record<keyof typeof hostrunEn, string> = {
   "hostrun.panel.shuffle": "シャッフル",
   "hostrun.panel.seedingSaved": "シードを保存しました。",
   "hostrun.panel.saveSeeding": "シードを保存",
-  "hostrun.panel.in": "✓ 済",
+  "hostrun.panel.in": "済",
   "hostrun.panel.placedAt": "{name}で{place}",
   "hostrun.panel.recordTitle": "Smashyでのセット勝敗",
   "hostrun.panel.checkedIn": "{tag} がチェックインしました。",
@@ -123,7 +123,7 @@ export const hostrunJa: Record<keyof typeof hostrunEn, string> = {
   "hostrun.cohosts.handlePlaceholder": "@handle",
   "hostrun.cohosts.add": "共同主催者を追加",
   // Discord (DiscordCard)
-  "hostrun.discord.connected": "· 連携済み ✓",
+  "hostrun.discord.connected": "· 連携済み",
   "hostrun.discord.pitch": "· セットのコールと結果をサーバーに投稿",
   "hostrun.discord.connectedHint": "この大会は、トーナメント開始時、セットのコール時、そして結果をDiscordのチャンネルに投稿します。追加ブラケットもそこに投稿されます。Smashyが誰かにメンションすることはなく、サーバーの内容を読むこともありません。",
   "hostrun.discord.callsOn": "セットのコールを投稿します。",

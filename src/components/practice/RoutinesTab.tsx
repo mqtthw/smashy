@@ -1,14 +1,23 @@
 "use client";
 // Routines (docs/practice-tool-plan.md): lists of timed blocks the player writes, or starts from a starting point
 // and changes. The timer runs them.
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
 import { useLang, useT } from "@/lib/i18n/client";
 import { cleanRoutine, decodeRoutine, encodeRoutine, LIMITS, newId, STARTERS, type Block, type Routine } from "@/lib/practice";
 import { updateDoc, usePractice } from "@/lib/practiceStore";
 import Guides from "./Guides";
 import { SharedWeekCard, ShareWeekButton } from "./WeekShare";
+import { keepDraft, readDraft } from "./practiceHooks";
 import { PracticeLink, routineMinutes } from "./shared";
+
+/** The routine being written, kept until it's saved or cancelled (round 1625): another tab used to throw it away. */
+const DRAFT = "routine";
+const readRoutineDraft = (): Routine | null => {
+  const r = readDraft<Routine>(DRAFT);
+  return r && typeof r.id === "string" && typeof r.name === "string" && Array.isArray(r.blocks) ? r : null;
+};
 
 const blankBlock = (): Block => ({ id: newId(), title: "", minutes: 5, note: "", link: "", count: false });
 
@@ -34,6 +43,9 @@ function Editor({ initial, onDone }: { initial: Routine; onDone: () => void }) {
   const t = useT();
   const [r, setR] = useState<Routine>(initial);
   const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    if (r !== initial) keepDraft(DRAFT, r);
+  }, [r, initial]);
   const setBlock = (id: string, patch: Partial<Block>) => setR((x) => ({ ...x, blocks: x.blocks.map((b) => (b.id === id ? { ...b, ...patch } : b)) }));
   const move = (i: number, by: -1 | 1) =>
     setR((x) => {
@@ -60,13 +72,13 @@ function Editor({ initial, onDone }: { initial: Routine; onDone: () => void }) {
       </label>
       <ol className="flex flex-col gap-3">
         {r.blocks.map((b, i) => (
-          <li key={b.id} className="flex flex-col gap-2 rounded-lg border border-line p-3">
+          <li key={b.id} className="flex flex-col gap-2 card p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-meta font-semibold text-muted">{t("practice.routines.block", { n: i + 1 })}</span>
               <span className="flex gap-1">
-                <button type="button" className="btn btn-sm btn-ghost" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t("practice.goals.up")}>↑</button>
-                <button type="button" className="btn btn-sm btn-ghost" disabled={i === r.blocks.length - 1} onClick={() => move(i, 1)} aria-label={t("practice.goals.down")}>↓</button>
-                <button type="button" className="btn btn-sm btn-ghost text-danger" onClick={() => setR({ ...r, blocks: r.blocks.filter((x) => x.id !== b.id) })} aria-label={t("practice.routines.removeBlock")}>✕</button>
+                <button type="button" className="btn btn-sm btn-ghost" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t("practice.goals.up")}><Icon name="arrowUp" /></button>
+                <button type="button" className="btn btn-sm btn-ghost" disabled={i === r.blocks.length - 1} onClick={() => move(i, 1)} aria-label={t("practice.goals.down")}><Icon name="arrowDown" /></button>
+                <button type="button" className="btn btn-sm btn-ghost text-danger" onClick={() => setR({ ...r, blocks: r.blocks.filter((x) => x.id !== b.id) })} aria-label={t("practice.routines.removeBlock")}><Icon name="close" /></button>
               </span>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -81,7 +93,7 @@ function Editor({ initial, onDone }: { initial: Routine; onDone: () => void }) {
               </label>
             </div>
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="size-4 accent-[var(--brand)]" checked={b.count} onChange={(e) => setBlock(b.id, { count: e.target.checked })} />
+              <input type="checkbox" className="size-4" checked={b.count} onChange={(e) => setBlock(b.id, { count: e.target.checked })} />
               {t("practice.routines.count")} <span className="text-meta text-muted">{t("practice.routines.countHint")}</span>
             </label>
             <details open={Boolean(b.note || b.link)}>
@@ -122,11 +134,11 @@ export function Starters({ limit }: { limit?: number }) {
           const name = t(s.name);
           const mins = s.blocks.reduce((a, b) => a + b.minutes, 0);
           return (
-            <li key={s.key} className="flex items-start justify-between gap-3 rounded-lg border border-line p-3">
+            <li key={s.key} className="flex items-start justify-between gap-3 card p-3">
               <div className="min-w-0">
                 <p className="font-semibold">{name}{mins ? <span className="font-normal text-muted"> · {t("practice.routines.total", { m: mins })}</span> : null}</p>
                 <p className="text-meta text-muted">{t(s.about)}</p>
-                <p className="mt-1 text-meta text-muted">{s.blocks.map((b) => t(b.title)).join(" → ")}</p>
+                <p className="mt-1 text-meta text-muted">{s.blocks.map((b, i) => <Fragment key={i}>{i > 0 && <> <Icon name="arrowRight" /> </>}{t(b.title)}</Fragment>)}</p>
               </div>
               <button
                 type="button"
@@ -142,7 +154,7 @@ export function Starters({ limit }: { limit?: number }) {
                   )
                 }
               >
-                {have.has(name) ? `✓ ${t("practice.goals.have")}` : `+ ${t("practice.routines.addStarter")}`}
+                {have.has(name) ? <><Icon name="check" /> {t("practice.goals.have")}</> : <><Icon name="plus" /> {t("practice.routines.addStarter")}</>}
               </button>
             </li>
           );
@@ -172,7 +184,7 @@ function ShareButton({ r }: { r: Routine }) {
         }
       }}
     >
-      {copied ? `✓ ${t("practice.share.copied")}` : t("practice.share.button")}
+      {copied ? <><Icon name="check" /> {t("practice.share.copied")}</> : t("practice.share.button")}
     </button>
   );
 }
@@ -196,7 +208,7 @@ function SharedRoutine() {
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   };
   return (
-    <section aria-labelledby="shared" className="card flex flex-col gap-2 border-brand p-4">
+    <section aria-labelledby="shared" className="card flex flex-col gap-2 card-cut p-4">
       <h2 id="shared" className="font-bold">{t("practice.share.title")}</h2>
       {!r ? (
         <p className="text-sm text-danger">{t("practice.share.broken")}</p>
@@ -208,7 +220,7 @@ function SharedRoutine() {
               <li key={b.id}>
                 {i + 1}. {b.title}
                 {b.minutes ? ` · ${t("practice.start.mins", { n: b.minutes })}` : ""}
-                {b.count ? " · ✓✗" : ""}
+                {b.count ? <> · <Icon name="check" /><Icon name="close" /></> : ""}
                 {b.note && <span className="block pl-4 text-meta">{b.note}</span>}
               </li>
             ))}
@@ -255,14 +267,14 @@ function RoutineCard({ r, onEdit }: { r: Routine; onEdit: () => void }) {
             <span className="min-w-0">
               {b.title}
               {b.minutes ? ` · ${t("practice.start.mins", { n: b.minutes })}` : ""}
-              {b.count ? " · ✓✗" : ""}
+              {b.count ? <> · <Icon name="check" /><Icon name="close" /></> : ""}
               {b.link && <> · <PracticeLink href={b.link}>{t("practice.goals.open")}</PracticeLink></>}
             </span>
           </li>
         ))}
       </ol>
       <div className="flex flex-wrap gap-2">
-        <Link href={`/practice/session?start=${r.id}`} className="btn btn-sm btn-primary">▶ {t("practice.routines.start")}</Link>
+        <Link href={`/practice/session?start=${r.id}`} className="btn btn-sm btn-primary"><Icon name="triangleRight" /> {t("practice.routines.start")}</Link>
         <button type="button" className="btn btn-sm btn-outline" onClick={onEdit}>{t("practice.routines.edit")}</button>
         <button type="button" className="btn btn-sm btn-ghost" onClick={() => saveRoutine({ ...r, id: newId(), name: t("practice.routines.copyName", { name: r.name }).slice(0, LIMITS.name), blocks: r.blocks.map((b) => ({ ...b, id: newId() })) })}>
           {t("practice.routines.copy")}
@@ -319,7 +331,7 @@ function Week() {
 export default function RoutinesTab() {
   const t = useT();
   const p = usePractice();
-  const [editing, setEditing] = useState<Routine | null>(null);
+  const [editing, setEditing] = useState<Routine | null>(readRoutineDraft);
   return (
     <div className="flex flex-col gap-4">
       <SharedRoutine />
@@ -335,7 +347,7 @@ export default function RoutinesTab() {
         </div>
         <p className="text-sm text-muted">{t("practice.routines.body")}</p>
         {editing ? (
-          <Editor key={editing.id} initial={editing} onDone={() => setEditing(null)} />
+          <Editor key={editing.id} initial={editing} onDone={() => (keepDraft(DRAFT, null), setEditing(null))} />
         ) : p.doc.routines.length ? (
           <ul className="flex flex-col divide-y divide-line">
             {p.doc.routines.map((r) => <RoutineCard key={r.id} r={r} onEdit={() => setEditing(r)} />)}

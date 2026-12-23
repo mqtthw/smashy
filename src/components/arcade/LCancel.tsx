@@ -4,13 +4,15 @@
 // kill?'s files, the aerial from Guess the move's, at the game's own 60 frames a second. After each one a strip shows
 // the frames around the landing, the seven that count, and where the press came. The view follows the character, as
 // the game's camera would: they stay put on screen while height marks slide past, until the floor rises into sight.
+import Icon from "@/components/ui/Icon";
 import GameStage from "@/components/arcade/GameStage";
 import { drawFrameAt } from "@/lib/frameLoop";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
-import { Confetti, Pips, Reveal } from "@/components/arcade/ArcadeBits";
+import { Pips, Reveal } from "@/components/arcade/ArcadeBits";
 import DetailSwitch from "@/components/arcade/DetailSwitch";
 import { MOVE_STATES, loadMoves, type MoveFile } from "@/components/arcade/MoveReplay";
+import { EndCard, GoButton, SAID, StartCard, useBackFromAway } from "@/components/arcade/TrainerCards";
 import { usePad } from "@/components/arcade/usePad";
 import { showToast } from "@/components/ui/Toaster";
 import { characterName } from "@/lib/characters";
@@ -106,8 +108,14 @@ export default function LCancel() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [results, setResults] = useState<{ drop: Drop; result: Result }[]>([]);
   const [over, setOver] = useState(false);
+  const [before, setBefore] = useState(0); // the best when this round began (round 1625: "New best!")
   const [bestStored, setBest] = useStoredState("arcade.lcancel.best", "0");
   const best = Number(bestStored) || 0;
+  // Read through a ref (round 1625): saving a new best must not run the last try's effect again, which dealt an 11th try.
+  const bestNow = useRef(best);
+  useEffect(() => {
+    bestNow.current = best;
+  });
   const canvas = useRef<HTMLCanvasElement>(null);
   // The round as it runs, read by the animation and the press (no re-render a frame).
   const live = useRef<{ phase: Phase; fallAt: number | null; result: Result | null }>({ phase: "loading", fallAt: null, result: null });
@@ -117,7 +125,6 @@ export default function LCancel() {
   const begin = useCallback((last: Drop | null) => {
     setRound({ drop: nextDrop(Math.random, last), hang: Math.round(HANG_MIN + Math.random() * (HANG_MAX - HANG_MIN)) });
     setPhase("loading");
-    live.current = { phase: "loading", fallAt: null, result: null };
   }, []);
 
   const end = useCallback((drop: Drop, result: Result) => {
@@ -128,10 +135,10 @@ export default function LCancel() {
     setResults((list) => {
       const next = [...list, { drop, result }];
       const got = next.filter((x) => x.result.verdict.kind === "in").length;
-      if (next.length >= LCANCEL_ROUND && got > Number(bestStored)) setBest(String(got));
+      if (next.length >= LCANCEL_ROUND && got > bestNow.current) setBest(String(got));
       return next;
     });
-  }, [bestStored, setBest]);
+  }, [setBest]);
 
   const press = useCallback((at: number) => {
     const s = live.current;
@@ -144,6 +151,9 @@ export default function LCancel() {
   // The round: load its files, hang, fall, land; it plays on to the landing after it's judged.
   useEffect(() => {
     if (!round) return;
+    // Set here and not where the round is dealt: until this runs, the last fall's frame loop is still going, and it
+    // would take this one for its own (as in Parry.tsx).
+    live.current = { phase: "loading", fallAt: null, result: null };
     let on = true;
     let raf = 0;
     let files: Files | null = null;
@@ -199,7 +209,12 @@ export default function LCancel() {
     if (padEdges(now, was).any && (phase === "hang" || phase === "fall")) press(at);
   });
 
+  useBackFromAway(() => {
+    if (round && (live.current.phase === "hang" || live.current.phase === "fall")) begin(round.drop);
+  });
+
   const restart = () => {
+    setBefore(best);
     setResults([]);
     setOver(false);
     begin(null);
@@ -225,42 +240,29 @@ export default function LCancel() {
   const style = { "--tile": look.color } as React.CSSProperties;
   if (!started) {
     return (
-      <div className="arcade-start flex flex-col gap-3 p-4 sm:p-5" style={style}>
-        <p className="text-sm">{t("history.arcade.lc.how")}</p>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => { setStarted(true); begin(null); }} className="arcade-promo-btn arcade-start-play">{t("history.arcade.play")} →</button>
-          {best > 0 && <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: best, total: LCANCEL_ROUND })}</span>}
-        </div>
-      </div>
+      <StartCard style={style} how={t("history.arcade.lc.how")} best={best} total={LCANCEL_ROUND} onPlay={() => { setStarted(true); begin(null); setBefore(best); }} />
     );
   }
   if (over) {
     return (
-      <div className="arcade-pop arcade-start relative flex flex-col gap-4 p-4 sm:p-5" role="status" style={style}>
-        {score >= 8 && <Confetti />}
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-5xl font-black italic tabular-nums leading-none"><span className="arcade-bump">{score}</span><span className="text-2xl text-muted">/{results.length}</span></p>
-            <p className="mt-1 text-lg font-bold">{t(score >= 8 ? "history.arcade.lc.rank.top" : score >= 5 ? "history.arcade.lc.rank.good" : "history.arcade.lc.rank.low")}</p>
-          </div>
-          <Pips results={hits} total={results.length} />
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={restart} autoFocus className="arcade-promo-btn arcade-start-play">{t("history.arcade.hl.again")} →</button>
-          <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: Math.max(best, score), total: LCANCEL_ROUND })}</span>
-          <button type="button" onClick={share} className="btn btn-md btn-outline">{t("history.arcade.share")}</button>
-        </div>
-        <ul className="flex flex-col gap-0.5 text-sm">
-          {results.map(({ drop, result: { verdict: v } }, i) => (
-            <li key={i} className="flex justify-between gap-3">
-              <span>{t("history.arcade.fq.of", { char: said(drop).who, move: said(drop).move })}</span>
-              <span className={`tabular-nums font-semibold ${v.kind === "in" ? "text-success" : "text-danger"}`}>
-                {v.kind === "in" ? `${lagAfter(drop.lag, true)} ✓` : v.kind === "early" ? `−${v.by} ✗` : v.kind === "late" ? `+${v.by} ✗` : "✗"}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <EndCard
+        style={style}
+        results={hits}
+        rank={t(score >= 8 ? "history.arcade.lc.rank.top" : score >= 5 ? "history.arcade.lc.rank.good" : "history.arcade.lc.rank.low")}
+        best={Math.max(best, score)}
+        before={before}
+        onAgain={restart}
+        onShare={share}
+      >
+        {results.map(({ drop, result: { verdict: v } }, i) => (
+          <li key={i} className="flex justify-between gap-3">
+            <span>{t("history.arcade.fq.of", { char: said(drop).who, move: said(drop).move })}</span>
+            <span className={`tabular-nums font-semibold ${v.kind === "in" ? "text-success" : "text-danger"}`}>
+              {v.kind === "in" ? <>{lagAfter(drop.lag, true)} <Icon name="check" /></> : v.kind === "early" ? <>−{v.by} <Icon name="close" /></> : v.kind === "late" ? <>+{v.by} <Icon name="close" /></> : <Icon name="close" />}
+            </span>
+          </li>
+        ))}
+      </EndCard>
     );
   }
 
@@ -276,26 +278,31 @@ export default function LCancel() {
       <button
         type="button"
         onPointerDown={(e) => press(e.timeStamp)}
-        onKeyDown={(e) => e.preventDefault()}
-        disabled={phase === "done" || phase === "loading"}
+        onClick={(e) => e.detail === 0 && press(e.timeStamp)}
+        onContextMenu={(e) => e.preventDefault()}
+        onMouseDown={(e) => e.preventDefault()} // the focus stays on Next
+        onKeyDown={(e) => (e.key === " " || e.key === "Enter") && e.preventDefault()}
+        aria-disabled={phase === "done" || phase === "loading"}
         aria-label={t("history.arcade.lc.press")}
-        className="arcade-stage-screen relative block w-full overflow-hidden rounded-lg border border-white/15 bg-[#0d0b2a] disabled:cursor-default"
+        className={`arcade-stage-screen relative block w-full select-none overflow-hidden rounded border border-white/15 bg-(--inset) aria-disabled:cursor-default ${phase === "hang" || phase === "fall" ? "touch-none" : "touch-manipulation"}`}
       >
         <canvas ref={canvas} width={W} height={H} className="block h-auto w-full" />
         <span className="pointer-events-none absolute left-3 top-2 text-sm font-bold text-white/80">
           {phase === "loading" ? t("history.arcade.react.loading") : round && phase !== "done" ? `${said(round.drop).who}: ${said(round.drop).move}${round.drop.fast ? ` · ${t("history.arcade.lc.fast")}` : ""}` : ""}
         </span>
+        {/* On the picture (as React! since round 1558): full screen, on every phone, leaves out the line under it. */}
+        {phase === "hang" && <span className="pointer-events-none absolute inset-x-3 bottom-2 text-center text-sm font-bold text-white/90">{t("history.arcade.lc.hint")}</span>}
       </button>
-      <DetailSwitch />
-      {phase !== "done" && <p className="text-meta text-muted">{t("history.arcade.lc.hint")}</p>}
       {last && (
         <Reveal className="arcade-pop flex flex-wrap items-center gap-3" role="status">
-          <p className="text-sm font-semibold">{verdictText(last.drop, last.result.verdict)}</p>
-          <button type="button" onClick={() => (results.length >= LCANCEL_ROUND ? setOver(true) : begin(last.drop))} autoFocus className="btn btn-md btn-inverse">
+          <p id={SAID} className="text-sm font-semibold">{verdictText(last.drop, last.result.verdict)}</p>
+          <GoButton onGo={() => (results.length >= LCANCEL_ROUND ? setOver(true) : begin(last.drop))} stage describedBy={SAID} className="btn btn-md btn-inverse">
             {t(results.length >= LCANCEL_ROUND ? "history.arcade.sets.results" : "history.arcade.hl.next")}
-          </button>
+          </GoButton>
         </Reveal>
       )}
+      {/* Under the result (as the replay quizzes since round 1347): above it, it pushed Next off a laptop's screen. */}
+      <DetailSwitch />
       {padOn && <p className="text-meta text-muted">{t("history.arcade.pad.react")} {t("history.arcade.pad.start")}</p>}
       <p className="text-meta text-muted">{t("history.arcade.lc.note")}</p>
     </GameStage>

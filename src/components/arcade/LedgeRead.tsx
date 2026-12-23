@@ -12,7 +12,8 @@ import { drawFrameAt } from "@/lib/frameLoop";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
 import DetailSwitch from "@/components/arcade/DetailSwitch";
-import { Confetti, Pips, Reveal } from "@/components/arcade/ArcadeBits";
+import { Pips, Reveal } from "@/components/arcade/ArcadeBits";
+import { EndCard, GoButton, SAID, StartCard, useBackFromAway } from "@/components/arcade/TrainerCards";
 import { usePad } from "@/components/arcade/usePad";
 import { showToast } from "@/components/ui/Toaster";
 import { characterName } from "@/lib/characters";
@@ -141,8 +142,14 @@ export default function LedgeRead() {
   const [asked, setAsked] = useState(0);
   const [results, setResults] = useState<{ pick: LedgePick; verdict: Verdict }[]>([]);
   const [over, setOver] = useState(false);
+  const [before, setBefore] = useState(0); // the best when this round began (round 1625: "New best!")
   const [bestStored, setBest] = useStoredState("arcade.ledge.best", "0");
   const best = Number(bestStored) || 0;
+  // Read through a ref (round 1625): saving a new best must not run the last try's effect again, which dealt an 11th try.
+  const bestNow = useRef(best);
+  useEffect(() => {
+    bestNow.current = best;
+  });
   const canvas = useRef<HTMLCanvasElement>(null);
   const live = useRef<Live>(fresh());
   const hits = useMemo(() => results.map((r) => won(r.pick, r.verdict)), [results]);
@@ -160,10 +167,10 @@ export default function LedgeRead() {
     setResults((list) => {
       const next = [...list, { pick: p, verdict }];
       const got = next.filter((x) => won(x.pick, x.verdict)).length;
-      if (next.length >= LEDGE_ROUND && got > Number(bestStored)) setBest(String(got));
+      if (next.length >= LEDGE_ROUND && got > bestNow.current) setBest(String(got));
       return next;
     });
-  }, [bestStored, setBest]);
+  }, [setBest]);
 
   const answer = useCallback((at: number, option: LedgeOption) => {
     const s = live.current;
@@ -246,7 +253,15 @@ export default function LedgeRead() {
     else if (now.a && !was.a) answer(at, "attack");
   });
 
+  useBackFromAway(() => {
+    const s = live.current;
+    if (!pick || (s.phase !== "hang" && s.phase !== "go") || s.said || s.verdict) return;
+    setPick(nextLedge(Math.random, pick));
+    setPhase("loading");
+  });
+
   const restart = () => {
+    setBefore(best);
     setResults([]);
     setOver(false);
     begin(null);
@@ -271,41 +286,28 @@ export default function LedgeRead() {
   const style = { "--tile": look.color } as React.CSSProperties;
   if (!started) {
     return (
-      <div className="arcade-start flex flex-col gap-3 p-4 sm:p-5" style={style}>
-        <p className="text-sm">{t("history.arcade.lg.how")}</p>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => { setStarted(true); begin(null); }} className="arcade-promo-btn arcade-start-play">{t("history.arcade.play")} →</button>
-          {best > 0 && <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: best, total: LEDGE_ROUND })}</span>}
-        </div>
-      </div>
+      <StartCard style={style} how={t("history.arcade.lg.how")} best={best} total={LEDGE_ROUND} onPlay={() => { setStarted(true); begin(null); setBefore(best); }} />
     );
   }
   if (over) {
     return (
-      <div className="arcade-pop arcade-start relative flex flex-col gap-4 p-4 sm:p-5" role="status" style={style}>
-        {score >= 8 && <Confetti />}
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-5xl font-black italic tabular-nums leading-none"><span className="arcade-bump">{score}</span><span className="text-2xl text-muted">/{results.length}</span></p>
-            <p className="mt-1 text-lg font-bold">{t(score >= 8 ? "history.arcade.lc.rank.top" : score >= 5 ? "history.arcade.lc.rank.good" : "history.arcade.lg.rank.low")}</p>
-            {avg !== null && <p className="mt-1 text-sm text-muted">{t("history.arcade.tr.avg", { ms: avg })}</p>}
-          </div>
-          <Pips results={hits} total={results.length} />
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={restart} autoFocus className="arcade-promo-btn arcade-start-play">{t("history.arcade.hl.again")} →</button>
-          <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: Math.max(best, score), total: LEDGE_ROUND })}</span>
-          <button type="button" onClick={share} className="btn btn-md btn-outline">{t("history.arcade.share")}</button>
-        </div>
-        <ul className="flex flex-col gap-0.5 text-sm">
-          {results.map(({ pick: p, verdict: v }, i) => (
-            <li key={i} className="flex justify-between gap-3">
-              <span>{name(p.who)} · {optionName(p.option)}</span>
-              <span className={`tabular-nums font-semibold ${won(p, v) ? "text-success" : "text-danger"}`}>{won(p, v) ? `${v.ms} ms` : t("history.arcade.tr.r.miss")}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <EndCard
+        style={style}
+        results={hits}
+        rank={t(score >= 8 ? "history.arcade.lc.rank.top" : score >= 5 ? "history.arcade.lc.rank.good" : "history.arcade.lg.rank.low")}
+        detail={avg !== null && <p className="mt-1 text-sm text-muted">{t("history.arcade.tr.avg", { ms: avg })}</p>}
+        best={Math.max(best, score)}
+        before={before}
+        onAgain={restart}
+        onShare={share}
+      >
+        {results.map(({ pick: p, verdict: v }, i) => (
+          <li key={i} className="flex justify-between gap-3">
+            <span>{name(p.who)} · {optionName(p.option)}</span>
+            <span className={`tabular-nums font-semibold ${won(p, v) ? "text-success" : "text-danger"}`}>{won(p, v) ? `${v.ms} ms` : t("history.arcade.tr.r.miss")}</span>
+          </li>
+        ))}
+      </EndCard>
     );
   }
 
@@ -318,15 +320,14 @@ export default function LedgeRead() {
           <Pips results={hits} total={LEDGE_ROUND} />
         </div>
     }>
-      <div data-phase={phase} className="arcade-stage-screen relative block w-full select-none overflow-hidden rounded-lg border border-white/15 bg-[#0d0b2a]">
+      <div data-phase={phase} tabIndex={-1} className="arcade-stage-screen outline-none relative block w-full select-none overflow-hidden rounded border border-white/15 bg-(--inset)">
         <canvas ref={canvas} width={W} height={H} className="block h-auto w-full" aria-label={t("history.arcade.lg.press")} role="img" />
         <span className="pointer-events-none absolute left-3 top-2 text-sm font-bold text-white/80">{label}</span>
       </div>
-      <DetailSwitch />
       {phase !== "done" && (
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
           {LEDGE_OPTIONS.map((o, i) => (
-            <button key={o} type="button" className="btn btn-md btn-outline" onPointerDown={(e) => answer(e.timeStamp, o)} onKeyDown={(e) => e.key === " " && answer(e.timeStamp, o)}>
+            <button key={o} type="button" className="btn btn-md btn-outline touch-manipulation select-none" onPointerDown={(e) => answer(e.timeStamp, o)} onKeyDown={(e) => e.key === " " && answer(e.timeStamp, o)} onClick={(e) => e.detail === 0 && answer(e.timeStamp, o)}>
               <span aria-hidden="true" className="text-muted">{i + 1}</span> {optionName(o)}
             </button>
           ))}
@@ -335,12 +336,14 @@ export default function LedgeRead() {
       {phase !== "done" && <p className="text-meta text-muted">{t("history.arcade.lg.hint")}</p>}
       {last && (
         <Reveal className="arcade-pop flex flex-wrap items-center gap-3" role="status">
-          <p className="text-sm font-semibold">{verdictText(last.pick, last.verdict)}</p>
-          <button type="button" onClick={() => (results.length >= LEDGE_ROUND ? setOver(true) : begin(last.pick))} autoFocus className="btn btn-md btn-inverse">
+          <p id={SAID} className="text-sm font-semibold">{verdictText(last.pick, last.verdict)}</p>
+          <GoButton onGo={() => (results.length >= LEDGE_ROUND ? setOver(true) : begin(last.pick))} stage describedBy={SAID} className="btn btn-md btn-inverse">
             {t(results.length >= LEDGE_ROUND ? "history.arcade.sets.results" : "history.arcade.hl.next")}
-          </button>
+          </GoButton>
         </Reveal>
       )}
+      {/* Under the result (as the replay quizzes since round 1347): above it, it pushed Next off a laptop's screen. */}
+      <DetailSwitch />
       {padOn && <p className="text-meta text-muted">{t("history.arcade.lg.pad")} {t("history.arcade.pad.start")}</p>}
       <p className="text-meta text-muted">{t("history.arcade.lg.note")} {t("history.arcade.ultIntangible")}</p>
     </GameStage>

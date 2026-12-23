@@ -122,8 +122,9 @@ async function start() {
   canSave = true;
   let doc = cleanDoc(plan.data?.doc);
   const pending = readLocal(PENDING_KEY, (v) => v as { base?: string | null; doc?: unknown; user?: string } | null);
-  writeLocal(PENDING_KEY, null);
   const putBack = pending && pending.user === userId && (pending.base ?? null) === version ? cleanDoc(pending.doc) : null;
+  // An edit being put back stays on this device until its save lands (saveOnce clears it), in case that save fails too (round 1625).
+  if (!putBack) writeLocal(PENDING_KEY, null);
   let sessions = cleanSessions(log.data);
   set({
     userId,
@@ -162,7 +163,8 @@ async function start() {
   // Coming back to the window: pick up changes made on another device (unless an edit here is still waiting).
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") flush();
-    else if (!saveTimer) void refresh();
+    // An edit whose save failed goes first: a plain refresh would put the other device's copy over it (round 1625).
+    else if (!saveTimer) void (unsaved.length ? saveDocNow() : refresh());
   });
   window.addEventListener("pagehide", flush);
 }
@@ -314,6 +316,8 @@ export async function saveRemind(remind: Remind): Promise<boolean> {
     : await client.from("practice_plans").upsert({ user_id: state.userId, doc: { ...state.doc, remind: reminderLine(state.doc) }, ...fields }, { onConflict: "user_id" }).select("updated_at");
   if (error || !data.length) return false;
   version = data[0].updated_at;
+  // An edit still waiting (its save failed) now belongs on top of this newer row, or the next visit would drop it (round 1625).
+  if (unsaved.length) writeLocal(PENDING_KEY, { user: state.userId, base: version, doc: state.doc });
   set({ remind });
   tell({ type: "remind", remind });
   return true;

@@ -1,11 +1,15 @@
 // Running a season (its admins only): settings and points, the events that count, players' names and
 // merges, co-admins, and deleting it. Plain forms: each change saves and comes back here with a note.
+import Icon from "@/components/ui/Icon";
 import { getSavedRecentTournaments } from "@/lib/events";
 import { regionName } from "@/lib/regions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import { SEASON_ERRORS } from "@/components/seasons/errors";
+import KeepForm from "@/components/seasons/KeepForm";
+import SubmitButton from "@/components/seasons/SubmitButton";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { GAMES } from "@/lib/games";
 import type { MessageKey } from "@/lib/i18n/core";
@@ -20,14 +24,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT())("ui.title.manageSeason"), robots: { index: false } };
 }
 
-const ERRORS: Record<string, MessageKey> = {
-  name: "season.err.name", dates: "season.err.dates", points: "season.err.points", bestOf: "season.err.bestOf", minEvents: "season.err.minEvents",
-  save: "season.err.save", tooManyEvents: "season.err.tooManyEvents", badLink: "season.err.badLink", pickEvent: "season.err.pickEvent",
-  notFinished: "season.err.notFinished", wrongGame: "season.err.wrongGame", teams: "season.err.teams", notFound: "season.err.notFound",
-  startggDown: "season.err.startggDown", tooBig: "season.err.tooBig", empty: "season.err.empty", already: "season.err.already", weight: "season.err.weight",
-  playerName: "season.err.playerName", noMember: "season.err.noMember", tooManyAdmins: "season.err.tooManyAdmins", ownerOnly: "season.err.ownerOnly",
-  confirmDelete: "season.err.confirmDelete",
-};
 const NOTES: Record<string, MessageKey> = {
   created: "season.msg.created", saved: "season.msg.saved", eventAdded: "season.msg.eventAdded", eventRemoved: "season.msg.eventRemoved", adminAdded: "season.msg.adminAdded", adminInvited: "season.msg.adminInvited", inviteAccepted: "season.msg.inviteAccepted",
 };
@@ -66,24 +62,29 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
   const merged = overrides.filter((o) => o.mergedInto);
   const leftOut = overrides.filter((o) => o.leftOut && !o.mergedInto);
   const isOwner = season.ownerId === userId;
-  const err = typeof sp.err === "string" ? ERRORS[sp.err] : undefined;
+  const err = typeof sp.err === "string" ? SEASON_ERRORS[sp.err] : undefined;
   const msg = typeof sp.msg === "string" ? NOTES[sp.msg] : undefined;
+  const errors = Object.fromEntries(Object.entries(SEASON_ERRORS).map(([code, key]) => [code, t(key)]));
+  // The answer to the last change, shown in the part of the page it's about (the page jumps there).
+  const at = typeof sp.at === "string" && ["events", "players", "settings", "admins", "danger"].includes(sp.at) ? sp.at : "";
+  const note = (part: string) =>
+    part !== at ? null : err ? <p role="alert" className="card p-3 text-sm text-danger">{t(err)}</p> : msg ? <p role="status" className="card p-3 text-sm">{t(msg)}</p> : null;
   const hidden = <input type="hidden" name="id" value={season.id} />;
 
   return (
     <>
       <header className="flex flex-col gap-1">
-        <Link href={`/seasons/${season.id}`} className="text-sm text-muted hover:underline">← {season.name}</Link>
+        <Link href={`/seasons/${season.id}`} className="text-sm text-muted hover:underline"><Icon name="arrowLeft" /> {season.name}</Link>
         <h1 className="text-2xl font-bold">{t("season.manage")}</h1>
         <p className="text-sm text-muted">{GAMES[season.game].name}</p>
       </header>
-      {err && <p role="alert" className="rounded-lg bg-surface p-3 text-sm text-danger">{t(err)}</p>}
-      {msg && <p role="status" className="rounded-lg bg-surface p-3 text-sm">{t(msg)}</p>}
+      {note("")}
 
       {/* ---------- Events ---------- */}
       <section id="events" aria-labelledby="events-h" className="flex flex-col gap-3">
         <h2 id="events-h" className={h2}>{t("season.events", { n: events.length })}</h2>
-        <form action={addSeasonEvent} className="card flex flex-col gap-3 p-4">
+        {note("events")}
+        <KeepForm key={events.length} action={addSeasonEvent} errors={errors} submit={t("season.add.button")} className="card flex flex-col gap-3 p-4">
           {hidden}
           <p className="font-semibold">{t("season.add.title")}</p>
           {offered && <p className="text-sm text-brand">{t("season.add.offered")}</p>}
@@ -105,8 +106,7 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
             <input name="weight" type="number" min={0.25} max={5} step={0.25} defaultValue={1} className="field w-24" />
           </label>
           <p className="text-meta text-muted">{t("season.add.help")}</p>
-          <button className="btn btn-md btn-primary self-start">{t("season.add.button")}</button>
-        </form>
+        </KeepForm>
         {recent.length > 0 && (
           <div className="flex flex-col gap-2">
             <p className="text-sm font-semibold">{t("season.add.recent", { region: regionName(season.region!) })}</p>
@@ -117,11 +117,10 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
                     <span className="block truncate">{e.name}</span>
                     <span className="text-meta text-muted">{dayLabel(new Date(e.at * 1000).toISOString().slice(0, 10), lang)} · {t("season.entrants", { n: e.players })}</span>
                   </span>
-                  <form action={addSeasonEvent}>
+                  <KeepForm action={addSeasonEvent} errors={errors} submit={t("season.add.one")} button="btn btn-sm btn-outline" className="flex flex-col items-end gap-1">
                     {hidden}
                     <input type="hidden" name="sgg_event" value={e.id} />
-                    <button className="btn btn-sm btn-outline">{t("season.add.one")}</button>
-                  </form>
+                  </KeepForm>
                 </li>
               ))}
             </ul>
@@ -142,8 +141,8 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
                     <span className="text-muted">{t("season.add.weight")}</span>
                     <input name="weight" type="number" min={0.25} max={5} step={0.25} defaultValue={e.weight} className="field w-20 py-1" />
                   </label>
-                  <button className="btn btn-sm btn-outline">{t("season.save")}</button>
-                  <button name="remove" value="1" className="btn btn-sm btn-outline text-danger">{t("season.remove")}</button>
+                  <SubmitButton className="btn btn-sm btn-outline">{t("season.save")}</SubmitButton>
+                  <SubmitButton name="remove" value="1" className="btn btn-sm btn-outline text-danger" confirm={`${t("season.remove")}: ${e.name}?`}>{t("season.remove")}</SubmitButton>
                 </form>
               </li>
             ))}
@@ -154,6 +153,7 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
       {/* ---------- Players ---------- */}
       <section id="players" aria-labelledby="players-h" className="flex flex-col gap-3">
         <h2 id="players-h" className={h2}>{t("season.players.title")}</h2>
+        {note("players")}
         <p className="text-sm text-muted">{t("season.players.help")}</p>
         {rows.length > 1 && (
           <form action={saveSeasonPlayer} className="card flex flex-col gap-2 p-4 text-sm">
@@ -167,7 +167,7 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
               <option value="" disabled>{t("season.players.into")}</option>
               {rows.map((r) => <option key={r.key} value={r.key}>{r.name} ({r.events})</option>)}
             </select>
-            <button className="btn btn-sm btn-outline self-start">{t("season.players.mergeButton")}</button>
+            <SubmitButton className="btn btn-sm btn-outline self-start">{t("season.players.mergeButton")}</SubmitButton>
           </form>
         )}
         {rows.length > 0 && (
@@ -192,7 +192,7 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
                         <input type="checkbox" name="left_out" value="1" defaultChecked={!!o?.leftOut} />
                         <span>{t("season.players.leaveOut")}</span>
                       </label>
-                      <button className="btn btn-sm btn-outline self-start">{t("season.save")}</button>
+                      <SubmitButton className="btn btn-sm btn-outline self-start">{t("season.save")}</SubmitButton>
                     </form>
                   </details>
                 </li>
@@ -210,7 +210,7 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
                   <input type="hidden" name="display_name" value={o.displayName ?? ""} />
                   {o.leftOut && <input type="hidden" name="left_out" value="1" />}
                   <span>{t("season.players.mergedLine", { a: nameOf.get(o.key) ?? o.key, b: nameOf.get(o.mergedInto!) ?? o.mergedInto! })}</span>
-                  <button className="link">{t("season.players.undo")}</button>
+                  <SubmitButton className="link">{t("season.players.undo")}</SubmitButton>
                 </form>
               </li>
             ))}
@@ -221,7 +221,7 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
                   <input type="hidden" name="key" value={o.key} />
                   <input type="hidden" name="display_name" value={o.displayName ?? ""} />
                   <span>{t("season.players.leftOutLine", { a: nameOf.get(o.key) ?? o.key })}</span>
-                  <button className="link">{t("season.players.putBack")}</button>
+                  <SubmitButton className="link">{t("season.players.putBack")}</SubmitButton>
                 </form>
               </li>
             ))}
@@ -232,7 +232,8 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
       {/* ---------- Settings ---------- */}
       <section id="settings" aria-labelledby="settings-h" className="flex flex-col gap-3">
         <h2 id="settings-h" className={h2}>{t("season.settings")}</h2>
-        <form action={saveSeasonSettings} className="card flex flex-col gap-3 p-4 text-sm">
+        {note("settings")}
+        <KeepForm action={saveSeasonSettings} errors={errors} submit={t("season.save")} className="card flex flex-col gap-3 p-4 text-sm">
           {hidden}
           <label className="flex flex-col gap-1">
             <span className="font-semibold">{t("season.field.name")}</span>
@@ -268,13 +269,13 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
             <input type="checkbox" name="visibility" value="unlisted" defaultChecked={season.visibility === "unlisted"} />
             <span>{t("season.field.unlisted")}</span>
           </label>
-          <button className="btn btn-md btn-primary self-start">{t("season.save")}</button>
-        </form>
+        </KeepForm>
       </section>
 
       {/* ---------- Admins ---------- */}
       <section id="admins" aria-labelledby="admins-h" className="flex flex-col gap-3">
         <h2 id="admins-h" className={h2}>{t("season.admins.title")}</h2>
+        {note("admins")}
         <ul className="card divide-y divide-line text-sm">
           {admins.map((a) => (
             <li key={a.userId} className="flex items-center justify-between gap-3 px-3 py-2">
@@ -283,7 +284,7 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
                 <form action={removeSeasonAdmin}>
                   {hidden}
                   <input type="hidden" name="user" value={a.userId} />
-                  <button className="btn btn-sm btn-outline">{a.userId === userId ? t("season.admins.leave") : a.invited ? t("season.admins.cancelInvite") : t("season.remove")}</button>
+                  <SubmitButton className="btn btn-sm btn-outline" confirm={`${a.userId === userId ? t("season.admins.leave") : a.invited ? t("season.admins.cancelInvite") : t("season.remove")}: ${a.tag}?`}>{a.userId === userId ? t("season.admins.leave") : a.invited ? t("season.admins.cancelInvite") : t("season.remove")}</SubmitButton>
                 </form>
               )}
             </li>
@@ -292,20 +293,21 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
         <form action={addSeasonAdmin} className="flex gap-2">
           {hidden}
           <input name="handle" required maxLength={40} placeholder={t("season.admins.handle")} aria-label={t("season.admins.handle")} autoComplete="off" className="field min-w-0 flex-1" />
-          <button className="btn btn-md btn-outline">{t("season.admins.invite")}</button>
+          <SubmitButton className="btn btn-md btn-outline">{t("season.admins.invite")}</SubmitButton>
         </form>
       </section>
 
       {isOwner && (
         <section id="danger" aria-labelledby="danger-h" className="flex flex-col gap-2">
           <h2 id="danger-h" className={h2}>{t("season.delete.title")}</h2>
+          {note("danger")}
           <form action={deleteSeason} className="flex flex-col gap-2 text-sm">
             {hidden}
             <label className="flex items-center gap-2">
               <input type="checkbox" name="confirm" value="1" required />
               <span>{t("season.delete.confirm")}</span>
             </label>
-            <button className="btn btn-sm btn-outline self-start text-danger">{t("season.delete.button")}</button>
+            <SubmitButton className="btn btn-sm btn-outline self-start text-danger">{t("season.delete.button")}</SubmitButton>
           </form>
         </section>
       )}

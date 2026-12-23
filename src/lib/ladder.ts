@@ -63,9 +63,3 @@ export const LADDER_GAMES = ["melee", "ultimate", "pplus"] as const satisfies re
 export type LadderGame = (typeof LADDER_GAMES)[number];
 export const isLadderGame = (g: unknown): g is LadderGame => typeof g === "string" && (LADDER_GAMES as readonly string[]).includes(g);
 
-/** What to type as your netplay code, per game. */
-export const CONNECT_HINT: Record<LadderGame, string> = {
-  melee: "Your Slippi connect code, like ABCD#123",
-  ultimate: "Your Switch friend code (SW-1234-5678-9012) or arena ID",
-  pplus: "Your Dolphin netplay code or Slippi code",
-};

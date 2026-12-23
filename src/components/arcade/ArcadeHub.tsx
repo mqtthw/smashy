@@ -4,31 +4,32 @@
 // ones) with one button to the next thing to play, the two daily puzzles as big picture cards, and the
 // play-anytime games in a row under them. Each card's picture is a few plain shapes drawn here (no artwork
 // from the games), in the game's own colour. This browser's record fills in the chips.
-// Round 995 (Matthew: "Try harder to overhaul the visuals and cards"): the hero is an arcade marquee (a gold logo,
-// a scoreboard; its chasing lights came out in round 996), the sections have numbered plates, and the cards have cut corners, coloured frames and
-// halftone pictures; the daily puzzles carry a "Daily #N" plate and a stamp for today. The look is in
-// arcadeHub.css.
+// Visual overhaul (docs/visual-overhaul.md): the hero is a marquee of the games' own pictures with the day's scoreboard
+// under it, and each card its picture and one flat colour. The look is in arcadeHub.css.
 // Round 1179 (Matthew: the daily games were "too dry" to be on top): the Guess the major card shows today's grand
 // finalists, their characters' icons facing each other, for the game the card opens.
+import Icon from "@/components/ui/Icon";
 import { LAST } from "@/components/arcade/GameStage";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import DetailSwitch from "@/components/arcade/DetailSwitch";
+import GamePhoto from "@/components/arcade/GamePhoto";
 import { NextPuzzle, Pips } from "@/components/arcade/ArcadeBits";
+import { glide, useFreshDay } from "@/components/arcade/play";
 import { useDailyStats } from "@/components/arcade/useDaily";
 import { DAILY_GAMES, GAUNTLET, SETS_PER_ROUND, liveStreak, readStats, savedRun, type DailyStats } from "@/lib/arcade";
 import { GAMES } from "@/lib/games";
 import type { MessageKey } from "@/lib/i18n/base";
 import { useT } from "@/lib/i18n/client";
 import { useStoredMax, useStoredState } from "@/lib/useStoredState";
-import { ART, GAME_LOOK, GAUNTLET_LOOK, QUIZ_LOOK } from "./ArcadeArt";
+import { GAME_LOOK, GAUNTLET_LOOK, MAJOR_LOOK, PLAYER_LOOK, QUIZ_LOOK } from "./ArcadeArt";
 import "./arcadeHub.css";
 
 // Each game's one-line pitch (`line`) is no longer shown under its card's picture (Matthew, round 1171: "remove the
 // text under the graphics"); the quizzes' start screens and the link previews still use it.
-type Game = { href: string; title: MessageKey; line: MessageKey; color: string; art: React.ReactNode };
-const MAJOR: Game = { href: "/arcade/major", title: "history.arcade.major.title", line: "history.arcade.major.line", color: "#ffd447", art: ART.major };
-const PLAYER: Game = { href: "/arcade/player", title: "history.arcade.player.title", line: "history.arcade.player.line", color: "#ff6b5e", art: ART.player };
+type Game = { href: string; title: MessageKey; line: MessageKey; color: string; flat?: string; art: React.ReactNode };
+const MAJOR: Game = { href: "/arcade/major", ...MAJOR_LOOK };
+const PLAYER: Game = { href: "/arcade/player", ...PLAYER_LOOK };
 const HL: Game = { href: "/arcade/higher-lower", ...GAME_LOOK.hl };
 const SETS: Game = { href: "/arcade/sets", ...GAME_LOOK.sets };
 const DI: Game = { href: "/arcade/di?game=melee", ...GAME_LOOK.di };
@@ -99,10 +100,10 @@ const REPLAY: Game = {
 };
 
 /** A quiz's card: its best score out of ten is read here, one stored value per card. */
-function QuizCard({ quiz, i, wide }: { quiz: (typeof QUIZZES)[number]; i: number; wide?: boolean }) {
+function QuizCard({ quiz, i }: { quiz: (typeof QUIZZES)[number]; i: number }) {
   const t = useT();
   const best = useStoredMax(QUIZ_MODES.map((m) => `${quiz.best}${m}.best`));
-  return <GameCard game={quiz} i={i} wide={wide} chip={best > 0 ? <>★ {t("history.arcade.sets.best", { n: best, total: 10 })}</> : null} />;
+  return <GameCard game={quiz} i={i} chip={best > 0 ? <><Icon name="star" filled /> {t("history.arcade.sets.best", { n: best, total: 10 })}</> : null} />;
 }
 
 // round 1364: how much game knowledge a game asks for, as one to three bars on its card (1 anyone, 2 some, 3 a lot).
@@ -132,37 +133,34 @@ function FinalsArt({ sides }: { sides: CardFinals }) {
   );
 }
 
-function GameCard({ game, chip, i, big = false, wide = false, badge, stamp }: { game: Game; chip: React.ReactNode; i: number; big?: boolean; wide?: boolean; badge?: string; stamp?: Stamp }) {
+function GameCard({ game, chip, i, badge, stamp }: { game: Game; chip: React.ReactNode; i: number; badge?: string; stamp?: Stamp }) {
   const t = useT();
   const level = LEVEL[game.href.split("?")[0]];
   return (
-    <li className={`ah-pop ${wide ? "ah-wide" : ""}`} style={{ animationDelay: `${i * 60}ms`, "--tile": game.color } as React.CSSProperties}>
-      <Link href={game.href} className={`ah-card ${big ? "ah-big" : ""}`}>
-        <span className="ah-inner">
-          <span className="ah-art">
-            {game.art}
-            {badge && <span className="ah-badge">{badge}</span>}
-            {stamp && (
-              <span aria-hidden="true" className={`ah-stamp ah-${stamp}`}>
-                {stamp === "won" ? "✓" : stamp === "missed" ? "✗" : ""}
+    <li className="ah-pop" style={{ animationDelay: `${i * 60}ms`, "--tile": game.flat ?? game.color } as React.CSSProperties}>
+      <Link href={game.href} className="ah-card">
+        <span className="ah-art">
+          {game.art}
+          {badge && <span className="ah-badge">{badge}</span>}
+          {(stamp === "won" || stamp === "missed") && (
+            <span aria-hidden="true" className={`ah-stamp ah-${stamp}`}>
+              <Icon name={stamp === "won" ? "check" : "close"} />
+            </span>
+          )}
+        </span>
+        <span className="ah-body">
+          <span className="ah-title">{t(game.title)}</span>
+          <span className="ah-meta">
+            {level && (
+              <span className="ah-level" role="img" aria-label={t(LEVEL_NAME[level - 1])} title={t(LEVEL_NAME[level - 1])}>
+                {[1, 2, 3].map((n) => <span key={n} data-on={n <= level || undefined} />)}
               </span>
             )}
+            {chip}
           </span>
-          <span className="ah-body">
-            <span className="ah-title">{t(game.title)}</span>
-            <span className="ah-foot">
-              <span className="ah-meta">
-                {level && (
-                  <span className="ah-level" role="img" aria-label={t(LEVEL_NAME[level - 1])} title={t(LEVEL_NAME[level - 1])}>
-                    {[1, 2, 3].map((n) => <span key={n} data-on={n <= level || undefined} />)}
-                  </span>
-                )}
-                {chip}
-              </span>
-              <span className="ah-play">
-                {t("history.arcade.play")} <span aria-hidden="true">→</span>
-              </span>
-            </span>
+          <span className="ah-play">
+            <span className="sr-only">{t("history.arcade.play")}</span>
+            <Icon name="triangleRight" />
           </span>
         </span>
       </Link>
@@ -211,14 +209,14 @@ function JumpBar() {
   // The lit name slides into view along the bar (on a phone the last ones start off its right edge).
   const bar = useRef<HTMLElement>(null);
   useEffect(() => {
-    const chip = bar.current?.querySelector<HTMLElement>("[data-on]");
-    if (bar.current && chip) bar.current.scrollTo({ left: chip.offsetLeft - 16, behavior: "smooth" });
+    const chip = bar.current?.querySelector<HTMLElement>("[aria-current]");
+    if (bar.current && chip) bar.current.scrollTo({ left: chip.offsetLeft - 16, behavior: glide() });
   }, [on]);
   return (
     <nav ref={bar} aria-label={t("history.arcade.jump")} className="ah-jump">
       {JUMPS.map((j) => (
-        <a key={j.id} href={`#${j.id}`} onClick={() => setOn(j.id)} data-on={on === j.id || undefined} aria-current={on === j.id ? "true" : undefined}>
-          {j.label.startsWith("history.") ? t(j.label as MessageKey) : j.label}
+        <a key={j.id} href={`#${j.id}`} onClick={() => setOn(j.id)} aria-current={on === j.id ? "true" : undefined} className={`plate text-body ${on === j.id ? "plate-on" : ""}`}>
+          <span>{j.label.startsWith("history.") ? t(j.label as MessageKey) : j.label}</span>
         </a>
       ))}
     </nav>
@@ -229,7 +227,7 @@ function JumpBar() {
 function Shelf({ id, title, count, big = false, children }: { id: ShelfId; title: MessageKey; count: number; big?: boolean; children: React.ReactNode }) {
   const t = useT();
   const row = useRef<HTMLUListElement>(null);
-  const go = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * row.current.clientWidth * 0.85, behavior: "smooth" });
+  const go = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * row.current.clientWidth * 0.85, behavior: glide() });
   return (
     <section id={id} aria-labelledby={`${id}-h`} className="ah-shelf">
       <div className="ah-shelf-head">
@@ -238,8 +236,8 @@ function Shelf({ id, title, count, big = false, children }: { id: ShelfId; title
           <span aria-hidden="true" className="ah-num">{count}</span>
         </h2>
         <span className="ah-arrows">
-          <button type="button" onClick={() => go(-1)} aria-label={t("history.arcade.shelf.prev")}>‹</button>
-          <button type="button" onClick={() => go(1)} aria-label={t("history.arcade.shelf.next")}>›</button>
+          <button type="button" onClick={() => go(-1)} aria-label={t("history.arcade.shelf.prev")}><Icon name="chevronLeft" /></button>
+          <button type="button" onClick={() => go(1)} aria-label={t("history.arcade.shelf.next")}><Icon name="chevronRight" /></button>
         </span>
       </div>
       <ul ref={row} className={`ah-row ${big ? "ah-row-big" : ""}`}>{children}</ul>
@@ -249,6 +247,7 @@ function Shelf({ id, title, count, big = false, children }: { id: ShelfId; title
 
 export default function ArcadeHub({ day, finals = {} }: { day: number; finals?: Partial<Record<string, CardFinals>> }) {
   const t = useT();
+  useFreshDay(day);
   // Each daily puzzle has one for each daily game (round 1028): Melee and Ultimate.
   const [playerA] = useDailyStats("player", DAILY_GAMES[0], day);
   const [playerB] = useDailyStats("player", DAILY_GAMES[1], day);
@@ -297,39 +296,40 @@ export default function ArcadeHub({ day, finals = {} }: { day: number; finals?: 
     return { game: { ...d.game, href: `${d.game.href}?game=${key}`, art: sides?.length === 2 && sides.every((x) => x.icon) ? <FinalsArt sides={sides} /> : d.game.art }, stamp };
   };
   const dailyChip = (d: (typeof daily)[number]) => (
-    <span className="flex flex-wrap gap-x-2">
+    <span className="ah-games">
       {d.games.map(({ key, stats }) => (
-        <span key={key} className={stats.last !== day ? "" : stats.won ? "text-success" : "text-muted"} style={stats.last !== day ? { color: "var(--tile)" } : undefined}>
-          {GAMES[key].short} {stats.last !== day ? "●" : stats.won ? "✓" : "✗"}
+        <span key={key} data-day={stats.last !== day ? undefined : stats.won ? "won" : "missed"}>
+          <i />
+          {GAMES[key].short}
+          {stats.last === day && <span className="sr-only">{t(stats.won ? "history.arcade.tile.solved" : "history.arcade.tile.missed")}</span>}
         </span>
       ))}
     </span>
   );
   // Round 1256: no "Set your first score" on every game you haven't played: a page full of it looked unused.
-  const bestChip = (n: number, text: string) => (n > 0 ? <>★ {text}</> : null);
+  const bestChip = (n: number, text: string) => (n > 0 ? <><Icon name="star" filled /> {text}</> : null);
 
   return (
     <div className="flex flex-col gap-7">
       <header className="ah-hero">
-        <span aria-hidden="true" className="ah-floaters">
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-        </span>
-        <div className="ah-hero-main">
-          <p className="ah-eyebrow">{t("history.arcade.card.tag")}</p>
-          <p className="ah-logo">{t("history.arcade.title")}</p>
-          <Link href={nextHref} className="ah-start">
-            <span aria-hidden="true" className="ah-blink">▶</span>
-            {t(done.length < all.length ? "history.arcade.hero.cta" : "history.arcade.hero.keep")}
-          </Link>
-          {last && (
-            <Link href={last.href} className="ah-again">
-              <span aria-hidden="true">↻</span> {t("history.arcade.hero.again", { game: last.title })}
+        <div className="ah-marquee">
+          {/* Pictures from the games: React!, the L-cancel trainer, the replay player. */}
+          <span aria-hidden="true" className="ah-strips">
+            {["react", "l-cancel", "replay"].map((name) => <span key={name}><GamePhoto name={name} fallback={null} eager /></span>)}
+          </span>
+          <div className="ah-hero-main">
+            <p className="ah-eyebrow">{t("history.arcade.card.tag")}</p>
+            <p className="ah-logo">{t("history.arcade.title")}</p>
+            <Link href={nextHref} className="btn btn-lg btn-primary">
+              <Icon name="triangleRight" />
+              {t(done.length < all.length ? "history.arcade.hero.cta" : "history.arcade.hero.keep")}
             </Link>
-          )}
+            {last && (
+              <Link href={last.href} className="ah-again">
+                <Icon name="refresh" /> {t("history.arcade.hero.again", { game: last.title })}
+              </Link>
+            )}
+          </div>
         </div>
         <dl className="ah-board">
           <div>
@@ -341,7 +341,7 @@ export default function ArcadeHub({ day, finals = {} }: { day: number; finals?: 
           </div>
           <div>
             <dt>{t("history.arcade.hero.streak")}</dt>
-            <dd>{streak > 0 ? `🔥 ${streak}` : "0"}</dd>
+            <dd>{streak > 0 ? <><Icon name="flame" filled /> {streak}</> : "0"}</dd>
           </div>
           <div>
             <dt>{t("history.arcade.hero.next")}</dt>
@@ -356,9 +356,9 @@ export default function ArcadeHub({ day, finals = {} }: { day: number; finals?: 
       <Shelf id="arcade-daily" title="history.arcade.sec.daily" count={3} big>
         {daily.map((d, i) => {
           const card = cardOf(d);
-          return <GameCard key={d.game.href} game={card.game} big i={i} badge={`${t("history.arcade.daily")} #${day}`} stamp={card.stamp} chip={dailyChip(d)} />;
+          return <GameCard key={d.game.href} game={card.game} i={i} badge={`${t("history.arcade.daily")} #${day}`} stamp={card.stamp} chip={dailyChip(d)} />;
         })}
-        <GameCard game={GAUNTLET_GAME} big i={2} badge={`${t("history.arcade.daily")} #${day}`} stamp={gauntletDone ? "won" : "waiting"} chip={gauntletDone ? <>✓ {gauntletRun.filter(Boolean).length}/{GAUNTLET.length}</> : gauntletRun.length > 0 ? <>▶ {gauntletRun.length}/{GAUNTLET.length}</> : null} />
+        <GameCard game={GAUNTLET_GAME} i={2} badge={`${t("history.arcade.daily")} #${day}`} stamp={gauntletDone ? "won" : "waiting"} chip={gauntletDone ? <><Icon name="check" /> {gauntletRun.filter(Boolean).length}/{GAUNTLET.length}</> : gauntletRun.length > 0 ? <><Icon name="triangleRight" /> {gauntletRun.length}/{GAUNTLET.length}</> : null} />
       </Shelf>
 
       {/* No game knowledge needed: results, players and stages. */}
@@ -400,7 +400,7 @@ export default function ArcadeHub({ day, finals = {} }: { day: number; finals?: 
       {/* Round 1165: the look of every game's pictures, set here too; at the bottom since round 1539. */}
       <DetailSwitch />
       {/* Round 1395: the trainers take a GameCube controller (and most others). */}
-      <p className="px-1 text-meta text-muted">
+      <p className="-mt-3 text-meta text-muted">
         {t("history.arcade.pad.hub")}{" "}
         <Link href="/controller" className="link">
           {t("history.arcade.pad.hubLink")}

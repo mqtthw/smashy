@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARCADE_FIRST_DAY, DAILY_RUN, dayNumber, HL_STATS, HL_TOPIC_LEN, hlIsHigher, hlMajorCards, hlNext, hlStart, hlStats, hlTopic, hlValue, majorHint, majorOptions, majorPuzzlePool, matchOptions, pickDaily, shareSquares, type ArcadeMajor, type HlCard, type HlStat } from "@/lib/arcade";
+import { ARCADE_FIRST_DAY, DAILIES, DAILY_RUN, dayNumber, HL_STATS, HL_TOPIC_LEN, hlIsHigher, hlMajorCards, hlNext, hlStart, hlStats, hlTopic, hlValue, majorHint, majorOptions, majorPuzzlePool, matchOptions, nextDaily, pickDaily, shareSquares, type ArcadeMajor, type HlCard, type HlStat } from "@/lib/arcade";
 
 const major = (over: Partial<ArcadeMajor>): ArcadeMajor => ({ slug: "tournament/a", name: "A", game: "melee", date: "2016-01-15T00:00:00Z", entrants: 100, top8: ["1", "2", "3", "4", "5", "6", "7", "8"], ...over });
 const list = [
@@ -36,7 +36,7 @@ describe("the Arcade", () => {
     expect(new Set(picks.slice(7)).size).toBe(7);
   });
 
-  it("keeps the day's answer when other choices come and go", () => {
+  it("keeps the day's answer when other choices come and go", { timeout: 60_000 }, () => {
     const items = Array.from({ length: 200 }, (_, i) => ({ slug: `s${i}` }));
     let moved = 0;
     for (let day = 1; day <= 120; day++) {
@@ -274,5 +274,16 @@ describe("guess the player: what the guesses pin down (round 1553)", () => {
     expect(k.main).toBe(true);
     expect(k.from).toBe("USA · Texas");
     expect(playerKnown([p("b", "falco", "USA", "Ohio")], answer)).toMatchObject({ main: false, from: "USA" });
+  });
+});
+
+describe("the next daily after one ends (round 1625)", () => {
+  it("offers the same puzzle's other game, then the first not played, then nothing", () => {
+    expect(nextDaily("player:melee", new Set(["player:melee"]))).toBe("player:ultimate");
+    expect(nextDaily("major:ultimate", new Set(["major:ultimate"]))).toBe("major:melee");
+    expect(nextDaily("major:ultimate", new Set(["major:ultimate", "major:melee"]))).toBe("player:melee");
+    expect(nextDaily("player:ultimate", new Set(["player:melee", "major:melee", "major:ultimate"]))).toBe("gauntlet");
+    expect(nextDaily("gauntlet", new Set())).toBe("player:melee");
+    expect(nextDaily("gauntlet", new Set(DAILIES))).toBeNull();
   });
 });

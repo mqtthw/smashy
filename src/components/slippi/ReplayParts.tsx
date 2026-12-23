@@ -9,8 +9,8 @@ export const num = (n: number | null, digits = 1) => (n === null ? "–" : n.toF
 
 export function Tile({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <div className="rounded-lg bg-surface-2 p-3">
-      <div className="font-mono text-xl font-bold tabular-nums">{value}</div>
+    <div>
+      <div className="figs-n">{value}</div>
       <div className="text-sm font-semibold">{label}</div>
       <div className="text-meta text-muted">{hint}</div>
     </div>
@@ -23,13 +23,13 @@ export function TallyList({ title, rows, limit = 8 }: { title: string; rows: (Ta
   return (
     <div className="flex flex-col gap-1.5">
       <h3 className="text-meta font-semibold uppercase tracking-wide text-muted">{title}</h3>
-      <ul className="flex flex-col gap-1">
+      <ul className="flex flex-col">
         {rows.slice(0, limit).map((r) => (
-          <li key={r.name} className="flex items-center justify-between gap-2 text-body">
+          <li key={r.name} className="flex min-h-9 items-center justify-between gap-2 border-t border-line text-body">
             <span className="truncate">{r.name}</span>
             <span className="shrink-0 text-meta text-muted">
               {t("play.replays.games", { n: r.games })} ·{" "}
-              <span className={`font-mono tabular-nums ${r.wins > r.losses ? "text-success" : r.wins < r.losses ? "text-danger" : ""}`}>
+              <span className={`font-bold tabular-nums ${r.wins > r.losses ? "text-success" : r.wins < r.losses ? "text-danger" : ""}`}>
                 {r.wins}–{r.losses}
               </span>
             </span>
@@ -48,15 +48,21 @@ export function SummaryView({ s, listLimit = 8, own = true, children }: { s: Sav
   const t = useT();
   return (
     <>
-      <div className="flex items-baseline gap-3">
-        <span className="font-mono text-display font-bold tabular-nums">
-          {s.wins}–{s.losses}
-        </span>
-        <span className="text-muted">
-          {t("play.replays.played", { n: s.games })} · {t("play.replays.minutes", { n: Math.max(1, Math.round(s.minutes)) })}
-        </span>
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <span className="text-display font-bold tabular-nums">
+            {s.wins}–{s.losses}
+          </span>
+          <span className="text-muted">
+            {t("play.replays.played", { n: s.games })} · {t("play.replays.minutes", { n: Math.max(1, Math.round(s.minutes)) })}
+          </span>
+        </div>
+        <div className="split" aria-hidden="true">
+          <span data-lead="" style={{ flexGrow: s.wins }} />
+          <span style={{ flexGrow: s.losses }} />
+        </div>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="figs figs-3">
         <Tile label={t("play.replays.opk")} value={num(s.openingsPerKill)} hint={t("play.replays.opkHint")} />
         <Tile label={t("play.replays.dpo")} value={num(s.damagePerOpening)} hint={t("play.replays.dpoHint")} />
         <Tile label={t("play.replays.neutral")} value={pct(s.neutralWinRate)} hint={t("play.replays.neutralHint")} />
@@ -64,7 +70,7 @@ export function SummaryView({ s, listLimit = 8, own = true, children }: { s: Sav
         <Tile label={t("play.replays.ipm")} value={num(s.inputsPerMinute, 0)} hint={t("play.replays.ipmHint")} />
         <Tile label={t("play.replays.lcancel")} value={pct(s.lCancelRate)} hint={t("play.replays.lcancelHint")} />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
         <TallyList title={t(own ? "play.replays.yourChars" : "play.replays.card.characters")} rows={s.byCharacter} limit={listLimit} />
         <TallyList title={t("play.replays.againstChars")} rows={s.byOpponentCharacter} limit={listLimit} />
         <TallyList title={t("play.replays.stages")} rows={s.byStage} limit={listLimit} />
@@ -91,10 +97,10 @@ export function VersusView({ vs }: { vs: NonNullable<ReplayTotals["vsOpponents"]
     <section className="flex flex-col gap-2" aria-labelledby="replay-vs">
       <h3 id="replay-vs" className="font-bold">{t("play.replays.vs.title")}</h3>
       <p className="text-meta text-muted">{t("play.replays.vs.intro")}</p>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="figs figs-4">
         {cells.map((c) => (
-          <div key={c.key} className="rounded-lg bg-surface-2 p-3">
-            <div className={`font-mono text-xl font-bold tabular-nums ${c.v === null ? "" : c.v >= 105 ? "text-success" : c.v <= 95 ? "text-danger" : ""}`}>{c.v ?? "–"}</div>
+          <div key={c.key}>
+            <div className={`figs-n ${c.v === null ? "" : c.v >= 105 ? "text-success" : c.v <= 95 ? "text-danger" : ""}`}>{c.v ?? "–"}</div>
             <div className="text-sm font-semibold">{c.label}</div>
             <div className="text-meta text-muted">{c.hint}</div>
           </div>

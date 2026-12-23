@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import { GAMES } from "@/lib/games";
 import Link from "next/link";
@@ -28,8 +29,8 @@ async function Composer({ searchParams }: { searchParams: PageProps<"/discuss/ne
   const [t, lang] = await Promise.all([getT(), getLang()]);
   return (
     <LangProvider lang={lang}>
-      <Link href={game === "general" ? "/discuss" : `/discuss?game=${game}`} className="block px-4 pt-4 text-sm text-muted hover:text-foreground">{t("feed.post.backDiscussions")}</Link>
-      <h1 className="px-4 pt-2 text-2xl font-bold">{newPlayer ? t("feed.discuss.ask") : t("feed.discuss.start")}</h1>
+      <Link href={game === "general" ? "/discuss" : `/discuss?game=${game}`} className="back-link mx-4 mt-3 text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> {t("feed.post.backDiscussions")}</Link>
+      <h1 className="px-4 pt-1 text-2xl font-bold">{newPlayer ? t("feed.discuss.ask") : t("feed.discuss.start")}</h1>
       {newPlayer && (
         <p className="px-4 pt-1 text-sm text-muted">
           {game === "general" ? t("feed.discuss.newPlayerNote") : t("feed.discuss.newPlayerNoteGame", { game: GAMES[game].short })}

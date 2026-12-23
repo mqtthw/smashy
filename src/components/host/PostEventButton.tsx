@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { postHostedEvent } from "@/app/host/actions";
 import Icon from "@/components/ui/Icon";
+import { attempt } from "./attempt";
 import { useT } from "@/lib/i18n/client";
 
 export default function PostEventButton({ eventId }: { eventId: string }) {
@@ -20,7 +21,7 @@ export default function PostEventButton({ eventId }: { eventId: string }) {
         disabled={pending}
         onClick={() =>
           start(async () => {
-            const res = await postHostedEvent(eventId);
+            const res = await attempt(() => postHostedEvent(eventId), t("common.offline"));
             if (res.error) setError(res.error);
             else if (res.postId) router.push(`/post/${res.postId}`);
           })
@@ -34,7 +35,7 @@ export default function PostEventButton({ eventId }: { eventId: string }) {
         </>
       )}
       </button>
-      {error && <span className="text-danger">{error}</span>}
+      {error && <span role="alert" className="text-danger">{error}</span>}
     </>
   );
 }

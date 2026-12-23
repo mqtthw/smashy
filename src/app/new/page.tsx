@@ -2,9 +2,11 @@
 // "New player", unanswered ones first so experienced players can help), find people at your level
 // (beginner-friendly lobbies and the ladder, which pairs close ratings first), find a local, and the
 // community's own guides and videos. Smashy links to what the community made; it doesn't give advice.
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { StepDone, StepNumber, StepProgress } from "@/components/hub/NewSteps";
 import ThreadRow from "@/components/discuss/ThreadRow";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { GAME_ESSENTIALS } from "@/lib/essentials";
@@ -47,13 +49,16 @@ const LOBBY_GAMES: readonly GameKey[] = ["melee", "ultimate", "pplus"];
 // step's opening sentence is behind the "?" beside its title.
 function Section({ id, title, num, hint, children }: { id: string; title: string; num?: number; hint?: string; children: React.ReactNode }) {
   return (
-    <section aria-labelledby={id} className="card flex scroll-mt-16 flex-col gap-3 p-4">
-      <h2 id={id} className="flex items-center gap-3 font-bold">
-        {num !== undefined && <span aria-hidden="true" className="menu-bar-num">{num}</span>}
-        {title}
-        {hint && <Hint>{hint}</Hint>}
-      </h2>
-      {children}
+    <section aria-labelledby={id} className="path-step scroll-mt-16">
+      {num !== undefined && <StepNumber id={id} num={num} />}
+      <div className="path-body">
+        <h2 id={id} className="flex items-center gap-3 font-bold">
+          {title}
+          {hint && <Hint>{hint}</Hint>}
+        </h2>
+        {children}
+        {num !== undefined && <StepDone id={id} title={title} />}
+      </div>
     </section>
   );
 }
@@ -82,13 +87,13 @@ async function Questions({ game, userId }: { game: GameKey; userId: string | nul
       {unanswered.length > 0 && (
         <div>
           <h3 className="text-meta font-semibold uppercase tracking-wide text-muted">{t("people.new.waiting")}</h3>
-          <ul className="mt-2 flex flex-col gap-3">{unanswered.map((p) => <ThreadRow key={p.id} post={p} now={now} />)}</ul>
+          <ul className="card mt-2 divide-y divide-line">{unanswered.map((p) => <ThreadRow key={p.id} post={p} now={now} />)}</ul>
         </div>
       )}
       {answered.length > 0 && (
         <div>
           <h3 className="text-meta font-semibold uppercase tracking-wide text-muted">{t("people.new.answered")}</h3>
-          <ul className="mt-2 flex flex-col gap-3">{answered.map((p) => <ThreadRow key={p.id} post={p} now={now} />)}</ul>
+          <ul className="card mt-2 divide-y divide-line">{answered.map((p) => <ThreadRow key={p.id} post={p} now={now} />)}</ul>
         </div>
       )}
       <Link href={`/discuss?game=${game}&flair=newplayer`} className="text-sm text-brand">{t("people.new.allQuestions", { game: GAMES[game].short })}</Link>
@@ -144,7 +149,7 @@ async function Videos({ game }: { game: GameKey }) {
           {vods.map((v) => (
             <li key={v.id}>
               <Link href={vodSetPath(v.source, v.setId)} className="flex items-center gap-2 py-2 text-sm hover:underline">
-                <span aria-hidden="true">▶</span>
+                <span aria-hidden="true"><Icon name="triangleRight" /></span>
                 <span className="min-w-0 truncate">
                   {v.p1Tag ?? t("event.tbd")} <span className="text-muted">vs</span> {v.p2Tag ?? t("event.tbd")}
                   {v.tournament && <span className="text-muted"> · {v.tournament}</span>}
@@ -202,17 +207,20 @@ async function Corner({ searchParams }: { searchParams: PageProps<"/new">["searc
         ))}
       </nav>
 
+      <StepProgress ids={["play-first", ...(essentials.length > 0 ? ["start"] : []), "first-local", "ask", "watch"]} />
+
       {/* The starter guides come first (round 793): they're what a newcomer can use straight away, and the
           questions box under them says "No questions yet" until people start asking. */}
       {/* Step 1 is playing (round 914, Matthew: "players should play first and find a character that
           interests them"); the beginner videos moved down to "Watch and learn". */}
+      <div className="path">
       <Section id="play-first" num={++step} title={t("people.new.play.title")} hint={t("people.new.play.body")}>
         {fighters.length > 0 && (
-          <Link href={`/games/${game}`} aria-hidden="true" tabIndex={-1} className="flex flex-wrap gap-1.5">
-            {fighters.map((c) => <CharacterIcon key={c.key} game={game} character={c.key} size={28} />)}
+          <Link href={`/games/${game}`} aria-hidden="true" tabIndex={-1} className="fighter-strip">
+            {fighters.map((c) => <span key={c.key}><CharacterIcon game={game} character={c.key} size={32} /></span>)}
           </Link>
         )}
-        <Link href={`/games/${game}`} className="btn btn-md btn-primary self-start">{t("people.new.play.button", { game: short })}</Link>
+        <Link href={`/games/${game}`} className="btn btn-lg btn-primary self-start">{t("people.new.play.button", { game: short })}</Link>
       </Section>
 
       {essentials.length > 0 && (
@@ -224,7 +232,7 @@ async function Corner({ searchParams }: { searchParams: PageProps<"/new">["searc
               <li key={e.url} className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0">
                 <span className="flex items-center gap-2">
                   <a href={e.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline" title={e.cta}>
-                    {e.title} ↗︎
+                    {e.title}&nbsp;<Icon name="external" />
                   <NewTab /></a>
                   <Hint>{e.why}</Hint>
                 </span>
@@ -237,17 +245,17 @@ async function Corner({ searchParams }: { searchParams: PageProps<"/new">["searc
       )}
 
       <Section id="first-local" num={++step} title={t("people.new.local.title")} hint={t("people.new.local.body")}>
-        <ol className="flex flex-col gap-2 text-sm">
+        <ol className="flex flex-col gap-2">
           {LOCAL_STEPS.map((k, i) => (
             <li key={k} className="flex gap-3">
-              <span aria-hidden="true" className="w-4 shrink-0 text-right font-black text-brand italic">{i + 1}</span>
+              <span aria-hidden="true" className="w-4 shrink-0 text-right font-display font-bold text-muted tabular-nums">{i + 1}</span>
               <span>{t(k)}</span>
             </li>
           ))}
         </ol>
-        <Link href="/events" className="btn btn-md btn-primary self-start">{t("people.new.local.find")}</Link>
+        <Link href="/events" className="btn btn-md btn-outline self-start">{t("people.new.local.find")}</Link>
         <h3 id="words" className="mt-2 scroll-mt-16 text-meta font-semibold uppercase tracking-wide text-muted">{t("people.new.w.title")}</h3>
-        <ul className="flex flex-wrap gap-x-5 gap-y-2 font-bold text-brand">
+        <ul className="word-list">
           {WORDS.map((id) => (
             <li key={id}><Term id={id} t={t} /></li>
           ))}
@@ -256,7 +264,7 @@ async function Corner({ searchParams }: { searchParams: PageProps<"/new">["searc
       </Section>
 
       <Section id="ask" num={++step} title={t("people.new.ask")} hint={t("people.new.askBody")}>
-        <Link href={`/discuss/new?game=${game}&flair=newplayer`} className="btn btn-md btn-primary self-start">{t("people.new.askButton", { game: short })}</Link>
+        <Link href={`/discuss/new?game=${game}&flair=newplayer`} className="btn btn-md btn-outline self-start">{t("people.new.askButton", { game: short })}</Link>
         <Suspense fallback={<CardListSkeleton count={2} label={t("people.new.loadingQuestions")} />}>
           <Questions game={game} userId={userId} />
         </Suspense>
@@ -289,12 +297,13 @@ async function Corner({ searchParams }: { searchParams: PageProps<"/new">["searc
         </Suspense>
         <h3 className="mt-2 text-meta font-semibold uppercase tracking-wide text-muted">{t("people.new.fun")}</h3>
         <div className="flex flex-wrap gap-2">
-          <Link href="/arcade" className="btn btn-sm btn-outline">{t("people.new.fun.arcade")} →</Link>
+          <Link href="/arcade" className="btn btn-sm btn-outline">{t("people.new.fun.arcade")} <Icon name="arrowRight" /></Link>
           {/* Does it kill? is asked about Melee and Ultimate. */}
-          {(game === "melee" || game === "ultimate") && <Link href="/arcade/kill" className="btn btn-sm btn-outline">{t("history.arcade.fq.kill.title")} →</Link>}
-          <Link href="/reels" className="btn btn-sm btn-outline">{t("people.new.fun.reels")} →</Link>
+          {(game === "melee" || game === "ultimate") && <Link href="/arcade/kill" className="btn btn-sm btn-outline">{t("history.arcade.fq.kill.title")} <Icon name="arrowRight" /></Link>}
+          <Link href="/reels" className="btn btn-sm btn-outline">{t("people.new.fun.reels")} <Icon name="arrowRight" /></Link>
         </div>
       </Section>
+      </div>
     </LangProvider>
   );
 }
@@ -306,7 +315,7 @@ export default function NewPlayersPage(props: PageProps<"/new">) {
         title={<T k="people.new.title" />}
         hint={<T k="people.new.intro" />}
         // Round 1259: the door for players past the basics.
-        action={<Link href="/improve" className="chip"><T k="media.improve.title" /> →</Link>}
+        action={<Link href="/improve" className="chip"><T k="media.improve.title" /> <Icon name="arrowRight" /></Link>}
       />
       <Suspense fallback={<CardListSkeleton count={4} label="Loading…" />}>
         <Corner searchParams={props.searchParams} />

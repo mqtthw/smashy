@@ -1,0 +1,1379 @@
+/* Visual overhaul (docs/visual-overhaul.md): the Arcade's game pages (the /arcade page itself: components/arcade/arcadeHub.css).
+   The site's playful room: louder, but the same slant, cuts, gold selection and type. Each game has one flat colour,
+   worked out from its own (`--tile`, set by the game) so they're one family, equally deep: `--tone`, with white
+   (`--tone-ink`) words on it, and `--tone-lit` behind the drawn pictures, whose shapes are dark. It says which game this is and nothing else: what's picked is gold, what to press is red. */
+:is(.arcade-banner, .arcade-start, .arcade-quiz, .ah-pop) {
+  --tone: var(--plane-3);
+  --tone-lit: var(--tile);
+  --tone-ink: #fff;
+}
+@supports (color: oklch(from red l c h)) {
+  :is(.arcade-banner, .arcade-start, .arcade-quiz, .ah-pop) {
+    --tone: oklch(from var(--tile) 0.44 0.115 h);
+    --tone-lit: oklch(from var(--tile) 0.57 0.105 h);
+  }
+}
+
+/* ---------- Small moves the games share ----------
+   Guesses pop in, hints flip one after another, a miss shakes, a win throws confetti. */
+.arcade-pop {
+  animation: arcade-pop 0.38s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.arcade-shake {
+  animation: arcade-shake 0.45s ease both;
+}
+.arcade-flip {
+  animation: arcade-flip 0.45s ease both;
+  animation-delay: calc(var(--i, 0) * 120ms + 150ms);
+}
+.arcade-bump {
+  display: inline-block;
+  animation: arcade-bump 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.arcade-confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  & > span {
+    position: absolute;
+    top: -12px;
+    width: 8px;
+    height: 14px;
+    opacity: 0;
+    animation: arcade-fall 1.9s cubic-bezier(0.3, 0.6, 0.6, 1) forwards;
+  }
+}
+@keyframes arcade-pop {
+  from { opacity: 0; transform: translateY(10px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes arcade-shake {
+  0% { opacity: 0; transform: translateX(0); }
+  20% { opacity: 1; transform: translateX(-9px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(3px); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes arcade-flip {
+  from { opacity: 0; transform: rotateX(90deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes arcade-bump {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.5); }
+  100% { transform: scale(1); }
+}
+@keyframes arcade-fall {
+  0% { opacity: 1; transform: translateY(0) rotate(0deg); }
+  100% { opacity: 0; transform: translateY(340px) rotate(540deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arcade-pop,
+  .arcade-shake,
+  .arcade-flip,
+  .arcade-bump {
+    animation: none !important;
+  }
+  .arcade-confetti {
+    display: none;
+  }
+}
+
+/* ---------- Two sides facing each other ---------- */
+.arcade-vs {
+  align-self: center;
+  flex-shrink: 0;
+  padding: 0.2rem 0.65rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-style: italic;
+  background: #e6e8f8;
+  color: #0b0d20;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+.arcade-side {
+  position: relative;
+  transition: background-color 0.14s ease;
+}
+
+/* ---------- Answers ----------
+   A plate to press; the gold mark on its left says which one. Once answered: the right one is green with a check on
+   its corner, a wrong pick red with a cross, the rest step back. */
+.arcade-answer {
+  position: relative;
+  border-radius: 4px;
+  background: var(--plane-2);
+  transition: background-color 0.14s ease, opacity 0.14s ease;
+  /* Only where there's a real pointer: on a phone a tap left the mark stuck on (round 984). */
+  @media (hover: hover) {
+    &:not(:disabled):hover {
+      background: var(--plane-3);
+      box-shadow: inset 4px 0 0 var(--select);
+    }
+  }
+  &:not(:disabled):active {
+    background: var(--plane-3);
+  }
+  &:disabled:not(.arcade-right, .arcade-wrong) {
+    opacity: 0.5;
+  }
+}
+.arcade-right {
+  background: #11372f;
+  box-shadow: inset 0 0 0 2px var(--success);
+}
+.arcade-wrong {
+  background: #3b1a2b;
+  box-shadow: inset 0 0 0 2px var(--danger);
+}
+:is(.arcade-answer, .arcade-side):is(.arcade-right, .arcade-wrong)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 2.125rem;
+  height: 1.5rem;
+  background: var(--success) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b0d20' stroke-width='4'%3E%3Cpath d='m4 12.5 5.5 5.5L20 6.5'/%3E%3C/svg%3E") 60% 50% / 1.05rem no-repeat;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0.32rem 100%);
+}
+:is(.arcade-answer, .arcade-side).arcade-wrong::after {
+  background: var(--danger) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b0d20' stroke-width='4'%3E%3Cpath d='M5 5l14 14M19 5 5 19'/%3E%3C/svg%3E") 60% 50% / 0.95rem no-repeat;
+}
+
+/* ---------- The round so far: one leaning bar an answer ----------
+   Right stands full height, wrong is a low stub, so they read without the colours. */
+.arcade-pips {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.25rem;
+  height: 0.75rem;
+  & > span {
+    width: 1.25rem;
+    height: 100%;
+    transform: skewX(var(--slant));
+    background: var(--plane-3);
+  }
+  & > .pip-right {
+    background: var(--success);
+  }
+  & > .pip-wrong {
+    height: 40%;
+    background: var(--danger);
+  }
+}
+
+/* ---------- The way back to all the games ---------- */
+.arcade-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  align-self: flex-start;
+  min-height: 2.5rem;
+  margin: -0.375rem 0 -0.5rem;
+  padding-right: 0.75rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  &:hover {
+    color: var(--select);
+  }
+}
+
+/* ---------- Play ---------- */
+.arcade-promo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.45rem 1rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  color: #fff;
+  background: linear-gradient(-45deg, transparent 8.5px, var(--fill, var(--action)) 9.1px);
+  &:hover:not(:disabled) {
+    --fill: #e12e21;
+  }
+  &:active:not(:disabled) {
+    --fill: #b92015;
+    transform: translateY(1px);
+  }
+  &:disabled {
+    opacity: 0.5;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+  }
+}
+.arcade-start-play {
+  padding: 0.7rem 1.9rem;
+  font-size: 1.15rem;
+}
+
+/* Does it kill? (round 958): the launch draws itself along its path, a KO flashes where it crosses the line,
+   and the character bobs while waiting to be hit. */
+.arcade-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: arcade-draw 1.4s linear forwards;
+}
+.arcade-ko {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: arcade-ko 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) forwards;
+}
+.arcade-bob {
+  animation: skin-bob 1.2s ease-in-out infinite;
+}
+/* Round 1440: an effect strip from Ultimate's files played frame by frame (FrameQuiz's hit burst): the strip slides
+   one frame at a time and ends past its last frame, so nothing is left showing. */
+.arcade-fx-strip {
+  animation: arcade-fx-strip var(--fx-dur) steps(var(--fx-frames), end) forwards;
+}
+@keyframes arcade-fx-strip {
+  to { transform: translateX(var(--fx-end)); }
+}
+@keyframes arcade-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes arcade-ko {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arcade-draw {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .arcade-ko {
+    animation: none;
+    opacity: 1;
+  }
+  .arcade-bob {
+    animation: none;
+  }
+  .arcade-fx-strip {
+    animation: none;
+    visibility: hidden;
+  }
+}
+
+/* ---------- A quiz's start and end screen: its picture, the title on a plate stepping up into it, the choices ---------- */
+.arcade-start {
+  overflow: hidden;
+  background: var(--card-bg);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%);
+}
+.arcade-start-art {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  height: 12rem;
+  overflow: hidden;
+  background: var(--tone-lit);
+  & > svg {
+    height: calc(100% - 3rem);
+    width: auto;
+    margin-bottom: 3rem;
+  }
+  & > .arcade-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+.arcade-start-title {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  bottom: 0;
+  max-width: calc(100% - 2rem);
+  padding: 0.7rem 1.5rem 0 1rem;
+  font-size: clamp(1.5rem, 5.6vw, 2.25rem);
+  line-height: 1;
+  color: var(--foreground);
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 0 -3rem;
+    background: var(--card-bg);
+    box-shadow: 8px 0 0 var(--tone-lit);
+    transform: skewX(var(--slant));
+  }
+}
+@media (min-width: 640px) {
+  .arcade-start-title {
+    padding-left: 1.25rem;
+  }
+}
+.arcade-start-best {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  & > svg {
+    color: var(--select);
+  }
+}
+.arcade-start-how > summary {
+  cursor: pointer;
+  width: fit-content;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--muted);
+  /* A thumb-sized target (about 38 px tall, round 1025; the line alone was 19 px), taken back with negative margins
+     so nothing around it moves. It grows mostly downward: above it sit the tech chase's controller buttons. */
+  padding-block: 0.3rem 0.85rem;
+  margin-block: -0.3rem -0.85rem;
+  padding-inline-end: 0.75rem;
+  &:hover {
+    color: var(--foreground);
+  }
+}
+/* The quiz's name over its questions, with its colour. */
+.arcade-game-title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.15rem;
+  line-height: 1.2;
+  &::before {
+    content: "";
+    flex: none;
+    width: 0.5rem;
+    height: 1.05rem;
+    background: var(--tone-lit);
+    transform: skewX(var(--slant));
+  }
+}
+
+/* ---------- Choices: a game, a drill, a switch, an opponent, a stage. The picked one is gold. ---------- */
+.arcade-seg {
+  display: inline-flex;
+  gap: 2px;
+  & > button {
+    min-height: 2.5rem;
+    padding: 0.375rem 1.15rem;
+    font-family: var(--font-display);
+    font-weight: 600;
+    background: var(--plane-2);
+    color: var(--muted);
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+  & > button:first-child {
+    border-radius: 3px 0 0 3px;
+  }
+  & > button:last-child {
+    border-radius: 0 3px 3px 0;
+  }
+  & > button:not(:disabled):hover {
+    background: var(--plane-3);
+    color: var(--foreground);
+  }
+  & > button[aria-pressed="true"],
+  & > button[aria-pressed="true"]:hover {
+    background: var(--select);
+    color: var(--on-select);
+  }
+  & > button:disabled:not([aria-pressed="true"]) {
+    opacity: 0.5;
+  }
+}
+/* Four choices (the tech chase's drills, round 1031): two by two on a phone, so they never push the page sideways. */
+@media (max-width: 639px) {
+  .arcade-seg.arcade-seg-4 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    & > button {
+      padding: 0.375rem 0.5rem;
+      border-radius: 0;
+    }
+  }
+}
+/* On or off: a box that fills with gold and a check. */
+.arcade-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.9rem 0.375rem 0.7rem;
+  border-radius: 3px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  background: var(--plane-2);
+  color: var(--muted);
+  transition: background-color 0.14s ease, color 0.14s ease;
+  &:not(:disabled):hover {
+    background: var(--plane-3);
+    color: var(--foreground);
+  }
+  &[aria-pressed="true"] {
+    color: var(--foreground);
+  }
+  &:disabled {
+    opacity: 0.6;
+  }
+}
+.arcade-toggle-dot {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 1px solid var(--field-edge);
+  border-radius: 2px;
+  background: var(--inset);
+  [aria-pressed="true"] > & {
+    border-color: var(--select);
+    background: var(--select) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%231a1200' stroke-width='2.6'%3E%3Cpath d='M2 7.4l3.4 3.4L12 3.6'/%3E%3C/svg%3E") center / 0.875rem no-repeat;
+  }
+}
+/* "Graphics: Plain / Detailed" (components/arcade/DetailSwitch.tsx). */
+.detail-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  max-width: 100%;
+}
+.detail-label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.detail-try {
+  font-size: var(--text-meta);
+  color: var(--muted);
+}
+.arcade-seg.detail-seg > button {
+  padding-inline: 0.9rem;
+  font-size: 0.9375rem;
+}
+.arcade-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 3px;
+  font-weight: 600;
+  font-size: 0.875rem;
+  background: var(--plane-2);
+  color: var(--foreground);
+  transition: background-color 0.14s ease, color 0.14s ease;
+  &:not(:disabled):hover {
+    background: var(--plane-3);
+  }
+  &[aria-pressed="true"],
+  &[aria-pressed="true"]:not(:disabled):hover {
+    background: var(--select);
+    color: var(--on-select);
+  }
+  &:disabled:not([aria-pressed="true"]) {
+    opacity: 0.45;
+  }
+}
+
+/* ---------- A game page's title: its colour on a slab leaning over its picture ---------- */
+.arcade-banner {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 8rem;
+  padding: 0.875rem 1.25rem;
+  overflow: hidden;
+  background: var(--tone-lit);
+  color: var(--tone-ink);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0 44% 0 -4rem;
+    background: var(--tone);
+    box-shadow: 8px 0 0 var(--plane-0);
+    transform: skewX(var(--slant));
+  }
+}
+.arcade-banner-art {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 50%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  & > svg {
+    height: 100%;
+    width: auto;
+  }
+  & > .arcade-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+.arcade-banner-title,
+.arcade-banner-line {
+  position: relative;
+  z-index: 2;
+  max-width: 52%;
+}
+.arcade-banner-title {
+  font-size: clamp(1.3rem, 5.2vw, 1.95rem);
+  line-height: 1;
+}
+.arcade-banner-line {
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+@media (max-width: 639px) {
+  .arcade-banner {
+    gap: 0.25rem;
+    min-height: 5.5rem;
+    padding: 0.75rem 0.875rem;
+    &::before {
+      right: 32%;
+    }
+  }
+  .arcade-banner-art {
+    width: 40%;
+  }
+  .arcade-banner-title,
+  .arcade-banner-line {
+    max-width: 64%;
+  }
+  .arcade-banner-line {
+    font-size: 0.8125rem;
+    line-height: 1.0625rem;
+  }
+}
+/* A moving picture drawn on a canvas (the tech-chase card, round 976): sized like the SVG pictures. Its height in
+   percent needs its grid row to have a height (an SVG's doesn't). */
+:is(.arcade-banner-art, .arcade-start-art) > canvas {
+  height: 100%;
+  width: auto;
+}
+:is(.arcade-banner-art, .arcade-start-art):has(> canvas) {
+  grid-template-rows: 100%;
+}
+
+/* The daily puzzles' pictures, from the painted scenes: the end of the top 8 lineup, up to the one in shadow
+   (Guess the player); four games and the one to come, cut on the slant (the gauntlet). */
+.arcade-shadowed,
+.arcade-five {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #15102c;
+}
+.arcade-shadowed {
+  container-type: size;
+  & > .arcade-photo {
+    position: absolute;
+    right: 0;
+    bottom: -56cqh;
+    width: auto;
+    max-width: none;
+    height: 215cqh;
+  }
+  & > svg {
+    display: block;
+    height: 100%;
+    margin-inline: auto;
+  }
+}
+.arcade-five {
+  inset-inline: -1.5rem;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr) 1.6fr;
+  gap: 4px;
+  background: var(--plane-0);
+  transform: skewX(var(--slant));
+  & > span {
+    position: relative;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: var(--tone-lit);
+  }
+  & .arcade-photo {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: auto;
+    max-width: none;
+    height: 100%;
+    transform: skewX(var(--unslant)) translate(var(--x, -50%), var(--y, -50%)) scale(var(--zoom, 1.4));
+    transform-origin: 0 0;
+  }
+  /* Each one's fighter in the middle of its strip. */
+  & > [data-pic="react"] { --zoom: 1; --x: -71%; --y: -50%; }
+  & > [data-pic="l-cancel"] { --zoom: 1.15; --x: -52%; --y: -50%; }
+  & > [data-pic="parry"] { --zoom: 1.5; --x: -87%; --y: -92%; }
+  & > [data-pic="punish"] { --zoom: 1.35; --x: -67%; --y: -68%; }
+  & > :last-child {
+    background: var(--plane-1);
+    font-family: var(--font-display);
+    font-weight: 700;
+    padding-right: 1.5rem;
+    font-size: 2.25rem;
+    color: var(--select);
+  }
+}
+
+/* ---------- Over a trainer's screen before and after a round: dimmed, with the Play button ---------- */
+.arcade-screen-over {
+  background: rgb(8 10 26 / 0.74);
+}
+/* On a phone the survival games' picture starts low on the page, so Play in its middle fell under the bottom bar
+   (round 1538): at the top of the picture instead. In full screen the whole picture shows, so it stays centered. */
+@media (max-width: 639px) {
+  .arcade-stage:not([data-full]) .arcade-screen-over {
+    justify-content: flex-start;
+    padding-top: 1.25rem;
+  }
+}
+
+/* Phones (round 980). A row of choices scrolls sideways instead of wrapping into many lines. */
+@media (max-width: 639px) {
+  /* Big enough for a thumb; the select screens keep the games' own sizes. */
+  .arcade-pick:not(.fsel *) {
+    min-height: 2.5rem;
+  }
+  .arcade-pick-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    & > * {
+      flex-shrink: 0;
+    }
+  }
+}
+/* What scrolls into view (a result and its Next button, a game's play area) stays clear of the bottom bar. */
+.arcade-reveal,
+.arcade-play-area {
+  scroll-margin-top: 4rem;
+  scroll-margin-bottom: 6rem;
+}
+@media (min-width: 640px) {
+  .arcade-reveal,
+  .arcade-play-area {
+    scroll-margin-bottom: 1rem;
+  }
+}
+/* Instructions for keys, or for touch, by the kind of pointer. */
+@media (pointer: coarse) {
+  .keys-only {
+    display: none;
+  }
+}
+@media not (pointer: coarse) {
+  .touch-only {
+    display: none;
+  }
+}
+
+/* Game controls take taps at once, without double-tap zoom, the grey tap flash, or the long-press menu (round 983). */
+.arcade-side,
+.arcade-pick,
+.arcade-css-slot,
+.arcade-toggle,
+.arcade-seg > button,
+.arcade-promo-btn,
+.arcade-play-area,
+.arcade-play-area *:not(.touch-none) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.arcade-play-area {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* iPhone fixes (round 984). While a daily puzzle's guess box is being typed in, the floating tab bar steps aside so
+   the suggestions have the room above the keyboard. And the games get extra room at the bottom, so the line under the
+   controls can scroll clear of the tab bar. */
+/* The daily puzzles' guess boxes are search boxes (round 1026, so Safari doesn't offer "AutoFill Contact"); they keep
+   the look of a plain field, without the browser's own clear button or rounded search style. */
+input.arcade-reveal[type="search"] {
+  -webkit-appearance: none;
+  appearance: none;
+}
+input.arcade-reveal[type="search"]::-webkit-search-cancel-button,
+input.arcade-reveal[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+@media (max-width: 767px) {
+  body:has(input.arcade-reveal:focus) .app-dock {
+    display: none;
+  }
+  main:has(.arcade-play-area:not([style*="display: none"] *)) {
+    padding-bottom: calc(8rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* The stage a game is played on (round 1523, components/arcade/GameStage.tsx): its score bar with the full-screen
+   button, then the game. Full screen it takes the whole window above the site's bars, with only the game on it. */
+.arcade-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.arcade-stage-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  & > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+}
+.arcade-stage-bar p.text-meta {
+  font-size: 0.9375rem;
+  color: var(--foreground);
+}
+.arcade-stage-toggle {
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  background: var(--plane-2);
+  color: var(--muted);
+  transition: background-color 0.14s ease, color 0.14s ease;
+  &:hover,
+  &:focus-visible {
+    background: var(--plane-3);
+    color: var(--foreground);
+  }
+}
+html:has(.arcade-stage[data-full]:not([style*="display: none"] *)) {
+  overflow: hidden;
+}
+.arcade-stage[data-full] {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  gap: 0.6rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: max(0.5rem, env(safe-area-inset-top)) max(0.6rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.6rem, env(safe-area-inset-left));
+  background: var(--plane-0);
+  color: #fff;
+  /* The room the picture leaves for the rest, top to bottom, when the window is short. */
+  --stage-room: 13rem;
+  & .arcade-stage-bar {
+    min-height: 2.1rem;
+  }
+  & .arcade-stage-toggle {
+    color: #fff;
+    background: var(--plane-2);
+  }
+  /* Notes, hints and settings stay on the page. */
+  & > p.text-meta,
+  & .arcade-play-area > p.text-meta,
+  & .arcade-stage-bar .arcade-toggle,
+  & .detail-bar {
+    display: none;
+  }
+  /* The picture in the middle of the space, the buttons at the bottom under the thumbs. */
+  justify-content: flex-start;
+  & .arcade-play-area {
+    flex: 1;
+    gap: 0.6rem;
+  }
+  /* What a finished game adds (tech chase's count by situation) goes under the buttons, which never move. */
+  & .arcade-play-area > .arcade-pads {
+    order: 1;
+  }
+  & .arcade-play-area > .arcade-pop {
+    order: 2;
+  }
+  & .arcade-stage-screen {
+    width: min(100%, calc((100dvh - var(--stage-room)) * var(--stage-ratio)));
+    margin: auto;
+    align-self: center;
+  }
+}
+/* Sideways on a phone: the picture as tall as the window. The games with a controller's buttons have them at the
+   picture's sides under the thumbs; the others have their answer buttons in a column beside it. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .arcade-stage[data-full] {
+    --stage-room: 3.6rem;
+    gap: 0.4rem;
+  }
+  .arcade-stage[data-full]:not([data-pads]) {
+    --stage-room: 3.4rem;
+    --stage-w: min(calc((100dvh - var(--stage-room)) * var(--stage-ratio)), calc(100vw - 2rem));
+    display: grid;
+    grid-template-columns: var(--stage-w) minmax(0, 17rem);
+    grid-template-rows: auto repeat(6, min-content) 1fr;
+    justify-content: center;
+    align-content: start;
+    column-gap: 0.75rem;
+    & > * {
+      grid-column: 2;
+    }
+    & > .arcade-stage-bar {
+      grid-column: 1 / -1;
+    }
+    & > .arcade-play-area,
+    & > .arcade-stage-screen {
+      grid-column: 1;
+      grid-row: 2 / -1;
+      width: var(--stage-w);
+      align-self: start;
+    }
+    & .arcade-stage-screen {
+      margin: 0;
+    }
+    /* The answer buttons one under another, beside the picture. */
+    & > .grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .arcade-stage[data-full]:not([data-pads]):not(:has(> :nth-child(3))) {
+    grid-template-columns: var(--stage-w);
+  }
+  /* A short row of buttons under the picture: moving at the left end, the moves at the right, the picture sized to
+     the room above them so nothing covers the stage. */
+  .arcade-stage[data-full][data-pads] {
+    --stage-room: 7.6rem;
+    & .arcade-pads {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      & > * {
+        width: min(13rem, 40%);
+      }
+    }
+    & .arcade-pad {
+      height: 3.3rem;
+    }
+  }
+}
+
+/* A game's settings (round 1534, GameOptions): out on a bigger screen, folded behind Options on a phone. */
+.game-options-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.game-options-toggle {
+  display: none;
+}
+@media (max-width: 639px) {
+  .game-options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .game-options-toggle {
+    display: inline-flex;
+    align-self: flex-start;
+  }
+  .game-options:not([data-open]) .game-options-body {
+    display: none;
+  }
+}
+
+/* DI Survival's touch stick (round 985; round 988: it appears under the thumb on the picture): an octagonal gate like
+   a GameCube controller's, and a knob that follows the thumb. Gold while it's held outside the deadzone. */
+.arcade-stick {
+  position: absolute;
+  width: 9rem;
+  height: 9rem;
+  transform: translate(-50%, -50%);
+  clip-path: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%);
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--tile, #ffd447) 14%, transparent) 0 30%, transparent 31%),
+    linear-gradient(160deg, rgb(255 255 255 / 0.1), rgb(0 0 0 / 0.25)),
+    rgb(40 40 80 / 0.55);
+  pointer-events: none;
+}
+.arcade-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3.75rem;
+  height: 3.75rem;
+  margin: -1.875rem 0 0 -1.875rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 2px solid rgb(190 200 255 / 0.45);
+  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.35), rgb(150 155 175 / 0.55) 60%, rgb(80 85 105 / 0.8));
+  box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.6);
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #0a0c1e;
+  pointer-events: none;
+  transition: transform 0.12s ease-out;
+}
+.arcade-stick-on .arcade-stick-knob {
+  border-color: #ffd447;
+  background: radial-gradient(circle at 35% 30%, #fff3b0, #ffd447 60%, #c79a10);
+  transition: none;
+}
+
+/* DI Survival's result timer (round 1019): a thin bar that drains while the result stays up. */
+.arcade-result-timer {
+  display: block;
+  width: 8rem;
+  height: 3px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.6;
+  transform-origin: left;
+  animation: arcade-drain linear forwards;
+}
+@keyframes arcade-drain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+/* The tech chase's controls (round 1018): laid out like a controller, moving on the left (three buttons) and the two
+   moves on the right, Grab the biggest and gold. Big enough for thumbs; each reacts the moment a finger lands, sinks
+   when pressed, and never selects text, scrolls or opens a long-press menu. */
+.arcade-pads {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+.arcade-pads-move,
+.arcade-pads-act {
+  display: grid;
+  gap: 0.375rem;
+}
+.arcade-pads-move { grid-template-columns: repeat(3, 1fr); }
+.arcade-pads-act { grid-template-columns: 1fr 1.35fr; }
+.arcade-pad {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 4.25rem;
+  padding: 0 0.25rem;
+  border: 1px solid rgb(190 200 255 / 0.35);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(0 0 0 / 0.2)), rgb(40 40 80 / 0.55);
+  color: inherit;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.4);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.06s, box-shadow 0.06s, filter 0.06s;
+}
+.arcade-pad:active {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 rgb(0 0 0 / 0.4);
+  filter: brightness(1.25);
+}
+.arcade-pad-dir { font-size: 1.35rem; border-radius: 0.6rem; }
+/* The crouch button while held (round 1023). */
+.arcade-pad-crouch[aria-pressed="true"] {
+  border-color: #ffd447;
+  background: linear-gradient(180deg, rgb(255 212 71 / 0.35), rgb(0 0 0 / 0.2)), rgb(40 40 80 / 0.55);
+  transform: translateY(3px);
+  box-shadow: none;
+}
+.arcade-pad-hit,
+.arcade-pad-grab {
+  border-radius: 9999px;
+  font-style: italic;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  font-size: 0.9rem;
+}
+.arcade-pad-hit {
+  border-color: rgb(120 200 255 / 0.7);
+  background: radial-gradient(circle at 40% 30%, rgb(140 210 255 / 0.45), rgb(40 80 160 / 0.7));
+}
+.arcade-pad-grab {
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #1a1200;
+  border-color: #fff0b0;
+  background: radial-gradient(circle at 40% 30%, #fff3b0, #ffd447 55%, #d9a000);
+}
+.arcade-pad-key {
+  font-size: 0.65rem;
+  font-weight: 600;
+  font-style: normal;
+  opacity: 0.7;
+}
+
+/* A character select screen for a long cast (round 1522, components/arcade/ArcadeBits.tsx FighterSelect): the pick
+   large on the left, every fighter as a small stock icon on the right, framed as the select slots below are. */
+.fsel {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  border: 2px solid #0b0d1a;
+  background: #0b0d1a;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.45);
+  overflow: hidden;
+}
+/* The P1 panel under Ultimate's select screen: red with lighter slanted bands, the name on a pale plate. */
+.fsel-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.75rem 0.6rem;
+  background: linear-gradient(115deg, #b80f24 0 38%, #e0303a 38% 62%, #c4172b 62% 100%);
+  color: #fff;
+  & > :first-child {
+    color: #fff;
+    text-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
+  }
+}
+.fsel-portrait {
+  width: 6rem;
+  height: 6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+  background: radial-gradient(circle at 50% 38%, #6a7cc4, #232a55 75%);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35);
+  & img {
+    width: 4.5rem;
+    height: 4.5rem;
+    object-fit: contain;
+    filter: drop-shadow(0 3px 0 rgb(0 0 0 / 0.5));
+  }
+}
+.fsel-name {
+  max-width: 100%;
+  padding: 0.15rem 0.6rem;
+  background: #f6c9cc;
+  border: 2px solid #7a0a16;
+  color: #1a0306;
+  font-weight: 900;
+  font-size: 0.85rem;
+  line-height: 1.15;
+  text-align: center;
+  text-transform: uppercase;
+}
+.fsel-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  & .arcade-pick {
+    padding: 0.25rem 0.6rem;
+    font-size: 0.78rem;
+    color: #fff;
+    border-color: rgb(255 255 255 / 0.6);
+    background: rgb(60 0 8 / 0.45);
+  }
+}
+.fsel-change {
+  display: none;
+}
+.fsel-all {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.5rem;
+}
+.fsel-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.fsel-find {
+  flex: 1 1 10rem;
+  max-width: 16rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 2px;
+  background: #1a1e33;
+  color: #fff;
+  font-size: 0.85rem;
+  &::placeholder {
+    color: rgb(255 255 255 / 0.55);
+  }
+}
+/* The yellow bar of the select screen's top, as a two-way switch. */
+.fsel-sort {
+  display: inline-flex;
+  border: 2px solid #f5c400;
+  & button {
+    padding: 0.15rem 0.55rem;
+    background: #1a1e33;
+    color: #f5c400;
+    font-size: 0.75rem;
+    font-weight: 900;
+    text-transform: uppercase;
+  }
+  & button[aria-pressed="true"] {
+    background: #f5c400;
+    color: #1a1400;
+  }
+}
+/* The select screen's wall: square tiles edge to edge on black. */
+.fsel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 2.4rem);
+  gap: 2px;
+}
+.fsel-face {
+  position: relative;
+  width: 2.4rem;
+  height: 2.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(160deg, #4b6fb0, #1f2f5e 70%);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  & img {
+    width: 1.9rem;
+    height: 1.9rem;
+    object-fit: contain;
+    filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.5));
+  }
+  &:not(:disabled):hover,
+  &:focus-visible {
+    outline: 2px solid #f5c400;
+    outline-offset: -2px;
+    z-index: 1;
+  }
+  &[aria-pressed="true"] {
+    outline: 3px solid #e8322f;
+    outline-offset: -3px;
+    background: linear-gradient(160deg, #e86a6a, #8e1010 75%);
+    z-index: 1;
+  }
+  &[aria-pressed="true"]::after {
+    content: "P1";
+    position: absolute;
+    right: -2px;
+    top: -2px;
+    padding: 0 3px;
+    background: #e8322f;
+    border: 1.5px solid #fff;
+    border-radius: 3px;
+    color: #fff;
+    font-size: 0.5rem;
+    font-weight: 900;
+    line-height: 1.2;
+  }
+  &:disabled:not([aria-pressed="true"]) {
+    opacity: 0.45;
+  }
+}
+.fsel-pointed {
+  min-height: 1.2em;
+  color: #fff;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+/* Phones: the pick on one line, and the grid folded away until Change. */
+@media (max-width: 639px) {
+  .fsel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fsel-pick {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "label label label" "portrait name buttons";
+    align-items: center;
+    justify-items: start;
+    & > :first-child {
+      grid-area: label;
+    }
+  }
+  .fsel-portrait {
+    grid-area: portrait;
+    width: 3.5rem;
+    height: 3.5rem;
+    & img {
+      width: 2.7rem;
+      height: 2.7rem;
+    }
+  }
+  .fsel-name {
+    grid-area: name;
+    text-align: left;
+  }
+  .fsel-buttons {
+    grid-area: buttons;
+  }
+  .fsel-change {
+    display: inline-flex;
+  }
+  .fsel:not([data-open]) .fsel-all {
+    display: none;
+  }
+}
+
+/* The character pickers as slots on a character select screen (round 993): a bevelled grey-blue frame, the stock
+   icon large on a dark portrait panel, the name in caps on a black plate, and on the pick a red frame and a coin
+   (P1 red for you, CPU grey for the opponent). */
+.arcade-css-slot {
+  position: relative;
+  width: 5.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+  border: 2px solid #b9c3e0;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #6d779c, #333a5c 55%, #232843);
+  box-shadow: inset 0 0 0 1px #12152a, 0 2px 0 rgb(0 0 0 / 0.45);
+  transition: border-color 0.12s ease, transform 0.12s ease, box-shadow 0.12s ease, opacity 0.12s ease;
+  --coin: #e8322f;
+  --coin-dark: #8e1010;
+}
+.arcade-css-cpu {
+  --coin: #9aa0b4;
+  --coin-dark: #4a4f63;
+}
+.arcade-css-face {
+  height: 3.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 38%, #46548a, #181d3a 75%);
+  & img {
+    width: 2.6rem;
+    height: 2.6rem;
+    object-fit: contain;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.5));
+  }
+}
+.arcade-css-name {
+  min-height: 1.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 2px;
+  background: #0b0d1a;
+  color: #fff;
+  font-size: 0.6rem;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 #000;
+}
+.arcade-css-slot[aria-pressed="true"] {
+  border-color: var(--coin);
+  box-shadow: inset 0 0 0 1px #12152a, 0 0 0 2px var(--coin-dark), 0 0 14px -2px var(--coin);
+  & .arcade-css-face {
+    background: radial-gradient(circle at 50% 38%, #6a7cc4, #232a55 75%);
+  }
+  &::after {
+    content: attr(data-token);
+    position: absolute;
+    right: -6px;
+    top: -7px;
+    width: 1.55rem;
+    height: 1.55rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #fff;
+    border-radius: 9999px;
+    background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--coin) 55%, #fff), var(--coin) 55%, var(--coin-dark));
+    color: #fff;
+    font-size: 0.55rem;
+    font-weight: 900;
+    font-style: italic;
+    font-family: var(--font-display);
+    text-shadow: 0 1px 0 rgb(0 0 0 / 0.6);
+    box-shadow: 0 2px 4px rgb(0 0 0 / 0.5);
+  }
+}
+.arcade-css-slot:disabled:not([aria-pressed="true"]) {
+  opacity: 0.45;
+}
+@media (hover: hover) {
+  .arcade-css-slot:not(:disabled):not([aria-pressed="true"]):hover {
+    border-color: #fff;
+    transform: translateY(-2px);
+  }
+}
+.arcade-pick-row:has(> .arcade-css-slot) {
+  padding-top: 8px;
+  padding-right: 8px;
+}
+/* On phones the slots are a size smaller and the game's banner shorter (round 1031): the banner and two rows of
+   full-size slots filled the first screen, so the game and its Play button started below it. Same look; the slots
+   are about 15 px shorter each, the banner 40 px, set with it above). */
+@media (max-width: 639px) {
+  .arcade-css-slot {
+    width: 4.25rem;
+  }
+  .arcade-css-face {
+    height: 2.5rem;
+    & img {
+      width: 2.1rem;
+      height: 2.1rem;
+    }
+  }
+  .arcade-css-name {
+    min-height: 1.45rem;
+    font-size: 0.55rem;
+  }
+}
+
+/* Melee's own select-screen tile over the stock icon (round 1046, lib/cssTile.ts): the face filling the slot's
+   picture, crisp like the game's (Sheik's painted from her model, round 1132). */
+.arcade-css-face {
+  position: relative;
+  overflow: hidden;
+}
+.arcade-css-tile {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  aspect-ratio: 64 / 33; /* the tile's own shape: as tall as the slot's picture, its sides trimmed */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.arcade-css-tile-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.5));
+}

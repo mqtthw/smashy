@@ -4,6 +4,7 @@
 // pages, so moving between pages never recreates it. On the tournament's page it's laid exactly over
 // the page's slot (and scrolls with it); anywhere else it floats above the tab bar with a link back and
 // a close button. Only its position changes: moving an iframe in the page would reload it.
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { closeStream, getStreamDock, getStreamDockOnServer, subscribeStreamDock } from "@/lib/streamDock";
@@ -51,17 +52,17 @@ export default function StreamDock() {
       style={style}
       className={
         floating
-          ? "fixed bottom-[calc(var(--dock-h,4.5rem)+env(safe-area-inset-bottom,0px)+1.25rem)] right-3 z-40 flex w-[min(64vw,20rem)] flex-col overflow-hidden rounded-xl bg-neutral-950 shadow-2xl ring-1 ring-white/15 print:hidden md:bottom-4 md:right-4 md:w-80"
-          : "z-[1] overflow-hidden rounded-xl bg-surface print:hidden"
+          ? "menu-pop menu-pop-up fixed bottom-[calc(var(--dock-h,4.5rem)+env(safe-area-inset-bottom,0px)+1.25rem)] right-3 z-40 flex w-[min(64vw,20rem)] flex-col overflow-hidden rounded-[4px] bg-neutral-950 shadow-2xl ring-1 ring-white/15 print:hidden md:bottom-4 md:right-4 md:w-80"
+          : "z-[1] overflow-hidden rounded-[4px] bg-surface print:hidden"
       }
     >
       {floating && (
-        <div className="flex items-center gap-1 px-2 py-1 text-xs text-white">
-          <Link href={`${stream.eventPath}#watch`} className="min-w-0 flex-1 truncate font-semibold hover:underline">
+        <div className="flex items-center gap-1 pl-2 text-xs text-white">
+          <Link href={`${stream.eventPath}#watch`} className="min-w-0 flex-1 truncate py-2.5 font-semibold hover:underline">
             {stream.eventName}
           </Link>
-          <button type="button" onClick={closeStream} aria-label={t("browse.stream.close")} title={t("browse.stream.close")} className="shrink-0 rounded-full p-1 text-white/80 hover:bg-white/15">
-            <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-none stroke-current" strokeWidth={2.5}><path d="M6 6l12 12M18 6L6 18" /></svg>
+          <button type="button" onClick={closeStream} aria-label={t("browse.stream.close")} title={t("browse.stream.close")} className="shrink-0 rounded-[3px] p-3 text-white/80 hover:bg-white/15">
+            <Icon name="close" className="h-4 w-4" />
           </button>
         </div>
       )}

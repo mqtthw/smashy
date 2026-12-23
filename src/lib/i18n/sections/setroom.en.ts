@@ -1,7 +1,7 @@
 // English phrases for one part of Smashy (see ../en.ts). Keys start with "setroom.".
 export const setroomEn = {
   // The set page (/host/set/[id])
-  "setroom.backToBracket": "← Bracket",
+  "setroom.backToBracket": "Bracket",
   "setroom.eventSet": "{event} · Set {id}",
   "setroom.share": "Share this set",
   "setroom.bestOf": "Best of {n}",
@@ -15,7 +15,7 @@ export const setroomEn = {
   "setroom.noShow.overdueHost": "The no-show time is up: you can disqualify a player who isn't here.",
   "setroom.noShow.overdue": "The no-show time is up: the TO can disqualify a player who isn't here.",
   "setroom.noShow.deadline": "A player who isn't here by {time} can be disqualified by the TO.",
-  "setroom.noShow.here": "{name}: here ✓",
+  "setroom.noShow.here": "{name}: here",
   "setroom.noShow.notHere": "{name}: not here yet",
   "setroom.feederLive": "This set starts when that one ends.",
   "setroom.feederNext": "This set starts after that one.",
@@ -71,6 +71,8 @@ export const setroomEn = {
   "setroom.final.theyReported": "{name} reported {result}. If that's right, report the same so the TO can confirm it quickly.",
   "setroom.final.checked": "The TO checks every reported result before it counts.",
   "setroom.final.didYouWin": "Did you win?",
+  "setroom.final.send": "Report: {result}",
+  "setroom.final.different": "Different score",
   "setroom.final.score": "Final score",
 
   // Server messages (live-actions.ts)
@@ -88,7 +90,7 @@ export const setroomEn = {
   "setroom.err.noReport": "There's no report of yours to take back.",
 
   // Stage striking on one phone (/strike)
-  "setroom.strike.backToPicker": "← Pick a ruleset",
+  "setroom.strike.backToPicker": "Pick a ruleset",
   "setroom.strike.quickTitle": "Quick stage striking",
   "setroom.strike.quickIntro": "Choose your starters, then strike. 2 bans after each game. For your scene's exact rules, pick its ruleset instead.",
   "setroom.strike.quickRules": "quick rules",
@@ -103,7 +105,7 @@ export const setroomEn = {
   "setroom.strike.struck": " (struck)",
   "setroom.strike.banned": "banned",
   "setroom.strike.blocked": "can't pick (DSR)",
-  "setroom.strike.undo": "↶ Undo",
+  "setroom.strike.undo": "Undo",
   "setroom.strike.agree": "We agree on a stage",
   "setroom.strike.newSet": "New set",
   "setroom.strike.starters": "Starters",
@@ -135,8 +137,11 @@ export const setroomEn = {
   "setroom.notif.requests": "Follow requests",
   "setroom.notif.accept": "Accept",
   "setroom.notif.decline": "Decline",
-  "setroom.notif.emptyEvents": "No event notifications yet. Set calls, check-in reminders and results show up here.",
-  "setroom.notif.empty": "No notifications yet. When people follow you, like, reply, or repost, it shows up here.",
+  "setroom.notif.emptyEvents": "No event notifications yet",
+  "setroom.notif.emptyEventsBody": "Set calls, check-in reminders and results show up here.",
+  "setroom.notif.empty": "No notifications yet",
+  "setroom.notif.emptyBody": "When people follow you, like, reply or repost, it shows up here.",
+  "setroom.notif.new": "New",
   "setroom.notif.someone": "Someone",
   "setroom.notif.andOthers": "{name} and 1 other|{name} and {n} others",
   "setroom.notif.follow": "{who} followed you",

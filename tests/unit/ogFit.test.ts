@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/og", () => ({ ImageResponse: class {} }));
 
-const { fitWidth, textEms } = await import("@/lib/ogCard");
+const { fitBox, fitWidth, textEms } = await import("@/lib/ogCard");
 
 describe("fitWidth", () => {
   it("keeps short tags at the biggest size", () => {
@@ -18,5 +18,18 @@ describe("fitWidth", () => {
   });
   it("counts Japanese as full width", () => {
     expect(textEms("スマッシュ")).toBe(5);
+  });
+});
+
+describe("fitBox", () => {
+  it("keeps short titles at the biggest size and shrinks long ones", () => {
+    expect(fitBox("Genesis X4", 500, 250, 88, 38)).toBe(88);
+    expect(fitBox("The Very Long Name of a Monthly Tournament in Austin, Texas", 500, 250, 88, 38)).toBeLessThan(70);
+  });
+  it("makes room for the longest word", () => {
+    expect(fitBox("SOMETHING", 435, 270, 88, 38)).toBeLessThan(76);
+  });
+  it("ends at the smallest size for text without spaces", () => {
+    expect(fitBox("スマッシュ".repeat(20), 400, 200, 88, 38)).toBe(38);
   });
 });

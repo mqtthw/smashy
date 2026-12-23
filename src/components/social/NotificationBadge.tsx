@@ -40,8 +40,8 @@ export default function NotificationBadge({ className = "" }: { className?: stri
   const count = useSyncExternalStore(unread.subscribe, unread.get, () => 0);
   if (!count) return null;
   return (
-    <span className={`inline-flex min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold leading-5 text-on-brand ${className}`} aria-label={t("feed.unreadNotifications", { n: count })}>
-      {count > 99 ? "99+" : count}
+    <span className={`inline-flex min-w-5 items-center justify-center rounded-[3px] bg-[var(--action)] px-1.5 text-[11px] font-bold leading-5 text-white ${className}`} aria-label={t("feed.unreadNotifications", { n: count })}>
+      <span key={count} className="tick-in">{count > 99 ? "99+" : count}</span>
     </span>
   );
 }

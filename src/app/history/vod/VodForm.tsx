@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { GAMES, type GameKey } from "@/lib/games";
+import { keepValuesOnSubmit } from "@/lib/forms";
 import { useT } from "@/lib/i18n/client";
 import { addMajorVodAction } from "../actions";
 
@@ -12,9 +13,9 @@ export default function VodForm({ majors, selected }: { majors: VodMajorOption[]
   const t = useT();
   const [state, action, pending] = useActionState(addMajorVodAction, {});
   const games = [...new Set(majors.flatMap((m) => m.games))];
-  if (state.ok) return <p className="card p-4 text-sm text-success" aria-live="polite">{t(state.approved ? "history.vod.added" : "history.vod.sent")}</p>;
+  if (state.ok) return <p ref={(el) => el?.focus()} tabIndex={-1} role="status" className="rise card p-4 text-sm text-success">{t(state.approved ? "history.vod.added" : "history.vod.sent")}</p>;
   return (
-    <form action={action} className="card flex flex-col gap-3 p-4 text-sm">
+    <form action={action} onSubmit={keepValuesOnSubmit(action)} className="card flex flex-col gap-3 p-4 text-sm">
       <label className="flex flex-col gap-1">
         {t("history.vod.major")}
         <select name="major" required defaultValue={selected ?? ""} className="field">

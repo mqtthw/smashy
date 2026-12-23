@@ -4,6 +4,7 @@
 import Hint from "@/components/ui/Hint";
 import { useState, useTransition } from "react";
 import { announceToPlayers } from "@/app/host/actions";
+import { attempt } from "./attempt";
 import { useT } from "@/lib/i18n/client";
 
 export default function HostAnnounce({ eventId, players }: { eventId: string; players: number }) {
@@ -14,7 +15,7 @@ export default function HostAnnounce({ eventId, players }: { eventId: string; pl
   const send = () =>
     start(async () => {
       setNote(null);
-      const res = await announceToPlayers(eventId, text);
+      const res = await attempt(() => announceToPlayers(eventId, text), t("common.offline"));
       if (res.error) setNote({ ok: false, text: res.error });
       else {
         setText("");
@@ -40,7 +41,7 @@ export default function HostAnnounce({ eventId, players }: { eventId: string; pl
           onChange={(e) => setText(e.target.value)}
           placeholder={t("hostrun.announce.placeholder")}
         />
-        <button type="submit" className="btn btn-primary" disabled={pending || text.trim().length < 3}>
+        <button type="submit" className="btn btn-md btn-primary shrink-0" disabled={pending || text.trim().length < 3}>
           {pending ? t("hostrun.announce.sending") : t("hostrun.announce.send")}
         </button>
       </form>

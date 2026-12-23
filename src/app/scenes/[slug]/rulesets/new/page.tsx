@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -31,7 +32,7 @@ async function Editor({ params }: Pick<PageProps<"/scenes/[slug]/rulesets/new">,
 export default function NewRulesetPage(props: PageProps<"/scenes/[slug]/rulesets/new">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <Link href=".." className="pt-2 text-sm text-muted hover:text-foreground"><T k="media.scene.backToScene" /></Link>
+      <Link href=".." className="pt-2 text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="media.scene.backToScene" /></Link>
       <Suspense fallback={<PageSkeleton />}>
         <Editor params={props.params} />
       </Suspense>

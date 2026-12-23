@@ -1,7 +1,10 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { attempt } from "./attempt";
+import { useLanded } from "./useLanded";
 import { checkInHostedEvent, joinHostedEvent, joinHostedWaitlist, leaveHostedEvent, leaveHostedWaitlist } from "@/app/host/actions";
 import { useT } from "@/lib/i18n/client";
 import { signInPath } from "@/lib/returnTo";
@@ -35,26 +38,31 @@ export default function EntrantActions({
   const t = useT();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const run = (fn: () => Promise<{ error?: string }>) =>
+  const { box, expect } = useLanded(`${joined}:${checkedIn}:${waiting !== null}`);
+  const run = (fn: () => Promise<{ error?: string }>, yes = false) =>
     start(async () => {
       setError(null);
-      const res = await fn();
-      if (res.error) setError(res.error);
+      expect(yes ? "yes" : "quiet");
+      const res = await attempt(fn, t("common.offline"));
+      if (res.error) {
+        expect(null);
+        setError(res.error);
+      }
     });
 
   if (!signedIn) {
     return canJoin ? <Link prefetch={false} href={signInPath(`/host/${eventId}`)} className="btn btn-lg btn-primary btn-hero">{t("entering.signInToEnter")}</Link> : null;
   }
   return (
-    <div className="flex flex-col gap-2">
+    <div ref={box} tabIndex={-1} className="flex flex-col gap-2 outline-none">
       {!joined && canJoin && !full && waiting === null && (
-        <button type="button" disabled={pending} onClick={() => run(() => joinHostedEvent(eventId))} className="btn btn-lg btn-primary btn-hero">
+        <button type="button" disabled={pending} onClick={() => run(() => joinHostedEvent(eventId), true)} className="btn btn-lg btn-primary btn-hero">
           {pending ? t("entering.signingUp") : asHost ? t("entering.signUpAsHost") : t("entering.signUp")}
         </button>
       )}
       {!joined && canJoin && full && waiting === null && (
         <>
-          <button type="button" disabled={pending} onClick={() => run(() => joinHostedWaitlist(eventId))} className="btn btn-lg btn-primary btn-hero">
+          <button type="button" disabled={pending} onClick={() => run(() => joinHostedWaitlist(eventId), true)} className="btn btn-lg btn-primary btn-hero">
             {pending ? t("entering.joiningWaitlist") : t("entering.joinWaitlist")}
           </button>
           <p className="text-sm text-muted">
@@ -64,36 +72,37 @@ export default function EntrantActions({
       )}
       {!joined && waiting !== null && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span className="font-semibold">
+          <span data-landed className="font-semibold">
             {waitlist > 1 ? t("entering.waitlistPlaceOf", { place: waiting, n: waitlist }) : t("entering.waitlistPlace", { place: waiting })}
           </span>
           <span className="text-muted">{t("entering.waitlistNote")}</span>
-          <button type="button" disabled={pending} onClick={() => run(() => leaveHostedWaitlist(eventId))} className="text-muted underline">
+          <button type="button" disabled={pending} onClick={() => run(() => leaveHostedWaitlist(eventId))} className="py-2 text-muted underline">
             {t("entering.leaveWaitlist")}
           </button>
         </div>
       )}
       {joined && checkInOpen && !checkedIn && (
-        <button type="button" disabled={pending} onClick={() => run(() => checkInHostedEvent(eventId))} className="btn btn-lg btn-primary btn-hero">
+        <button type="button" disabled={pending} onClick={() => run(() => checkInHostedEvent(eventId), true)} className="btn btn-lg btn-primary btn-hero">
           {pending ? t("entering.checkingIn") : t("entering.checkInNow")}
         </button>
       )}
       {joined && (
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span className="font-semibold">{checkedIn ? t("entering.checkedIn") : t("entering.signedUp")}</span>
+        <div className="flex flex-wrap items-center gap-x-4 text-sm">
+          <span data-landed className="text-lg font-bold"><Icon name="check" /> {checkedIn ? t("entering.checkedIn") : t("entering.signedUp")}</span>
           {canWithdraw && (
             <button
               type="button"
               disabled={pending}
               onClick={() => window.confirm(t("entering.withdrawConfirm")) && run(() => leaveHostedEvent(eventId))}
-              className="text-muted underline"
+              className="tap-over py-2 text-muted underline"
             >
               {t("entering.withdraw")}
             </button>
           )}
         </div>
       )}
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {checkedIn && canWithdraw && <p className="-mt-1 text-sm text-muted">{t("entering.checkedInNext")}</p>}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>
   );
 }

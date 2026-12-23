@@ -1,5 +1,6 @@
 // A major from before start.gg, added to Smash history by hand (docs/archive-plan.md, step A3): its
 // dates, place, each game's top 8 and a link to where the results come from. Facts only.
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -76,7 +77,7 @@ async function MajorView({ params }: { params: PageProps<"/history/major/[id]">[
     <>
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap gap-1.5">{m.games.map((g) => <GameBadge key={g} game={g} />)}</div>
-        <h1 className="text-2xl font-bold leading-tight">{m.name}</h1>
+        <h1 className="title-plain text-2xl font-bold leading-tight">{m.name}</h1>
         <p className="text-muted">
           {majorDates(m, lang)}, {year}
           {place ? ` · ${place}` : ""}
@@ -86,7 +87,7 @@ async function MajorView({ params }: { params: PageProps<"/history/major/[id]">[
 
       {events.map((e) => (
         <section key={e.eventId} aria-labelledby={`ev-${e.eventId}`} className="card p-4">
-          <h2 id={`ev-${e.eventId}`} className="font-bold">
+          <h2 id={`ev-${e.eventId}`} className="title-plain font-bold">
             {e.name}
             <span className="font-normal text-muted">
               {m.games.length > 1 && !e.name.toLowerCase().includes(GAMES[e.game].short.toLowerCase()) ? ` · ${GAMES[e.game].short}` : ""}
@@ -100,17 +101,17 @@ async function MajorView({ params }: { params: PageProps<"/history/major/[id]">[
             </Link>
           )}
           {e.top8.length ? (
-            <ol className="mt-2 flex flex-col gap-1">
+            <ol className="top8 mt-3">
               {e.top8.map((r, i) => (
-                <li key={i} className="flex items-center gap-3">
-                  <PlaceMark place={r.place} size="sm" label={t(placeKey(r.place), { n: r.place })} />
-                  <span className={r.place === 1 ? "font-semibold" : undefined}>
+                <li key={i} data-place={r.place}>
+                  <PlaceMark place={r.place} size={r.place === 1 ? "md" : "sm"} label={t(placeKey(r.place), { n: r.place })} />
+                  <span className="top8-name">
                     {(() => {
                       const href = nameLink(e, r.name, placingId(r, links, e.game));
                       return href ? <Link href={href} className="hover:underline">{r.name}</Link> : r.name;
                     })()}
                   </span>
-                  <CharacterStocks game={e.game} names={charactersFor(chars, m.slug, e.eventId, r, links, hidden, e.game)} />
+                  <CharacterStocks game={e.game} names={charactersFor(chars, m.slug, e.eventId, r, links, hidden, e.game)} size={r.place === 1 ? 36 : 24} />
                 </li>
               ))}
             </ol>
@@ -124,7 +125,7 @@ async function MajorView({ params }: { params: PageProps<"/history/major/[id]">[
       <section className="flex flex-col gap-1 text-sm text-muted">
         {m.sourceUrl && host && (
           <a href={m.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-brand">
-            {t("history.major.source", { host })} ↗︎<NewTab />
+            {t("history.major.source", { host })}&nbsp;<Icon name="external" /><NewTab />
           </a>
         )}
         {/* Placings matched to start.gg players came from start.gg (round 526). */}
@@ -132,7 +133,7 @@ async function MajorView({ params }: { params: PageProps<"/history/major/[id]">[
         {chars.size > 0 && <p>{t("history.characters.credit")}</p>}
         {!host?.endsWith("liquipedia.net") && (
           <a href={liquipediaSearch(m.name)} target="_blank" rel="noopener noreferrer" className="self-start text-brand">
-            {t("history.liquipedia")} ↗︎<NewTab />
+            {t("history.liquipedia")}&nbsp;<Icon name="external" /><NewTab />
           </a>
         )}
         {m.suggestedBy && <p>{t("history.major.suggestedBy", { handle: m.suggestedBy })}</p>}
@@ -147,7 +148,7 @@ async function MajorView({ params }: { params: PageProps<"/history/major/[id]">[
 export default function HandMajorPage(props: PageProps<"/history/major/[id]">) {
   return (
     <section className="flex flex-col gap-4 p-4">
-      <Link href="/history" className="text-sm text-muted hover:text-foreground"><T k="history.major.back" /></Link>
+      <Link href="/history" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="history.major.back" /></Link>
       <Suspense fallback={<CardListSkeleton count={3} />}>
         <MajorView params={props.params} />
       </Suspense>

@@ -18,7 +18,7 @@ describe("languages", () => {
   it("fills in names and picks the plural", () => {
     expect(translate("en", "common.showMore", { n: 3 })).toBe("Show 3 more");
     expect(translate("es", "common.showMore", { n: 3 })).toBe("Ver 3 más");
-    expect(translate("es", "signin.sentTo", { email: "a@b.co" })).toContain("a@b.co");
+    expect(translate("es", "signin.dialog.codeSent", { email: "a@b.co" })).toContain("a@b.co");
   });
 
   for (const [name, dict] of [["Spanish", es], ["Japanese", ja], ["French", fr]] as const) {

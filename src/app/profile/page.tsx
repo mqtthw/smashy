@@ -1,12 +1,12 @@
-import MainBadge from "@/components/MainBadge";
+import PlayerCard, { MainSlots } from "@/components/profile/PlayerCard";
 import Hint from "@/components/ui/Hint";
-import { badgeMain } from "@/lib/mainBadge";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import TopClips from "@/components/feed/TopClips";
 import GameBadge from "@/components/GameBadge";
+import { parseMains } from "@/lib/characters";
 import { ADULT_AGE, ageFromBirthdate } from "@/lib/age";
 import { GAME_KEYS, type GameKey } from "@/lib/games";
 import TournamentHistory from "@/components/TournamentHistory";
@@ -17,11 +17,13 @@ import { avatarUrl } from "@/lib/avatarLinks";
 import { getChecklist } from "@/lib/discovery";
 import { MEMBER_INVITES, getMyInviteLink, isInviteOnly, listMyInvites } from "@/lib/invites";
 import MyInvites from "./MyInvites";
+import GettingStarted from "./GettingStarted";
 import MyInviteLink from "./MyInviteLink";
 import NotificationSettings from "./NotificationSettings";
 import MainIconsToggle from "./MainIconsToggle";
 import SpoilerModeToggle from "./SpoilerModeToggle";
 import DockSetting from "./DockSetting";
+import BackgroundSetting from "./BackgroundSetting";
 import PushToggle from "@/components/push/PushToggle";
 import SignOutButton from "@/components/push/SignOutButton";
 import MutedWords from "./MutedWords";
@@ -35,7 +37,6 @@ import { getPlayerHistory, getPlayerRecent } from "@/lib/startgg";
 import { withFresh } from "@/lib/composerTemplates";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { signOut, unlinkStartgg } from "./actions";
-import Avatar from "@/components/ui/Avatar";
 import LanguageSwitch from "@/components/LanguageSwitch";
 import { LangProvider, T } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
@@ -47,6 +48,8 @@ import { PageSkeleton } from "@/components/ui/Skeleton";
 import Icon from "@/components/ui/Icon";
 import AddBirthday from "@/components/AddBirthday";
 import NewTab from "@/components/ui/NewTab";
+import PageHeader from "@/components/ui/PageHeader";
+import ConfirmSubmit from "@/components/ui/ConfirmSubmit";
 import { DISCORD_INVITE } from "@/lib/contact";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -55,22 +58,28 @@ export async function generateMetadata(): Promise<Metadata> {
 
 function GuestProfile() {
   return (
-    <div className="flex flex-col gap-4 px-4 py-6">
-      <h1 className="text-2xl font-bold"><T k="profile.guestTitle" /></h1>
-      <div className="card p-5">
-        <p className="font-semibold"><T k="profile.guest" /></p>
-        <p className="mt-1 text-sm text-muted">
-          <T k="profile.guestBody" />
-        </p>
-        <Link prefetch={false} href="/signin" className="mt-4 inline-block btn btn-lg btn-primary">
-          <T k="signin.pageTitle" />
-        </Link>
+    <div className="flex flex-col gap-4 px-4 pt-4 pb-6">
+      <PageHeader title={<T k="profile.guestTitle" />} />
+      <div className="player-card player-guest">
+        <span className="player-pic player-pic-none" aria-hidden="true"><Icon name="user" /></span>
+        <div className="flex min-w-0 flex-col items-start">
+          <p className="text-title font-bold"><T k="profile.guest" /></p>
+          <p className="mt-1 text-sm text-muted">
+            <T k="profile.guestBody" />
+          </p>
+          <Link prefetch={false} href="/signin" className="mt-4 btn btn-lg btn-primary">
+            <T k="signin.pageTitle" />
+          </Link>
+        </div>
       </div>
-      <section className="card flex flex-col gap-2 p-4">
-        <h2 className="text-meta font-semibold uppercase tracking-wide text-muted"><T k="lang.label" /></h2>
-        <LanguageSwitch />
-      </section>
-      <DockSetting />
+      <div className="settings">
+        <section>
+          <h2><T k="lang.label" /></h2>
+          <LanguageSwitch />
+        </section>
+        <BackgroundSetting />
+        <DockSetting />
+      </div>
       {/* The top clips (round 837): the guest profile ended in half a screen of empty space. */}
       <Suspense fallback={null}>
         <TopClips headingId="profile-clips" bleed />
@@ -100,11 +109,11 @@ async function StartggSection({ userId, searchParams }: { userId: string; search
 
   if (!link) {
     return (
-      <section className="card p-4">
+      <section id="startgg" className="card scroll-mt-24 p-4">
         <h2 className="mb-1 font-bold">{t("people.profile.history")}</h2>
         <p className="text-sm text-muted">{t("people.profile.linkPitch")}</p>
         {typeof linkError === "string" && (
-          <p className="mt-2 text-sm text-danger">{t(LINK_ERRORS[linkError] ?? "people.profile.linkErr.other")}</p>
+          <p role="alert" className="mt-2 text-sm text-danger">{t(LINK_ERRORS[linkError] ?? "people.profile.linkErr.other")}</p>
         )}
         <a href="/link/startgg" className="mt-3 btn btn-md btn-inverse">
           {t("people.profile.linkButton")}
@@ -123,21 +132,21 @@ async function StartggSection({ userId, searchParams }: { userId: string; search
   ]);
 
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
+    <section id="startgg" className="flex scroll-mt-24 flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-bold">{t("people.profile.history")}</h2>
         <div className="flex items-center gap-3 text-sm">
           {link.startgg_slug && (
             <a href={`https://www.start.gg/${link.startgg_slug}`} target="_blank" rel="noopener noreferrer" className="text-muted hover:text-foreground">
-              {t("people.profile.startggProfile", { tag: link.gamer_tag ?? t("people.profile.startggProfileFallback") })}
+              {t("people.profile.startggProfile", { tag: link.gamer_tag ?? t("people.profile.startggProfileFallback") })}&nbsp;<Icon name="external" />
             <NewTab /></a>
           )}
           <form action={unlinkStartgg}>
-            <button className="text-muted underline">{t("people.profile.unlink")}</button>
+            <ConfirmSubmit message={t("people.profile.unlinkAsk")} className="py-1.5 text-muted underline">{t("people.profile.unlink")}</ConfirmSubmit>
           </form>
         </div>
       </div>
-      {linked && <p className="rounded-lg bg-surface p-3 text-sm">{t("people.profile.linked")}</p>}
+      {linked && <p role="status" className="rounded-[4px] bg-surface p-3 text-sm">{t("people.profile.linked")}</p>}
       {history ? (
         <TournamentHistory
           initial={withFresh(history.entries, fresh)}
@@ -165,29 +174,8 @@ async function Invites({ userId }: { userId: string }) {
   return <MyInvites codes={codes} max={MEMBER_INVITES} />;
 }
 
-/** New players: a short getting-started list (gone once everything's done). */
-async function Checklist({ userId, linked }: { userId: string; linked: boolean }) {
-  const items = await getChecklist(userId, linked);
-  if (!items.length) return null;
-  const done = items.filter((i) => i.done).length;
-  const t = await getT();
-  return (
-    <section aria-labelledby="getting-started" className="card flex flex-col gap-2 p-4">
-      <h2 id="getting-started" className="font-bold">{t("people.profile.gettingStarted")} <span className="text-meta font-normal text-muted">{t("people.profile.doneOf", { done, total: items.length })}</span></h2>
-      <ul className="flex flex-col gap-1 text-sm">
-        {items.map((i) => (
-          <li key={i.key}>
-            {i.done ? (
-              <span className="text-muted line-through">✓ {t(`checklist.${i.key}` as MessageKey)}</span>
-            ) : (
-              <Link href={i.href} className="text-brand hover:underline">○ {t(`checklist.${i.key}` as MessageKey)}</Link>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
+/** Where each step of the getting-started list is done, when that's further in than the page itself. */
+const STEP_SPOTS: Record<string, string> = { picture: "/profile/edit#edit-picture", mains: "/profile/edit#edit-mains", bio: "/profile/edit#edit-bio" };
 
 async function SignInMethodsFromParams({ searchParams }: { searchParams: PageProps<"/profile">["searchParams"] }) {
   const { signin_link: linked, signin_link_error: linkError, email_change: emailChange } = await searchParams;
@@ -202,13 +190,18 @@ async function ProfileContent({ searchParams }: { searchParams: PageProps<"/prof
   const t = await getT();
 
   const supabase = await createClient();
-  const [{ data: profile }, { data: privateData }, linked, { data: muted }, going] = await Promise.all([
+  const link = getLinkedPlayer(userId).catch(() => null);
+  const [{ data: profile, error: profileError }, { data: privateData }, linked, { data: muted }, going, steps] = await Promise.all([
     supabase.from("profiles").select("tag, handle, home_city, games, bio, notify_majors, avatar_path, notification_mutes, mains").eq("id", userId).maybeSingle(),
     supabase.from("private_profile_data").select("date_of_birth").eq("user_id", userId).maybeSingle(),
-    getLinkedPlayer(userId).catch(() => null),
+    link,
     supabase.from("muted_words").select("words").eq("user_id", userId).maybeSingle(),
     getMyUpcomingRsvps(userId),
+    // Loaded with the page, not after it: arriving late, the getting-started list pushed everything down (round 1625).
+    link.then((l) => getChecklist(userId, !!l)).catch(() => null),
   ]);
+  // A database hiccup isn't "no profile yet": it used to send members to the sign-up form (round 1625).
+  if (profileError) throw new Error(`profile: ${profileError.message}`);
   if (!profile) redirect("/welcome");
 
   const isMinor = privateData ? ageFromBirthdate(privateData.date_of_birth) < ADULT_AGE : true;
@@ -216,60 +209,64 @@ async function ProfileContent({ searchParams }: { searchParams: PageProps<"/prof
 
   return (
     <LangProvider lang={lang}>
-    <div className="flex flex-col gap-5 px-4 py-6">
-      <div className="flex items-center gap-4">
-        {/* The profile picture in a glossy bubble ring (round 504). */}
-        <span className="portrait-bubble h-20 w-20">
-          <Avatar name={profile.tag} src={avatarUrl(profile.avatar_path)} size="lg" />
-        </span>
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-2 text-2xl font-bold"><span className="truncate">{profile.tag}</span><MainBadge main={badgeMain(profile.mains)} size="md" /></h1>
-          <p className="text-muted">@{profile.handle}{profile.home_city && ` · ${profile.home_city}`}</p>
+    <div className="flex flex-col gap-4 px-4 py-4">
+      <PlayerCard
+        tag={profile.tag}
+        picture={avatarUrl(profile.avatar_path)}
+        handle={<>@{profile.handle}{profile.home_city && ` · ${profile.home_city}`}</>}
+        line={games.length > 0 && <p className="player-line">{games.map((g) => <GameBadge key={g} game={g} />)}</p>}
+        actions={
+          <span className="player-own">
+            <Link href={`/u/${profile.handle}`} className="btn btn-sm btn-outline">
+              {t("people.profile.viewPublic")}
+            </Link>
+            <Link href="/profile/edit" className="btn btn-sm btn-outline">{t("people.profile.edit")}</Link>
+          </span>
+        }
+      >
+        <div className="player-row empty:hidden">
+          <MainSlots mains={parseMains(profile.mains)} label={t("people.u.mains")} />
         </div>
-      </div>
+      </PlayerCard>
       {profile.bio && <p className="whitespace-pre-wrap break-words">{profile.bio}</p>}
-      <Suspense fallback={null}>
-        <Checklist userId={userId} linked={!!linked} />
-      </Suspense>
-      <div className="flex gap-2 text-sm">
-        <Link href={`/u/${profile.handle}`} className="btn btn-sm btn-outline">
-          {t("people.profile.viewPublic")}
-        </Link>
-        <Link href="/profile/edit" className="btn btn-sm btn-outline">{t("people.profile.edit")}</Link>
-      </div>
 
       {/* Your notifications, messages, saved posts and sets, up top (round 511): they were at the very
           bottom, under all the settings. Sign out stays at the bottom. */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <Link href="/notifications" className="flex items-center gap-1 text-muted underline"><Icon name="bell" /> {t("people.profile.notifications")}<NotificationBadge /></Link>
-        <Link href="/messages" className="flex items-center gap-1 text-muted underline"><Icon name="mail" /> {t("nav.messages")}<MessageBadge /></Link>
-        <Link href="/saved" className="flex items-center gap-1 text-muted underline"><Icon name="bookmark" /> {t("people.profile.saved")}</Link>
-        <Link href="/my-sets" className="flex items-center gap-1 text-muted underline"><Icon name="gamepad" /> {t("people.profile.mySets")}</Link>
-        {(await isSiteAdmin(userId)) && (
-          <Link href="/admin" className="font-semibold text-brand">
-            {await countOpenReports().then((n) => (n ? t("people.profile.siteAdminReports", { n }) : t("people.profile.siteAdmin")))}
-          </Link>
-        )}
+      <div className="quick">
+        <Link href="/notifications"><Icon name="bell" /><span>{t("people.profile.notifications")}</span><NotificationBadge /></Link>
+        <Link href="/messages"><Icon name="mail" /><span>{t("nav.messages")}</span><MessageBadge /></Link>
+        <Link href="/saved"><Icon name="bookmark" /><span>{t("people.profile.saved")}</span></Link>
+        <Link href="/my-sets"><Icon name="gamepad" /><span>{t("people.profile.mySets")}</span></Link>
       </div>
-
-      <div className="flex flex-wrap gap-2">
-        {games.map((g) => <GameBadge key={g} game={g} />)}
-      </div>
+      {(await isSiteAdmin(userId)) && (
+        <Link href="/admin" className="tap self-start text-sm font-semibold text-brand">
+          {await countOpenReports().then((n) => (n ? t("people.profile.siteAdminReports", { n }) : t("people.profile.siteAdmin")))}
+        </Link>
+      )}
+      {steps && (
+        <GettingStarted
+          userId={userId}
+          title={t("people.profile.gettingStarted")}
+          count={t("people.profile.doneOf", { done: steps.filter((i) => i.done).length, total: steps.length })}
+          steps={steps.map((i) => ({ key: i.key, label: t(`checklist.${i.key}` as MessageKey), href: STEP_SPOTS[i.key] ?? i.href, done: i.done }))}
+          allSet={t("people.profile.allSet")}
+        />
+      )}
 
       {!privateData && <AddBirthday currentYear={new Date().getFullYear()} />}
       {isMinor && privateData && (
-        <p className="rounded-2xl bg-surface p-4 text-sm text-muted">
+        <p className="card p-4 text-sm text-muted">
           {t("people.profile.minor")}
         </p>
       )}
 
       {going.length > 0 && (
         <section aria-labelledby="going-to" className="card flex flex-col gap-2 p-4">
-          <h2 id="going-to" className="text-meta font-semibold uppercase tracking-wide text-muted">{t("people.profile.goingTo")}</h2>
+          <h2 id="going-to" className="font-bold">{t("people.profile.goingTo")}</h2>
           <ul className="flex flex-col gap-1">
             {going.map((g) => (
               <li key={g.href + g.startsAt}>
-                <Link href={g.href} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-surface">
+                <Link href={g.href} className="-mx-2 flex items-center justify-between gap-3 rounded-[3px] px-2 py-1.5 hover:bg-surface">
                   <span className="truncate font-semibold"><Icon name="calendar" /> {g.name}</span>
                   <span className="shrink-0 text-sm text-muted"><LocalTime iso={g.startsAt} style="dayDateTime" zone /></span>
                 </Link>
@@ -280,15 +277,18 @@ async function ProfileContent({ searchParams }: { searchParams: PageProps<"/prof
       )}
 
       {/* Comes from start.gg: it fills in on its own instead of holding up the whole page (round 554). */}
-      <Suspense fallback={<div className="card h-32 animate-pulse" />}>
+      <Suspense fallback={<div className="card bone h-44" />}>
         <StartggSection userId={userId} searchParams={searchParams} />
       </Suspense>
 
-      <Suspense fallback={null}>
+      {/* Settings: one panel, a quiet section each (look/social.css puts the name at the left on a wide screen). */}
+      <div className="settings">
+      {/* Each part that arrives late holds about its own height, so the settings under it don't move as you reach for them. */}
+      <Suspense fallback={<div className="h-36" />}>
         <Invites userId={userId} />
       </Suspense>
 
-      <Suspense fallback={<div className="card h-28 animate-pulse" />}>
+      <Suspense fallback={<div className="bone h-48" />}>
         <SignInMethodsFromParams searchParams={searchParams} />
       </Suspense>
 
@@ -302,6 +302,8 @@ async function ProfileContent({ searchParams }: { searchParams: PageProps<"/prof
         <MainIconsToggle />
         <SpoilerModeToggle />
       </section>
+
+      <BackgroundSetting />
 
       <DockSetting />
 
@@ -325,19 +327,20 @@ async function ProfileContent({ searchParams }: { searchParams: PageProps<"/prof
         </section>
       )}
 
-      <Suspense fallback={null}>
+      <Suspense fallback={<div className="card bone h-36" />}>
         <SavedAccounts mode="profile" />
       </Suspense>
+      </div>
 
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <SignOutButton action={signOut} />
       </div>
-      <p className="flex flex-wrap gap-4 text-meta text-muted">
-        <Link href="/privacy" className="underline">{t("people.profile.privacy")}</Link>
-        <Link href="/terms" className="underline">{t("signin.terms")}</Link>
-        <a href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer" className="underline">{t("people.profile.discord")} ↗︎</a>
-        <a href="/profile/export" className="underline" download>{t("people.profile.download")}</a>
-        <Link href="/profile/delete" className="underline">{t("people.profile.delete")}</Link>
+      <p className="flex flex-wrap gap-x-4 text-meta text-muted">
+        <Link href="/privacy" className="py-2 underline">{t("people.profile.privacy")}</Link>
+        <Link href="/terms" className="py-2 underline">{t("signin.terms")}</Link>
+        <a href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer" className="py-2 underline">{t("people.profile.discord")}&nbsp;<Icon name="external" /></a>
+        <a href="/profile/export" className="py-2 underline" download>{t("people.profile.download")}</a>
+        <Link href="/profile/delete" className="py-2 underline">{t("people.profile.delete")}</Link>
       </p>
     </div>
     </LangProvider>

@@ -1,6 +1,7 @@
 "use client";
 // The sample plan (lib/practiceSample.ts): a card that shows a filled-in board, routines and week for a character, and
 // makes them the player's own if they want. Opened by /practice#sample=fox (or marth, falco, another character in SAMPLES).
+import Icon from "@/components/ui/Icon";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useLang, useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n/core";
@@ -89,7 +90,7 @@ export function SampleCard() {
     };
   }, [plan, t]);
 
-  if (!on && (state === "used" || state === "usedKept")) return <p className="card border-brand/50 p-3 text-sm font-semibold" role="status">✓ {t(state === "used" ? "practice.sample.used" : "practice.sample.usedKept")}</p>;
+  if (!on && (state === "used" || state === "usedKept")) return <p className="card p-3 text-sm font-semibold" role="status"><Icon name="check" /> {t(state === "used" ? "practice.sample.used" : "practice.sample.usedKept")}</p>;
   if (!on || !plan || !p.ready) return null;
   const close = () => {
     history.replaceState(null, "", "/practice");
@@ -114,13 +115,13 @@ export function SampleCard() {
   const dayName = (d: number) => new Intl.DateTimeFormat(lang, { weekday: "long" }).format(new Date(2026, 11, 6 + d)); // 2026-12-06 is a Sunday
   const routine = (id: string) => plan.routines.find((r) => r.id === id);
   return (
-    <section aria-labelledby="sample" className="card flex flex-col gap-3 border-brand p-4">
+    <section aria-labelledby="sample" className="card flex flex-col gap-3 card-cut p-4">
       <div>
         <h2 id="sample" className="font-bold">{t("practice.sample.title", { name: t(NAME[on]) })}</h2>
         <p className="text-sm text-muted">{t("practice.sample.body", { names: plan.credits.join(", ") })}</p>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element -- a picture drawn in this browser, not a file */}
-      {picture && <img src={picture} alt={t("practice.sample.alt")} className="max-h-96 w-full rounded-lg border border-line object-contain" style={{ background: "#22302a" }} />}
+      {picture && <img src={picture} alt={t("practice.sample.alt")} className="max-h-96 w-full card object-contain" style={{ background: "#22302a" }} />}
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <h3 className="text-sm font-bold">{t("practice.sample.routines")}</h3>

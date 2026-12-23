@@ -1,0 +1,500 @@
+/* Visual overhaul (docs/visual-overhaul.md): nav. The side menu, the phone's bar, sub-tabs and menus. The plates,
+   chips and header buttons are @utility rules in globals.css (plate, chip, header-btn), so pages can still adjust them.
+   Everything here is unlayered, so it beats Tailwind classes on the same element. */
+
+/* ---------- The gold plate: what's selected ----------
+   It sits behind the entry, straight on the left and slanted 12 degrees on the right, and snaps in from the left. */
+:root[data-skin="melee"] {
+  --nav-lean: 0.2126; /* tan(12deg): how far a slanted edge travels per pixel of height */
+  --snap: 0.16s;
+  --row-h: 2.875rem; /* the side menu's rows, and the rows inside a group */
+  --sub-h: 2.375rem;
+}
+:root[data-skin="melee"] :is(.nav-row, .dock-ico)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--select);
+  opacity: 0;
+  transition: transform var(--snap) var(--ease), opacity 0.1s linear;
+}
+
+/* ---------- Side menu (tablets: icons only; from 1024px: icons and words) ---------- */
+:root[data-skin="melee"] :is(.nav-logo, .nav-top, .nav-list, .nav-foot) {
+  display: none;
+}
+@media (min-width: 48rem) {
+  :root[data-skin="melee"] .dock-list {
+    display: none;
+  }
+  :root[data-skin="melee"] .nav-logo {
+    display: block;
+    padding: 1.5rem 0 1.25rem;
+    text-align: center;
+  }
+
+  /* Search, Messages, Profile: one bar in three parts, a corner cut off. */
+  :root[data-skin="melee"] .nav-top {
+    display: grid;
+    flex-shrink: 0;
+    gap: 2px;
+    margin: 0 0.875rem 1rem;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
+  }
+  :root[data-skin="melee"] .nav-key {
+    position: relative;
+    display: flex;
+    height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    background: var(--plane-2);
+    color: var(--muted);
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+  :root[data-skin="melee"] .nav-key:hover {
+    background: var(--plane-3);
+    color: var(--foreground);
+  }
+  :root[data-skin="melee"] .nav-key[aria-current="page"] {
+    background: var(--select);
+    color: var(--on-select);
+  }
+
+  /* The list. */
+  :root[data-skin="melee"] .nav-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 2px 0.875rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--plane-3) transparent;
+  }
+  :root[data-skin="melee"] .nav-row {
+    position: relative;
+    z-index: 0;
+    display: flex;
+    width: 100%;
+    height: var(--row-h);
+    align-items: center;
+    justify-content: center;
+    gap: 0.875rem;
+    color: var(--foreground);
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  :root[data-skin="melee"] .nav-row .nav-ico {
+    color: var(--muted);
+    transition: transform var(--snap) var(--ease);
+  }
+  /* The plate: raised when pointed at, gold when it's the page you're on. */
+  :root[data-skin="melee"] .nav-row::before {
+    transform: translateX(-10px);
+    clip-path: polygon(0 0, 100% 0, calc(100% - var(--row-h) * var(--nav-lean)) 100%, 0 100%);
+  }
+  /* The page you're on also gets a slim second stripe, one shape with the plate. */
+  :root[data-skin="melee"] .nav-row:is([aria-current="page"], [data-on])::before {
+    --d: calc(var(--row-h) * var(--nav-lean));
+    clip-path: polygon(0 0, calc(100% - 9px) 0, calc(100% - 9px - var(--d)) 100%, calc(100% - 5px - var(--d)) 100%, calc(100% - 5px) 0, 100% 0, calc(100% - var(--d)) 100%, 0 100%);
+  }
+  :root[data-skin="melee"] .nav-row:hover::before {
+    background: var(--plane-2);
+    opacity: 1;
+    transform: none;
+  }
+  :root[data-skin="melee"] .nav-row:hover .nav-ico {
+    color: var(--foreground);
+  }
+  :root[data-skin="melee"] .nav-row:active::before {
+    background: var(--plane-3);
+  }
+  :root[data-skin="melee"] .nav-row:is([aria-current="page"], [data-on]) {
+    color: var(--on-select);
+  }
+  :root[data-skin="melee"] .nav-row:is([aria-current="page"], [data-on]) .nav-ico {
+    color: inherit;
+  }
+  :root[data-skin="melee"] .nav-row:is([aria-current="page"], [data-on])::before {
+    background: var(--select);
+    opacity: 1;
+    transform: none;
+  }
+  /* An open group around the page you're on: its icon is gold, its entry has the plate. */
+  :root[data-skin="melee"] .nav-row[data-inside]:not([data-on]) .nav-ico {
+    color: var(--select);
+  }
+  :root[data-skin="melee"] .nav-row:focus-visible,
+  :root[data-skin="melee"] .nav-key:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+  :root[data-skin="melee"] :is(.nav-row, .nav-key)[aria-current="page"]:focus-visible {
+    outline-color: var(--on-select);
+    outline-offset: -5px;
+  }
+
+  /* A group's pages, hung from a thin rail. */
+  :root[data-skin="melee"] .nav-sub {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 2px 0 6px;
+    animation: nav-open 0.18s var(--ease) both;
+  }
+  :root[data-skin="melee"] .nav-sub .nav-row {
+    height: var(--sub-h);
+    font-family: inherit;
+    font-size: 0.9375rem;
+  }
+  :root[data-skin="melee"] .nav-sub .nav-row::before {
+    clip-path: polygon(0 0, 100% 0, calc(100% - var(--sub-h) * var(--nav-lean)) 100%, 0 100%);
+  }
+  :root[data-skin="melee"] .nav-sub .nav-row[aria-current="page"]::before {
+    --d: calc(var(--sub-h) * var(--nav-lean));
+    clip-path: polygon(0 0, calc(100% - 9px) 0, calc(100% - 9px - var(--d)) 100%, calc(100% - 5px - var(--d)) 100%, calc(100% - 5px) 0, 100% 0, calc(100% - var(--d)) 100%, 0 100%);
+  }
+  :root[data-skin="melee"] .nav-caret {
+    display: none;
+  }
+
+  /* Discord, saved accounts, language. */
+  :root[data-skin="melee"] .nav-foot {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    margin: auto 0.875rem 0;
+    padding: 0.5rem 0 0.75rem;
+  }
+  :root[data-skin="melee"] .nav-foot-row {
+    display: flex;
+    min-height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  :root[data-skin="melee"] .nav-foot-row:hover {
+    color: var(--foreground);
+  }
+  :root[data-skin="melee"] .nav-foot-row > svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+/* Tablets: words are for screen readers (and the pointer's tooltip). */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  :root[data-skin="melee"] .nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  :root[data-skin="melee"] .nav-sub {
+    padding: 2px 0;
+    background: var(--plane-1);
+  }
+  :root[data-skin="melee"] .nav-sub .nav-ico {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+}
+@media (min-width: 64rem) {
+  :root[data-skin="melee"] .nav-logo {
+    padding: 1.75rem 0.875rem 1.5rem;
+    text-align: left;
+  }
+  :root[data-skin="melee"] .nav-top {
+    grid-template-columns: repeat(3, 1fr);
+    margin-bottom: 1.25rem;
+  }
+  :root[data-skin="melee"] .nav-row {
+    justify-content: flex-start;
+    padding: 0 0.875rem;
+  }
+  :root[data-skin="melee"] .nav-row:hover > :is(.nav-ico, .nav-label) {
+    transform: translateX(3px);
+  }
+  :root[data-skin="melee"] .nav-label {
+    transition: transform var(--snap) var(--ease);
+  }
+  :root[data-skin="melee"] .nav-sub {
+    margin-left: 1.5rem;
+    padding-left: 0.625rem;
+    border-left: 2px solid var(--plane-3);
+  }
+  :root[data-skin="melee"] .nav-sub .nav-row {
+    gap: 0.75rem;
+    padding: 0 0.75rem;
+  }
+  :root[data-skin="melee"] .nav-sub .nav-ico {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  :root[data-skin="melee"] .nav-caret {
+    display: block;
+    width: 7px;
+    height: 10px;
+    margin: 0 0.625rem 0 auto;
+    background: currentcolor;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+    opacity: 0.7;
+    transition: transform var(--snap) var(--ease);
+  }
+  :root[data-skin="melee"] [aria-expanded="true"] > .nav-caret {
+    transform: rotate(90deg);
+  }
+  :root[data-skin="melee"] .nav-foot-row {
+    justify-content: flex-start;
+    gap: 1rem;
+    padding: 0 1rem;
+  }
+}
+/* Short windows (a small laptop): tighter rows, so an open group still fits. */
+@media (min-width: 48rem) and (max-height: 50rem) {
+  :root[data-skin="melee"] {
+    --row-h: 2.5rem;
+    --sub-h: 2rem;
+  }
+  :root[data-skin="melee"] .nav-logo {
+    padding-top: 1rem;
+    padding-bottom: 0.875rem;
+  }
+  :root[data-skin="melee"] .nav-top {
+    margin-bottom: 0.625rem;
+  }
+  :root[data-skin="melee"] .nav-foot {
+    padding: 0.25rem 0 0.375rem;
+  }
+}
+@keyframes nav-open {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+
+:root[data-skin="melee"] .nav-ico {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+}
+
+/* Unread counts: red (gold is for what's selected), on the button's top right corner. */
+:root[data-skin="melee"] .nav-badge {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 7px);
+  min-width: 1.125rem;
+  padding: 0 0.25rem;
+  border-radius: 3px;
+  background: var(--action);
+  color: #ffffff;
+  line-height: 1.125rem;
+  text-align: center;
+}
+
+/* ---------- The phone's bar: a solid plate with a cut corner ---------- */
+@media (max-width: 47.99rem) {
+  :root[data-skin="melee"] .app-dock {
+    filter: drop-shadow(0 6px 10px rgb(4 5 14 / 0.55));
+  }
+  /* A lighter edge, then the plate one pixel inside it: a border can't follow the cut. */
+  :root[data-skin="melee"] .app-dock::before,
+  :root[data-skin="melee"] .app-dock::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: #3a406f;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
+  }
+  :root[data-skin="melee"] .app-dock::after {
+    inset: 1px;
+    background: var(--plane-1);
+  }
+  :root[data-skin="melee"] .dock-list {
+    display: flex;
+    padding: 0 0.25rem;
+  }
+  :root[data-skin="melee"] .dock-list > li {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  :root[data-skin="melee"] .dock-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.5rem 0 0.4375rem;
+    color: var(--muted);
+    font-size: min(0.6875rem, 3.4375vw); /* stops growing with the screen, so six tabs fit with very large text (round 1625) */
+    line-height: 1rem;
+    font-weight: 600;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :root[data-skin="melee"] .dock-ico {
+    position: relative;
+    z-index: 0;
+    display: flex;
+    width: min(3rem, 13vw);
+    height: 1.875rem;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.12s var(--ease);
+  }
+  :root[data-skin="melee"] .dock-ico::before {
+    transform: skewX(var(--slant)) scaleX(0.5);
+  }
+  :root[data-skin="melee"] .dock-ico .nav-badge {
+    top: -4px;
+    left: calc(50% + 6px);
+  }
+  :root[data-skin="melee"] .dock-tab[aria-current="page"] {
+    color: var(--foreground);
+  }
+  :root[data-skin="melee"] .dock-tab[aria-current="page"] .nav-ico {
+    color: var(--on-select);
+  }
+  :root[data-skin="melee"] .dock-tab[aria-current="page"] .dock-ico::before {
+    opacity: 1;
+    transform: skewX(var(--slant));
+  }
+  /* At touch: the plate shows at once and the icon dips. */
+  :root[data-skin="melee"] .dock-tab:active .dock-ico {
+    transform: scale(0.92);
+  }
+  :root[data-skin="melee"] .dock-tab:active:not([aria-current="page"]) .dock-ico::before {
+    background: var(--plane-3);
+    opacity: 1;
+    transform: skewX(var(--slant));
+  }
+  :root[data-skin="melee"] .dock-tab:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -3px;
+  }
+  /* Reels: the page is black, so the bar is too. */
+  :root[data-skin="melee"] body.reels-open .app-dock::after {
+    background: #0e0f16;
+  }
+}
+
+/* ---------- Header buttons with a count ---------- */
+:root[data-skin="melee"] .header-btn > .nav-badge {
+  top: -5px;
+  left: auto;
+  right: -5px;
+}
+/* The phone's menu button carries its counts beside the icon. */
+:root[data-skin="melee"] .header-btn > .bg-brand:not(.nav-badge) {
+  border-radius: 3px;
+  background: var(--action);
+  color: #ffffff;
+}
+
+/* ---------- Sub-tabs (Hot / New / Top): words, a short gold bar under the picked one ----------
+   A row: <nav className="subtabs">, each link "subtab" with aria-current="page" (or aria-pressed) when picked. */
+:root[data-skin="melee"] .subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 1.25rem;
+}
+:root[data-skin="melee"] .subtab {
+  position: relative;
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color 0.14s ease;
+}
+:root[data-skin="melee"] .subtab.text-meta {
+  font-size: var(--text-meta);
+}
+:root[data-skin="melee"] .subtab::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  left: 0;
+  width: 1.375rem;
+  height: 4px;
+  background: var(--select);
+  opacity: 0;
+  transform: skewX(var(--slant)) scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform var(--snap) var(--ease), opacity 0.1s linear;
+}
+:root[data-skin="melee"] .subtab:hover,
+:root[data-skin="melee"] .subtab:is([aria-current="page"], [aria-pressed="true"]) {
+  color: var(--foreground);
+}
+:root[data-skin="melee"] .subtab:is([aria-current="page"], [aria-pressed="true"])::after {
+  opacity: 1;
+  transform: skewX(var(--slant));
+}
+:root[data-skin="melee"] .subtab:active {
+  color: var(--select);
+}
+:root[data-skin="melee"] .subtab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* On a card a chip's own plane is nearly the card's, so there it's a step lighter. */
+:root[data-skin="melee"] :is(.card, .path-step:first-child > .path-body) .chip:not(:has(:checked), [aria-current="page"], [aria-pressed="true"], [aria-checked="true"]) {
+  background: var(--plane-3);
+  &:hover {
+    background: var(--btn-quiet-hi);
+  }
+}
+
+/* ---------- A second row of chips, quieter: no fill until pointed at, the picked one gold words on a plate ---------- */
+:root[data-skin="melee"] .chips-quiet .chip {
+  background: transparent;
+  color: var(--muted);
+}
+:root[data-skin="melee"] .chips-quiet .chip:hover {
+  background: var(--plane-2);
+  color: var(--foreground);
+}
+:root[data-skin="melee"] .chips-quiet .chip:is([aria-current="page"], [aria-pressed="true"], [aria-checked="true"], :has(:checked)) {
+  background: var(--plane-2);
+  color: var(--select);
+}
+
+/* ---------- Menus that open (a chip row's More, a page's More) ---------- */
+:root[data-skin="melee"] .overflow-menu {
+  border-radius: 4px;
+  background: var(--plane-1);
+  box-shadow: 0 0 0 1px var(--line-strong), 0 12px 24px rgb(4 5 14 / 0.6);
+  animation: nav-open 0.14s var(--ease) both;
+}
+:root[data-skin="melee"] .pop-menu a {
+  min-height: 2.5rem;
+  display: flex;
+  align-items: center;
+  border-radius: 3px;
+}
+:root[data-skin="melee"] .pop-menu a:is(:hover, :focus-visible) {
+  background: var(--select);
+  color: var(--on-select);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="melee"] :is(.nav-sub, .overflow-menu) {
+    animation: none;
+  }
+  :root[data-skin="melee"] :is(.nav-row, .dock-ico, .plate, .subtab, .nav-label, .nav-caret, .nav-ico),
+  :root[data-skin="melee"] :is(.nav-row, .dock-ico, .plate)::before,
+  :root[data-skin="melee"] .subtab::after {
+    transition: none;
+  }
+}

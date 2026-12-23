@@ -10,9 +10,10 @@ export const SIGNIN_SENDER = "signin@send.smashy.gg";
 export const OPERATOR_NAME: string | null = "Matthew Smith";
 export const APP_PUBLISHER: string | null = "Pelagos LLC";
 
-// The Smashy Discord server (made 2026-11-15 on the Smashy Discord account): a permanent invite that
+// The Smashy Discord server (made 2026-11-15 on the Smashy Discord account): an invite that never
+// expires (new 2026-12-23; the first one had run out). To check one: Discord must say expires_at null. It
 // lands on #welcome. Shown on /about and /profile.
-export const DISCORD_INVITE = "https://discord.gg/BYU7dudbg";
+export const DISCORD_INVITE = "https://discord.gg/p4MnPTNAbt";
 
 // The store apps (launch day, 2026-11-17): iPhone and iPad on the App Store (live 2026-11-16) and
 // Android on Google Play (live 2026-11-17). Shown by components/GetTheApp on the website only.

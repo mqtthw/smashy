@@ -7,6 +7,7 @@
 // requests and start.gg allows the whole site 80 a minute, so visitors who aren't signed in see
 // Smashy's saved copy where there is one, and otherwise have limits members don't (guestBudget.ts). Players who asked not to be listed, and
 // Smashy members who don't show their stats (the default for teens), have no page here.
+import Icon from "@/components/ui/Icon";
 import { startggKey } from "@/lib/seasonsMath";
 import LuckyStatsCard from "@/components/stats/LuckyStatsCard";
 import { luckyStatsOn } from "@/lib/luckyStats";
@@ -36,6 +37,7 @@ import { guestLookup } from "@/lib/guestLookup";
 import { computeStats, getLinkedPlayer, getRecentSets, getVisibleRecentSets, headToHead, hideHiddenOpponents, playerOnSmashy, portraitCharacters } from "@/lib/playerStats";
 import { getPlayerResults, getStartggPlayer } from "@/lib/startggPlayers";
 import { getSavedPlayer } from "@/lib/playerIndex";
+import StartggDown from "../StartggDown";
 import { getPlayerSnapshot, lookupToKeep, savePlayerSnapshot, snapshotStale, type PlayerSnapshot } from "@/lib/playerSnapshots";
 import { isCrawler } from "@/lib/guestPages";
 import { playerSearchFacts } from "@/lib/playerSearchable";
@@ -114,7 +116,7 @@ async function PlayerContent({ params }: { params: PageProps<"/players/[id]">["p
     const [facts, onSmashy] = await Promise.all([playerSearchFacts(id).catch(() => null), onSmashyOnce(id).catch(() => null)]);
     if (!facts?.top8) {
       if (!onSmashy?.allowed) return <p className="p-6 text-muted">{t("people.player.hidden")}</p>;
-      return facts ? <h1 className="px-4 pt-4 text-center text-3xl">{facts.tag}</h1> : <p className="p-6 text-muted">{t("people.player.hidden")}</p>;
+      return facts ? <h1 className="title-plain px-4 pt-4 text-center text-3xl">{facts.tag}</h1> : <p className="p-6 text-muted">{t("people.player.hidden")}</p>;
     }
   }
   // A guest while start.gg is in heavy use (round 781): start.gg isn't asked, and the page shows what
@@ -163,33 +165,34 @@ async function PlayerContent({ params }: { params: PageProps<"/players/[id]">["p
   if (player === null) notFound();
   // Busy and nothing saved about this player: the short "busy" card is all there is to show.
   if (!player && guestBusy) return <GuestLimit gate="busy" next={`/players/${id}`} t={t} />;
-  if (!player) return <p className="p-6 text-muted">{t("people.startggDown")}</p>;
+  if (!player) return <div className="p-4"><StartggDown href={`/players/${id}`} t={t} /></div>;
 
   return (
     <LangProvider lang={lang}>
-      <header className="flex flex-col items-center gap-1 px-4 pt-4 text-center">
+      <header className="pcard mx-4 mt-3">
         {/* Their most played character in a big glossy bubble (rounds 486 and 494), from the same sets as the stats below. */}
         {copy ? (
-          <Suspense fallback={<span className="portrait-bubble h-32 w-32" aria-hidden />}>
+          <Suspense fallback={<span className="portrait-bubble h-24 w-20 sm:h-32 sm:w-28" aria-hidden />}>
             <PlayerMainIcon playerId={player.playerId} tag={player.tag} saved={copy.sets} />
           </Suspense>
         ) : guestBusy ? (
-          <span className="portrait-bubble relative h-32 w-32"><span className="text-5xl font-bold text-[#7a2a20]" aria-hidden>{[...player.tag][0]?.toUpperCase()}</span></span>
+          <span className="portrait-bubble relative h-24 w-20 sm:h-32 sm:w-28"><span className="text-5xl font-bold text-muted" aria-hidden>{[...player.tag][0]?.toUpperCase()}</span></span>
         ) : (
-          <Suspense fallback={<span className="portrait-bubble h-32 w-32" aria-hidden />}>
+          <Suspense fallback={<span className="portrait-bubble h-24 w-20 sm:h-32 sm:w-28" aria-hidden />}>
             <PlayerMainIcon playerId={player.playerId} tag={player.tag} />
           </Suspense>
         )}
+        <div className="flex min-w-0 flex-col items-start gap-1.5">
         {busy && !crawler && <p role="status" className="rounded-lg bg-surface px-3 py-1 text-meta text-muted">{t("people.player.busySaved")}</p>}
-        <h1 className="flex max-w-full flex-col items-center text-3xl leading-tight break-words">
+        <h1 className="title-plain flex max-w-full flex-col text-3xl leading-tight break-words sm:text-4xl">
           {player.prefix && <span className="font-sans text-body font-semibold tracking-wide text-muted">{player.prefix}</span>}
           {player.tag}
         </h1>
         {/* One row of links (round 845); "Is this you?" and "Ask not to be listed" are at the page's foot. */}
-        <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-meta">
-          {onSmashy.handle && <Link href={`/u/${onSmashy.handle}`} className="link">{t("people.player.claimedBy", { handle: onSmashy.handle })}</Link>}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-meta">
+          {onSmashy.handle && <Link href={`/u/${onSmashy.handle}`} className="link"><Icon name="check" /> {t("people.player.claimedBy", { handle: onSmashy.handle })}</Link>}
           {player.profileUrl && (
-            <a href={player.profileUrl} target="_blank" rel="noopener noreferrer" className="link">{t("people.player.openStartgg")}<NewTab /></a>
+            <a href={player.profileUrl} target="_blank" rel="noopener noreferrer" className="link">{t("people.player.openStartgg")}&nbsp;<Icon name="external" /><NewTab /></a>
           )}
           <IntentLink href={`/players/compare?a=${player.playerId}`} className="link">{t("people.player.compare")}</IntentLink>
           <IntentLink href={`/vods?q=${encodeURIComponent(player.tag)}`} className="link">{t("people.player.videosOf", { tag: player.tag })}</IntentLink>
@@ -198,7 +201,7 @@ async function PlayerContent({ params }: { params: PageProps<"/players/[id]">["p
           <SeasonRanks keys={[startggKey(player.playerId)]} viewerId={userId} className="mt-1" />
         </Suspense>
         {/* Follow any player (round 797): private; their upcoming tournaments show on Events. */}
-        <div className="mt-2">
+        <div className="mt-1.5">
           <Suspense fallback={null}>
             <FollowButton playerId={player.playerId} tag={player.tag} userId={userId} />
           </Suspense>
@@ -207,11 +210,12 @@ async function PlayerContent({ params }: { params: PageProps<"/players/[id]">["p
             phone, and claiming your own page is the main reason a visiting player has to join. A guest goes
             through sign-in and lands on start.gg's approval page. */}
         {!onSmashy.handle && !crawler && (
-          <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-meta text-muted">
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-muted">
             {t("ui.claim.lead")}
             <Link prefetch={false} href="/link/startgg" className="btn btn-sm btn-outline">{t("ui.claim.cta")}</Link>
           </p>
         )}
+        </div>
       </header>
       {/* In a bracket right now (round 455): still in or out, who they lost to, who's next. */}
       {!guestBusy && !copy && (
@@ -281,7 +285,7 @@ async function PlayerMainIcon({ playerId, tag, saved }: { playerId: string; tag:
   );
   const [main, ...others] = icons;
   return (
-    <span className="portrait-bubble relative h-32 w-32" title={icons.map((c) => c.name).join(", ") || undefined}>
+    <span className="portrait-bubble relative h-24 w-20 sm:h-32 sm:w-28" title={icons.map((c) => c.name).join(", ") || undefined}>
       {main ? (
         // Pixel-art stock icons (Melee's are 24 px) at a clean 3x (72 px): at 84 px they looked stretched, at 48 px lost in the circle (round 876).
         pixelArtIcon(main.src, 84) ? (
@@ -292,12 +296,12 @@ async function PlayerMainIcon({ playerId, tag, saved }: { playerId: string; tag:
           <img src={main.src} alt={main.name} width={84} height={84} className="h-[84px] w-[84px]" />
         )
       ) : (
-        <span className="text-5xl font-bold text-[#7a2a20]" aria-hidden>{[...tag][0]?.toUpperCase()}</span>
+        <span className="text-5xl font-bold text-muted" aria-hidden>{[...tag][0]?.toUpperCase()}</span>
       )}
       {others.length > 0 && (
-        <span className="absolute -right-3 bottom-0 flex gap-1">
+        <span className="absolute -bottom-1 left-0 flex w-full justify-center gap-1.5">
           {others.map((c) => (
-            <span key={c.src} className="portrait-bubble h-10 w-10">
+            <span key={c.src} className="portrait-bubble h-7 w-7">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={c.src} alt={c.name} width={26} height={26} className="h-[26px] w-[26px]" />
             </span>
@@ -369,7 +373,7 @@ async function PlayerSets({ playerId, tag, viewerId }: { playerId: string; tag: 
   if (!sets) {
     return (
       <section className="flex flex-col gap-3 p-4">
-        <p className="text-muted">{t("people.startggDown")}</p>
+        <StartggDown href={`/players/${playerId}`} t={t} />
         {results.length > 0 && <PlayerResultsCard results={results} career={!!claimed && saved.length > 0} />}
       </section>
     );
@@ -406,7 +410,7 @@ export default function PlayerPage(props: PageProps<"/players/[id]">) {
       <div className="px-4 pt-4">
         <BackLink href="/search?tab=players" label="people.findPlayer" className="text-meta text-muted hover:text-foreground" />
       </div>
-      <Suspense fallback={<CardListSkeleton count={3} label="Loading player…" className="p-4" />}>
+      <Suspense fallback={<CardListSkeleton count={3} className="p-4" />}>
         <PlayerContent params={props.params} />
       </Suspense>
     </article>

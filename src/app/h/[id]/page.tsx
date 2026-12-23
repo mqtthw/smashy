@@ -39,7 +39,7 @@ async function HighlightView({ params }: Pick<PageProps<"/h/[id]">, "params">) {
         <HighlightTags h={h} />
         <VoteButton highlightId={h.id} voted={h.votedByMe} count={h.voteCount} signedIn={!!userId} isMine={mine} />
       </div>
-      <h1 className="text-2xl font-bold">{h.title}</h1>
+      <h1 className="title-plain text-2xl font-bold">{h.title}</h1>
       <p className="-mt-2 text-sm text-muted">
         {t("feed.h.by")} <Link href={`/u/${h.author.handle}`} className="font-semibold text-foreground hover:underline">{h.author.tag}</Link> · <LocalTime iso={h.createdAt} style="date" />
       </p>
@@ -54,7 +54,7 @@ async function HighlightView({ params }: Pick<PageProps<"/h/[id]">, "params">) {
       <div className="flex items-center gap-4 text-sm">
         {mine ? (
           <form action={deleteHighlight.bind(null, h.id)}>
-            <ConfirmSubmit message={t("feed.h.deleteConfirm")} className="text-muted underline">{t("feed.h.delete")}</ConfirmSubmit>
+            <ConfirmSubmit message={t("feed.h.deleteConfirm")} className="tap-over text-muted underline">{t("feed.h.delete")}</ConfirmSubmit>
           </form>
         ) : (
           userId && <LiveReportButton kind="highlight" targetId={h.id} />

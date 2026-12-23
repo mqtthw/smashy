@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,6 +8,7 @@ import PostComposer from "@/components/feed/PostComposer";
 import { unixNow } from "@/lib/format";
 import { getPostWithReplies } from "@/lib/posts";
 import { buildReplyTree, REPLY_SORTS, type ReplySort } from "@/lib/threadRank";
+import NavSpot from "@/components/NavSpot";
 import ReplyTree from "@/components/discuss/ReplyTree";
 import { clip, isUuid, ownPictureMeta } from "@/lib/siteMeta";
 import { hideInlineSpoilers } from "@/lib/spoilerText";
@@ -69,9 +71,10 @@ async function Thread({ params, searchParams }: PageProps<"/post/[id]">) {
 
   return (
     <LangProvider lang={lang}>
-      <Link href={p.title ? (p.game === "general" ? "/discuss" : `/discuss?game=${p.game}`) : "/"} className="block px-4 pt-4 pb-2 text-sm text-muted hover:text-foreground">
-        {p.title ? t("feed.post.backDiscussions") : t("feed.post.backFeed")}
+      <Link href={p.title ? (p.game === "general" ? "/discuss" : `/discuss?game=${p.game}`) : "/"} className="back-link mx-4 mt-2 text-meta text-muted hover:text-foreground">
+        {p.title ? <><Icon name="arrowLeft" /> {t("feed.post.backDiscussions")}</> : <><Icon name="arrowLeft" /> {t("feed.post.backFeed")}</>}
       </Link>
+      <NavSpot section={p.title ? "discuss" : "feed"} />
       {p.title && !p.removedReason && !p.spoiler && (
         // Lets search engines show the thread as a discussion (title, author, reply count).
         <script
@@ -94,18 +97,18 @@ async function Thread({ params, searchParams }: PageProps<"/post/[id]">) {
       )}
       {!p.title && <h1 className="sr-only">{t("feed.post.by", { name: p.author.tag })}</h1>}
       {/* The post itself is a glass card like the feed's (round 506). */}
-      <div className="card mx-3 mt-3">
+      <div className="card mx-4 mt-2">
         <PostCard post={p} now={now} viewerId={userId} showReplyLink={false} afterDelete={p.title ? "/discuss" : "/"} full />
       </div>
       {userId ? (
         <PostComposer parentId={thread.post.id} placeholder={t("feed.post.replyTo", { name: thread.post.author.tag })} />
       ) : (
-        <div className="border-b border-line px-4 py-3 text-sm text-muted">
+        <div className="border-b border-line px-4 py-4 text-muted">
           <Link prefetch={false} href={signInPath(`/post/${id}`)} className="text-brand">{t("signin.pageTitle")}</Link> {t("feed.post.toReply")}
         </div>
       )}
       {thread.replies.length > 1 && (
-        <nav aria-label={t("feed.post.sortLabel")} className="flex items-center gap-2 border-b border-line px-4 py-2 text-sm">
+        <nav aria-label={t("feed.post.sortLabel")} className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 text-sm">
           <span className="text-muted">{t("feed.post.sort")}</span>
           {REPLY_SORTS.map((s) => (
             <Link key={s} href={`/post/${p.id}?sort=${s}`} scroll={false} aria-current={s === sort ? "page" : undefined} className="chip">
@@ -123,7 +126,7 @@ async function Thread({ params, searchParams }: PageProps<"/post/[id]">) {
 export default function PostPage(props: PageProps<"/post/[id]">) {
   return (
     <section>
-      <Suspense fallback={<FeedSkeleton count={3} label="Loading post…" />}>
+      <Suspense fallback={<FeedSkeleton count={3} />}>
         <Thread params={props.params} searchParams={props.searchParams} />
       </Suspense>
     </section>

@@ -101,7 +101,7 @@ export const uiEs: Record<keyof typeof uiEn, string> = {
   "ui.guest.f.mySetsText": "Vincula start.gg y mira contra quién juegas después, con un aviso cuando te llamen.",
 
   // Legal pages (the frame around them; the documents themselves stay English)
-  "ui.legal.back": "← Perfil",
+  "ui.legal.back": "Perfil",
   "ui.legal.updated": "Última actualización: {date}",
   "ui.legal.draft": "Borrador.",
   "ui.legal.draftBody": "Este es un borrador en lenguaje sencillo que todavía no ha tenido revisión legal. Por ahora está solo en inglés.",
@@ -222,7 +222,7 @@ export const uiEs: Record<keyof typeof uiEn, string> = {
   "ui.help.kind.historyBody": "Un major que falta, un top 8 equivocado, un momento que merece estar en la línea de tiempo.",
   "ui.help.kind.feedback": "Comentarios",
   "ui.help.kind.feedbackBody": "Algo que no funciona o confunde, o una idea. Los comentarios sinceros son los que más ayudan.",
-  "ui.help.tell": "Cuéntanos ↓",
+  "ui.help.tell": "Cuéntanos",
   "ui.help.formTitle": "Tu sugerencia",
   "ui.help.game": "Juego",
   "ui.help.anyGame": "Cualquier juego",

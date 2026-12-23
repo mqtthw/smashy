@@ -3,7 +3,7 @@ import type { setroomEn } from "./setroom.en";
 
 export const setroomJa: Record<keyof typeof setroomEn, string> = {
   // The set page (/host/set/[id])
-  "setroom.backToBracket": "← トーナメント表",
+  "setroom.backToBracket": "トーナメント表",
   "setroom.eventSet": "{event} · セット {id}",
   "setroom.share": "このセットをシェア",
   "setroom.bestOf": "BO{n}",
@@ -17,7 +17,7 @@ export const setroomJa: Record<keyof typeof setroomEn, string> = {
   "setroom.noShow.overdueHost": "遅刻の制限時間を過ぎました。来ていないプレイヤーを失格にできます。",
   "setroom.noShow.overdue": "遅刻の制限時間を過ぎました。来ていないプレイヤーは TO が失格にできます。",
   "setroom.noShow.deadline": "{time}までに来ていないプレイヤーは、TO が失格にできます。",
-  "setroom.noShow.here": "{name}: 到着 ✓",
+  "setroom.noShow.here": "{name}: 到着",
   "setroom.noShow.notHere": "{name}: まだ来ていません",
   "setroom.feederLive": "そのセットが終わるとこのセットが始まります。",
   "setroom.feederNext": "このセットはそのセットの後に始まります。",
@@ -73,6 +73,8 @@ export const setroomJa: Record<keyof typeof setroomEn, string> = {
   "setroom.final.theyReported": "{name}が{result}と報告しました。合っていれば同じ結果を報告すると、TO がすぐに確定できます。",
   "setroom.final.checked": "報告された結果は、TO が確認してから反映されます。",
   "setroom.final.didYouWin": "勝ちましたか？",
+  "setroom.final.send": "報告する：{result}",
+  "setroom.final.different": "スコアが違う",
   "setroom.final.score": "最終スコア",
 
   // Server messages (live-actions.ts)
@@ -90,7 +92,7 @@ export const setroomJa: Record<keyof typeof setroomEn, string> = {
   "setroom.err.noReport": "取り消せる報告がありません。",
 
   // Stage striking on one phone (/strike)
-  "setroom.strike.backToPicker": "← ルールセットを選ぶ",
+  "setroom.strike.backToPicker": "ルールセットを選ぶ",
   "setroom.strike.quickTitle": "かんたんステージ拒否",
   "setroom.strike.quickIntro": "スターターを選んでから拒否します。各試合後に2つ拒否。地元シーンの正確なルールで行うなら、そのルールセットを選んでください。",
   "setroom.strike.quickRules": "かんたんルール",
@@ -105,7 +107,7 @@ export const setroomJa: Record<keyof typeof setroomEn, string> = {
   "setroom.strike.struck": "（拒否済み）",
   "setroom.strike.banned": "拒否済み",
   "setroom.strike.blocked": "選択不可（DSR）",
-  "setroom.strike.undo": "↶ 元に戻す",
+  "setroom.strike.undo": "元に戻す",
   "setroom.strike.agree": "ステージを話し合いで決める",
   "setroom.strike.newSet": "新しいセット",
   "setroom.strike.starters": "スターター",
@@ -137,8 +139,11 @@ export const setroomJa: Record<keyof typeof setroomEn, string> = {
   "setroom.notif.requests": "フォローリクエスト",
   "setroom.notif.accept": "承認",
   "setroom.notif.decline": "拒否",
-  "setroom.notif.emptyEvents": "大会の通知はまだありません。セットの呼び出し、チェックインのリマインダー、結果がここに表示されます。",
-  "setroom.notif.empty": "通知はまだありません。フォロー、いいね、返信、リポストされるとここに表示されます。",
+  "setroom.notif.emptyEvents": "大会の通知はまだありません",
+  "setroom.notif.emptyEventsBody": "セットの呼び出し、チェックインのリマインダー、結果がここに表示されます。",
+  "setroom.notif.empty": "通知はまだありません",
+  "setroom.notif.emptyBody": "フォロー、いいね、返信、リポストされるとここに表示されます。",
+  "setroom.notif.new": "新着",
   "setroom.notif.someone": "誰か",
   "setroom.notif.andOthers": "{name}ほか1人|{name}ほか{n}人",
   "setroom.notif.follow": "{who}があなたをフォローしました",

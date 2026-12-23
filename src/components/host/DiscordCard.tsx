@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { announceOnDiscord, connectDiscord, disconnectDiscord, setDiscordCalls } from "@/app/host/actions";
@@ -36,7 +37,7 @@ export default function DiscordCard({ eventId, connected, calls, canAnnounce }: 
   return (
     <details className="card p-4">
       <summary className="cursor-pointer font-bold">
-        Discord <span className="font-normal text-muted">{connected ? t("hostrun.discord.connected") : t("hostrun.discord.pitch")}</span>
+        Discord <span className="font-normal text-muted">{connected ? <>{t("hostrun.discord.connected")} <Icon name="check" /></> : t("hostrun.discord.pitch")}</span>
       </summary>
       <div className="mt-2 flex flex-col gap-3 text-sm">
         {connected ? (
@@ -56,7 +57,7 @@ export default function DiscordCard({ eventId, connected, calls, canAnnounce }: 
                 }}
                 className="h-4 w-4"
               />
-              {t("hostrun.discord.postCalls")} (&ldquo;Set C: Ben vs Gus → Setup 1&rdquo;)
+              {t("hostrun.discord.postCalls")} (&ldquo;Set C: Ben vs Gus <Icon name="arrowRight" /> Setup 1&rdquo;)
             </label>
             <div className="flex flex-wrap gap-2">
               {canAnnounce && (

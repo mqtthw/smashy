@@ -74,15 +74,16 @@ async function Archive({ searchParams }: { searchParams: PageProps<"/history">["
 
   return (
     <>
+      {/* Full-size chips, the same height as the row's own More button (round 1625): it used to push the page down 4 px. */}
       <OverflowRow label={t("history.years")}>
         {years.map((y) => (
-          <Link key={y} href={href(y, game)} aria-current={y === year ? "page" : undefined} className="chip py-1">{y}</Link>
+          <Link key={y} href={href(y, game)} aria-current={y === year ? "page" : undefined} className="chip">{y}</Link>
         ))}
       </OverflowRow>
-      <OverflowRow label={t("history.games")}>
-        <Link href={href(year, null)} aria-current={!game ? "page" : undefined} className="chip py-1">{t("history.allGames")}</Link>
+      <OverflowRow label={t("history.games")} className="chips-quiet">
+        <Link href={href(year, null)} aria-current={!game ? "page" : undefined} className="chip">{t("history.allGames")}</Link>
         {GAME_KEYS.map((g) => (
-          <Link key={g} href={href(year, g)} aria-current={game === g ? "page" : undefined} className="chip py-1">{GAMES[g].short}</Link>
+          <Link key={g} href={href(year, g)} aria-current={game === g ? "page" : undefined} className="chip">{GAMES[g].short}</Link>
         ))}
       </OverflowRow>
 
@@ -102,44 +103,48 @@ async function Archive({ searchParams }: { searchParams: PageProps<"/history">["
             {game ? t("history.noneGame", { game: GAMES[game].short, year }) : t("history.none", { year })}
           </p>
         ) : (
-          <ul className="card divide-y divide-line">
+          <ul className="card rec">
             {majors.map((m) => {
               const saved = events.get(m.slug) ?? [];
               const winners = winnersByGame(saved).filter((w) => !game || w.game === game);
               const entrants = (game && gameEntrants(saved, game)) || m.entrants;
+              // One line per game it had, with who won it once that's known (a winner in a game the major doesn't list still shows).
+              const lines = [...new Set([...(game ? [game] : m.games), ...winners.map((w) => w.game)])].map((g) => ({ g, won: winners.filter((w) => w.game === g) }));
               return (
               <li key={m.slug}>
-                <Link href={majorHref(m.slug)} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface">
-                  {/* A fixed-width column of centred game labels (round 831), so every name starts at the same place. */}
-                  <span className="flex w-[4.25rem] shrink-0 flex-col gap-1 [&>.badge]:justify-center">
-                    {m.games.map((g) => <GameBadge key={g} game={g} />)}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{m.name}</span>
-                    <span className="block truncate text-meta text-muted">
-                      <MajorDates m={m} />
-                      {majorPlace(m) ? " · " : null}
+                <Link href={majorHref(m.slug)} className="major-row hover:bg-surface">
+                  <span className="major-when"><MajorDates m={m} /></span>
+                  <span className="min-w-0">
+                    <span className="block font-semibold text-pretty">{m.name}</span>
+                    <span className="block text-meta text-muted">
                       <MajorPlace m={m} />
-                      {entrants ? " · " : null}
+                      {majorPlace(m) && entrants ? " · " : null}
                       {entrants ? <T k="browse.entrants" values={{ n: entrants }} /> : null}
                     </span>
-                    {winners.length > 0 && (
-                      <span className="block truncate text-meta">
-                        <Icon name="trophy" className="mr-1 text-[var(--gold)]" />
-                        <span className="sr-only">{t("history.winners")} </span>
-                        {winners.map((w, i) => (
-                          <span key={w.game}>
-                            {i > 0 && " · "}
-                            {w.name}
-                            <CharacterStocks game={w.game} names={winnerCharacters(saved, w.game, chars, links, hidden)} size={14} />
-                            {!game && <span className="text-muted"> ({GAMES[w.game].short})</span>}
-                          </span>
-                        ))}
+                  </span>
+                  <span className="major-won">
+                    {lines.map(({ g, won }) => (
+                      <span key={g} className="major-game">
+                        <GameBadge game={g} />
+                        {won.map((w) => {
+                          const cut = w.name.lastIndexOf("|");
+                          return (
+                            <span key={w.name} className="major-winner">
+                              <Icon name="trophy" className="trophy" />
+                              <span className="sr-only">{t("history.winners")} </span>
+                              <span className="min-w-0 truncate">
+                                {cut > 0 && <span className="font-normal text-muted">{w.name.slice(0, cut).trim()} </span>}
+                                {w.name.slice(cut + 1).trim()}
+                              </span>
+                              <CharacterStocks game={g} names={winnerCharacters(saved, g, chars, links, hidden)} size={20} />
+                            </span>
+                          );
+                        })}
                       </span>
-                    )}
+                    ))}
                   </span>
                 </Link>
-                <VodLinks vods={(vods.get(m.slug) ?? []).filter((v) => !game || v.game === game)} t={t} className="-mt-1 pb-2.5 pl-4 pr-4" />
+                <VodLinks vods={(vods.get(m.slug) ?? []).filter((v) => !game || v.game === game)} t={t} className="major-vods" />
               </li>
               );
             })}
@@ -160,8 +165,8 @@ async function Archive({ searchParams }: { searchParams: PageProps<"/history">["
       <Suspense fallback={null}>
         <YearCharacters year={year} game={game} t={t} />
       </Suspense>
-      <Link href={`/history/vod?year=${year}`} className="self-start text-sm text-muted underline">{t("history.vod.link.year", { year })}</Link>
-      <Link href={`/history/report?year=${year}`} className="self-start text-sm text-muted underline">{t("history.report.link.year", { year })}</Link>
+      <Link href={`/history/vod?year=${year}`} className="-my-1 self-start py-1 text-sm text-muted underline">{t("history.vod.link.year", { year })}</Link>
+      <Link href={`/history/report?year=${year}`} className="-my-1 self-start py-1 text-sm text-muted underline">{t("history.report.link.year", { year })}</Link>
     </>
   );
 }
@@ -172,20 +177,20 @@ export default function HistoryPage(props: PageProps<"/history">) {
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold"><T k="history.title" /></h1>
         {/* History's three parts as one line of words, this one underlined (round 873: two bare links
-            stacked under the title looked unfinished). The links are thumb-sized (round 1030: about 40 px tall,
-            the extra taken back with negative margins so the line looks the same). */}
-        <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <span aria-current="page" className="font-bold underline decoration-brand decoration-2 underline-offset-[6px]"><T k="ui.guest.majors" /></span>
-          <Link href="/history/timeline" className="-my-2.5 py-2.5 text-muted hover:text-foreground"><T k="history.timeline.link" /></Link>
-          <Link href="/history/records" className="-my-2.5 py-2.5 text-muted hover:text-foreground"><T k="history.records.link" /></Link>
+            stacked under the title looked unfinished). The links are thumb-sized (round 1030). */}
+        <nav className="subtabs">
+          <span aria-current="page" className="subtab"><T k="ui.guest.majors" /></span>
+          <Link href="/history/timeline" className="subtab"><T k="history.timeline.link" /></Link>
+          <Link href="/history/records" className="subtab"><T k="history.records.link" /></Link>
           {/* Round 1066: which characters are played at majors and how they do. */}
-          <Link href="/history/characters" className="-my-2.5 py-2.5 text-muted hover:text-foreground"><T k="history.chars.link" /></Link>
+          <Link href="/history/characters" className="subtab"><T k="history.chars.link" /></Link>
           {/* Round 1081: players ranked by their majors in the last year. */}
-          <Link href="/rankings" className="-my-2.5 py-2.5 text-muted hover:text-foreground"><T k="history.rank.link" /></Link>
-          <Link href="/arcade" className="-my-2.5 py-2.5 text-muted hover:text-foreground"><T k="history.arcade.link" /></Link>
+          <Link href="/rankings" className="subtab"><T k="history.rank.link" /></Link>
+          <Link href="/arcade" className="subtab"><T k="history.arcade.link" /></Link>
         </nav>
       </header>
-      <Suspense fallback={<CardListSkeleton count={6} />}>
+      {/* Ten: with six, the documentaries under them showed for a moment and then jumped away (round 1625). */}
+      <Suspense fallback={<CardListSkeleton count={10} />}>
         <Archive searchParams={props.searchParams} />
       </Suspense>
       <Documentaries />

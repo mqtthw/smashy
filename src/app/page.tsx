@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { after } from "next/server";
@@ -66,8 +67,8 @@ async function templateOptions(userId: string) {
 /** `shared`: the copy guests share, shown to a member whose own feed was too slow (round 778). */
 type FeedData = { entries: TimelineEntry[]; hasMore: boolean; cursor?: string | null; shared?: boolean };
 
-/** Round icon buttons in the feed header (Resources, Search, Messages, Notifications). */
-const headerBtn = "flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full border border-line px-2 text-meta font-semibold text-foreground hover:bg-surface";
+/** The buttons in the feed header (Resources, Search, Messages, Notifications), the same as the phone's bar on other pages. */
+const headerBtn = "header-btn";
 
 /** How many posts a guest's front page shows before "See all posts" (round 1309: it showed all twenty, most of a
  *  fourteen-screen page). */
@@ -211,7 +212,7 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
         <div className="flex flex-col items-center gap-2 p-6 text-center">
           <p className="font-bold">{d.entries.length || pageNum ? t("feed.caughtUp") : t("feed.noRecent")}</p>
           <p className="text-meta text-muted">{t("feed.forYouNote")}</p>
-          <Link href={feedHref({ game: key, before: new Date(now * 1000).toISOString() })} className="btn btn-md btn-outline">
+          <Link href={feedHref({ game: key, before: new Date(now * 1000).toISOString() })} className="btn btn-md btn-outline max-w-full whitespace-normal">
             {t("feed.seeAllNewest")}
           </Link>
         </div>
@@ -220,7 +221,7 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
       {/* A guest's front page shows a taste of the posts (round 1309): the rest are one button away, newest first. */}
       {taste && d.entries.length > 0 && (
         <div className="p-4 text-center">
-          <Link href={feedHref({ game: key, before: new Date(now * 1000).toISOString() })} className="btn btn-md btn-outline">{t("feed.seeAllNewest")}</Link>
+          <Link href={feedHref({ game: key, before: new Date(now * 1000).toISOString() })} className="btn btn-md btn-outline max-w-full whitespace-normal">{t("feed.seeAllNewest")}</Link>
         </div>
       )}
 
@@ -228,7 +229,7 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
         <div className="p-4 text-center">
           <Link
             href={byRank ? feedHref({ game: key, page: pageNum + 1, at: at ?? new Date(now * 1000).toISOString() }) : feedHref({ game: key, before: d.cursor ?? "" })}
-            className="btn btn-md btn-outline"
+            className="btn btn-md btn-outline max-w-full whitespace-normal"
           >
             {byRank ? t("feed.showMore") : t("feed.olderPosts")}
           </Link>
@@ -323,7 +324,7 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
 
       {/* Guests (round 654): the posts come under their own heading, after the welcome, so a quiet
           feed reads as one part of Smashy rather than the whole of it. */}
-      {guestWelcome && entries.length > 0 && <h2 className="px-4 pt-5 font-bold">{t("ui.guest.community")}</h2>}
+      {guestWelcome && entries.length > 0 && <h2 className="home-title px-4 pt-7 pb-1">{t("ui.guest.community")}</h2>}
       {shared && <p role="status" className="px-4 pt-3 text-meta text-muted">{t("feed.sharedCopy")}</p>}
       {guestWelcome ? postList(active, { entries: entries.slice(0, GUEST_TASTE), hasMore: false, cursor: nextCursor }, true) : postList(active, { entries, hasMore, cursor: nextCursor }, false, extras)}
       {/* With no posts at all, the "just getting started" card says this itself (round 1053). */}
@@ -347,17 +348,17 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 export default function FeedPage(props: PageProps<"/">) {
   return (
     // data-own-phone-header: the Feed has its own header, so the phones' bar above every page is hidden here (globals.css).
-    <section data-own-phone-header>
-      <header className="px-4 pt-6 pb-2">
-        <div className="flex items-center justify-between gap-2">
+    <section data-own-phone-header data-side-space>
+      <header className="px-4 pb-2 pt-2 md:pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-col gap-1">
             <Logo className="text-2xl md:hidden" />
             <h1 className="text-2xl font-bold max-md:sr-only"><T k="nav.feed" /></h1>
           </div>
-          <div className="flex items-center gap-2 text-sm">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1 text-sm">
             {/* Search, Characters (the guides; it was "Resources"), then More on the far right (Matthew). */}
             <TIntentLink href="/search" labelKey="feed.search" titleKey="feed.search" className={headerBtn}>
-              <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth={2}><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+              <Icon name="search" className="h-5 w-5" />
             </TIntentLink>
             <TIntentLink href="/games" labelKey="feed.resources" titleKey="feed.resources" className={headerBtn}>
               {/* A character's stock icon, changing every couple of seconds (round 850, Matthew: "Resources" with a
@@ -365,17 +366,19 @@ export default function FeedPage(props: PageProps<"/">) {
               <RotatingCharacterIcon icons={HEADER_CHARACTER_ICONS} />
               {/* The word shows on phones too (round 887): a character's face alone in a circle, top right, read
                   like the visitor's own profile picture. */}
-              <span><T k="feed.resources" /></span>
+              <span className="max-[359px]:sr-only"><T k="feed.resources" /></span>
             </TIntentLink>
             <MoreMenu className={headerBtn} profile={<Suspense fallback={null}><DrawerProfile /></Suspense>} admin={<Suspense fallback={null}><DrawerAdmin /></Suspense>} />
             {/* Phones: Messages and Notifications live in More (Matthew); wider screens keep these buttons. */}
-            <TIntentLink href="/messages" labelKey="nav.messages" titleKey="nav.messages" className={`${headerBtn} max-md:hidden`}>
-              <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth={2}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg>
-              <MessageBadge />
+            <TIntentLink href="/messages" titleKey="nav.messages" className={`${headerBtn} max-md:hidden`}>
+              <Icon name="mail" className="h-5 w-5" />
+              <span className="sr-only"><T k="nav.messages" /></span>
+              <MessageBadge className="nav-badge" />
             </TIntentLink>
-            <TIntentLink href="/notifications" labelKey="setroom.notif.title" titleKey="setroom.notif.title" className={`${headerBtn} max-md:hidden`}>
-              <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth={2}><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" /></svg>
-              <NotificationBadge />
+            <TIntentLink href="/notifications" titleKey="setroom.notif.title" className={`${headerBtn} max-md:hidden`}>
+              <Icon name="bell" className="h-5 w-5" />
+              <span className="sr-only"><T k="setroom.notif.title" /></span>
+              <NotificationBadge className="nav-badge" />
             </TIntentLink>
           </div>
         </div>

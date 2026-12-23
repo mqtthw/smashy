@@ -47,8 +47,8 @@ export default function ImportHistory({ initial }: { initial: ImportState | null
       <p className="text-meta text-muted">{t("people.import.body")}</p>
       {(running || (state && !state.done)) && state?.totalPages ? (
         <div className="flex items-center gap-3" role="status">
-          <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
-            <span className="block h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+          <span className="bar flex-1">
+            <span style={{ width: `${pct}%` }} />
           </span>
           <span className="text-meta tabular-nums text-muted">{t("people.import.saved", { n: state.saved })}</span>
         </div>

@@ -1,11 +1,12 @@
 "use client";
 
 import Hint from "@/components/ui/Hint";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { saveHostedEvent, type HostFormState } from "@/app/host/actions";
 import GameOptions from "@/components/GameOptions";
 import { keepValuesOnSubmit } from "@/lib/forms";
 import type { GameKey } from "@/lib/games";
+import { attempt } from "./attempt";
 import StartsPreview from "./StartsPreview";
 import Icon from "@/components/ui/Icon";
 import { useT } from "@/lib/i18n/client";
@@ -72,7 +73,15 @@ export default function HostEventForm({
 }) {
   const t = useT();
   const base = event ?? template;
-  const [state, action, pending] = useActionState<HostFormState, FormData>(saveHostedEvent, {});
+  const form = useRef<HTMLFormElement>(null);
+  // No connection: say so and keep the form (it used to be replaced by the error page, round 1625).
+  const [state, action, pending] = useActionState<HostFormState, FormData>((prev, data) => attempt(() => saveHostedEvent(prev, data), t("common.offline")), {});
+  // The server said no: go to the field it's about.
+  useEffect(() => {
+    if (state.field) form.current?.querySelector<HTMLElement>(`[data-field="${state.field}"]`)?.focus();
+  }, [state]);
+  const field = (name: NonNullable<HostFormState["field"]>) => ({ "data-field": name, "aria-invalid": state.field === name || undefined, "aria-describedby": state.field === name ? `${name}-error` : undefined });
+  const problem = (name: NonNullable<HostFormState["field"]>) => state.error && state.field === name && <span id={`${name}-error`} role="alert" className="text-sm font-normal text-danger">{state.error}</span>;
   const [game, setGame] = useState<GameKey>(base?.game ?? defaultGame);
   const [online, setOnline] = useState(base?.online ?? true);
   const [format, setFormat] = useState(base?.format ?? "double_elim");
@@ -80,6 +89,7 @@ export default function HostEventForm({
   const firstPart = format === "round_robin" || format === "swiss"; // these can be followed by a final bracket
   const social = format === "social"; // no bracket (round 757): the bracket settings below are hidden
   const [local, setLocal] = useState("");
+  const [soonest, setSoonest] = useState<string>(); // a new event starts at least 10 minutes from now
   const [tz, setTz] = useState("America/Chicago");
   const mainStart = main?.startsAt;
   // Singles or doubles: chosen when the event is made, fixed after that. A new bracket of an event starts as singles.
@@ -88,6 +98,7 @@ export default function HostEventForm({
   useEffect(() => {
     void Promise.resolve().then(() => {
       setTz(Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Chicago");
+      if (!event) setSoonest(toLocalInput(new Date(Date.now() + 10 * 60_000).toISOString()));
       if (event) setLocal(toLocalInput(event.startsAt));
       // A new bracket starts when its main event does (or in 15 minutes, if that has already begun).
       else if (mainStart) setLocal(toLocalInput(new Date(Math.max(Date.parse(mainStart), Date.now() + 15 * 60_000)).toISOString()));
@@ -103,48 +114,53 @@ export default function HostEventForm({
   const rulesetValue = picked ?? (online ? standardOnline : "");
 
   return (
-    <form action={action} onSubmit={keepValuesOnSubmit(action)} className="flex flex-col gap-4">
+    <form ref={form} action={action} onSubmit={keepValuesOnSubmit(action)} className="flex flex-col gap-4">
       {event && <input type="hidden" name="id" value={event.id} />}
       {!event && main && <input type="hidden" name="parent_id" value={main.id} />}
       {!event && template && !main && (
-        <p className="rounded-lg bg-surface px-3 py-2 text-meta text-muted">
+        <p className="rounded-[4px] bg-[var(--plane-2)] px-3 py-2 text-meta text-muted">
           {t("hostsetup.form.fromLastBefore")} <b className="text-foreground">{template.name}</b>{t("hostsetup.form.fromLastAfter")}
         </p>
       )}
       {main && (
-        <p className="rounded-lg bg-surface px-3 py-2 text-meta text-muted">
+        <p className="rounded-[4px] bg-[var(--plane-2)] px-3 py-2 text-meta text-muted">
           {t(event ? "hostsetup.form.bracketOf" : "hostsetup.form.newBracketFor")} <b className="text-foreground">{main.name}</b>{t("hostsetup.form.bracketAbout")}
         </p>
       )}
       <input type="hidden" name="starts_at_iso" value={iso} />
       <input type="hidden" name="timezone" value={tz} />
 
+      <div className="card flex flex-col gap-4 p-4">
       {main ? (
         <label className="flex flex-col gap-1">
           {/* Round 1327: the small notes under fields are behind a "?" beside the field's name. */}
           <span className="flex items-center gap-2 font-semibold">{t("hostsetup.form.bracketName")}<Hint>{t("hostsetup.form.bracketNameHint", { name: main.name })}</Hint></span>
-          <input name="bracket_name" defaultValue={event?.bracketName ?? ""} required minLength={2} maxLength={30} className="field" placeholder={t("hostsetup.form.bracketNamePlaceholder")} />
+          <input name="bracket_name" {...field("bracket_name")} defaultValue={event?.bracketName ?? ""} required minLength={2} maxLength={30} className="field" placeholder={t("hostsetup.form.bracketNamePlaceholder")} />
+          {problem("bracket_name")}
         </label>
       ) : (
         <label className="flex flex-col gap-1">
           <span className="font-semibold">{t("hostsetup.form.eventName")}</span>
-          <input name="name" defaultValue={event?.name} required minLength={3} maxLength={80} className="field" placeholder={t("hostsetup.form.eventNamePlaceholder")} />
+          <input name="name" {...field("name")} defaultValue={event?.name} required minLength={3} maxLength={80} className="field" placeholder={t("hostsetup.form.eventNamePlaceholder")} />
+          {problem("name")}
         </label>
       )}
 
-      <div className="grid grid-cols-2 gap-2">
-        <label className="flex flex-col gap-1">
+      {/* One above the other on phones: half a phone's width cut the AM/PM off the start time. */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-2">
+        <label className="flex min-w-0 flex-col gap-1">
           <span className="font-semibold">{t("hostsetup.form.game")}</span>
           <select name="game" value={game} onChange={(e) => setGame(e.target.value as GameKey)} className="field" disabled={!!event}>
             <GameOptions />
           </select>
           {event && <input type="hidden" name="game" value={game} />}
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex min-w-0 flex-col gap-1">
           <span className="font-semibold">{t("hostsetup.form.starts")}</span>
-          <input type="datetime-local" value={local} onChange={(e) => setLocal(e.target.value)} required className="field" />
+          <input type="datetime-local" {...field("starts")} min={soonest} value={local} onChange={(e) => setLocal(e.target.value)} required className="field min-w-0" />
           <span className="text-meta text-muted">{t("hostsetup.form.yourTime", { tz: tz.replace(/_/g, " ") })}</span>
           <StartsPreview iso={iso} />
+          {problem("starts")}
         </label>
       </div>
 
@@ -169,13 +185,15 @@ export default function HostEventForm({
             <Icon name="pin" /> {t("event.inPerson")}
           </label>
         </div>
-        {online ? (
-          <input name="region" aria-label={t("hostsetup.form.region")} defaultValue={base?.region ?? ""} maxLength={40} className="field" placeholder={t("hostsetup.form.regionPlaceholder")} />
-        ) : (
-          <input name="location" aria-label={t("hostsetup.form.venue")} defaultValue={base?.location ?? ""} maxLength={120} required={!main} className="field" placeholder={t("hostsetup.form.venue")} />
-        )}
+        {/* Both stay in the page, so switching between the two doesn't lose what was typed. */}
+        <input name="region" {...field("region")} hidden={!online} disabled={!online} aria-label={t("hostsetup.form.region")} defaultValue={base?.region ?? ""} maxLength={40} className="field" placeholder={t("hostsetup.form.regionPlaceholder")} />
+        <input name="location" {...field("location")} hidden={online} disabled={online} aria-label={t("hostsetup.form.venue")} defaultValue={base?.location ?? ""} maxLength={120} required={!main} className="field" placeholder={t("hostsetup.form.venue")} />
+        {problem("region")}
+        {problem("location")}
       </fieldset>
+      </div>
 
+      <div className="card flex flex-col gap-4 p-4">
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1">
           <span className="font-semibold">{t("hostsetup.form.format")}</span>
@@ -226,7 +244,7 @@ export default function HostEventForm({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-4">
         <label className={social ? "hidden" : "flex flex-col gap-1"}>
           <span className="text-sm font-semibold">{t("hostsetup.form.bestOf")}</span>
           <input type="number" name="best_of" min={1} max={9} defaultValue={base?.bestOf ?? 3} className="field" />
@@ -254,8 +272,10 @@ export default function HostEventForm({
         </label>
       </div>
 
-      <fieldset className={social ? "hidden" : "flex flex-col gap-2"}>
-        <legend className="mb-1 flex items-center gap-2 font-semibold">{t("hostsetup.form.runningNight")} <span className="font-normal text-muted">{t("hostsetup.form.optional")}</span><Hint>{t("hostsetup.form.runningHint")}</Hint></legend>
+      </div>
+
+      <fieldset className={social ? "hidden" : "card flex flex-col gap-2 p-4"}>
+        <legend className="float-left flex items-center gap-2 font-semibold">{t("hostsetup.form.runningNight")} <span className="font-normal text-muted">{t("hostsetup.form.optional")}</span><Hint>{t("hostsetup.form.runningHint")}</Hint></legend>
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1">
             <span className="text-sm font-semibold">{t("hostsetup.form.setups")}</span>
@@ -270,7 +290,8 @@ export default function HostEventForm({
 
       <label className="flex flex-col gap-1">
         <span className="font-semibold">{t("hostsetup.form.description")} <span className="font-normal text-muted">{t("hostsetup.form.optional")}</span></span>
-        <textarea name="description" defaultValue={base?.description ?? ""} maxLength={2000} rows={5} className="field resize-y" placeholder={t("hostsetup.form.descriptionPlaceholder")} />
+        <textarea name="description" {...field("description")} defaultValue={base?.description ?? ""} maxLength={2000} rows={5} className="field resize-y" placeholder={t("hostsetup.form.descriptionPlaceholder")} />
+        {problem("description")}
       </label>
 
       {!event && !main && canHostOfficial && (
@@ -288,8 +309,9 @@ export default function HostEventForm({
           {t("hostsetup.form.share")}
         </label>
       )}
-      <button disabled={pending || !iso} className="btn btn-lg btn-primary">{t(pending ? "common.saving" : event ? "hostsetup.form.saveChanges" : main ? "hostsetup.form.addBracket" : "hostsetup.form.create")}</button>
-      {state.error && <p className="text-sm text-danger">{state.error}</p>}
+      {/* Never grayed out for a missing time: pressing it points at the field that's empty. */}
+      <button disabled={pending} className="btn btn-lg btn-primary">{t(pending ? "common.saving" : event ? "hostsetup.form.saveChanges" : main ? "hostsetup.form.addBracket" : "hostsetup.form.create")}</button>
+      {state.error && (!state.field || (main && (state.field === "location" || state.field === "region"))) && <p role="alert" className="text-sm text-danger">{state.error}</p>}
       <p className="text-meta text-muted">{t("hostsetup.form.rules")}</p>
     </form>
   );

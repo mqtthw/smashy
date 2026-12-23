@@ -3,22 +3,24 @@
 // tournament game from Lunar Melee, and a clip of it that plays up to a stop, holds there while the question is open,
 // and plays the rest once it's answered. Lunar is asked by the visitor's browser (as the replay browser does, each
 // answer kept for the page's life); each game's file comes through Smashy's replay route (kept by the CDN).
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { clipChallengeCode, gameSeed, newSeed, readClipChallenge, seededStream } from "@/lib/arcadeChallenge";
 import { AnswerKeys, Confetti, KeyNum, Pips, Reveal, Missed, type MissedItem } from "@/components/arcade/ArcadeBits";
 import type { QuizLook } from "@/components/arcade/ArcadeArt";
 import { useFigures, usePlayback } from "@/components/slippi/replayHooks";
 import NewTab from "@/components/ui/NewTab";
-import { showToast } from "@/components/ui/Toaster";
 import type { MessageKey } from "@/lib/i18n/base";
 import { useT } from "@/lib/i18n/client";
 import { onCostumes } from "@/lib/costume";
+import { Land, NextGame, shareResult } from "@/components/arcade/play";
 import DetailSwitch from "@/components/arcade/DetailSwitch";
 import { onLiveStage } from "@/lib/liveStage";
 import { LUNAR_SITE, fetchLunarReplay, lunarWatchPath } from "@/lib/lunar";
 import { LUNAR_PAGE, askLunar, gamesUrl, parseLunarGames, parseLunarTournaments, tournamentsUrl, type LunarGameRow, type LunarTournament } from "@/lib/lunarBrowse";
 import { DEFAULT_DRAW, drawReplay, replayPicturesIn, type Cam } from "@/lib/replayDraw";
+import { hitSpark } from "@/lib/hitSpark";
 import { onReplayEffects } from "@/lib/replayEffects";
 import { onReplayItems } from "@/lib/replayItems";
 import { onReplayPlatform } from "@/lib/replayPlatform";
@@ -114,7 +116,7 @@ export function useReplayQueue<Q>(started: boolean, need: number, make: (g: { ga
  * The clip: plays up to the stop, holds there while the question is open, then plays the rest once it's answered.
  * `inputs` draws each player's controller and `speed` slows it (round 1185: the glossary's demonstrations).
  */
-export function ReplayQuizClip({ watch, stop, revealed, onLoaded, loop = false, inputs = false, speed = 1, noSwitch = false }: { watch: Watch; stop: number; revealed: boolean; onLoaded: () => void; loop?: boolean; inputs?: boolean; speed?: number; noSwitch?: boolean }) {
+export function ReplayQuizClip({ watch, stop, revealed, onLoaded, loop = false, inputs = false, speed = 1, noSwitch = false, calm = false }: { /** Waits for Play for people who ask for less motion (a clip nobody pressed Play for, round 1625). */ calm?: boolean; watch: Watch; stop: number; revealed: boolean; onLoaded: () => void; loop?: boolean; inputs?: boolean; speed?: number; noSwitch?: boolean }) {
   const t = useT();
   const { figures, ready } = useFigures(watch);
   const [warm, setWarm] = useState(false);
@@ -170,12 +172,13 @@ export function ReplayQuizClip({ watch, stop, revealed, onLoaded, loop = false, 
     const id = window.setInterval(() => {
       if (replayPicturesIn(watch, figures, 0, watch.frames - 1) || performance.now() - began > 8000) {
         clearInterval(id);
+        if (calm && window.matchMedia("(prefers-reduced-motion: reduce)").matches) setRun(false);
         setWarm(true);
         onLoaded();
       }
     }, 150);
     return () => clearInterval(id);
-  }, [ready, warm, watch, figures, onLoaded]);
+  }, [ready, warm, watch, figures, onLoaded, calm]);
   useEffect(() => {
     const draw = () => paint(shown.current);
     window.addEventListener("resize", draw);
@@ -193,15 +196,21 @@ export function ReplayQuizClip({ watch, stop, revealed, onLoaded, loop = false, 
   };
   return (
     <div className="flex flex-col gap-2">
-      <div className="relative overflow-hidden rounded-lg border border-white/15 bg-[#0d0b2a]">
+      <div className="relative overflow-hidden rounded border border-white/15 bg-(--inset)">
         <canvas ref={canvas} className="block aspect-[16/10] w-full" role="img" aria-label={t("play.watch.canvas", { stage: watch.stageName })} />
         {!warm && <p className="absolute inset-0 grid place-items-center text-meta text-muted" role="status">{t("play.watch.loadingFigures")}</p>}
-        {warm && !loop && !revealed && frame >= stop && <p className="absolute left-2 top-2 rounded bg-black/70 px-2 py-0.5 text-meta font-bold text-white">❚❚ {t("history.arcade.punish.paused")}</p>}
+        {warm && !loop && !revealed && frame >= stop && <p className="absolute left-2 top-2 rounded bg-black/70 px-2 py-0.5 text-meta font-bold text-white"><Icon name="pause" /> {t("history.arcade.punish.paused")}</p>}
+        {/* A clip that goes round and round can be stopped (round 1625). On the picture, so nothing under it moves down. */}
+        {warm && loop && (
+          <button type="button" onClick={() => setRun(!run)} aria-label={t(run ? "history.arcade.fq.replay.pause" : "history.arcade.fq.replay.play")} className="absolute right-2 top-2 grid h-10 w-10 place-items-center rounded bg-black/70 text-meta font-bold text-white">
+            <Icon name={run ? "pause" : "triangleRight"} />
+          </button>
+        )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {!noSwitch && <DetailSwitch />}
         {revealed && warm && !playing && (
-          <button type="button" onClick={again} className="btn btn-sm btn-outline ml-auto">↻ {t("history.arcade.punish.again")}</button>
+          <button type="button" onClick={again} className="btn btn-sm btn-outline ml-auto"><Icon name="refresh" /> {t("history.arcade.punish.again")}</button>
         )}
       </div>
     </div>
@@ -326,8 +335,11 @@ export function ReplayQuiz<Q extends ReplayAsk, C extends string>({ look, best: 
   // The clip plays on once everything asked about it is answered.
   const answered = picked !== null && (!asked?.follow || picked2 !== null);
 
+  const grid = useRef<HTMLDivElement>(null);
+  const said = useId();
   const pick = (c: C) => {
     if (!asked || picked || !loaded) return;
+    if (c === asked.answer) hitSpark(grid.current?.querySelectorAll("button")[asked.choices.findIndex((x) => x.key === c)]);
     const next = [...answers, c === asked.answer];
     setPicked(c);
     setAnswers(next);
@@ -355,26 +367,14 @@ export function ReplayQuiz<Q extends ReplayAsk, C extends string>({ look, best: 
     setRound((n) => n + 1);
   };
   const challenge = async () => {
-    try {
-      const games: { id: string; stops: number[] }[] = [];
-      for (const q of asked10.current) {
-        if (games.at(-1)?.id === q.id) games.at(-1)!.stops.push(q.stop);
-        else games.push({ id: q.id, stops: [q.stop] });
-      }
-      await navigator.clipboard.writeText(`${t("history.arcade.ch.text", { title: t(look.title), n: score, total: REPLAY_ROUND })}\nhttps://smashy.gg${path}?c=${clipChallengeCode({ seed, score, games })}`);
-      showToast(t("history.arcade.ch.copied"));
-    } catch {
-      showToast(t("ui.shareFailed"));
+    const games: { id: string; stops: number[] }[] = [];
+    for (const q of asked10.current) {
+      if (games.at(-1)?.id === q.id) games.at(-1)!.stops.push(q.stop);
+      else games.push({ id: q.id, stops: [q.stop] });
     }
+    await shareResult(`${t("history.arcade.ch.text", { title: t(look.title), n: score, total: REPLAY_ROUND })}\nhttps://smashy.gg${path}?c=${clipChallengeCode({ seed, score, games })}`, t("history.arcade.ch.copied"), t("ui.shareFailed"));
   };
-  const share = async () => {
-    try {
-      await navigator.clipboard.writeText(`${t(look.title)} ${score}/${answers.length}\n${answers.map((a) => (a ? "🟩" : "🟥")).join("")}\nhttps://smashy.gg${path}`);
-      showToast(t("ui.copied"));
-    } catch {
-      showToast(t("ui.shareFailed"));
-    }
-  };
+  const share = () => shareResult(`${t(look.title)} ${score}/${answers.length}\n${answers.map((a) => (a ? "🟩" : "🟥")).join("")}\nhttps://smashy.gg${path}`, t("ui.copied"), t("ui.shareFailed"));
 
   const style = { "--tile": look.color } as React.CSSProperties;
   if (!started) {
@@ -383,8 +383,8 @@ export function ReplayQuiz<Q extends ReplayAsk, C extends string>({ look, best: 
         <p className="text-sm">{t(how)}</p>
         {forced && <p className="text-sm font-semibold">{t("history.arcade.ch.intro", { n: forced.score, total: REPLAY_ROUND })}</p>}
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => { setOwnSeed(newSeed()); setStarted(true); }} className="arcade-promo-btn arcade-start-play">{t("history.arcade.play")} →</button>
-          {best > 0 && <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: best, total: REPLAY_ROUND })}</span>}
+          <button type="button" onClick={() => { setOwnSeed(newSeed()); setStarted(true); }} className="arcade-promo-btn arcade-start-play">{t("history.arcade.play")} <Icon name="arrowRight" /></button>
+          {best > 0 && <span className="arcade-start-best"><Icon name="star" filled /> {t("history.arcade.sets.best", { n: best, total: REPLAY_ROUND })}</span>}
         </div>
         <LunarCredit />
       </div>
@@ -403,10 +403,11 @@ export function ReplayQuiz<Q extends ReplayAsk, C extends string>({ look, best: 
         </div>
         {bonus.length > 0 && <p className="text-sm font-semibold">{t("history.arcade.exchange.bonus", { n: bonus.filter(Boolean).length, total: bonus.length })}</p>}
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={restart} autoFocus className="arcade-promo-btn arcade-start-play">{t("history.arcade.hl.again")} →</button>
-          <span className="arcade-start-best">★ {t("history.arcade.sets.best", { n: Math.max(best, score), total: REPLAY_ROUND })}</span>
+          <button type="button" onClick={restart} autoFocus className="arcade-promo-btn arcade-start-play">{t("history.arcade.hl.again")} <Icon name="arrowRight" /></button>
+          <span className="arcade-start-best"><Icon name="star" filled /> {t("history.arcade.sets.best", { n: Math.max(best, score), total: REPLAY_ROUND })}</span>
           <button type="button" onClick={share} className="btn btn-md btn-outline">{t("history.arcade.share")}</button>
           <button type="button" onClick={challenge} className="btn btn-md btn-outline">{t("history.arcade.ch.send")}</button>
+          <NextGame after={path} />
         </div>
         {forced && <p className="text-sm font-semibold">{t(score > forced.score ? "history.arcade.ch.won" : score === forced.score ? "history.arcade.ch.tied" : "history.arcade.ch.lost", { n: forced.score, total: REPLAY_ROUND })}</p>}
         <Missed items={missed} />
@@ -431,15 +432,13 @@ export function ReplayQuiz<Q extends ReplayAsk, C extends string>({ look, best: 
       {current && asked ? (
         <>
           <ReplayQuizClip key={current.key} noSwitch watch={current.watch} stop={current.q.stop - current.q.from} revealed={answered} onLoaded={onLoaded} loop={current.q.loop} />
-          <h2 className="text-base font-bold">{asked.question}</h2>
-          <div className={`grid gap-2 ${asked.wide ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2"}`}>
+          <Land key={`q-${current.key}`} as="h2" scroll={false} className="text-base font-bold">{asked.question}</Land>
+          <div ref={grid} className={`grid gap-2 ${asked.wide ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2"}`}>
             {!picked && loaded && <AnswerKeys keys={asked.choices.map((c) => c.key)} pick={pick} />}
             {asked.choices.map((c, i) => {
               const state = !picked ? "" : c.key === asked.answer ? "arcade-right" : c.key === picked ? "arcade-wrong" : "";
               return (
                 <button key={c.key} type="button" onClick={() => pick(c.key)} disabled={picked !== null || !loaded} className={`card arcade-answer min-h-12 px-3 py-2 text-center text-sm font-bold ${state}`}>
-                  {picked && c.key === asked.answer && <span className="text-success">✓ </span>}
-                  {picked === c.key && c.key !== asked.answer && <span className="text-danger">✗ </span>}
                   {c.label}
                   {!picked && <> <KeyNum n={i + 1} /></>}
                 </button>
@@ -448,15 +447,13 @@ export function ReplayQuiz<Q extends ReplayAsk, C extends string>({ look, best: 
           </div>
           {picked && asked.follow && (
             <>
-              <h2 className="arcade-pop text-base font-bold">{asked.follow.question}</h2>
+              <Land as="h2" className="arcade-pop text-base font-bold">{asked.follow.question}</Land>
               <div className="grid grid-cols-2 gap-2">
                 {!picked2 && <AnswerKeys keys={asked.follow.choices.map((c) => c.key)} pick={pick2} />}
                 {asked.follow.choices.map((c, i) => {
                   const state = !picked2 ? "" : c.key === asked.follow!.answer ? "arcade-right" : c.key === picked2 ? "arcade-wrong" : "";
                   return (
                     <button key={c.key} type="button" onClick={() => pick2(c.key)} disabled={picked2 !== null} className={`card arcade-answer min-h-12 px-3 py-2 text-center text-sm font-bold ${state}`}>
-                      {picked2 && c.key === asked.follow!.answer && <span className="text-success">✓ </span>}
-                      {picked2 === c.key && c.key !== asked.follow!.answer && <span className="text-danger">✗ </span>}
                       {c.label}
                       {!picked2 && <> <KeyNum n={i + 1} /></>}
                     </button>
@@ -467,17 +464,17 @@ export function ReplayQuiz<Q extends ReplayAsk, C extends string>({ look, best: 
           )}
           {answered && (
             <Reveal className="arcade-pop flex flex-wrap items-center gap-3" role="status">
-              <p className="text-sm font-semibold">
+              <p id={said} className="text-sm font-semibold">
                 {answers.at(-1) ? t("history.arcade.hl.right") : t("history.arcade.sets.wrong")} {asked.why}
               </p>
-              <button type="button" onClick={next} autoFocus className="btn btn-md btn-inverse">{t(answers.length >= REPLAY_ROUND ? "history.arcade.sets.results" : "history.arcade.hl.next")}</button>
+              <button type="button" onClick={next} autoFocus aria-describedby={said} className="btn btn-md btn-inverse">{t(answers.length >= REPLAY_ROUND ? "history.arcade.sets.results" : "history.arcade.hl.next")}</button>
               <Link href={lunarWatchPath(current.game.replayId, current.game.setId)} className="text-sm font-semibold text-brand">{t("history.arcade.punish.whole")}</Link>
             </Reveal>
           )}
           <p className="text-meta text-muted">{[current.game.tournament, current.game.stage].filter(Boolean).join(" · ")}</p>
         </>
       ) : (
-        <div className="grid aspect-[16/10] w-full place-items-center rounded-lg border border-white/15 bg-[#0d0b2a] text-sm text-white/70" role="status">{t(finding)}</div>
+        <div className="grid aspect-[16/10] w-full place-items-center rounded border border-white/15 bg-(--inset) text-sm text-white/70" role="status">{t(finding)}</div>
       )}
       {/* Round 1347: under the answers (between the clip and them it pushed the answers off a phone's screen). */}
       <DetailSwitch />

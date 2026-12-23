@@ -47,8 +47,8 @@ export default function TreeLines({ links, hot = null }: { links: SetLink[]; hot
 
   return (
     <svg ref={ref} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" fill="none" strokeWidth={1.5}>
-      {paths.map((p) => !p.hot && <path key={p.key} d={p.d} className="stroke-line-strong" />)}
-      {paths.map((p) => p.hot && <path key={p.key} d={p.d} className="stroke-brand" strokeWidth={2} />)}
+      {paths.map((p) => !p.hot && <path key={p.key} d={p.d} className="bk-line" />)}
+      {paths.map((p) => p.hot && <path key={p.key} d={p.d} className="bk-line-hot" />)}
     </svg>
   );
 }

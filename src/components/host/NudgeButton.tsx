@@ -4,6 +4,7 @@
 import { useState, useTransition } from "react";
 import { nudgeSet } from "@/app/host/actions";
 import Icon from "@/components/ui/Icon";
+import { attempt } from "./attempt";
 import { useT } from "@/lib/i18n/client";
 
 export default function NudgeButton({ setId }: { setId: string }) {
@@ -21,7 +22,7 @@ export default function NudgeButton({ setId }: { setId: string }) {
         onClick={() =>
           start(async () => {
             setError(null);
-            const res = await nudgeSet(setId);
+            const res = await attempt(() => nudgeSet(setId), t("common.offline"));
             if (res.error) setError(res.error);
             else setSent(true);
           })

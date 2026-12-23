@@ -1,6 +1,7 @@
 "use client";
 // League step L3: reporting your weekly set, and the organizer settling sets.
 import { useState, useTransition } from "react";
+import { attempt } from "@/components/host/attempt";
 import { useT } from "@/lib/i18n/client";
 import { deleteLeague, reportLeagueSet, settleLeagueSet, type Settle } from "./actions";
 
@@ -22,7 +23,7 @@ export function MyLeagueSet({
   const [note, setNote] = useState<{ error?: boolean; text: string } | null>(null);
   const send = (a: number, b: number) =>
     start(async () => {
-      const res = await reportLeagueSet(leagueId, setId, a, b);
+      const res = await attempt(() => reportLeagueSet(leagueId, setId, a, b), t("common.offline"));
       if (res.error) return setNote({ error: true, text: res.error });
       setNote({ text: t(res.state === "confirmed" ? "league.my.confirmedNote" : res.state === "disputed" ? "league.my.disputedNote" : "league.my.reportedNote") });
     });
@@ -34,20 +35,20 @@ export function MyLeagueSet({
       {shownScore && <p className="text-sm">{t(scoreKey, { tag: oppTag, mine: shownScore.mine, theirs: shownScore.theirs })}</p>}
       {state === "disputed" && <p className="text-sm text-danger">{t("league.my.disputed")}</p>}
       {state === "reported" && !reportedByMe && shownScore && (
-        <button type="button" disabled={pending} onClick={() => send(shownScore.mine, shownScore.theirs)} className="btn btn-sm btn-primary self-start">{t("league.my.confirm")}</button>
+        <button type="button" disabled={pending} onClick={() => send(shownScore.mine, shownScore.theirs)} className="btn btn-lg btn-primary self-start">{t("league.my.confirm")}</button>
       )}
       {!settled && state !== "disputed" && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span>{t(state === "reported" && !reportedByMe ? "league.my.different" : "league.my.report")}</span>
           <label className="flex items-center gap-1">
             {t("league.my.me")}
-            <select value={mine} onChange={(e) => setMine(Number(e.target.value))} className="field w-auto py-1">{games.map((g) => <option key={g} value={g}>{g}</option>)}</select>
+            <select value={mine} onChange={(e) => setMine(Number(e.target.value))} className="field w-auto">{games.map((g) => <option key={g} value={g}>{g}</option>)}</select>
           </label>
           <label className="flex items-center gap-1">
             {t("league.my.them", { tag: oppTag })}
-            <select value={theirs} onChange={(e) => setTheirs(Number(e.target.value))} className="field w-auto py-1">{games.map((g) => <option key={g} value={g}>{g}</option>)}</select>
+            <select value={theirs} onChange={(e) => setTheirs(Number(e.target.value))} className="field w-auto">{games.map((g) => <option key={g} value={g}>{g}</option>)}</select>
           </label>
-          <button type="button" disabled={pending} onClick={() => send(mine, theirs)} className="btn btn-sm btn-outline">{t("league.my.send")}</button>
+          <button type="button" disabled={pending} onClick={() => send(mine, theirs)} className="btn btn-md btn-primary">{pending ? t("common.saving") : t("league.my.send")}</button>
         </div>
       )}
       {note && <p role={note.error ? "alert" : "status"} className={`text-sm ${note.error ? "text-danger" : "text-success"}`}>{note.text}</p>}
@@ -63,7 +64,7 @@ export function SettleSet({ leagueId, setId, bestOf, p1, p2 }: { leagueId: strin
   const [b, setB] = useState(0);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const run = (how: Settle) => start(async () => setError((await settleLeagueSet(leagueId, setId, how)).error ?? null));
+  const run = (how: Settle) => start(async () => setError((await attempt(() => settleLeagueSet(leagueId, setId, how), t("common.offline"))).error ?? null));
   const games = Array.from({ length: need + 1 }, (_, i) => i);
   return (
     <div className="flex flex-col gap-1">
@@ -92,7 +93,7 @@ export function DeleteLeague({ id, name }: { id: string; name: string }) {
       <button
         type="button"
         disabled={pending}
-        onClick={() => confirm(t("league.delete.confirm", { name })) && start(async () => setError((await deleteLeague(id))?.error ?? null))}
+        onClick={() => confirm(t("league.delete.confirm", { name })) && start(async () => setError((await attempt(() => deleteLeague(id), t("common.offline"))).error ?? null))}
         className="btn btn-sm btn-ghost self-start text-danger"
       >
         {t("league.delete.button")}

@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -5,7 +6,8 @@ import { Suspense } from "react";
 import HighlightCard from "@/components/highlights/HighlightCard";
 import TypeTabs, { parseType } from "@/components/hub/TypeTabs";
 import { CHARACTERS } from "@/lib/characters";
-import CharacterIcon from "@/components/CharacterIcon";
+import CharacterFinder from "@/components/hub/CharacterFinder";
+import FighterGrid from "@/components/hub/FighterGrid";
 import { GAME_ESSENTIALS, gameGuideLessons, THIRD_CHAIR_PLAYLIST, thirdChairGeneral, youtubeAt } from "@/lib/essentials";
 import GuideChapters from "@/components/GuideChapters";
 import GuideNotes from "@/components/GuideNotes";
@@ -56,9 +58,9 @@ async function GameHub({ params, searchParams }: Pick<PageProps<"/games/[game]">
   const topics = game === "melee" ? MELEE_LESSON_TOPICS : null;
   // One lesson video: its title, year, chapters and summary.
   const lessonCard = (v: (typeof lessons)[number]) => (
-    <li key={v.id} className="card flex flex-col gap-1 p-3">
-      <h3 className="font-bold">
-        <a href={youtubeAt(v.id)} target="_blank" rel="noopener noreferrer" className="hover:underline">{v.title} ↗︎<NewTab /></a>
+    <li key={v.id} className="flex flex-col gap-1 px-4 py-3">
+      <h3 className="title-plain">
+        <a href={youtubeAt(v.id)} target="_blank" rel="noopener noreferrer" className="hover:underline">{v.title}&nbsp;<Icon name="external" /><NewTab /></a>
       </h3>
       {/* The year it went up (round 1256), so old advice shows its age. */}
       {GUIDE_VIDEO_YEARS[v.id] && <p className="text-meta text-muted">{GUIDE_VIDEO_YEARS[v.id]}</p>}
@@ -78,45 +80,37 @@ async function GameHub({ params, searchParams }: Pick<PageProps<"/games/[game]">
         {lessons.length > 0 && <a href="#guide-lessons" className="chip shrink-0">{t("media.dir.learn")}</a>}
         {directory.length > 0 && <a href="#link-directory" className="chip shrink-0">{t("media.char.links")}</a>}
         {/* The door for players past the basics (round 1259). */}
-        {game === "melee" && <Link href="/improve" className="chip shrink-0">{t("media.improve.title")} →</Link>}
+        {game === "melee" && <Link href="/improve" className="chip shrink-0">{t("media.improve.title")} <Icon name="arrowRight" /></Link>}
       </nav>
+      {/* The roster is the page: a character select screen, before the reading. */}
+      <section aria-labelledby="characters" className="flex scroll-mt-16 flex-col gap-2">
+        <h2 id="characters" className="font-bold">{t("media.game.characters")}</h2>
+        {/* Ultimate has 86 of them, the most talked-about first: a field finds one by name or nickname (round 1625). */}
+        <CharacterFinder games={[game]} field={roster.length > 30}>
+          <FighterGrid game={game} base={`/games/${game}`} fighters={roster.map((c) => ({ ...c, count: counts.get(c.key) }))} />
+        </CharacterFinder>
+      </section>
+
       {essentials.length > 0 && (
         <section aria-labelledby="essentials" className="flex scroll-mt-16 flex-col gap-2">
           <h2 id="essentials" className="font-bold">{t("media.game.essentials", { game: short })}</h2>
-          <ol className="flex flex-col gap-2">
+          <ol className="card divide-y divide-line">
             {essentials.map((e, i) => (
               // One row each (round 1316): what it is sits behind the "?"; who made it stays in view.
-              <li key={e.url} className="card flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-white" aria-hidden="true">{i + 1}</span>
+              <li key={e.url} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                <span className="step-num" aria-hidden="true">{i + 1}</span>
                 <div className="min-w-[60%] flex-1">
                   <h3 className="flex items-center gap-2 font-bold">{e.title}<Hint>{e.why}</Hint></h3>
                   {e.credit && <p className="text-meta text-muted">{e.credit}</p>}
                 </div>
                 <a href={e.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-primary shrink-0">
-                  {e.cta} ↗︎
+                  {e.cta} <Icon name="external" />
                 <NewTab /></a>
               </li>
             ))}
           </ol>
         </section>
       )}
-
-      <section aria-labelledby="characters" className="flex scroll-mt-16 flex-col gap-2">
-        <h2 id="characters" className="font-bold">{t("media.game.characters")}</h2>
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {roster.map((c) => (
-            <li key={c.key}>
-              <Link href={`/games/${game}/${c.key}`} className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 text-sm hover:bg-surface">
-                <span className="flex min-w-0 items-center gap-2">
-                  <CharacterIcon game={game} character={c.key} />
-                  <span className="truncate font-semibold">{c.name}</span>
-                </span>
-                {(counts.get(c.key) ?? 0) > 0 && <span className="shrink-0 text-xs text-muted">{counts.get(c.key)}</span>}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
 
       <section className="flex flex-col gap-3">
         <h2 className="font-bold">{t("media.game.top", { game: short })}</h2>
@@ -131,20 +125,20 @@ async function GameHub({ params, searchParams }: Pick<PageProps<"/games/[game]">
       {general.length > 0 && (
         <section aria-labelledby="general-resources" className="flex flex-col gap-2">
           <h2 id="general-resources" className="font-bold">{t("media.game.general", { game: short })}</h2>
-          <ul className="flex flex-col gap-2">
+          <ul className="card divide-y divide-line">
             {general.map((e) => (
-              <li key={e.url} className="card flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
+              <li key={e.url} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
                 <div className="min-w-[60%] flex-1">
                   <h3 className="flex items-center gap-2 font-bold">{e.title}<Hint>{e.why}</Hint></h3>
                   {e.credit && <p className="text-meta text-muted">{e.credit}</p>}
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-3">
                   <a href={e.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline">
-                    {e.cta} ↗︎
+                    {e.cta} <Icon name="external" />
                   <NewTab /></a>
                   {e.more && (
                     <a href={e.more.url} target="_blank" rel="noopener noreferrer" className="link text-sm">
-                      {e.more.label} ↗︎
+                      {e.more.label}&nbsp;<Icon name="external" />
                     <NewTab /></a>
                   )}
                 </div>
@@ -156,16 +150,16 @@ async function GameHub({ params, searchParams }: Pick<PageProps<"/games/[game]">
 
       {thirdChair.length > 0 && (
         <section aria-labelledby="third-chair" className="flex flex-col gap-2">
-          <h2 id="third-chair" className="flex items-center gap-2 font-bold">
+          <h2 id="third-chair" className="flex flex-wrap items-center gap-2 font-bold">
             {t("media.game.thirdChair")}
             <Hint>{t("media.game.thirdChairBody")}</Hint>
-            <a href={THIRD_CHAIR_PLAYLIST} target="_blank" rel="noopener noreferrer" className="link ml-auto text-sm font-semibold normal-case">{t("media.char.thirdChairAll")}<NewTab /></a>
+            <a href={THIRD_CHAIR_PLAYLIST} target="_blank" rel="noopener noreferrer" className="link ml-auto shrink-0 font-sans text-sm font-semibold normal-case not-italic">{t("media.char.thirdChairAll")}&nbsp;<Icon name="external" /><NewTab /></a>
           </h2>
-          <ul className="flex flex-col gap-2">
+          <ul className="card divide-y divide-line">
             {thirdChair.map((v) => (
-              <li key={v.id} className="card flex flex-col gap-1 p-3">
+              <li key={v.id} className="flex flex-col gap-1 px-4 py-3">
                 <h3 className="font-bold">
-                  <a href={youtubeAt(v.id)} target="_blank" rel="noopener noreferrer" className="hover:underline">{v.title} ↗︎<NewTab /></a>
+                  <a href={youtubeAt(v.id)} target="_blank" rel="noopener noreferrer" className="hover:underline">{v.title}&nbsp;<Icon name="external" /><NewTab /></a>
                 </h3>
                 <GuideChapters video={v} label={t("media.char.thirdChairChapters")} />
               </li>
@@ -189,23 +183,23 @@ async function GameHub({ params, searchParams }: Pick<PageProps<"/games/[game]">
                 const vids = topic.videos.map((id) => lessons.find((v) => v.id === id)).filter((v) => v !== undefined);
                 return (
                   // Opened when a link names it (?topic=di, from /improve, round 1259).
-                  <details key={topic.key} id={`topic-${topic.key}`} open={topicParam === topic.key} className="group scroll-mt-16 rounded-xl border border-line">
+                  <details key={topic.key} id={`topic-${topic.key}`} open={topicParam === topic.key} className="card fold-card group scroll-mt-16">
                     {topicParam === topic.key && <ScrollToMe />}
-                    <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-2.5 [&::-webkit-details-marker]:hidden">
                       <span className="font-semibold">{t(topic.title)}</span>
                       <span className="text-sm text-muted">{t("media.topic.count", { n: vids.length })}</span>
-                      <svg viewBox="0 0 24 24" aria-hidden="true" className="ml-auto h-4 w-4 shrink-0 fill-none stroke-current text-muted transition group-open:rotate-180" strokeWidth={2.5}><path d="M6 9l6 6 6-6" /></svg>
+                      <Icon name="chevronDown" className="ml-auto h-4 w-4 text-muted transition group-open:rotate-180" />
                     </summary>
-                    <div className="flex flex-col gap-2 border-t border-line p-3">
+                    <div className="flex flex-col gap-2 pb-2">
                       {topic.trainers.length > 0 && (
-                        <p className="flex flex-wrap items-center gap-2 text-sm">
+                        <p className="flex flex-wrap items-center gap-2 px-4 pt-2 text-sm">
                           <span className="text-muted">{t("media.topic.practice")}</span>
                           {topic.trainers.map((tr) => (
                             <Link key={tr.href} href={tr.href} className="btn btn-sm btn-outline">{t(tr.title)}</Link>
                           ))}
                         </p>
                       )}
-                      <ul className="flex flex-col gap-2">{vids.map(lessonCard)}</ul>
+                      <ul className="flex flex-col divide-y divide-line">{vids.map(lessonCard)}</ul>
                     </div>
                   </details>
                 );
@@ -213,7 +207,7 @@ async function GameHub({ params, searchParams }: Pick<PageProps<"/games/[game]">
             </>
           ) : (
             <>
-              <ul className="flex flex-col gap-2">{lessons.filter((v) => v.channel === channel).map(lessonCard)}</ul>
+              <ul className="card divide-y divide-line">{lessons.filter((v) => v.channel === channel).map(lessonCard)}</ul>
             </>
           )}
         </section>
@@ -232,21 +226,21 @@ async function GameHub({ params, searchParams }: Pick<PageProps<"/games/[game]">
             </p>
           )}
           {directory.map((g) => (
-            <details key={g.key} className="group rounded-xl border border-line">
-              <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
+            <details key={g.key} className="card fold-card group">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-2.5 [&::-webkit-details-marker]:hidden">
                 <span className="font-semibold">{t(`media.dir.${g.key}`)}</span>
                 <span className="text-sm text-muted">{g.entries.length}</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true" className="ml-auto h-4 w-4 shrink-0 fill-none stroke-current text-muted transition group-open:rotate-180" strokeWidth={2.5}><path d="M6 9l6 6 6-6" /></svg>
+                <Icon name="chevronDown" className="ml-auto h-4 w-4 text-muted transition group-open:rotate-180" />
               </summary>
               <ul className="flex flex-col divide-y divide-line border-t border-line">
                 {g.entries.map((e) => (
-                  <li key={e.title} className="flex flex-col gap-1 px-3 py-2.5">
+                  <li key={e.title} className="flex flex-col gap-1 px-4 py-2.5">
                     <h3 className="text-sm font-bold">{e.title}</h3>
                     <p className="text-sm text-muted">{e.note}</p>
                     <div className="flex flex-wrap gap-x-3 gap-y-1">
                       {e.links.map((l) => (
                         <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className="link text-sm">
-                          {l.label} ↗︎
+                          {l.label}&nbsp;<Icon name="external" />
                         <NewTab /></a>
                       ))}
                     </div>
@@ -265,7 +259,7 @@ export default async function GameHubPage(props: PageProps<"/games/[game]">) {
   return (
     <section className="flex flex-col gap-5 p-4">
       <header className="pt-2">
-        <Link href="/games" className="text-sm text-muted hover:text-foreground"><T k="media.games.back" /></Link>
+        <Link href="/games" className="inline-block py-0.5 text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> <T k="media.games.back" /></Link>
         <Suspense fallback={<h1 className="mt-2 text-2xl font-bold"><T k="media.games.title" /></h1>}>
           {props.params.then(({ game }) => (
             <h1 className="mt-2 text-2xl font-bold">{isGame(game) ? GAMES[game].name : <T k="media.games.title" />}</h1>

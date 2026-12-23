@@ -10,9 +10,10 @@ import { useState } from "react";
 /** Raise when the pictures are painted again, so browsers fetch the new ones. */
 const VERSION = 2;
 
-export default function GamePhoto({ name, fallback }: { name: string; fallback: React.ReactNode }) {
+/** `eager`: the picture is the first thing on the page (the guests' front page), so it loads at once and first. */
+export default function GamePhoto({ name, fallback, eager = false }: { name: string; fallback: React.ReactNode; eager?: boolean }) {
   const [missing, setMissing] = useState(false);
   if (missing) return <>{fallback}</>;
   // eslint-disable-next-line @next/next/no-img-element -- a small local picture; the image optimizer would add a server call
-  return <img src={`/outlines/melee/cards/${name}.webp?v=${VERSION}`} alt="" loading="lazy" decoding="async" onError={() => setMissing(true)} className="arcade-photo" />;
+  return <img src={`/outlines/melee/cards/${name}.webp?v=${VERSION}`} alt="" loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} decoding="async" onError={() => setMissing(true)} className="arcade-photo" />;
 }

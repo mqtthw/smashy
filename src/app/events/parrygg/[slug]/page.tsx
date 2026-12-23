@@ -12,12 +12,14 @@ import { REGIONS, regionFromGeo } from "@/lib/regions";
 import { getUserId } from "@/lib/supabase/server";
 import { LiveDot } from "@/components/majors/MajorParts";
 import NewTab from "@/components/ui/NewTab";
+import EventHeader from "@/components/events/EventHeader";
+import AllEventsLink from "@/components/events/AllEventsLink";
 import ShareButton from "@/components/ui/ShareButton";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { getParryggTournament } from "@/lib/brackets/parrygg";
 import { bracketPath } from "@/lib/brackets/types";
 import { formatEventDate, formatEventTime } from "@/lib/format";
-import { LangProvider, T } from "@/lib/i18n/client";
+import { LangProvider } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
 import { getMajor, PARRYGG_PREFIX } from "@/lib/majors";
 import { pageMeta } from "@/lib/siteMeta";
@@ -47,7 +49,14 @@ async function Details({ params }: Props) {
     getLang(),
   ]);
   if (t === null) notFound();
-  if (!t) return <p className="card m-4 p-4 text-sm text-muted">{tr("browse.parry.cantReach")}</p>;
+  if (!t) {
+    return (
+      <div className="card m-4 flex flex-col items-start gap-3 p-4">
+        <p>{tr("browse.parry.cantReach")}</p>
+        <a href={`/events/parrygg/${encodeURIComponent(slug)}`} className="btn btn-md btn-outline">{tr("browse.tryAgain")}</a>
+      </div>
+    );
+  }
 
   const live = !!major?.live;
   const mapsUrl = t.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.address)}` : null;
@@ -62,51 +71,51 @@ async function Details({ params }: Props) {
   return (
     <LangProvider lang={lang}>
       <div className="flex flex-col gap-5 p-4">
-        {/* The organizer's banner, as a small still Smashy makes from it (round 725). */}
-        {hasPicture && (
+        <EventHeader
+          // The organizer's banner, as a small still Smashy makes from it (round 725).
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/api/parrygg-image/${t.slug}/banner`} alt="" width={960} height={540} className="aspect-video w-full rounded-xl border border-line bg-surface object-cover" />
-        )}
-        <div className="min-w-0">
-          {(major || live) && (
-            <div className="mb-1 flex items-center gap-1.5">
+          banner={hasPicture && <img src={`/api/parrygg-image/${t.slug}/banner`} alt="" width={960} height={540} />}
+          badges={(major || live) && (
+            <>
               {live && <LiveDot />}
-              {major && <span className="badge bg-brand/10 text-brand">{tr("browse.event.major")}</span>}
-            </div>
+              {major && <span className="badge border border-line">{tr("browse.event.major")}</span>}
+            </>
           )}
-          <h1 className="text-2xl font-bold leading-tight">{t.name}</h1>
-          {t.startAt && (
-            <p className="text-muted">
-              {formatEventDate(t.startAt, t.timezone, lang)} · {formatEventTime(t.startAt, t.timezone, lang)}
-            </p>
+          title={t.name}
+          facts={[
+            !!t.startAt && { icon: "calendar", main: formatEventDate(t.startAt, t.timezone, lang), sub: formatEventTime(t.startAt, t.timezone, lang) },
+            {
+              icon: t.online ? "globe" : "pin",
+              main: <><span className="sr-only">{tr("browse.event.where")}: </span>{t.online ? tr("event.online") : [t.city, t.region].filter(Boolean).join(", ") || tr("browse.locationTba")}</>,
+              sub: (t.address || (mapsUrl && !t.online)) && (
+                <>
+                  {t.address && <span className="block">{t.address}</span>}
+                  {mapsUrl && !t.online && (
+                    <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">
+                      {tr("browse.openMaps")}
+                      <NewTab />
+                    </a>
+                  )}
+                </>
+              ),
+            },
+            t.attendees > 0 && { icon: "users", main: tr(t.over ? "browse.entrants" : "browse.event.signedUp", { n: t.attendees }) },
+          ]}
+        />
+
+        <div className="ev-actions">
+          {firstStarted && (
+            <Link href={bracketPath("parrygg", firstStarted.id)} className="btn btn-lg btn-primary btn-hero">
+              {t.over ? tr("browse.event.seeResults") : tr("browse.event.followLive")}
+            </Link>
           )}
-          {t.attendees > 0 && <p className="text-sm text-muted">{tr(t.over ? "browse.entrants" : "browse.event.signedUp", { n: t.attendees })}</p>}
+          <a href={t.url} target="_blank" rel="noopener noreferrer" className={`btn ${firstStarted ? "btn-md btn-outline" : "btn-lg btn-primary btn-hero"}`}>
+            {t.over || firstStarted ? tr("browse.parry.view") : tr("browse.parry.signUp")}
+            <NewTab />
+          </a>
+          <ShareButton path={`/events/parrygg/${t.slug}`} title={t.name} label={tr("browse.event.share")} className="btn btn-md btn-ghost" />
+          {!t.over && !firstStarted && <p className="min-w-0 flex-1 self-center text-meta text-muted">{tr("browse.parry.hint")}</p>}
         </div>
-
-        {firstStarted && (
-          <Link href={bracketPath("parrygg", firstStarted.id)} className="btn btn-lg btn-primary">
-            {t.over ? tr("browse.event.seeResults") : tr("browse.event.followLive")}
-          </Link>
-        )}
-        <a href={t.url} target="_blank" rel="noopener noreferrer" className={`btn ${firstStarted ? "btn-outline" : "btn-lg btn-primary"}`}>
-          {t.over || firstStarted ? tr("browse.parry.view") : tr("browse.parry.signUp")}
-          <NewTab />
-        </a>
-        {!t.over && !firstStarted && <p className="-mt-3 text-center text-xs text-muted">{tr("browse.parry.hint")}</p>}
-
-        <ShareButton path={`/events/parrygg/${t.slug}`} title={t.name} label={tr("browse.event.share")} className="btn btn-sm btn-ghost -mt-2 self-center" />
-
-        <section className="card p-4">
-          <h2 className="mb-1 font-bold">{tr("browse.event.where")}</h2>
-          <p>{t.online ? tr("event.online") : [t.city, t.region].filter(Boolean).join(", ") || tr("browse.locationTba")}</p>
-          {t.address && <p className="text-sm text-muted">{t.address}</p>}
-          {mapsUrl && !t.online && (
-            <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm text-brand">
-              {tr("browse.openMaps")}
-              <NewTab />
-            </a>
-          )}
-        </section>
 
         {events.length > 0 && (
           <section className="card p-4">
@@ -155,9 +164,7 @@ async function Details({ params }: Props) {
 export default function ParryggTournamentPage(props: Props) {
   return (
     <div>
-      <Link href="/events" className="block px-4 pt-4 text-sm text-muted hover:text-foreground">
-        <T k="browse.allEvents" />
-      </Link>
+      <AllEventsLink />
       <Suspense fallback={<div className="p-4"><PageSkeleton /></div>}>
         <Details params={props.params} />
       </Suspense>

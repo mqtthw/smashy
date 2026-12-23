@@ -58,7 +58,7 @@ export default async function FeedStarter({
               <li key={t.id}>
                 <Link href={`/events/${t.slug}`} className="flex items-center justify-between gap-3 px-3 py-2 hover:bg-surface">
                   <span className="truncate text-sm font-semibold">{t.name}</span>
-                  <span className={`shrink-0 text-meta ${isRunning(t) ? "font-semibold text-brand" : "text-muted"}`}>{isRunning(t) ? <T k="feed.starter.live" /> : formatEventDate(t.startAt, t.timezone)}</span>
+                  <span className={`shrink-0 text-meta ${isRunning(t) ? "font-semibold text-brand" : "text-muted"}`}>{isRunning(t) ? <><Icon name="dot" /> <T k="feed.starter.live" /></> : formatEventDate(t.startAt, t.timezone)}</span>
                 </Link>
               </li>
             ))}
@@ -66,9 +66,9 @@ export default async function FeedStarter({
         </section>
       )}
 
-      <section className="mx-4 flex items-center gap-3 rounded-2xl bg-brand/10 p-4">
-        <Icon name="megaphone" className="text-2xl text-brand" />
-        <div className="min-w-0 flex-1">
+      <section className="starter-note mx-4 flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
+        <Icon name="megaphone" className="shrink-0 text-2xl text-brand" />
+        <div className="min-w-0 flex-1 basis-56">
           {/* A visitor's own title (round 1053): members' posts are there, a visitor just can't see them. */}
           <p className="font-bold"><T k={signedIn ? "feed.starter.title" : "feed.starter.guestTitle"} /></p>
           <p className="text-sm text-muted">

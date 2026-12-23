@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import LocalTime from "@/components/ui/LocalTime";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -103,7 +104,7 @@ export default function PeoplePage(props: PageProps<"/admin/people">) {
   return (
     <section className="flex flex-col gap-4 p-4">
       <header className="pt-2">
-        <Link href="/profile" className="text-sm text-muted hover:text-foreground">← Profile</Link>
+        <Link href="/profile" className="text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> Profile</Link>
         <h1 className="mt-2 text-2xl font-bold">Site admin</h1>
       </header>
       <AdminTabs active="people" />

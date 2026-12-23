@@ -3,6 +3,7 @@
 // numbers, the most-played fighters, stages and opponents, and a link to watch their games in Smashy's player. On a
 // player page (their own Slippi code) and on Replay Stats (any code typed in). The browser asks Lunar itself, and on a
 // player page only once the card is scrolled near, so it costs Smashy nothing.
+import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import CharacterIcon from "@/components/CharacterIcon";
@@ -60,7 +61,7 @@ export default function LunarStatsCard({ code, quiet = false }: { code: string; 
       ) : (
         <>
           <div className="flex flex-wrap items-baseline gap-x-3">
-            <span className="font-mono text-display font-bold tabular-nums">
+            <span className="text-display font-bold tabular-nums">
               {p.wins.toLocaleString(lang)}–{(p.decided - p.wins).toLocaleString(lang)}
             </span>
             <span className="text-muted">
@@ -80,17 +81,17 @@ export default function LunarStatsCard({ code, quiet = false }: { code: string; 
               ))}
             </ul>
           )}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="figs figs-3">
             <Tile label={t("play.replays.opk")} value={num(p.openingsPerKill)} hint={t("play.replays.opkHint")} />
             <Tile label={t("play.replays.neutral")} value={pct(p.neutralWinRate)} hint={t("play.replays.neutralHint")} />
             <Tile label={t("play.replays.lcancel")} value={pct(p.lCancelRate)} hint={t("play.replays.lcancelHint")} />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
             <TallyList title={t("play.replays.stages")} rows={p.stages.map((s) => ({ ...tally(s), name: s.name }))} />
             <TallyList title={t("play.lunarStats.opponents")} rows={p.opponents.map((o) => ({ ...tally(o), name: o.name ? `${o.name} (${o.code})` : o.code }))} />
           </div>
           <Link href={`/replays/watch?player=${encodeURIComponent(p.code)}#lunar-browse`} className="self-start btn btn-sm btn-outline">
-            <span aria-hidden="true">▶</span> {t("play.lunarStats.watch")}
+            <span aria-hidden="true"><Icon name="triangleRight" /></span> {t("play.lunarStats.watch")}
           </Link>
         </>
       )}

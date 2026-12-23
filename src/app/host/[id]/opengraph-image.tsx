@@ -1,14 +1,14 @@
 // Link preview for an event hosted on Smashy: the name, game, date and time (in the event's time zone),
-// Drawn in the menu-skin frame of lib/ogCard.tsx (round 1244). Next names the picture by a fingerprint of THIS file, so
-// after a look change in ogCard, edit this note too (CARD_LOOK below) or Discord keeps showing its old copy.
-// CARD_LOOK: 2
 // online or in person, and how many have signed up. Read as a guest; hidden events get the generic card.
 // The host isn't named on the card (a preview never reveals who a teen host is). Finished events show
 // the Top 3 instead of the player count (read as a guest, so players hidden from guests stay hidden).
+// Drawn in the frame of lib/ogCard.tsx. Next names the picture by a fingerprint of THIS file, so after a look
+// change in ogCard, edit this note too (CARD_LOOK below) or Discord keeps showing its old copy.
+// CARD_LOOK: 4 (the visual overhaul: a slanted plane in the section's color)
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hiddenTeamCount } from "@/lib/hiddenTeams";
 import { GAMES, isGameKey } from "@/lib/games";
-import { BRAND, clip, fitSize, GAME_COLOR, MUTED, NO_STORE, OG_SIZE, OG_TYPE, renderOg, siteCard, SLANT } from "@/lib/ogCard";
+import { BRAND, clip, DISPLAY, GAME_COLOR, lines, MUTED, NO_STORE, OG_SIZE, OG_TYPE, ON_TINT, renderOg, siteCard, Standings, Title, type StandingRow } from "@/lib/ogCard";
 import { isUuid } from "@/lib/siteMeta";
 import { createGuestClient, hasSupabase } from "@/lib/supabase/guest";
 
@@ -46,45 +46,58 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   if (!e || e.removed_at) return siteCard();
 
   const game = isGameKey(e.game) ? e.game : null;
-  let when = "";
-  try {
-    when = new Intl.DateTimeFormat("en-US", { timeZone: e.timezone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(e.starts_at));
-  } catch {
-    when = new Date(e.starts_at).toUTCString();
-  }
+  // The date in pieces, in the event's time zone: "JAN", "18" and "Thu" stand big on the plane, the time in the text.
+  const at = new Date(e.starts_at);
+  const part = (options: Intl.DateTimeFormatOptions) => {
+    try {
+      return new Intl.DateTimeFormat("en-US", { timeZone: e.timezone, ...options }).format(at);
+    } catch {
+      return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...options }).format(at);
+    }
+  };
+  const time = part({ hour: "numeric", minute: "2-digit", timeZoneName: "short" });
   // Members plus walk-ins (players the TO added by name), as the event page counts them.
   const players = (e.entrants?.[0]?.count ?? 0) + (e.guests?.[0]?.count ?? 0) + (await hiddenTeamCount(id).catch(() => 0));
   const podium = e.status === "completed" ? await topThree(id) : [];
   const status = STATUS[e.status] ?? "Event";
   const open = e.status === "open" && inFuture(e.starts_at);
+  const count = `${players} / ${e.entrant_cap} ${e.team_size === 2 ? "teams" : "players"}`;
+  const edge = podium.length ? 640 : 760;
+  const name = clip(e.name, 70);
   return renderOg({
     label: [game ? GAMES[game].short : null, e.online ? "Online" : "In person", open ? "Sign-ups open" : status].filter(Boolean).join(" · "),
     accent: game ? GAME_COLOR[game] : BRAND,
+    section: "events",
+    edge,
+    subject: podium.length ? (
+      <Standings rows={podium} edge={edge} />
+    ) : (
+      <div style={{ ...DISPLAY, display: "flex", flexDirection: "column", alignItems: "center" }}>
+        <div style={{ display: "flex", fontSize: 88, lineHeight: 1 }}>{part({ month: "short" })}</div>
+        <div style={{ display: "flex", fontSize: 240, lineHeight: 0.95 }}>{part({ day: "numeric" })}</div>
+        <div style={{ display: "flex", fontSize: 52, lineHeight: 1.2, color: ON_TINT }}>{part({ weekday: "long" })}</div>
+      </div>
+    ),
     children: (
-      <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-        <div style={{ ...SLANT, display: "flex", fontSize: fitSize(e.name, [[24, 68], [40, 56], [999, 44]]), color: "#ffffff", lineHeight: 1.1 }}>{clip(e.name, 70)}</div>
-        <div style={{ display: "flex", fontSize: 38, color: "#ffffff" }}>{when}</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+        <Title text={name} width={edge - 140} height={255} />
         {podium.length ? (
-          <div style={{ display: "flex", flexWrap: "wrap", columnGap: 36, fontSize: 36, color: "#ffffff" }}>
-            {podium.map((p) => (
-              <span key={p}>{clip(p, 24)}</span>
-            ))}
-          </div>
+          <div style={{ display: "flex", fontSize: 38, color: MUTED }}>{part({ month: "short", day: "numeric", year: "numeric" })}</div>
         ) : (
-          <div style={{ display: "flex", fontSize: 32, color: MUTED }}>
-            {clip([e.online ? "🌐 Online" : e.location, `${players} / ${e.entrant_cap} ${e.team_size === 2 ? "teams" : "players"}`].filter(Boolean).join(" · "), 60)}
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ display: "flex", fontSize: 42, fontWeight: 700 }}>{time}</div>
+            <div style={{ ...lines(1), fontSize: 36, color: MUTED }}>{clip([e.online ? null : e.location, count].filter(Boolean).join(" · "), 34)}</div>
           </div>
         )}
-        <div style={{ display: "flex", fontSize: 28, color: MUTED }}>{open ? "Sign up on Smashy" : "Bracket and results on Smashy"}</div>
       </div>
     ),
   });
 }
 
-const MEDALS = ["🥇", "🥈", "🥉"];
+const PLACES = ["1st", "2nd", "3rd"];
 
-/** "🥇 Fox", "🥈 Marth", "🥉 Sheik" from saved placements (ties share a medal; at most 4 names). */
-async function topThree(eventId: string): Promise<string[]> {
+/** The top three from saved placements (ties share a place; at most 4 names). */
+async function topThree(eventId: string): Promise<StandingRow[]> {
   const db = createGuestClient();
   // Members and walk-ins (players the TO added by name, and doubles teams) both place.
   const [{ data }, { data: guests }, { data: hiddenTeams }] = await Promise.all([
@@ -109,5 +122,5 @@ async function topThree(eventId: string): Promise<string[]> {
   return placed
     .sort((a, b) => a.placement - b.placement)
     .slice(0, 4)
-    .map((r) => `${MEDALS[r.placement - 1]} ${r.tag}`);
+    .map((r, i) => ({ key: String(i), place: PLACES[r.placement - 1], first: r.placement === 1, name: clip(r.tag, 24) }));
 }

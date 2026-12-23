@@ -16,7 +16,7 @@ export default function DiscordCode() {
       {code ? (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <code className="rounded-lg bg-surface-2 px-3 py-2 font-mono text-lg tracking-wider">{command}</code>
+            <code className="rounded-[4px] bg-surface-2 px-3 py-2 font-mono text-lg tracking-wider">{command}</code>
             <button
               type="button"
               className="btn btn-sm btn-outline"

@@ -2,13 +2,14 @@
 // back for, for people who care less about data). No sign-in, nothing saved on the server. Round 945: the
 // tiles know this browser's record (today's puzzle, the streak), and the page points to the community's own
 // Smash games too.
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import { cardMeta } from "@/lib/siteMeta";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import ArcadeHub from "@/components/arcade/ArcadeHub";
 import NewTab from "@/components/ui/NewTab";
-import { CardListSkeleton } from "@/components/ui/Skeleton";
+import HubSkeleton from "@/components/arcade/HubSkeleton";
 import { DAILY_GAMES, dayNumber, majorPuzzlePool, pickDaily } from "@/lib/arcade";
 import { arcadeMajors } from "@/lib/arcadeData";
 import { finalsDraft, finalsShown } from "@/lib/dailyFinals";
@@ -43,13 +44,13 @@ async function Tiles() {
 // Each shown with its own site icon, kept in public/community/ (round 997, Matthew: "use the site's own icon"; Super
 // Smash Flash 2 added at his request).
 const OTHER_GAMES = [
-  { name: "Smashdle", href: "https://smashdle.net/", icon: "/community/smashdle.png", line: "history.arcade.other.smashdle", color: "#c58bff", plate: false },
-  { name: "Super Smash Flash 2", href: "https://www.supersmashflash.com/", icon: "/community/ssf2.png", line: "history.arcade.other.ssf2", color: "#ff5a4f", plate: true },
+  { name: "Smashdle", href: "https://smashdle.net/", icon: "/community/smashdle.png", line: "history.arcade.other.smashdle", plate: false },
+  { name: "Super Smash Flash 2", href: "https://www.supersmashflash.com/", icon: "/community/ssf2.png", line: "history.arcade.other.ssf2", plate: true },
   // Fan mods (round 998): each links to its own official home.
-  { name: "Project+", href: "https://projectplusgame.com/", icon: "/community/pplus.png", line: "history.arcade.other.pplus", color: "#3ddc97", plate: false },
-  { name: "The Akaneia Build", href: "https://github.com/akaneia/akaneia-build/releases", icon: "/community/akaneia.png", line: "history.arcade.other.akaneia", color: "#5ee07e", plate: false },
-  { name: "Smash Remix", href: "https://smashremix.net/", icon: "/community/smashremix.png", line: "history.arcade.other.remix", color: "#ffd447", plate: false },
-  { name: "HewDraw Remix (HDR)", href: "https://hdr-development.github.io/", icon: "/community/hdr.png", line: "history.arcade.other.hdr", color: "#5ad16b", plate: false },
+  { name: "Project+", href: "https://projectplusgame.com/", icon: "/community/pplus.png", line: "history.arcade.other.pplus", plate: false },
+  { name: "The Akaneia Build", href: "https://github.com/akaneia/akaneia-build/releases", icon: "/community/akaneia.png", line: "history.arcade.other.akaneia", plate: false },
+  { name: "Smash Remix", href: "https://smashremix.net/", icon: "/community/smashremix.png", line: "history.arcade.other.remix", plate: false },
+  { name: "HewDraw Remix (HDR)", href: "https://hdr-development.github.io/", icon: "/community/hdr.png", line: "history.arcade.other.hdr", plate: false },
 ] as const;
 
 export default function ArcadePage() {
@@ -57,22 +58,22 @@ export default function ArcadePage() {
     <section className="flex flex-col gap-5 p-4">
       {/* The hero inside ArcadeHub carries the name in big letters; this is the page's heading for screen readers. */}
       <h1 className="sr-only"><T k="history.arcade.title" /></h1>
-      <Suspense fallback={<CardListSkeleton count={4} />}>
+      <Suspense fallback={<HubSkeleton />}>
         <Tiles />
       </Suspense>
       {/* Other people's Smash games (Matthew, round 945: "lets also link to smashdle"). Smashy links to the
           community's work rather than copying it. */}
       <section aria-labelledby="arcade-other" className="flex flex-col gap-2">
-        <h2 id="arcade-other" className="font-bold"><T k="history.arcade.other.title" /></h2>
+        <h2 id="arcade-other" className="ah-head"><T k="history.arcade.other.title" /></h2>
         {/* Round 1323: said once here, not on every card; the cards are two to a row and half as tall. */}
         <p className="text-meta text-muted"><T k="history.arcade.other.notes" /></p>
         <div className="grid gap-2 sm:grid-cols-2">
           {OTHER_GAMES.map((g) => (
-            <a key={g.href} href={g.href} target="_blank" rel="noopener noreferrer" className="arcade-tile card flex items-center gap-3 p-3" style={{ "--tile": g.color } as React.CSSProperties}>
+            <a key={g.href} href={g.href} target="_blank" rel="noopener noreferrer" className="card flex items-center gap-3 p-3">
               {/* eslint-disable-next-line @next/next/no-img-element -- the site's own small icon */}
-              <img src={g.icon} alt="" width={44} height={44} className={`h-11 w-11 shrink-0 rounded-lg object-contain ${g.plate ? "bg-[#f4f1ff] p-1" : ""}`} />
+              <img src={g.icon} alt="" width={44} height={44} className={`h-11 w-11 shrink-0 rounded object-contain ${g.plate ? "bg-[#f4f1ff] p-1" : ""}`} />
               <span className="flex min-w-0 flex-col">
-                <span className="font-bold">{g.name} ↗︎<NewTab /></span>
+                <span className="font-bold">{g.name}&nbsp;<Icon name="external" /><NewTab /></span>
                 <span className="text-meta text-muted"><T k={g.line} /></span>
               </span>
             </a>

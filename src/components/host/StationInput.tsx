@@ -6,6 +6,7 @@
 import { useState, useTransition } from "react";
 import { setStation } from "@/app/host/live-actions";
 import Icon from "@/components/ui/Icon";
+import { attempt } from "./attempt";
 import { useT } from "@/lib/i18n/client";
 
 export default function StationInput({ setId, station, suggest, streamFree }: { setId: string; station: string | null; suggest?: string; streamFree?: boolean }) {
@@ -17,7 +18,7 @@ export default function StationInput({ setId, station, suggest, streamFree }: { 
   const save = (v = value) => {
     if (v.trim() === saved.trim()) return;
     start(async () => {
-      const res = await setStation(setId, v);
+      const res = await attempt(() => setStation(setId, v), t("common.offline"));
       setError(res.error ?? null);
       if (!res.error) {
         setSaved(v);
@@ -30,12 +31,12 @@ export default function StationInput({ setId, station, suggest, streamFree }: { 
       <span className="flex items-center gap-1">
       {!saved && suggest && (
         <button type="button" className="btn btn-sm btn-ghost px-2 text-meta" disabled={pending} onClick={() => save(suggest)} aria-label={t("hostbracket.station.putOn", { setup: suggest })}>
-          → {suggest}
+          <Icon name="arrowRight" /> {suggest}
         </button>
       )}
       {!saved && streamFree && (
         <button type="button" className="btn btn-sm btn-ghost px-2 text-meta" disabled={pending} onClick={() => save("Stream")} aria-label={t("hostbracket.station.putOnStream")}>
-          → <Icon name="video" /> Stream
+          <Icon name="arrowRight" /> <Icon name="video" /> Stream
         </button>
       )}
       <input
@@ -52,7 +53,7 @@ export default function StationInput({ setId, station, suggest, streamFree }: { 
         placeholder={t("hostbracket.station.placeholder")}
         aria-label={t("hostbracket.station.label")}
         disabled={pending}
-        className="w-20 rounded-lg border border-line bg-field px-2 py-1 text-meta"
+        className="min-h-9 w-20 rounded-[3px] border border-[var(--field-edge)] bg-field px-2 py-1 text-meta"
       />
       </span>
       {error && <span role="status" className="max-w-40 text-right text-meta text-danger">{error}</span>}

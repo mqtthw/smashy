@@ -42,4 +42,11 @@ describe("Events list rows", () => {
     expect(rows[0]).toMatchObject({ expected: true, live: false, games: [{ game: "ultimate", entrants: null }] });
     expect(rows[1].live).toBe(true);
   });
+
+  it("flags an expected weekly that falls on Christmas, but not a posted tournament", () => {
+    const christmas = Date.parse("2026-12-25T20:00:00Z") / 1000;
+    const rows = eventRows([tournament({ startAt: christmas + 1 })], [{ ...weekly, startAt: christmas }], christmas - 86400);
+    expect(rows.map((r) => r.holiday)).toEqual([true, undefined]);
+    expect(eventRows([], [weekly], 500_000)[0].holiday).toBeUndefined();
+  });
 });

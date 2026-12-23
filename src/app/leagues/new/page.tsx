@@ -1,4 +1,5 @@
 // Start a league (step L1): name, game, where, when, how many weeks, playoffs.
+import Icon from "@/components/ui/Icon";
 import PageHeader from "@/components/ui/PageHeader";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -29,7 +30,7 @@ export default function NewLeaguePage() {
   return (
     <section className="flex flex-col gap-4 p-4">
       <PageHeader
-        back={<Link href="/leagues" className="text-sm text-muted hover:underline">← <T k="league.title" /></Link>}
+        back={<Link href="/leagues" className="text-sm text-muted hover:underline"><Icon name="arrowLeft" /> <T k="league.title" /></Link>}
         title={<T k="league.start" />}
         hint={<T k="league.new.intro" />}
       />

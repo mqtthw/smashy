@@ -2,6 +2,7 @@
 // The organizer's setup (league step L2): seeds, divisions (with a suggested split by seed), and
 // starting the league, which closes sign-ups and builds every week's pairings.
 import { useState, useTransition } from "react";
+import { attempt } from "@/components/host/attempt";
 import { useT } from "@/lib/i18n/client";
 import { suggestDivisions, suggestedDivisionCount } from "@/lib/leagueSchedule";
 import { saveLeagueSetup, startLeague, type SetupRow } from "../../actions";
@@ -26,16 +27,16 @@ export default function Setup({ id, players }: { id: string; players: Row[] }) {
   const payload = () => rows.map(({ userId, seed, division }) => ({ userId, seed, division }));
   const save = () =>
     start(async () => {
-      const res = await saveLeagueSetup(id, payload());
+      const res = await attempt(() => saveLeagueSetup(id, payload()), t("common.offline"));
       setNote(res.error ? { error: true, text: res.error } : { text: t("league.manage.saved") });
     });
   const begin = () => {
     if (!confirm(t("league.manage.startConfirm"))) return;
     start(async () => {
-      const saved = await saveLeagueSetup(id, payload());
+      const saved = await attempt(() => saveLeagueSetup(id, payload()), t("common.offline"));
       if (saved.error) return setNote({ error: true, text: saved.error });
-      const res = await startLeague(id); // goes to the league page when it works
-      if (res?.error) setNote({ error: true, text: res.error });
+      const res = await attempt(() => startLeague(id), t("common.offline")); // goes to the league page when it works
+      if (res.error) setNote({ error: true, text: res.error });
     });
   };
   const divisions = Math.max(count, ...rows.map((r) => r.division ?? 0));
@@ -75,7 +76,7 @@ export default function Setup({ id, players }: { id: string; players: Row[] }) {
       )}
 
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={save} disabled={pending} className="btn btn-md btn-outline">{t("league.manage.save")}</button>
+        <button type="button" onClick={save} disabled={pending} className="btn btn-md btn-outline">{pending ? t("common.saving") : t("league.manage.save")}</button>
         <button type="button" onClick={begin} disabled={pending || rows.length < 2} className="btn btn-md btn-primary">{t("league.manage.start")}</button>
       </div>
       <p className="text-meta text-muted">{t("league.manage.startHint")}</p>

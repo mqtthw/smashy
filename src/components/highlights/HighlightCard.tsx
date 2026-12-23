@@ -16,7 +16,7 @@ export function HighlightTags({ h }: { h: Highlight }) {
       <span className="badge bg-surface-2"><T k={HIGHLIGHT_TYPE_KEYS[h.type]} /></span>
       <GameBadge game={h.game} />
       {character && (
-        <span className="badge border border-line font-normal">
+        <span className="badge bg-surface-2 font-normal">
           {character}
           {vs && <> <T k="media.vsName" values={{ name: vs }} /></>}
         </span>
@@ -29,16 +29,18 @@ export function HighlightTags({ h }: { h: Highlight }) {
 export default function HighlightCard({ h, viewerId, showAuthor = false }: { h: Highlight; viewerId: string | null; showAuthor?: boolean }) {
   const embed = h.url ? toEmbed(h.url) : null;
   return (
-    <article className="flex flex-col gap-2 card p-3">
-      <div className="flex items-start justify-between gap-2">
-        <HighlightTags h={h} />
+    <article className="card flex flex-col gap-2.5 p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <Link href={`/h/${h.id}`} className="block text-title font-bold leading-snug hover:underline">{h.title}</Link>
+          {showAuthor && (
+            <Link href={`/u/${h.author.handle}`} className="text-meta text-muted hover:underline"><T k="media.byTag" values={{ tag: h.author.tag }} /></Link>
+          )}
+        </div>
         <VoteButton highlightId={h.id} voted={h.votedByMe} count={h.voteCount} signedIn={!!viewerId} isMine={h.author.id === viewerId} />
       </div>
-      <Link href={`/h/${h.id}`} className="font-bold hover:underline">{h.title}</Link>
-      {showAuthor && (
-        <Link href={`/u/${h.author.handle}`} className="-mt-1 text-xs text-muted hover:underline"><T k="media.byTag" values={{ tag: h.author.tag }} /></Link>
-      )}
-      {h.removed && <p className="rounded-lg bg-surface px-2 py-1 text-xs text-muted"><T k="media.hl.removedByMods" /></p>}
+      <HighlightTags h={h} />
+      {h.removed && <p className="rounded-[3px] bg-surface-2 px-3 py-2 text-meta text-muted"><T k="media.hl.removedByMods" /></p>}
       {embed && <EmbedPlayer embed={embed} />}
       {h.description && <p className="text-sm">{h.description}</p>}
       {h.guideBody && (

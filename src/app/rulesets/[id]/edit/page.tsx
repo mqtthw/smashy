@@ -1,3 +1,4 @@
+import Icon from "@/components/ui/Icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -20,7 +21,7 @@ async function Editor({ params }: Pick<PageProps<"/rulesets/[id]/edit">, "params
   if (!ruleset?.latest || !(await isSceneAdmin(ruleset.sceneId, userId))) notFound();
   return (
     <LangProvider lang={lang}>
-      <Link href={`/rulesets/${ruleset.id}`} className="pt-2 text-sm text-muted hover:text-foreground">← {ruleset.name}</Link>
+      <Link href={`/rulesets/${ruleset.id}`} className="pt-2 text-sm text-muted hover:text-foreground"><Icon name="arrowLeft" /> {ruleset.name}</Link>
       <h1 className="text-2xl font-bold">{t("browse.ruleset.publishChange")}</h1>
       <p className="text-muted">
         {t("browse.ruleset.createsVersion", { next: ruleset.latest.version + 1, n: ruleset.latest.version })}

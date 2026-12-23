@@ -22,6 +22,8 @@ export default function TypeTabs({ basePath, active, filterLabel }: { basePath: 
       {tabs.map(([key, label]) => (
         <Link
           key={label}
+          // The tabs sit well down the page: picking one used to throw you back to the top (round 1625).
+          scroll={false}
           href={key ? `${basePath}?type=${key}` : basePath}
           aria-current={active === key ? "page" : undefined}
           className="chip shrink-0"
