@@ -72,6 +72,24 @@ export function decodeSource(value: string | undefined | null): SignupSource | n
   }
 }
 
+/** Where on the site a visit landed, without whose page it was: "/events", "/play", "/arcade/kill". */
+export function landingArea(pathname: string): string {
+  const [first = "", second = ""] = pathname.toLowerCase().split("/").filter(Boolean);
+  const area = first === "arcade" && second ? `/arcade/${second}` : `/${first}`;
+  return /^\/[a-z0-9/-]{0,60}$/.test(area) ? area : "/";
+}
+
+/** What to count for an arrival from outside (round 1639); null for a direct visit, which has nothing to count. */
+export function linkVisit(s: SignupSource, pathname: string): { source: string; area: string } | null {
+  const source = s.utm ?? s.referrer;
+  return source ? { source, area: landingArea(pathname) } : null;
+}
+
+/** A link to Smashy inside shared text gets ?ref=shared, so Admin can tell whether sharing brings people. */
+export function markShared(text: string): string {
+  return text.replace(/https:\/\/smashy\.gg\/[^\s?#]*(\?[^\s#]*)?$/, (url, query?: string) => (/[?&]ref=/.test(query ?? "") ? url : `${url}${query ? "&" : "?"}ref=shared`));
+}
+
 /** One plain name for Admin's totals: the campaign word, else the app, else the site, else "Direct or unknown". */
 export function sourceLabel(row: { referrer: string | null; utm_source: string | null; app: string | null }): string {
   if (row.utm_source) return row.utm_source;
@@ -86,4 +104,22 @@ export function sourceTotals(rows: { referrer: string | null; utm_source: string
   const by = new Map<string, number>();
   for (const r of rows) by.set(sourceLabel(r), (by.get(sourceLabel(r)) ?? 0) + 1);
   return [...by].map(([label, n]) => ({ label, n })).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+}
+
+export type SourceRow = { label: string; visits: number; accounts: number };
+
+/** Admin's table: each source's visits beside the accounts it brought, most visits first. */
+export function sourceTable(visits: { source: string; visits: number }[], accounts: { label: string; n: number }[]): SourceRow[] {
+  const by = new Map<string, SourceRow>();
+  const row = (label: string) => by.get(label) ?? by.set(label, { label, visits: 0, accounts: 0 }).get(label)!;
+  for (const v of visits) row(v.source).visits += v.visits;
+  for (const a of accounts) row(a.label).accounts += a.n;
+  return [...by.values()].sort((a, b) => b.visits - a.visits || b.accounts - a.accounts || a.label.localeCompare(b.label));
+}
+
+/** Visits by the area they landed on, biggest first. */
+export function areaTotals(visits: { area: string; visits: number }[]): { area: string; n: number }[] {
+  const by = new Map<string, number>();
+  for (const v of visits) by.set(v.area, (by.get(v.area) ?? 0) + v.visits);
+  return [...by].map(([area, n]) => ({ area, n })).sort((a, b) => b.n - a.n || a.area.localeCompare(b.area));
 }

@@ -1936,6 +1936,28 @@ export type Database = {
           },
         ]
       }
+      link_visits: {
+        Row: {
+          area: string
+          day: string
+          source: string
+          visits: number
+        }
+        ComputedFields: never
+        Insert: {
+          area: string
+          day?: string
+          source: string
+          visits?: number
+        }
+        Update: {
+          area?: string
+          day?: string
+          source?: string
+          visits?: number
+        }
+        Relationships: []
+      }
       live_reports: {
         Row: {
           author_id: string | null
@@ -5268,6 +5290,10 @@ export type Database = {
       }
       conversation_allows_photos: { Args: { conv: string }; Returns: boolean }
       conversation_can_send: { Args: { conv: string }; Returns: boolean }
+      count_link_visit: {
+        Args: { p_area: string; p_source: string }
+        Returns: undefined
+      }
       create_group: {
         Args: { people: string[]; title: string }
         Returns: string

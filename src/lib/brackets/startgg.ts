@@ -8,6 +8,7 @@ import { myStatus } from "./myStatus";
 import { gameKeyFromStartggId, gameOfEvent, type GameKey } from "../games";
 import { rememberPlayers } from "../playerIndex";
 import { SUPPORTED_GAME_IDS, firstPageThatFits, isTooComplex, playerSetEvents, startggQuery, type StartggOptions } from "../startgg";
+import { errorText, isUnreadable, orThrow, unreadable, type Unreadable } from "../savedRead";
 import { projectedWinners } from "./projected";
 import { seedOrder } from "../bracketEngine";
 import {
@@ -97,11 +98,20 @@ const POOL_TIME_OPTIONAL: StartggOptions = { ignoreErrorAt: (path) => path.lengt
 /**
  * An event with every pool of every phase. Shared by every server for a minute (round 454): each pool
  * page asked start.gg for the whole event again, and a busy weekend ran the site into start.gg's limit.
+ * start.gg not answering isn't thrown in here (round 1642, as getTournament in round 1638, lib/savedRead.ts):
+ * Next.js logs an error thrown inside a kept answer as a page error, though the bracket pages catch it.
+ * A start.gg event never has an `unreadable` field, so it can't look like the failure marker.
  */
-async function loadEvent(eventId: string): Promise<RawEvent | null> {
+async function loadEvent(eventId: string): Promise<RawEvent | null | Unreadable> {
   "use cache: remote";
-  cacheLife(EVENT_CACHE);
-  return fetchEvent(eventId);
+  try {
+    const event = await fetchEvent(eventId);
+    cacheLife(EVENT_CACHE);
+    return event;
+  } catch (e) {
+    cacheLife("seconds"); // not kept: the next visitor tries again
+    return unreadable(`start.gg event unreadable: ${errorText(e)}`);
+  }
 }
 
 async function fetchEvent(eventId: string): Promise<RawEvent | null> {
@@ -254,13 +264,14 @@ const BRACKET_TYPES: Record<string, Bracket["type"]> = {
  * (Top 16 before the Top 132 pools finish) also gets who the seeds say comes through (round 454).
  */
 export async function getStartggBracket(eventId: string, groupId?: string | null): Promise<Bracket | null> {
-  let bracket = await loadPool(eventId, groupId);
+  let bracket = orThrow(await loadPool(eventId, groupId));
   // The event's own link (no pool named) opened a pool where nothing has been played yet: open the one
   // that's really on instead (round 458: Top 8 "started" on start.gg while Top 16 was live).
   if (!groupId && bracket && !bracket.finished && bracket.rounds.every((r) => r.sets.every((x) => x.state === "pending"))) {
     const raw = await loadEvent(eventId).catch(() => null);
-    const other = raw ? stillPlayingGroupId(phaseInfo(raw), bracket.groupId) : null;
-    if (other) bracket = (await loadPool(eventId, other).catch(() => null)) ?? bracket;
+    const other = raw && !isUnreadable(raw) ? stillPlayingGroupId(phaseInfo(raw), bracket.groupId) : null;
+    const pool = other ? await loadPool(eventId, other).catch(() => null) : null;
+    if (pool && !isUnreadable(pool)) bracket = pool;
   }
   if (!bracket?.pendingSeeds) return bracket;
   const { pendingSeeds, ...rest } = bracket;
@@ -272,7 +283,9 @@ type PendingSeed = { setId: string; slot: 0 | 1; winnersSide: boolean };
 type PendingSeeds = { seeds: PendingSeed[]; total: number; phaseOrder: number };
 type LoadedPool = Bracket & { pendingSeeds?: PendingSeeds };
 
-async function loadPool(eventId: string, groupId?: string | null): Promise<LoadedPool | null> {
+/** One pool, kept. start.gg not answering (the event or the pool's sets) comes back as the failure marker,
+ *  not thrown in here (round 1642); `getStartggBracket` throws it outside, so its callers see what they did before. */
+async function loadPool(eventId: string, groupId?: string | null): Promise<LoadedPool | null | Unreadable> {
   "use cache: remote";
   if (!/^\d+$/.test(eventId) || (groupId && !/^\d+$/.test(groupId))) {
     cacheLife(MISS_CACHE);
@@ -280,6 +293,10 @@ async function loadPool(eventId: string, groupId?: string | null): Promise<Loade
   }
 
   const raw = await loadEvent(eventId);
+  if (isUnreadable(raw)) {
+    cacheLife("seconds");
+    return raw;
+  }
   if (!raw) {
     cacheLife(MISS_CACHE);
     return null;
@@ -306,15 +323,22 @@ async function loadPool(eventId: string, groupId?: string | null): Promise<Loade
       POOL_TIME_OPTIONAL,
     );
   // 50 sets a page, fewer for team events (crews), where 50 sets are more than start.gg hands over at once.
-  const { data: first, perPage } = await firstPageThatFits((per) => setsPage(1, per), SETS_PAGE);
-  const sets: RawSet[] = [...(first.phaseGroup?.sets.nodes ?? [])];
-  const ownStartAt = first.phaseGroup?.startAt ?? null; // this pool's scheduled start, sent with its first page of sets
-  // The other pages a few at a time, side by side (one after another, a big pool took ~20 seconds).
-  // At most 2,000 sets, whatever the page size.
-  const totalPages = Math.min(first.phaseGroup?.sets.pageInfo.totalPages ?? 1, Math.ceil(MAX_POOL_SETS / perPage));
-  for (let page = 2; page <= totalPages; page += 4) {
-    const batch = await Promise.all(Array.from({ length: Math.min(4, totalPages - page + 1) }, (_, i) => setsPage(page + i, perPage)));
-    for (const data of batch) sets.push(...(data.phaseGroup?.sets.nodes ?? []));
+  const sets: RawSet[] = [];
+  let ownStartAt: number | null = null; // this pool's scheduled start, sent with its first page of sets
+  try {
+    const { data: first, perPage } = await firstPageThatFits((per) => setsPage(1, per), SETS_PAGE);
+    sets.push(...(first.phaseGroup?.sets.nodes ?? []));
+    ownStartAt = first.phaseGroup?.startAt ?? null;
+    // The other pages a few at a time, side by side (one after another, a big pool took ~20 seconds).
+    // At most 2,000 sets, whatever the page size.
+    const totalPages = Math.min(first.phaseGroup?.sets.pageInfo.totalPages ?? 1, Math.ceil(MAX_POOL_SETS / perPage));
+    for (let page = 2; page <= totalPages; page += 4) {
+      const batch = await Promise.all(Array.from({ length: Math.min(4, totalPages - page + 1) }, (_, i) => setsPage(page + i, perPage)));
+      for (const data of batch) sets.push(...(data.phaseGroup?.sets.nodes ?? []));
+    }
+  } catch (e) {
+    cacheLife("seconds"); // not kept: the next visitor tries again
+    return unreadable(`start.gg pool unreadable: ${errorText(e)}`);
   }
   const identifiers = new Map(sets.map((s) => [String(s.id), s.identifier ?? ""]));
   const byId = new Map(sets.map((s) => [String(s.id), s]));
@@ -369,8 +393,12 @@ async function loadPool(eventId: string, groupId?: string | null): Promise<Loade
  */
 async function feederPools(eventId: string, phaseOrder: number, slots: number): Promise<string[] | null> {
   "use cache: remote";
-  cacheLife(DONE_CACHE);
   const raw = await loadEvent(eventId);
+  if (isUnreadable(raw)) {
+    cacheLife("seconds"); // no guess this time (as when it threw); the next visit asks again
+    return null;
+  }
+  cacheLife(DONE_CACHE);
   const earlier = [...(raw?.phases ?? [])].filter((ph) => (ph.phaseOrder ?? 0) < phaseOrder).sort((a, b) => (b.phaseOrder ?? 0) - (a.phaseOrder ?? 0));
   for (const ph of earlier.slice(0, 3)) {
     const pools = ph.phaseGroups?.nodes ?? [];
@@ -394,7 +422,7 @@ async function feederPools(eventId: string, phaseOrder: number, slots: number): 
 async function withFeeds(bracket: Bracket, pending: PendingSeeds): Promise<Bracket> {
   const pools = await feederPools(bracket.event.eventId, pending.phaseOrder, pending.total);
   if (!pools) return bracket;
-  const feeders = (await Promise.all(pools.map((id) => loadPool(bracket.event.eventId, id)))).filter((b): b is LoadedPool => !!b?.exits);
+  const feeders = (await Promise.all(pools.map(async (id) => orThrow(await loadPool(bracket.event.eventId, id))))).filter((b): b is LoadedPool => !!b?.exits);
   const placed = new Set(bracket.rounds.flatMap((r) => r.sets.flatMap((x) => x.players.map((p) => p?.entrantId))).filter(Boolean));
   const comers = (side: "winners" | "losers") =>
     feeders

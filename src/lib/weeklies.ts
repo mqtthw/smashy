@@ -76,6 +76,34 @@ export function seriesIdFor(tournamentName: string, city: string | null): string
   return `${slugify(seriesDisplayName(tournamentName))}--${slugify(city)}`;
 }
 
+/** What a posted event and a weekly's address have in common: the series' words and its city. Null when either is missing. */
+function seriesMatch(name: string, city: string | null): string | null {
+  const key = seriesKey(name);
+  return city && key ? `${key}|${slugify(city)}` : null;
+}
+
+/**
+ * The next posted event of each series, by the key `postedFor` looks up (round 1640). A weekly's page is for the days
+ * before its sign-up page exists; once it does, the same address leads there instead of to "not found".
+ * One that just ended counts only when there's no later one: the saved lists keep it a few hours, until they're read again.
+ */
+export function postedEditions(saved: SmashyTournament[], now: number): Record<string, string> {
+  const out: Record<string, string> = {};
+  const ended = (t: SmashyTournament) => ((t.endAt ?? t.startAt + 12 * 3600) < now ? 1 : 0);
+  for (const t of [...saved].sort((a, b) => ended(a) - ended(b) || a.startAt - b.startAt)) {
+    const key = seriesMatch(t.name, t.city);
+    if (key) out[key] ??= t.slug;
+  }
+  return out;
+}
+
+/** The posted event for a weekly's address ("the-contract--san-antonio"), or null. */
+export function postedFor(id: string, posted: Record<string, string>): string | null {
+  const at = id.lastIndexOf("--");
+  const key = at > 0 ? seriesMatch(id.slice(0, at).replace(/-/g, " "), id.slice(at + 2)) : null;
+  return key && Object.hasOwn(posted, key) ? posted[key] : null;
+}
+
 /** Display name of the series a tournament belongs to, e.g. "The Contract". */
 export function seriesNameFor(tournamentName: string): string {
   return seriesDisplayName(tournamentName);

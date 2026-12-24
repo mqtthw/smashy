@@ -1,7 +1,7 @@
 // Moderation data for site admins. Uses the secret key: reports and the log are hidden from users.
 import { ADULT_AGE, ageFromBirthdate } from "./age";
 import { createAdminClient } from "./supabase/admin";
-import { sourceTotals } from "./signupSource";
+import { areaTotals, sourceTable, sourceTotals, type SourceRow } from "./signupSource";
 
 export const REASON_LABELS: Record<string, string> = {
   spam: "Spam",
@@ -189,9 +189,13 @@ export async function getSiteStats(): Promise<SiteStats> {
   return { accounts, newAccounts, postsToday, messagesToday, openReports, clipsWaiting };
 }
 
-/** Where the last 30 days' new accounts came from (round 1602, signupSource.ts): totals by source, biggest first. */
-export async function getSignupSources(): Promise<{ label: string; n: number }[]> {
+/** The last 30 days' arrivals from outside (rounds 1602 and 1639, signupSource.ts): visits and new accounts by source, and visits by area. */
+export async function getArrivals(): Promise<{ sources: SourceRow[]; areas: { area: string; n: number }[] }> {
+  const db = createAdminClient();
   const since = new Date(Date.now() - 30 * 86400e3).toISOString();
-  const { data } = await createAdminClient().from("signup_sources").select("referrer, utm_source, app").gt("created_at", since).limit(2000);
-  return sourceTotals(data ?? []);
+  const [{ data: accounts }, { data: visits }] = await Promise.all([
+    db.from("signup_sources").select("referrer, utm_source, app").gt("created_at", since).limit(2000),
+    db.from("link_visits").select("source, area, visits").gte("day", since.slice(0, 10)).order("visits", { ascending: false }).limit(1000),
+  ]);
+  return { sources: sourceTable(visits ?? [], sourceTotals(accounts ?? [])), areas: areaTotals(visits ?? []) };
 }

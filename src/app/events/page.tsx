@@ -24,7 +24,9 @@ import LocalTime from "@/components/ui/LocalTime";
 import { bigOnline } from "@/lib/bigOnline";
 import TabBar from "@/components/ui/TabBar";
 import { bracketStart, currentBracket, formatEventDate, isRunning, unixNow } from "@/lib/format";
-import { regionName } from "@/lib/regions";
+import { isRegion, regionName } from "@/lib/regions";
+import { regionEventsText } from "@/lib/eventTitles";
+import { pageMeta } from "@/lib/siteMeta";
 import { getViewerRegion } from "@/lib/viewerRegion";
 import RegionPicker from "@/components/RegionPicker";
 import CalendarSubscribe from "@/components/events/CalendarSubscribe";
@@ -36,10 +38,18 @@ import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { LangProvider, T } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = {
-  title: "Smash tournaments near you and majors worldwide",
-  description: "Find Super Smash Bros. tournaments and weeklies near you, majors worldwide and online brackets, with live results for Melee, Ultimate and more.",
-};
+// Each region's list has its own title and address for search engines (round 1640): "smash tournaments in Arizona".
+export async function generateMetadata({ searchParams }: PageProps<"/events">): Promise<Metadata> {
+  const { view, region } = await searchParams;
+  if (view === "online") {
+    return pageMeta("Online Smash Bros. tournaments you can enter", "Online Super Smash Bros. brackets for Ultimate, Melee, Project+ and more, soonest first, with start times in your time zone.", { alternates: { canonical: "/events?view=online" } });
+  }
+  if (isRegion(region)) {
+    const { title, description } = regionEventsText(region);
+    return pageMeta(title, description, { alternates: { canonical: `/events?region=${region}` } });
+  }
+  return pageMeta("Smash tournaments near you and majors worldwide", "Find Super Smash Bros. tournaments and weeklies near you, majors worldwide and online brackets, with live results for Melee, Ultimate and more.", { alternates: { canonical: "/events" } });
+}
 
 /** Tournaments in the viewer's region (their profile setting, their rough location, or a region they picked). */
 async function RegionEvents({ searchParams }: { searchParams: PageProps<"/events">["searchParams"] }) {

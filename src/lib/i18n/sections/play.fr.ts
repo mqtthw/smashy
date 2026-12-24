@@ -9,7 +9,7 @@ export const playFr: Record<keyof typeof playEn, string> = {
   "play.guestBody": "Les salons et le chat en direct sont réservés aux membres. L'inscription est gratuite.",
   "play.guest.point1": "Lobbies ouverts : crée le tien ou rejoins-en un",
   "play.guest.point2": "Un chat en direct pour chaque jeu",
-  "play.guest.point3": "Smashy Ladder : des sets classés et un nouveau classement chaque saison",
+  "play.guest.point3": "Tournois près de chez toi : joue en personne à un tournoi ou un rendez-vous hebdomadaire",
   "play.guest.quiet": "Smashy est encore petit, donc c'est parfois calme. Crée un lobby ou dis bonjour dans le chat.",
   "play.join": "Rejoindre Smashy",
   "play.openLobbies": "Lobbies ouverts",

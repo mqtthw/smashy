@@ -9,7 +9,7 @@ export const playJa: Record<keyof typeof playEn, string> = {
   "play.guestBody": "ロビーとライブチャットはメンバー限定。参加は無料です。",
   "play.guest.point1": "募集中のロビー：自分で立てるか、開いているロビーに参加",
   "play.guest.point2": "ゲームごとのライブチャット",
-  "play.guest.point3": "Smashy Ladder：ランクマッチとシーズンごとの順位表",
+  "play.guest.point3": "近くのローカル大会：大会や毎週のイベントで直接対戦",
   "play.guest.quiet": "Smashyはまだ小さなサイトなので、人が少ない時もあります。ロビーを立てるか、チャットで声をかけてみましょう。",
   "play.join": "Smashyに参加",
   "play.openLobbies": "募集中のロビー",

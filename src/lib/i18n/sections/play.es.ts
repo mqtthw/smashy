@@ -9,7 +9,7 @@ export const playEs: Record<keyof typeof playEn, string> = {
   "play.guestBody": "Las salas y el chat en vivo son para miembros. Unirse es gratis.",
   "play.guest.point1": "Salas abiertas: crea una o únete a una que esté abierta",
   "play.guest.point2": "Chat en vivo para cada juego",
-  "play.guest.point3": "Smashy Ladder: sets clasificatorios y una nueva tabla cada temporada",
+  "play.guest.point3": "Torneos cerca de ti: juega en persona en un torneo o un evento semanal",
   "play.guest.quiet": "Smashy todavía es pequeño, así que puede estar tranquilo. Crea una sala o saluda en el chat.",
   "play.join": "Únete a Smashy",
   "play.openLobbies": "Salas abiertas",

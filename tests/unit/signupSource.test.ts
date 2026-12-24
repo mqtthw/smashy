@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { campaign, decodeSource, encodeSource, landingPath, referrerHost, sourceFromVisit, sourceLabel, sourceTotals } from "@/lib/signupSource";
+import { areaTotals, campaign, decodeSource, encodeSource, landingArea, landingPath, linkVisit, markShared, referrerHost, sourceFromVisit, sourceLabel, sourceTable, sourceTotals } from "@/lib/signupSource";
 
 describe("where a new player came from", () => {
   it("keeps only the linking site's name, and never Smashy itself", () => {
@@ -43,5 +43,41 @@ describe("where a new player came from", () => {
       { referrer: null, utm_source: null, app: null },
       { referrer: "reddit.com", utm_source: null, app: null },
     ])).toEqual([{ label: "reddit.com", n: 2 }, { label: "Direct or unknown", n: 1 }]);
+  });
+});
+
+describe("counting visits from links (round 1639)", () => {
+  const visit = (referrer: string, search: string, pathname: string) =>
+    linkVisit(sourceFromVisit({ referrer, search, pathname, host: "smashy.gg", app: null }), pathname);
+
+  it("counts the word on the link first, then the linking site, and nothing for a direct visit", () => {
+    expect(visit("https://www.reddit.com/", "?ref=kill", "/arcade/kill")).toEqual({ source: "kill", area: "/arcade/kill" });
+    expect(visit("https://www.bing.com/", "", "/play")).toEqual({ source: "bing.com", area: "/play" });
+    expect(visit("", "", "/play")).toBeNull();
+    expect(visit("https://smashy.gg/events", "", "/play")).toBeNull();
+  });
+
+  it("keeps the area of the site, never whose page it was", () => {
+    expect(landingArea("/players/1000")).toBe("/players");
+    expect(landingArea("/invite/SMASH-ABCDE")).toBe("/invite");
+    expect(landingArea("/")).toBe("/");
+    expect(landingArea("/%E3%81%82")).toBe("/");
+  });
+
+  it("marks the link in shared text once, keeping a challenge code", () => {
+    expect(markShared("Does it kill?\n5/10\nhttps://smashy.gg/arcade/kill")).toBe("Does it kill?\n5/10\nhttps://smashy.gg/arcade/kill?ref=shared");
+    expect(markShared("Beat me\nhttps://smashy.gg/arcade/kill?c=abc-1")).toBe("Beat me\nhttps://smashy.gg/arcade/kill?c=abc-1&ref=shared");
+    expect(markShared("https://smashy.gg/arcade?ref=x")).toBe("https://smashy.gg/arcade?ref=x");
+    expect(markShared("no link")).toBe("no link");
+  });
+
+  it("puts visits beside accounts, most visits first", () => {
+    const visits = [{ source: "kill", area: "/arcade/kill", visits: 40 }, { source: "bing.com", area: "/play", visits: 5 }, { source: "kill", area: "/", visits: 2 }];
+    expect(sourceTable(visits, [{ label: "bing.com", n: 2 }, { label: "Android app", n: 1 }])).toEqual([
+      { label: "kill", visits: 42, accounts: 0 },
+      { label: "bing.com", visits: 5, accounts: 2 },
+      { label: "Android app", visits: 0, accounts: 1 },
+    ]);
+    expect(areaTotals(visits)[0]).toEqual({ area: "/arcade/kill", n: 40 });
   });
 });

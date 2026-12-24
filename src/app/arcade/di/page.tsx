@@ -8,7 +8,7 @@ import { cardMeta } from "@/lib/siteMeta";
 
 export async function generateMetadata(): Promise<Metadata> {
   // Its card is the picture a link to it shows (round 1106).
-  return cardMeta((await getT())("history.arcade.seo.di"), "A free browser trainer for directional influence in Super Smash Bros. Melee and Ultimate: hold a direction to bend the launch and survive hits that kill, flown with each game's knockback maths.", "di");
+  return cardMeta((await getT())("history.arcade.seo.di"), "A free browser trainer for directional influence in Super Smash Bros. Melee and Ultimate: hold a direction to bend the launch and survive hits that kill, flown with each game's knockback math.", "di");
 }
 
 export default function Page() {

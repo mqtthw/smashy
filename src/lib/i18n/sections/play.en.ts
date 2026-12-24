@@ -8,7 +8,7 @@ export const playEn = {
   // What members get on Play, listed for guests (round 829)
   "play.guest.point1": "Open lobbies: host one, or join one that's up",
   "play.guest.point2": "Live chat for each game",
-  "play.guest.point3": "Smashy Ladder: ranked sets and a new standings table every season",
+  "play.guest.point3": "Locals near you: meet players in person at a tournament or weekly",
   "play.guest.quiet": "Smashy is still small, so it can be quiet. Host a lobby or say hi in chat.",
   "play.join": "Join Smashy",
   "play.openLobbies": "Open lobbies",

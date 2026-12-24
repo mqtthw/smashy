@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import Icon from "@/components/ui/Icon";
+import { markShared } from "@/lib/signupSource";
 import { showToast } from "@/components/ui/Toaster";
 import { dayNumber } from "@/lib/arcade";
 import type { MessageKey } from "@/lib/i18n/base";
@@ -48,7 +49,8 @@ export function useShowLast(count: number, on: boolean) {
 }
 
 /** Shares a result: the phone's own share sheet on a touch screen (as ui/ShareButton does), else copied. */
-export async function shareResult(text: string, copied: string, failed: string) {
+export async function shareResult(plain: string, copied: string, failed: string) {
+  const text = markShared(plain);
   if (typeof navigator.share === "function" && window.matchMedia("(pointer: coarse)").matches) {
     try {
       await navigator.share({ text });

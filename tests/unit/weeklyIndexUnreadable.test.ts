@@ -6,7 +6,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {} }));
 vi.mock("@/lib/startgg", () => ({}));
 vi.mock("@/lib/refreshJobs", () => ({ runRefresh: async () => "skipped" }));
-vi.mock("@/lib/weeklies", () => ({ predictWeeklies: () => [] }));
+vi.mock("@/lib/weeklies", () => ({ predictWeeklies: () => [], postedEditions: () => ({}), postedFor: () => null }));
 
 // A tiny stand-in for the database: Texas's saved list reads fine (and is fresh, with no weeklies); the index read
 // ("region, data") fails or answers `rows`.

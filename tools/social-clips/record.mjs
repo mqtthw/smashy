@@ -6,28 +6,34 @@
 //   node tools/social-clips/record.mjs parry
 //   node tools/social-clips/record.mjs kill
 //
-// Needs Chrome installed and (once) Playwright's video encoder: npx playwright-core install ffmpeg
+// Remade in round 1641 for the new look: the phone page itself, filmed sharp through Chrome's screen feed (as tour.mjs
+// does), with the holiday look off so a clip made in December works in January. The kill quiz's questions are random:
+// SEED=3 picks another set (the same number asks the same ones), OUT=folder saves a take somewhere else.
 import { chromium } from "playwright-core";
 import ffmpeg from "ffmpeg-static";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync, mkdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SITE = process.env.SITE ?? "https://smashy.gg";
 const CHROME = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
-const FONT = "C\\:/Windows/Fonts/arialbd.ttf";
-const out = join(dirname(fileURLToPath(import.meta.url)), "../../public/social");
+const here = dirname(fileURLToPath(import.meta.url));
+const out = process.env.OUT ?? join(here, "../../public/social");
 
-/** Each clip: where to go, how to play it, and the words drawn above and below the game. */
+/** Each clip: where to go, how to play it, the words drawn above and below the game, and how much of the page shows
+ *  above and below the game's picture (`target`). */
 const CLIPS = {
   parry: {
     path: "/arcade/parry",
     title: "Can you parry this?",
     sub: "Let go of shield just before the hit",
-    foot: "Moves and timing from Ultimate’s own files",
+    foot: "Hit frames from Ultimate Hitboxes’ data",
     target: "button[data-phase]",
+    above: 6,
+    below: 6,
+    seed: 7,
     async play(page) {
       // Let go of shield a set number of frames before the hit, timed inside the page.
       await page.evaluate(() => {
@@ -47,7 +53,7 @@ const CLIPS = {
         await page.keyboard.down("s");
         await page.waitForSelector('button[data-phase="done"]', { timeout: 30000 });
         await page.keyboard.up("s");
-        await page.waitForTimeout(700);
+        await page.waitForTimeout(1100);
         const next = page.getByRole("button", { name: /Next/ });
         if (await next.count()) await next.click();
       }
@@ -59,8 +65,12 @@ const CLIPS = {
     sub: "Call it before the launch plays",
     foot: "Flown with Melee’s own knockback math",
     target: "main canvas",
+    above: 108,
+    below: 222,
+    seed: 2, // Fox's up smash on Jigglypuff first
+    keys: ["1", "2", "2"], // right, wrong, right
     async play(page) {
-      for (const key of ["1", "2", "1"]) {
+      for (const key of process.env.SEED ? ["1", "2", "1"] : clip.keys) {
         await page.getByRole("button", { name: /It kills/ }).waitFor({ timeout: 30000 });
         await page.waitForTimeout(2600); // time to read the question
         await page.keyboard.press(key);
@@ -80,46 +90,85 @@ if (!clip) {
 }
 
 const dir = mkdtempSync(join(tmpdir(), "smashy-clip-"));
-const browser = await chromium.launch({ executablePath: CHROME, headless: true });
-const ctx = await browser.newContext({ viewport: { width: 720, height: 900 }, recordVideo: { dir, size: { width: 720, height: 900 } } });
-await ctx.addInitScript(() => {
-  localStorage.setItem("smashy.fighterDetail", "1");
-  localStorage.setItem("smashy.stageDetail", "1");
+const BACK = "#090b20";
+// A phone-width window at twice the pixels.
+const browser = await chromium.launch({
+  executablePath: CHROME,
+  headless: true,
+  args: ["--force-device-scale-factor=2", "--window-size=540,1100", "--hide-scrollbars", "--enable-gpu", "--ignore-gpu-blocklist"],
 });
-const page = await ctx.newPage();
-const t0 = Date.now();
-await page.goto(SITE + clip.path, { waitUntil: "networkidle" });
-const play = page.getByRole("button", { name: /^Play/ }).first();
-if (await play.count()) await play.click();
-const target = page.locator(clip.target).first();
-await target.waitFor({ timeout: 30000 });
-// The game's picture at the top of the window, with its question or label line above it.
-await page.evaluate((sel) => {
-  const el = document.querySelector(sel);
-  window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 130);
-}, clip.target);
-await page.waitForTimeout(300);
-const box = await target.boundingBox();
-const start = (Date.now() - t0) / 1000 + 0.4;
-await clip.play(page);
-await page.waitForTimeout(600);
-const length = (Date.now() - t0) / 1000 - start;
-await ctx.close();
-await browser.close();
+try {
+  const ctx = await browser.newContext({ viewport: null });
+  await ctx.addInitScript((seed) => {
+    localStorage.setItem("smashy-season", "off");
+    localStorage.setItem("smashy.fighterDetail", "1");
+    localStorage.setItem("smashy.stageDetail", "1");
+    if (!seed) return;
+    let a = seed;
+    Math.random = () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }, Number(process.env.SEED ?? clip.seed ?? 0));
+  const page = await ctx.newPage();
+  await page.goto(SITE + clip.path, { waitUntil: "load" });
+  await page.waitForTimeout(3000);
+  await page.getByRole("button", { name: /^Play/ }).first().click();
+  const target = page.locator(clip.target).first();
+  await target.waitFor({ timeout: 30000 });
+  // The game's picture stays put while questions of one, two or three lines come and go above it, and only the game
+  // shows: no header, bottom bar or title.
+  const TOP = 180;
+  await page.addStyleTag({ content: `nav, header, nextjs-portal, h1, h1 ~ *, .arcade-quiz > div:first-child { visibility: hidden !important } main { padding-bottom: 1200px !important } html, body, body *:has(main), main { background: ${BACK} !important } body::before, body::after { display: none !important }` });
+  await page.evaluate(([sel, top]) => {
+    const pin = () => {
+      const el = document.querySelector(sel);
+      const off = el ? el.getBoundingClientRect().top - top : 0;
+      if (Math.abs(off) > 0.5) window.scrollBy({ top: off, behavior: "instant" });
+      requestAnimationFrame(pin);
+    };
+    pin();
+  }, [clip.target, TOP]);
+  await page.waitForTimeout(600);
+  const box = await target.boundingBox();
 
-// Crop to the game (its lines above, nothing below), put it on Smashy's dark indigo, and draw the words.
-const raw = join(dir, readdirSync(dir).find((f) => f.endsWith(".webm")));
-const top = Math.max(0, Math.round(box.y - 115));
-const height = Math.min(900 - top, Math.round(box.height + 125));
-const esc = (s) => s.replace(/:/g, "\\:").replace(/'/g, "’");
-const text = (s, size, color, y) => `drawtext=fontfile='${FONT}':text='${esc(s)}':fontsize=${size}:fontcolor=${color}:x=(w-tw)/2:y=${y}`;
-const filter = [
-  `[0:v]crop=704:${height}:8:${top},scale=1080:-2:flags=lanczos[g]`,
-  "color=c=0x0d0b2a:s=1080x1920:r=30[bg]",
-  `[bg][g]overlay=0:(H-h)/2+20:shortest=1,${text(clip.title, 96, "0xffd23f", 250)},${text(clip.sub, 46, "white", 385)},${text("Free on smashy.gg/arcade", 64, "white", 1560)},${text(clip.foot, 38, "0xb8b4e8", 1660)}[v]`,
-].join(";");
-mkdirSync(out, { recursive: true });
-const file = join(out, `${name}.mp4`);
-execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-ss", start.toFixed(2), "-i", raw, "-t", Math.min(length, 20).toFixed(2), "-filter_complex", filter, "-map", "[v]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "24", "-preset", "slow", "-movflags", "+faststart", file]);
-rmSync(dir, { recursive: true, force: true });
-console.log(`${file} (${Math.min(length, 20).toFixed(1)}s)`);
+  const cdp = await ctx.newCDPSession(page);
+  const frames = [];
+  cdp.on("Page.screencastFrame", (f) => {
+    const file = `f${String(frames.length).padStart(5, "0")}.jpg`;
+    writeFileSync(join(dir, file), Buffer.from(f.data, "base64"));
+    frames.push([file, f.metadata.timestamp]);
+    cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
+  });
+  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: 1200, maxHeight: 2400, everyNthFrame: 1 });
+  await clip.play(page);
+  await page.waitForTimeout(600);
+  await cdp.send("Page.stopScreencast");
+  await page.waitForTimeout(300);
+  writeFileSync(join(dir, "list.txt"), frames.map(([f, t], i) => `file ${f}\nduration ${((frames[i + 1]?.[1] ?? t + 0.04) - t).toFixed(4)}\n`).join(""));
+
+  // Crop to the game, put it on the site's dark background, and draw the words.
+  const width = await page.evaluate(() => innerWidth);
+  const top = Math.max(0, Math.round(box.y - clip.above));
+  const height = Math.round(box.height + clip.above + clip.below);
+  const tall = Math.round((height * 1080) / width);
+  const y0 = Math.round((1920 - tall) / 2) + 20;
+  const face = (family, file) => `@font-face { font-family: ${family}; src: url(data:font/woff;base64,${readFileSync(join(here, "../../assets/fonts", file)).toString("base64")}) }`;
+  const line = (words, font, size, color, top) => `<p style="font: ${size}px ${font}; color: ${color}; top: ${top}px">${words}</p>`;
+  const words = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
+  await words.setContent(`<style>${face("Title", "Tomorrow-BoldItalic.woff")} ${face("Text", "InstrumentSans-Bold.woff")}
+    body { margin: 0; background: ${BACK} } p { position: absolute; margin: 0; width: 1080px; text-align: center; line-height: 1 !important }</style>
+    ${line(clip.title.toUpperCase(), "Title", Math.min(92, Math.round(1500 / clip.title.length)), "#ffd447", y0 - 230)}${line(clip.sub, "Text", 46, "#fff", y0 - 105)}${line("Free on smashy.gg/arcade", "Text", 62, "#fff", y0 + tall + 65)}${line(clip.foot, "Text", 36, "#b8b4e8", y0 + tall + 155)}`);
+  await words.evaluate(() => document.fonts.ready);
+  await words.screenshot({ path: join(dir, "words.png") });
+  const filter = `[0:v]fps=30,scale=${width * 2}:-2,crop=iw:${height * 2}:0:${top * 2},scale=1080:-2:flags=lanczos[g];[1:v]scale=1080:1920[bg];[bg][g]overlay=0:${y0}:shortest=1,format=yuv420p[v]`;
+  mkdirSync(out, { recursive: true });
+  const file = join(out, `${name}${process.env.OUT && process.env.SEED ? `-${process.env.SEED}` : ""}.mp4`);
+  execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", "list.txt", "-loop", "1", "-framerate", "30", "-i", "words.png", "-filter_complex", filter, "-map", "[v]", "-c:v", "libx264", "-crf", "22", "-preset", "medium", "-movflags", "+faststart", "-an", file], { cwd: dir });
+  console.log(`${file} (${(frames.at(-1)[1] - frames[0][1]).toFixed(1)}s, ${frames.length} frames)`);
+} finally {
+  await browser.close();
+  rmSync(dir, { recursive: true, force: true });
+}

@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Privacy policy", description: "What 
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="December 20, 2026">
+    <LegalPage title="Privacy policy" updated="December 24, 2026">
       <p>
         Smashy is a free community site for Super Smash Bros. players. This page explains, in plain words, what we
         collect, why, who else is involved, and how you can delete it. We don&apos;t sell your data, and we don&apos;t
@@ -41,7 +41,7 @@ export default function PrivacyPage() {
         <li><b>Messages:</b> your direct and group messages (text and photos) and reactions, kept until you or a moderator deletes them. Only the people in the chat can read them. Smashy staff look at a message only if someone in the chat reports it (the report includes the few messages before it). &ldquo;Typing…&rdquo; and &ldquo;Seen&rdquo; are sent live to the people in the chat and aren&apos;t stored.</li>
         <li><b>Your start.gg link</b>, if you connect it: your start.gg player ID, tag and results, used to show your tournament history and sets. If you don&apos;t have a Smashy picture yet, we copy your start.gg profile picture (after the same safety check); you can change or remove it any time.</li>
         <li><b>Reports</b> you send about posts, clips or chats, and moderators&apos; decisions.</li>
-        <li><b>Visit counts:</b> Vercel Web Analytics counts page views: which page, the site that sent you there, your country, and your device and browser type. It uses no cookies and doesn&apos;t identify you or follow you to other sites; we only see totals. Vercel Speed Insights likewise measures how fast pages load (timings, the page, device type), with no cookies.</li>
+        <li><b>Visit counts:</b> when a link from another site brings you here, we add one to that day&apos;s total for the site (or the word on the link) and the part of Smashy you landed on. We keep only the totals, nothing about you. Vercel Speed Insights measures how fast pages load (timings, the page, device type), with no cookies.</li>
         <li><b>Error reports:</b> when a page breaks, we record the error message and the page address so we can fix it. They don&apos;t include your account or what you typed.</li>
         <li><b>On your device only:</b> your theme choice and which Reels clips you&apos;ve watched (so you see new ones first) are kept in your browser, not on our servers. The list of watched clips is sent along when you open Reels, so new ones come first; we don&apos;t save it. We use one cookie to keep you signed in, one to remember your age check while you join, one that notes how you found Smashy until you join, and one that carries that list of watched clips to the Reels page. No tracking or advertising cookies.</li>
       </ul>
@@ -70,7 +70,7 @@ export default function PrivacyPage() {
       <h2>Who else is involved</h2>
       <ul>
         <li><b>Supabase</b> stores Smashy&apos;s database, photos and sign-ins.</li>
-        <li><b>Vercel</b> hosts the website, keeps short technical logs (like errors) and counts visits and measures page speed (Web Analytics and Speed Insights, no cookies).</li>
+        <li><b>Vercel</b> hosts the website, keeps short technical logs (like errors) and measures page speed (Speed Insights, no cookies).</li>
         <li><b>Gmail</b> (Google) sends Smashy&apos;s sign-in emails.</li>
         <li><b>Discord</b>, if you sign in with Discord, and <b>Apple</b>, if you sign in with Apple. Discord servers that add the Smashy bot also get the event and bracket updates their organizers choose to post there.</li>
         <li><b>Google Firebase</b> (Android app) and <b>Apple</b> (iPhone app) deliver notifications to your phone. They get the notification&apos;s text and your phone&apos;s notification address.</li>

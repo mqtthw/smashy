@@ -23,16 +23,18 @@ import { getMyGames } from "@/lib/viewer";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { LangProvider, T } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
+import { pageMeta } from "@/lib/siteMeta";
 import { signInPath } from "@/lib/returnTo";
 import type { MessageKey } from "@/lib/i18n/core";
 import Hint from "@/components/ui/Hint";
 import Icon from "@/components/ui/Icon";
 import PageHeader from "@/components/ui/PageHeader";
 
-const GUEST_POINTS: { text: MessageKey; icon: "gamepad" | "chat" | "trophy" }[] = [
+const GUEST_POINTS: { text: MessageKey; icon: "gamepad" | "chat" | "pin"; href?: string }[] = [
   { text: "play.guest.point1", icon: "gamepad" },
   { text: "play.guest.point2", icon: "chat" },
-  { text: "play.guest.point3", icon: "trophy" },
+  // The Ladder has its own row right under this card; playing in person had none (round 1640).
+  { text: "play.guest.point3", icon: "pin", href: "/events" },
 ];
 /** "Open lobbies: find a match" as its name and the rest (Japanese and French write the colon their own way). */
 const nameAndRest = (s: string) => {
@@ -40,7 +42,7 @@ const nameAndRest = (s: string) => {
   return at < 0 ? [s, ""] : [s.slice(0, at), s.slice(at).replace(/^\s?[:：]\s*/, "")];
 };
 
-export const metadata: Metadata = { title: "Play Smash online: netplay lobbies and ladders", description: "Find Super Smash Bros. netplay lobbies, ranked online ladders and chat with the smash community." };
+export const metadata: Metadata = pageMeta("Find people to play Smash: netplay lobbies, chat and ladders", "Find people to play Super Smash Bros. with: open netplay lobbies and live chat for Ultimate, Melee and Project+, ranked ladders, and locals near you.");
 
 /** Rooms to show as tabs: main games, older games this player plays (or is viewing), and General. */
 function roomTabs(myGames: string[], current: Room, general: string): { key: Room; label: string }[] {
@@ -78,7 +80,7 @@ async function PlayContent({ searchParams }: { searchParams: PageProps<"/play">[
               return (
                 <li key={p.text}>
                   <span className="door-mark" aria-hidden="true"><Icon name={p.icon} /></span>
-                  <span><b>{name}</b>{rest && <span className="block text-meta text-muted first-letter:uppercase">{rest}</span>}</span>
+                  <span>{p.href ? <Link href={p.href} className="link"><b>{name}</b></Link> : <b>{name}</b>}{rest && <span className="block text-meta text-muted first-letter:uppercase">{rest}</span>}</span>
                 </li>
               );
             })}

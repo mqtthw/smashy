@@ -11,9 +11,10 @@ import { regionName } from "@/lib/regions";
 import { signInPath } from "@/lib/returnTo";
 import { nearbyPicks } from "@/lib/nearbyPicks";
 
-type Props = { region: string; slug: string; signedIn: boolean; lang: string; t: (key: MessageKey, values?: Values) => string };
+/** `path`: the page to come back to after joining, when it isn't the tournament's own. */
+type Props = { region: string; slug: string; path?: string; signedIn: boolean; lang: string; t: (key: MessageKey, values?: Values) => string };
 
-export default async function NearbyEvents({ region, slug, signedIn, lang, t }: Props) {
+export default async function NearbyEvents({ region, slug, path = `/events/${slug}`, signedIn, lang, t }: Props) {
   const picks = nearbyPicks(await getSavedUpcomingTournaments(region).catch(() => []), slug);
   if (!picks.length) return null;
   const place = regionName(region);
@@ -48,7 +49,7 @@ export default async function NearbyEvents({ region, slug, signedIn, lang, t }: 
       {!signedIn && (
         <div className="flex items-center gap-3 border-t border-line bg-surface px-4 py-3">
           <p className="min-w-0 flex-1 text-sm text-muted">{t("browse.event.joinPitch")}</p>
-          <Link prefetch={false} href={signInPath(`/events/${slug}`)} className="btn btn-sm btn-primary shrink-0">{t("browse.event.join")}</Link>
+          <Link prefetch={false} href={signInPath(path)} className="btn btn-sm btn-primary shrink-0">{t("browse.event.join")}</Link>
         </div>
       )}
     </section>

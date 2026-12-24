@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { localeFor } from "@/lib/i18n/core";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import GameBadge from "@/components/GameBadge";
 import EventRulesets from "@/components/scenes/EventRulesets";
-import { getExpectedWeekly } from "@/lib/events";
+import { getExpectedWeekly, getPostedEdition, getWeeklyRegion } from "@/lib/events";
+import { weeklyTitle } from "@/lib/eventTitles";
+import NearbyEvents from "@/components/events/NearbyEvents";
 import { formatEventDate, formatEventTime } from "@/lib/format";
-import { GAMES } from "@/lib/games";
 import { getTournamentWinners, type EventWinners } from "@/lib/startgg";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import EventHeader from "@/components/events/EventHeader";
@@ -19,7 +20,7 @@ import Icon from "@/components/ui/Icon";
 import { LangProvider } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
 import type { Lang, MessageKey, Values } from "@/lib/i18n/core";
-import { SITE_IMAGE } from "@/lib/siteMeta";
+import { pageMeta } from "@/lib/siteMeta";
 import NewTab from "@/components/ui/NewTab";
 import AllEventsLink from "@/components/events/AllEventsLink";
 import { onHoliday } from "@/lib/weeklies";
@@ -35,11 +36,17 @@ function scheduleText(unix: number, tz: string, intervalDays: 7 | 14, t: Tr, lan
 export async function generateMetadata({ params }: PageProps<"/events/weekly/[id]">): Promise<Metadata> {
   const { id } = await params;
   const w = await getExpectedWeekly(id).catch(() => null);
-  if (!w) return { title: "Weekly not found" };
+  // Not predicted: usually because this week's sign-up page is posted, and the page below goes there.
+  if (!w) return { title: (await getPostedEdition(id).catch(() => null)) ? "Smash weekly" : "Weekly not found" };
 
-  const games = w.games.map((g) => GAMES[g.game].short).join(", ");
-  const description = `Expected ${formatEventDate(w.startAt, w.timezone)} · ${w.city} · ${games}${onHoliday(w.startAt, w.timezone) ? " · Holiday: check with the organizer first" : ""}`;
-  return { title: w.name, description, openGraph: { title: w.name, description, images: [SITE_IMAGE] } };
+  const day = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: w.timezone }).format(new Date(w.startAt * 1000));
+  const usual = Math.max(0, ...w.games.map((g) => g.typicalEntrants));
+  const description = [
+    `Usually every ${w.intervalDays === 14 ? "other " : ""}${day} at ${formatEventTime(w.startAt, w.timezone)}${w.venueAddress ? `, ${w.venueAddress}` : `, ${w.city}`}`,
+    usual > 0 && `about ${usual} players`,
+    `next expected ${formatEventDate(w.startAt, w.timezone)}${onHoliday(w.startAt, w.timezone) ? " (a holiday: check with the organizer first)" : ""}`,
+  ].filter(Boolean).join(" · ");
+  return pageMeta(weeklyTitle(w), description);
 }
 
 /** Who won each event last time ("🏆 Melee Singles: Fox · 2nd Marth"), from start.gg's final standings. */
@@ -61,8 +68,12 @@ async function LastWinners({ slug, t }: { slug: string; t: Tr }) {
 async function WeeklyDetails({ params }: Pick<PageProps<"/events/weekly/[id]">, "params">) {
   const { id } = await params;
   const w = await getExpectedWeekly(id);
-  if (!w) notFound();
-  const [userId, t, lang] = await Promise.all([getUserId(), getT(), getLang()]);
+  if (!w) {
+    const posted = await getPostedEdition(id).catch(() => null);
+    if (posted) redirect(`/events/${posted}`);
+    notFound();
+  }
+  const [userId, t, lang, region] = await Promise.all([getUserId(), getT(), getLang(), getWeeklyRegion(id).catch(() => null)]);
   const ref = weeklyRef(w.id, w.startAt);
   const going = await getGoing("weekly", ref, userId);
 
@@ -162,6 +173,13 @@ async function WeeklyDetails({ params }: Pick<PageProps<"/events/weekly/[id]">, 
           <LastWinners slug={w.lastEdition.slug} t={t} />
         </Suspense>
       </section>
+
+      {/* Someone from a search lands here and nowhere else (round 1640): what else is on nearby, and why to join. */}
+      {region && (
+        <Suspense fallback={null}>
+          <NearbyEvents region={region} slug={w.lastEdition.slug} path={`/events/weekly/${w.id}`} signedIn={!!userId} lang={lang} t={t} />
+        </Suspense>
+      )}
     </article>
     </LangProvider>
   );

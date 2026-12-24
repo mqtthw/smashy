@@ -8,6 +8,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import GameBadge from "@/components/GameBadge";
 import EventRulesets from "@/components/scenes/EventRulesets";
+import { upcomingTitle } from "@/lib/eventTitles";
 import NearbyEvents from "@/components/events/NearbyEvents";
 import LiveStream from "@/components/majors/LiveStream";
 import { LiveDot } from "@/components/majors/MajorParts";
@@ -113,7 +114,8 @@ export async function generateMetadata({ params }: PageProps<"/events/[slug]">):
   let description = `${date} · ${t.city ?? "Location TBA"} · ${games}`;
   // A finished tournament's title says what the page has (round 802): people search "<name> results"
   // and "<name> top 8", and the name alone was the whole title. The link preview keeps the plain name.
-  let title = t.name;
+  // Before it, the game and the city (round 1640): people search "smash ultimate tournament san francisco".
+  let title = upcomingTitle({ name: t.name, city: t.city, online: !t.city && !t.venueAddress, games: t.events.map((e) => e.game) });
   if (isOver(t.startAt, t.endAt)) {
     title = resultsTitle(t.name, new Date(t.startAt * 1000).getUTCFullYear());
     const winners = await getTournamentWinners(t.slug).catch(() => ({}) as Record<string, EventWinners>);

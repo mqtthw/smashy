@@ -3209,7 +3209,7 @@ export const fr = {
   "history.arcade.fq.kill.line": "Un coup, un pourcentage, un stage. KO ou pas ? Melee, Project+ ou Ultimate.",
   "history.arcade.fq.kill.blurb": "Un coup touche à un pourcentage sur un stage. Tue-t-il sans DI ? Répondez, puis regardez l’éjection calculée avec le knockback du jeu lui-même. Melee, Project+ ou Ultimate.",
   "history.arcade.fq.kill.how": "Chaque question place un coup au milieu d’un stage, à un pourcentage proche de celui où il commence à tuer. Dites s’il tue sans DI, puis regardez l’éjection. Dix questions.",
-  "history.arcade.fq.kill.note": "Calculé avec le knockback de Melee et les chiffres du coup tirés des fichiers du jeu : l’impact le plus fort du coup, non chargé, non usé, sur une cible au sol. Le mode difficile tient la meilleure direction que peut donner le stick analogique d’une manette, lue comme le jeu la lit (pas entiers du stick, avec sa zone morte) ; la ligne en pointillés est le même coup sans DI. Lignes de KO d’après IKneeData.",
+  "history.arcade.fq.kill.note": "Calculé avec le knockback de Melee et les chiffres du coup tirés des fichiers du jeu : l’impact le plus fort du coup, non chargé, non usé, sur une cible debout au milieu du stage (en l’air pour les rares coups qui ne touchent que là). Les plateformes ne sont pas prises en compte. Le mode difficile tient la meilleure direction que peut donner le stick analogique d’une manette, lue comme le jeu la lit (pas entiers du stick, avec sa zone morte) ; la ligne en pointillés est le même coup sans DI. Lignes de KO d’après IKneeData.",
   "history.arcade.fq.kill.q": "{hit} touche {victim} à {n} %. Sans DI, est-ce que ça tue ?",
   "history.arcade.fq.kill.yes": "Ça tue",
   "history.arcade.fq.kill.no": "Il survit",

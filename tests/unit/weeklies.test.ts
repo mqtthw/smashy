@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SmashyTournament } from "@/lib/startgg";
-import { onHoliday, predictWeeklies, seriesIdFor, seriesKey } from "@/lib/weeklies";
+import { onHoliday, postedEditions, postedFor, predictWeeklies, seriesIdFor, seriesKey } from "@/lib/weeklies";
 
 const DAY = 86400;
 
@@ -89,5 +89,23 @@ describe("predictWeeklies", () => {
   it("stops predicting series that have gone quiet", () => {
     const muchLater = now + 30 * DAY;
     expect(predictWeeklies(contract, [], muchLater)).toEqual([]);
+  });
+});
+
+describe("a weekly's address once the event is posted (round 1640)", () => {
+  const next = tournament("The Contract #225 (Holiday Special)", "San Antonio", oct12 + 28 * DAY);
+  const later = tournament("The Contract #226", "San Antonio", oct12 + 35 * DAY);
+  const posted = postedEditions([later, next, contract[3], tournament("The Contract #9", "Austin", oct12)], oct12 + 25 * DAY);
+
+  it("leads to the soonest posted event of that series in that city, or one that just ended when there is no other", () => {
+    expect(postedFor(seriesIdFor("The Contract #224", "San Antonio")!, posted)).toBe(next.slug);
+    expect(postedFor("the-contract--austin", posted)).toBe("the-contract-9");
+  });
+
+  it("gives nothing for another city, an unknown series or an odd address", () => {
+    expect(postedFor("the-contract--dallas", posted)).toBeNull();
+    expect(postedFor("other--san-antonio", posted)).toBeNull();
+    expect(postedFor("constructor", posted)).toBeNull();
+    expect(postedFor("--san-antonio", posted)).toBeNull();
   });
 });

@@ -10,7 +10,7 @@ import { reviewClip, reviewSceneEmoji } from "./actions";
 import { GAMES, GAME_KEYS } from "@/lib/games";
 import { clipUrl, platformName } from "@/lib/reelLinks";
 import { getPendingSubmissions } from "@/lib/reelSubmissions";
-import { countOpenReports, getSignupSources, getSiteStats } from "@/lib/moderation";
+import { countOpenReports, getArrivals, getSiteStats } from "@/lib/moderation";
 import { getPendingRequests, isSiteAdmin } from "@/lib/scenes";
 import { getUserId } from "@/lib/supabase/server";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
@@ -20,13 +20,13 @@ export const metadata: Metadata = { title: "Admin", robots: { index: false } };
 async function Queue() {
   const userId = await getUserId();
   if (!(await isSiteAdmin(userId))) notFound(); // pretend the page doesn't exist for everyone else
-  const [{ scenes, adminRequests }, openReports, emojis, clips, stats, sources] = await Promise.all([
+  const [{ scenes, adminRequests }, openReports, emojis, clips, stats, arrivals] = await Promise.all([
     getPendingRequests(),
     countOpenReports(),
     getPendingSceneEmojis(),
     getPendingSubmissions(),
     getSiteStats(),
-    getSignupSources(),
+    getArrivals(),
   ]);
 
   return (
@@ -47,22 +47,35 @@ async function Queue() {
           </div>
         ))}
       </section>
-      {/* Where new accounts came from (round 1602): the linking site, a campaign word on the link, or the app. */}
+      {/* Where people come from (rounds 1602 and 1639): the linking site, a word on the link, or the app. */}
       <section className="flex flex-col gap-2">
-        <h2 className="font-bold">Where new accounts came from (30 days)</h2>
-        {sources.length === 0 ? (
-          <p className="text-meta text-muted">None recorded yet. Counting started December 20, 2026.</p>
+        <h2 className="font-bold">Where people come from (30 days)</h2>
+        {arrivals.sources.length === 0 ? (
+          <p className="text-meta text-muted">None recorded yet.</p>
         ) : (
-          <ul className="card divide-y divide-line">
-            {sources.map((s) => (
-              <li key={s.label} className="flex justify-between gap-3 px-3 py-2">
-                <span className="min-w-0 truncate">{s.label}</span>
-                <span className="font-bold">{s.n}</span>
-              </li>
-            ))}
-          </ul>
+          <table className="card w-full text-sm">
+            <thead>
+              <tr className="text-meta text-muted">
+                <th scope="col" className="px-3 py-2 text-left font-normal">Source</th>
+                <th scope="col" className="px-3 py-2 text-right font-normal">Visits</th>
+                <th scope="col" className="px-3 py-2 text-right font-normal">New accounts</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {arrivals.sources.slice(0, 25).map((s) => (
+                <tr key={s.label}>
+                  <td className="break-all px-3 py-2">{s.label}</td>
+                  <td className="px-3 py-2 text-right font-bold tabular-nums">{s.visits || "–"}</td>
+                  <td className="px-3 py-2 text-right font-bold tabular-nums">{s.accounts || "–"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
-        <p className="text-meta text-muted">Tip: add ?ref=a-word to a link you post (smashy.gg/?ref=ssbm-reddit) and that word shows here.</p>
+        {arrivals.areas.length > 0 && (
+          <p className="text-sm"><span className="text-muted">Where they land:</span> {arrivals.areas.slice(0, 8).map((a) => `${a.area} ${a.n}`).join(" · ")}</p>
+        )}
+        <p className="text-meta text-muted">Tip: add ?ref=a-word to a link you post (smashy.gg/?ref=ssbm-reddit) and that word shows here. Visits are counted from December 24, 2026; people who type the address or open it from an app that hides where it came from aren&apos;t.</p>
       </section>
       <section className="flex flex-col gap-2">
         <h2 className="font-bold">Shared clips for Reels ({clips.length})</h2>

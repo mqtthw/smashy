@@ -195,3 +195,4 @@
 20270125940000_contributor_credits.sql
 20270125960000_signup_sources.sql
 20270125980000_online_series.sql
+20270126000000_link_visits.sql

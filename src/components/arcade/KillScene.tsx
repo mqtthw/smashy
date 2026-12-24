@@ -116,9 +116,14 @@ export default function KillScene({ q, answered, dialLabel }: { q: KillView; ans
       // The stage (round 1034: lib/stageDraw.ts): its body with a crisp edge, its standing surface, platforms, ledges.
       if (!art) drawStage(ctx, shape, sx, sy, (px) => px, undefined, movingPlatforms(q.stageKey));
       // The stage's name.
-      ctx.fillStyle = "rgba(190,200,255,0.8)";
-      ctx.font = "700 15px system-ui, sans-serif";
+      ctx.fillStyle = "#e6e9ff";
+      ctx.font = "700 17px system-ui, sans-serif";
       ctx.textAlign = "left";
+      // Outlined, like the percent: plain, it vanished against the light stages (Yoshi's Story, Dream Land).
+      ctx.lineWidth = 4;
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#12102e";
+      ctx.strokeText(s.name, 12, 22);
       ctx.fillText(s.name, 12, 22);
 
       const figure = (o: Outlines | null, who: string, state: string, frame: number, x: number, y: number, dir: 1 | -1, color: string) => {
@@ -219,9 +224,13 @@ export default function KillScene({ q, answered, dialLabel }: { q: KillView; ans
         ctx.beginPath();
         ctx.arc(cx + ex, cy + ey, 8, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = "rgba(190,200,255,0.9)";
+        ctx.fillStyle = "#e6e9ff";
         ctx.font = "700 12px system-ui, sans-serif";
         ctx.textAlign = "center";
+        ctx.lineWidth = 4;
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = "#12102e";
+        ctx.strokeText(dialLabel, cx, cy + r + 16);
         ctx.fillText(dialLabel, cx, cy + r + 16);
         ctx.globalAlpha = 1;
       }

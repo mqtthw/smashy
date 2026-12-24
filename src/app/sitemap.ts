@@ -4,10 +4,12 @@
 import type { MetadataRoute } from "next";
 import { cacheLife } from "next/cache";
 import { connection } from "next/server";
+import { getExpectedWeeklyIds } from "@/lib/events";
 import { ARCADE_PAGES } from "@/lib/arcadePages";
 import { CHARACTERS } from "@/lib/characters";
 import { GAME_KEYS } from "@/lib/games";
 import { majorHref } from "@/lib/handMajors";
+import { HOME_REGION, isRegion } from "@/lib/regions";
 import { siteUrl } from "@/lib/siteMeta";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createGuestClient, hasSupabase } from "@/lib/supabase/guest";
@@ -106,12 +108,17 @@ async function entries(): Promise<MetadataRoute.Sitemap> {
   const upcoming = await upcomingTournamentSlugs();
   const listed = new Set(out.map((e) => e.url)); // an upcoming major is already in the list
   for (const slug of upcoming.slugs) if (!listed.has(url(`/events/${slug}`))) out.push({ url: url(`/events/${slug}`), changeFrequency: "daily", priority: 0.6 });
+  // Each region with something coming up, and the weeklies expected there (round 1640): "smash tournaments in Arizona".
+  out.push({ url: url("/events?view=online"), changeFrequency: "daily", priority: 0.6 });
+  for (const code of upcoming.regions) out.push({ url: url(`/events?region=${code}`), changeFrequency: "daily", priority: 0.7 });
+  const weeklies = await getExpectedWeeklyIds().catch(() => null);
+  for (const id of weeklies ?? []) out.push({ url: url(`/events/weekly/${id}`), changeFrequency: "weekly", priority: 0.6 });
   // Players with a top 8 at a major (round 791, docs/searchable-player-pages-plan.md): their pages are open to
   // search engines; everyone else's player page is marked "don't index". Hidden players are never listed.
   const players = await searchablePlayerIds().catch(() => ({ ids: [] as string[], failed: true }));
   for (const id of players.ids) out.push({ url: url(`/players/${id}`), changeFrequency: "weekly", priority: 0.5 });
   // If a lookup failed, this list is missing pages: keep it for minutes (and try again soon), not hours.
-  const failed = [majors, threads, highlights, scenes, hosted, matchupGuides, matchupPosts].some((r) => r.error) || !!seasonsError || upcoming.failed || players.failed;
+  const failed = [majors, threads, highlights, scenes, hosted, matchupGuides, matchupPosts].some((r) => r.error) || !!seasonsError || upcoming.failed || !weeklies || players.failed;
   if (failed) cacheLife("minutes");
   else cacheLife("hours");
   return out;
@@ -119,24 +126,28 @@ async function entries(): Promise<MetadataRoute.Sitemap> {
 
 type SavedList = { tournaments?: { slug?: string; startAt?: number | string | null; endAt?: number | string | null }[] } | null;
 
-async function upcomingTournamentSlugs(): Promise<{ slugs: string[]; failed: boolean }> {
+async function upcomingTournamentSlugs(): Promise<{ slugs: string[]; regions: string[]; failed: boolean }> {
   const db = createAdminClient();
   // Only each saved list's upcoming tournaments (round 710): the finished ones ("recent") were 87% of the
   // 7.4 MB read for every region, and the database took about 0.37 s to send it all.
   const [regions, texas] = await Promise.all([
-    db.from("region_events").select("tournaments:data->tournaments"),
+    db.from("region_events").select("region, tournaments:data->tournaments"),
     db.from("events_sync").select("tournaments:data->tournaments").eq("id", 1).maybeSingle(),
   ]);
-  const lists = [...(regions.data ?? []), texas.data].map((r) => ({ tournaments: (r?.tournaments ?? undefined) as NonNullable<SavedList>["tournaments"] }));
+  const lists = [...(regions.data ?? []), texas.data].map((r) => ({ region: r && "region" in r ? r.region : HOME_REGION, tournaments: (r?.tournaments ?? undefined) as NonNullable<SavedList>["tournaments"] }));
   const now = Math.floor(Date.now() / 1000);
   const slugs = new Set<string>();
+  const withEvents = new Set<string>();
   for (const list of lists) {
     for (const t of list?.tournaments ?? []) {
       const end = Number(t.endAt ?? 0) || Number(t.startAt ?? 0) + 12 * 3600;
-      if (t.slug && /^[a-z0-9-]+$/i.test(t.slug) && end > now) slugs.add(t.slug);
+      if (t.slug && /^[a-z0-9-]+$/i.test(t.slug) && end > now) {
+        slugs.add(t.slug);
+        if (isRegion(list.region)) withEvents.add(list.region);
+      }
     }
   }
-  return { slugs: [...slugs].slice(0, 5000), failed: !!regions.error || !!texas.error };
+  return { slugs: [...slugs].slice(0, 5000), regions: [...withEvents].sort(), failed: !!regions.error || !!texas.error };
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

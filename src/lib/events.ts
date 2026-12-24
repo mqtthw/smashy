@@ -12,7 +12,7 @@ import { orThrow, unreadable, type Unreadable } from "./savedRead";
 import { getRecentRegionTournaments, getRecentTexasTournaments, getRegionTournaments, getTexasTournaments, type SmashyTournament } from "./startgg";
 import { HOME_REGION, isRegion } from "./regions";
 import { createAdminClient } from "./supabase/admin";
-import { predictWeeklies, type ExpectedWeekly } from "./weeklies";
+import { postedEditions, postedFor, predictWeeklies, type ExpectedWeekly } from "./weeklies";
 
 /** `recent`: tournaments in the region that finished in the last 7 days, latest day first and biggest first within a day (from the saved list, no extra start.gg request). */
 export type TexasEvents = { tournaments: SmashyTournament[]; expected: ExpectedWeekly[]; recent: SmashyTournament[] };
@@ -221,10 +221,36 @@ export async function getExpectedWeekly(id: string): Promise<ExpectedWeekly | nu
  * Date.now() while prerendering" (the page still loaded).
  */
 async function findWeeklyInOtherRegions(id: string): Promise<ExpectedWeekly | null> {
-  const region = (await weeklyRegionIndex())[id];
+  const region = (await weeklyRegionIndex()).index[id];
   if (!region) return null;
   return (await readRegionEvents(region)).expected.find((e) => e.id === id) ?? null;
 }
+
+/** Which region an expected weekly is in, for "More smash in…" on its page (round 1640). */
+export async function getWeeklyRegion(id: string): Promise<string | null> {
+  if ((await getTexasEvents()).expected.some((e) => e.id === id)) return HOME_REGION;
+  return (await weeklyRegionIndex()).index[id] ?? null;
+}
+
+/** The posted event (its slug) that took over a weekly's address, or null (round 1640). */
+export async function getPostedEdition(id: string): Promise<string | null> {
+  return postedFor(id, await texasPosted()) ?? postedFor(id, (await weeklyRegionIndex()).posted);
+}
+
+/** Texas's posted events by series. Kept like its list, so the clock is read inside a kept answer. */
+async function texasPosted(): Promise<Record<string, string>> {
+  "use cache: remote";
+  cacheLife(SAVED_COPY_LIFE);
+  return postedEditions((await getTexasEvents()).tournaments, Math.floor(Date.now() / 1000));
+}
+
+/** Every expected weekly's id, for the list search engines read (round 1640). */
+export async function getExpectedWeeklyIds(): Promise<string[]> {
+  const [{ expected }, { index }] = await Promise.all([getTexasEvents(), weeklyRegionIndex()]);
+  return [...new Set([...expected.map((e) => e.id), ...Object.keys(index)])];
+}
+
+type WeeklyIndex = { index: Record<string, string>; posted: Record<string, string> };
 
 /**
  * Which region each expected weekly outside Texas belongs to (round 1263). Building it reads every region's saved
@@ -232,15 +258,15 @@ async function findWeeklyInOtherRegions(id: string): Promise<ExpectedWeekly | nu
  * region. Before, each weekly page outside Texas read all of them every couple of minutes: about two-thirds of
  * the database's outgoing data.
  */
-async function weeklyRegionIndex(): Promise<Record<string, string>> {
-  return orThrow(await keptWeeklyRegionIndex()).index;
+async function weeklyRegionIndex(): Promise<WeeklyIndex> {
+  return orThrow(await keptWeeklyRegionIndex());
 }
 
 /**
  * The kept part of `weeklyRegionIndex`. Wrapped in `{ index }` so a weekly whose id happens to be "unreadable" can't
  * look like the failure marker.
  */
-async function keptWeeklyRegionIndex(): Promise<{ index: Record<string, string> } | Unreadable> {
+async function keptWeeklyRegionIndex(): Promise<WeeklyIndex | Unreadable> {
   "use cache: remote";
   // Exactly one cacheLife call may run per call, so each path sets its own.
   const now = Date.now();
@@ -255,12 +281,14 @@ async function keptWeeklyRegionIndex(): Promise<{ index: Record<string, string> 
   cacheLife({ stale: 300, revalidate: 3 * 3600, expire: 24 * 3600 });
   const nowSec = Math.floor(now / 1000);
   const index: Record<string, string> = {};
+  const saved: SmashyTournament[] = [];
   for (const row of rows ?? []) {
     if (row.region === HOME_REGION) continue;
     const snap = row.data as Snapshot;
     for (const w of predictWeeklies(snap.recent ?? [], snap.tournaments ?? [], nowSec)) index[w.id] ??= row.region;
+    saved.push(...(snap.tournaments ?? []));
   }
-  return { index };
+  return { index, posted: postedEditions(saved, nowSec) };
 }
 
 /** A region's recent (finished) tournaments from the saved copy only: no start.gg request. Empty when none is saved. */

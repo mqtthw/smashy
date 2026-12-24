@@ -7,7 +7,7 @@ import { cardMeta } from "@/lib/siteMeta";
 
 export async function generateMetadata(): Promise<Metadata> {
   // Its card is the picture a link to it shows (round 1106).
-  return cardMeta((await getT())("history.arcade.seo.kill"), "A free Super Smash Bros. Melee, Project+ and Ultimate quiz: a move, a percent and a stage. Does it kill? Then watch the launch flown with the game's knockback maths.", "kill");
+  return cardMeta((await getT())("history.arcade.seo.kill"), "A free Super Smash Bros. Melee, Project+ and Ultimate quiz: a move, a percent and a stage. Does it kill? Then watch the launch flown with the game's knockback math.", "kill");
 }
 
 export default function Page() {
