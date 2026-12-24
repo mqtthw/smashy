@@ -224,6 +224,7 @@ export const mediaJa: Record<keyof typeof mediaEn, string> = {
   "media.char.videoPlayers": "注目の{name}使い",
   "media.char.videoBy": "{channel}",
   "media.char.links": "リンク",
+  "media.char.trainers": "アーケードで練習",
   "media.char.videoChapters": "動画の内容（各パートへのリンクつき）",
   "media.char.videoNotes": "内容のまとめ",
   "media.char.videoNotesCredit": "動画内の{channel}の解説をもとにSmashyが英語でまとめたものです。アドバイスは投稿者のものです。詳しくは動画をご覧ください。",

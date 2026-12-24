@@ -9,7 +9,7 @@ import UltTech from "@/components/arcade/UltTech";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return cardMeta((await getT())("history.arcade.tr.title"), "A free Super Smash Bros. Ultimate reaction trainer in your browser: a fighter lands and techs in place, rolls or misses. Name it as fast as you can. The animations come from the game's own files.", "tech-read");
+  return cardMeta((await getT())("history.arcade.seo.tech-read"), "A free Super Smash Bros. Ultimate reaction trainer in your browser: a fighter lands and techs in place, rolls or misses. Name it as fast as you can. The animations come from the game's own files.", "tech-read");
 }
 
 export default function TechReadPage() {

@@ -6,6 +6,9 @@ import { answer, nextSetText, sendFollowup } from "@/lib/discordBot";
 import { commandOf, deferred, verifyDiscord, type Interaction } from "@/lib/discordInteractions";
 import { personaCommand, personaComponent } from "@/lib/personaInteractions";
 
+// Approving a post with a video waits for Bluesky to take the video, after Discord has its answer.
+export const maxDuration = 180;
+
 export async function POST(request: Request) {
   const body = await request.text();
   if (body.length > 100_000) return new Response("Too big", { status: 413 });

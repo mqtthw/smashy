@@ -54,6 +54,8 @@ addEnglish({
   "people.room.view.gridShort": "Grid",
   "people.room.view.plain": "Color only",
   "people.room.reset": "Back to the usual background",
+  "people.room.holidays": "Holiday touches",
+  "people.room.holidaysBody": "A Santa hat on the logo and a little snow around Christmas, for example.",
   "people.showStats.body": "Your record, characters and most-played opponents from start.gg, on your profile.",
   "people.muted.title": "Muted words",
   "people.muted.help": "Posts with these words or phrases won't show in your feeds. Only you can see this list.",

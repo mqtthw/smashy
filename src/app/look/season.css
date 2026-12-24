@@ -1,0 +1,89 @@
+/* Holiday touches (docs/seasonal-themes-plan.md): data-season on <html> says which one is on (lib/season.ts). Only the
+   touches: colors, buttons and layout stay the same. The pictures are drawn by tools/seasons/. */
+
+/* The hat, on the S. The logo's drawings are 0.00466em to a unit; each hat's picture is 292 units wide and 200 tall. */
+:root[data-season] {
+  & .logo::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    width: 1.3604em;
+    height: 0.9318em;
+    top: -0.2701em;
+    left: -0.1724em;
+    background: var(--season-hat) 0 0 / 100% 100% no-repeat;
+    pointer-events: none;
+  }
+  & .logo[data-mark]::before {
+    top: -0.1722em;
+    left: 0.0471em;
+  }
+
+  /* Whatever falls behind the page (components/Snow.tsx, components/Confetti.tsx). */
+  & .room canvas.season-drift {
+    display: block;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+}
+:root:not([data-season]) .room canvas.season-drift {
+  display: none;
+}
+
+/* ---------- New Year ---------- */
+:root[data-season="newyear"] {
+  --season-hat: url("/season/party-hat.webp");
+}
+/* The one burst, over the page; taps go through it. */
+.season-burst {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* ---------- Christmas ---------- */
+:root[data-season="christmas"] {
+  --season-hat: url("/season/santa-hat.webp");
+
+  /* A little of it settled: on the side menu's three buttons, and on the phone's bar. */
+  & .nav-logo {
+    position: relative;
+  }
+  & .nav-logo::after,
+  & .dock-list::before {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+    background: 0 0 / 100% 100% no-repeat;
+  }
+  & .nav-logo::after {
+    right: 0.875rem;
+    bottom: -8px;
+    left: 0.875rem;
+    height: 18px;
+    background-image: url("/season/snow-menu.webp");
+  }
+  & .dock-list::before {
+    top: -10px;
+    right: 1px;
+    left: 0;
+    height: 18px;
+    background-image: url("/season/snow-bar.webp");
+  }
+  & body.reels-open .dock-list::before {
+    content: none;
+  }
+}
+@media print {
+  :root[data-season] :is(.logo, .dock-list)::before {
+    content: none;
+  }
+  .season-burst {
+    display: none;
+  }
+}

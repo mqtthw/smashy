@@ -97,6 +97,8 @@ export const peopleJa: Record<keyof typeof peopleEn, string> = {
   "people.room.view.gridShort": "グリッド",
   "people.room.view.plain": "色のみ",
   "people.room.reset": "いつもの背景に戻す",
+  "people.room.holidays": "季節の飾り",
+  "people.room.holidaysBody": "たとえばクリスマスの時期は、ロゴにサンタ帽、背景に少し雪が降ります。",
   "people.showStats.title": "成績を表示",
   "people.showStats.body": "start.ggの戦績、使用キャラ、よく対戦する相手をプロフィールに表示します。",
   "people.muted.title": "ミュートワード",

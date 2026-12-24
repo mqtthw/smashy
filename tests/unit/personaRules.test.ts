@@ -7,6 +7,7 @@ import {
   draftCard,
   escalationPost,
   isApprovedEvent,
+  linkCard,
   mayAutoSend,
   onlyKnownLinks,
   parseApprovedEvents,
@@ -29,6 +30,7 @@ import {
   SOCIAL_CATEGORIES,
   type Platform,
 } from "@/lib/personaRules";
+import { sharePage } from "@/lib/personaShare";
 import { buildEmail, isEmail, plainEmailText, replySubject } from "@/lib/personaMail";
 
 const q = (over: Partial<AutoQuestion>): AutoQuestion => ({
@@ -218,11 +220,30 @@ describe("the queue of ready posts (docs/persona/queue.json)", () => {
       expect(socialTooLong(n.body, n.platforms), n.id).toBeNull();
       expect(onlyKnownLinks(n.body), n.id).toBe(true);
       expect(n.auto, n.id).toBeUndefined();
+      if (n.video) expect(showcaseVideo(n.video), n.id).not.toBeNull();
     }
   });
   it("only sends by itself what was agreed: Bluesky tips from 4 January", () => {
     for (const q of queue.filter((p) => p.auto))
       expect(mayAutoSend({ today: q.date, autoSendFrom: AUTO_SEND_FROM, paused: false, target: "social", category: q.category, platforms: q.platforms }), q.date).toBe(true);
+  });
+});
+
+describe("pictures under posts (round 1635)", () => {
+  it("a Smashy link gets its page's card, with a picture that exists", () => {
+    expect(linkCard("Five tries.\nsmashy.gg/arcade/major")).toMatchObject({ uri: "https://smashy.gg/arcade/major", title: "Guess the major", picture: "outlines/melee/cards/major.jpg" });
+    expect(linkCard("In plain English:\nsmashy.gg/glossary?ref=xmas")).toMatchObject({ uri: "https://smashy.gg/glossary?ref=xmas", picture: "social/smashy.jpg" });
+    expect(linkCard("smashy.gg/newthing")?.title).toBe("Smashy");
+  });
+  it("no Smashy link, no card", () => {
+    expect(linkCard("Who taught you Smash?")).toBeNull();
+    expect(linkCard("github.com/x and https://smashy.gg.evil.com/a")).toBeNull();
+  });
+  it("the page that shares to X can't be broken by the words in the post", () => {
+    const html = sharePage({ body: '</script><img src=x onerror="a()">', xUrl: xComposeUrl("a & b"), video: "/social/parry.mp4", name: "smashy-parry.mp4" });
+    expect(html).not.toContain("<img");
+    expect(html.match(/<\/script>/g)).toHaveLength(1);
+    expect(html).toContain('src="/social/parry.mp4"');
   });
 });
 

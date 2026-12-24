@@ -19,7 +19,7 @@ import { T } from "@/lib/i18n/client";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return cardMeta((await getT())("history.arcade.title"), "Free Super Smash Bros. games in your browser: daily puzzles, frame data and stage quizzes, and Melee trainers for DI, tech chasing, punishes and reactions.", "arcade"); // round 1366: its own link picture
+  return cardMeta((await getT())("history.arcade.seo.hub"), "Free Super Smash Bros. games in your browser: daily puzzles, frame data and stage quizzes, and Melee trainers for DI, tech chasing, punishes and reactions.", "arcade"); // round 1366: its own link picture
 }
 
 async function Tiles() {

@@ -258,15 +258,65 @@ export function socialTooLong(text: string, platforms: readonly Platform[]): str
 // ── Fresh posts, and videos to show (round 1597) ──────────────────────────────────────────────────────────
 
 /**
- * Short vertical videos of the Arcade a social post can go with (Matthew 2026-12-18: "even draft up videos or
- * showcases"). Made by tools/social-clips/record.mjs into public/social; add a line here for each new one.
+ * Short videos a social post can go with (Matthew 2026-12-18: "even draft up videos or showcases"). Made by
+ * tools/social-clips (record.mjs: a game, vertical; tour.mjs: a page, wide) into public/social; add a line here for
+ * each new one. `shows` is also the description read out to people who can't see it. No real players' names in one.
  */
 export const SHOWCASE_VIDEOS = [
-  { slug: "parry", shows: "The Ultimate parry trainer: four attacks, three parried and one late.", page: "smashy.gg/arcade/parry", game: "ultimate" },
-  { slug: "kill", shows: "Does it kill? (Melee): three questions, each answered and then flown.", page: "smashy.gg/arcade/kill", game: "melee" },
+  { slug: "parry", shows: "The Ultimate parry trainer: four attacks, three parried and one late.", page: "smashy.gg/arcade/parry", game: "ultimate", width: 1080, height: 1920 },
+  { slug: "kill", shows: "Does it kill? (Melee): three questions, each answered and then flown.", page: "smashy.gg/arcade/kill", game: "melee", width: 1080, height: 1920 },
+  { slug: "new-look", shows: "A click through Smashy's new look: each section's own color and 3D shape, then all purple with a diamond.", page: "smashy.gg/profile", game: null, width: 1920, height: 1080 },
+  { slug: "finder", shows: "Typing puff, zss and ddd on Smashy's Characters page, each finding its character.", page: "smashy.gg/games", game: null, width: 1920, height: 1080 },
+  { slug: "new-year", shows: "Smashy's home page in its New Year look: a party hat on the logo and confetti.", page: "smashy.gg", game: null, width: 1920, height: 1080 },
+  { slug: "glossary", shows: "Looking up edgeguard and neutral in Smashy's glossary, in plain words.", page: "smashy.gg/glossary", game: null, width: 1920, height: 1080 },
+  { slug: "host-demo", shows: "Smashy's practice bracket: striking a stage, then the organizer's screen.", page: "smashy.gg/host/demo", game: "melee", width: 1920, height: 1080 },
 ] as const;
+export type ShowcaseVideo = (typeof SHOWCASE_VIDEOS)[number];
 export const showcaseVideo = (slug: unknown) => SHOWCASE_VIDEOS.find((v) => v.slug === slug) ?? null;
 export const showcaseVideoUrl = (slug: string, origin: string) => `${origin}/social/${slug}.mp4`;
+
+/** The first link to a Smashy page in a post, whole: Bluesky shows that page's picture under the post. */
+export function smashyLink(text: string): string | null {
+  for (const f of blueskyLinkFacets(text)) {
+    const uri = f.features[0].uri;
+    if (URL.canParse(uri) && new URL(uri).hostname === "smashy.gg") return uri;
+  }
+  return null;
+}
+
+/** What Bluesky shows under a post that links to a Smashy page: [the start of its address, title, line, picture]. First match wins. */
+const PAGE_CARDS: readonly (readonly [path: string, title: string, line: string, picture?: string])[] = [
+  ["/arcade/major", "Guess the major", "A real top 8 with the tournament's name hidden. Five tries, new every day.", "major"],
+  ["/arcade/name", "Who's playing?", "Top players' real Melee games, names hidden.", "name"],
+  ["/arcade/di", "DI survival", "Hold the right way. Live at percents that kill.", "di"],
+  ["/arcade/l-cancel", "L-cancel trainer", "An aerial falls. Press just before it lands.", "l-cancel"],
+  ["/arcade/parry", "Parry trainer", "Let go of shield just before the hit.", "parry"],
+  ["/arcade/kill", "Does it kill?", "Call it before the launch plays.", "kill"],
+  ["/arcade", "Smashy Arcade", "Free Smash games and trainers in your browser.", "arcade"],
+  ["/glossary", "Smash terms and tech", "What Smash players mean, in plain words."],
+  ["/games", "Characters", "Community guides and videos for every fighter."],
+  ["/events", "Find a tournament", "Locals and majors, near you and online."],
+  ["/new", "New to Smash?", "Where to start, and what a first local is like."],
+  ["/history", "Smash history", "Majors year by year, with their top 8s."],
+  ["/practice", "Practice", "Pick one thing to work on, and keep track of it."],
+  ["/replays", "Replay stats", "Your Melee numbers from your own Slippi replays."],
+  ["/host", "Run a bracket", "Try it first with made-up players."],
+  ["/reels", "Smashy Reels", "The best Smash clips, credited to who made them."],
+];
+
+/** The card for a post's Smashy link, or null when it has none. `picture` is a file inside public/. */
+export function linkCard(text: string): { uri: string; title: string; description: string; picture: string } | null {
+  const uri = smashyLink(text);
+  if (!uri) return null;
+  const path = new URL(uri).pathname;
+  const hit = PAGE_CARDS.find(([p]) => path === p || path.startsWith(`${p}/`));
+  return {
+    uri,
+    title: hit?.[1] ?? "Smashy",
+    description: hit?.[2] ?? "One place for the competitive Smash community.",
+    picture: hit?.[3] ? `outlines/melee/cards/${hit[3]}.jpg` : "social/smashy.jpg",
+  };
+}
 
 /** A post's words for comparing: lower case, no links, hashtags, numbers or punctuation, and no tiny words. */
 function postWords(text: string): Set<string> {
@@ -339,7 +389,7 @@ export function draftCard(d: CardDraft, openUrl: (p: Platform) => string): { con
   if (d.meta.to) fields.push({ name: "To", value: d.meta.to.slice(0, 200), inline: true });
   if (d.meta.link) fields.push({ name: "Original", value: `[open](${d.meta.link})`, inline: true });
   if (d.meta.title) fields.push({ name: "Reddit title", value: d.meta.title.slice(0, 300) });
-  if (d.meta.videoUrl) fields.push({ name: "Video", value: `[${d.meta.video ?? "video"}.mp4](${d.meta.videoUrl}): save it and attach it when you post on X (Bluesky gets the words only).` });
+  if (d.meta.videoUrl) fields.push({ name: "Video", value: `[Watch it](${d.meta.videoUrl}). Bluesky gets it with the post. On X, "Open X to post" has it ready to share.` });
   if (d.meta.note) fields.push({ name: "Smashy's note", value: d.meta.note.slice(0, 500) });
   if (d.meta.results?.length) fields.push({ name: "Result", value: d.meta.results.join("\n").slice(0, 1000) });
   if (d.error) fields.push({ name: "Problem", value: d.error.slice(0, 500) });

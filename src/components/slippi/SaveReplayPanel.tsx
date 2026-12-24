@@ -2,20 +2,32 @@
 // "Save to your profile" under the replay stats: keeps the summary (not the replays, the connect code or
 // opponents' names) and lets the member choose whether it shows on their profile, or remove it.
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { removeReplayStats, saveReplayStats, setReplayStatsShown } from "@/app/replays/actions";
 import { useT } from "@/lib/i18n/client";
 import type { SavedReplaySummary } from "@/lib/replayProfile";
+import { keepReplayStats } from "@/lib/keptReplayStats";
 
 export type SavedState = { games: number; shown: boolean } | null;
 
-export default function SaveReplayPanel({ summary, signedIn, saved: initial, handle }: { summary: SavedReplaySummary | null; signedIn: boolean; saved: SavedState; handle: string | null }) {
+export default function SaveReplayPanel({ summary, signedIn, saved: initial, handle, onSaved }: { summary: SavedReplaySummary | null; signedIn: boolean; saved: SavedState; handle: string | null; onSaved?: () => void }) {
   const t = useT();
   const [saved, setSaved] = useState<SavedState>(initial);
   const [show, setShow] = useState(initial?.shown ?? false);
   const [note, setNote] = useState<string | null>(null);
   const [bad, setBad] = useState(false);
   const [pending, start] = useTransition();
+
+  // A guest who presses any sign-in link keeps their numbers for when they're back (lib/keptReplayStats.ts). On window, as
+  // the join window's own listener is (JoinDialog.tsx): it stops the click there, so the link's onClick never runs.
+  useEffect(() => {
+    if (signedIn || !summary) return;
+    const onClick = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest('a[href^="/signin"]')) keepReplayStats(summary);
+    };
+    window.addEventListener("click", onClick, true);
+    return () => window.removeEventListener("click", onClick, true);
+  }, [signedIn, summary]);
 
   if (!signedIn) {
     return summary ? (
@@ -74,7 +86,7 @@ export default function SaveReplayPanel({ summary, signedIn, saved: initial, han
             type="button"
             disabled={pending}
             className="btn btn-md btn-primary"
-            onClick={() => run(() => saveReplayStats(summary, show), () => setSaved({ games: summary.games, shown: show }), t("play.replays.save.saved"))}
+            onClick={() => run(() => saveReplayStats(summary, show), () => (setSaved({ games: summary.games, shown: show }), onSaved?.()), t("play.replays.save.saved"))}
           >
             {saved ? t("play.replays.save.update") : t("play.replays.save.button")}
           </button>

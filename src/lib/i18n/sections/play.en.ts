@@ -330,6 +330,8 @@ export const playEn = {
   "play.replays.save.remove": "Remove from my profile",
   "play.replays.save.err": "Couldn't save that. Please try again.",
   "play.replays.save.signIn": "Sign in to save these to your profile.",
+  "play.replays.save.kept": "Your numbers from before you signed in",
+  "play.replays.save.drop": "Don't keep these",
   "play.replays.save.current": "Your profile has stats from 1 game.|Your profile has stats from {n} games.",
   "play.replays.save.shownNow": "(shown on your profile)",
   "play.replays.save.hiddenNow": "(only you can see them)",

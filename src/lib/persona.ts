@@ -27,6 +27,7 @@ import {
   type Platform,
   SOCIAL_CATEGORIES,
   SHOWCASE_VIDEOS,
+  type ShowcaseVideo,
   repeatOf,
   showcaseVideo,
   showcaseVideoUrl,
@@ -543,8 +544,7 @@ export async function submit(s: Submission, db: Db = createAdminClient()): Promi
     .select("id")
     .single();
   if (error) throw new Error(error.message);
-  // A post with a video always waits for Matthew: he attaches the video himself on X.
-  const auto = s.auto === true && !s.video && onlyKnownLinks(body) && mayAutoSend({ ...settings, target: "social", category: s.category, platforms, eventApproved });
+  const auto = s.auto === true && onlyKnownLinks(body) && mayAutoSend({ ...settings, target: "social", category: s.category, platforms, eventApproved });
   await log(db, "drafted", { draftId: draft.id, target: platforms.join("+"), summary: `${auto ? "Posting on its own" : "Draft for Matthew"}: ${s.category} post` });
   return afterDraft(db, draft.id, auto);
 }
@@ -594,16 +594,20 @@ export function openLink(draftId: string, platform: Platform): string {
   return `${siteUrl().origin}/api/persona/open/${draftId}?p=${platform}&s=${signOpen(draftId, platform, secret)}`;
 }
 
-/** Where an approved X or Reddit draft should open: the compose page with the text filled in. */
-export async function composeUrl(draftId: string, platform: Platform, db: Db = createAdminClient()): Promise<string | null> {
+/**
+ * Where an approved X or Reddit draft should open: the compose page with the text filled in, and the post's video when
+ * it has one (X's compose link can't carry a video, so api/persona/open shows a page that shares both).
+ */
+export async function composeUrl(draftId: string, platform: Platform, db: Db = createAdminClient()): Promise<{ to: string; body: string; video: ShowcaseVideo | null } | null> {
   const d = await draftRow(db, draftId);
   if ((d.target !== "social" && d.target !== "x_reply") || !d.platforms.includes(platform) || !["sent", "partly_sent"].includes(d.status)) return null;
   if (d.target === "x_reply") {
     const tweetId = d.inbox_id ? ((await inboxRow(db, d.inbox_id)).reply_to as { tweetId?: string } | null)?.tweetId : null;
-    return tweetId && platform === "x" ? xReplyUrl(tweetId, d.body) : null;
+    return tweetId && platform === "x" ? { to: xReplyUrl(tweetId, d.body), body: d.body, video: null } : null;
   }
-  const meta = (d.meta ?? {}) as { subreddit?: string; title?: string };
-  return platform === "reddit" ? redditSubmitUrl(meta.subreddit ?? "smashbros", meta.title ?? "", d.body) : xComposeUrl(d.body);
+  const meta = (d.meta ?? {}) as { subreddit?: string; title?: string; video?: string };
+  const to = platform === "reddit" ? redditSubmitUrl(meta.subreddit ?? "smashbros", meta.title ?? "", d.body) : xComposeUrl(d.body);
+  return { to, body: d.body, video: platform === "x" ? showcaseVideo(meta.video) : null };
 }
 
 async function showCard(db: Db, draftId: string, auto = false): Promise<void> {
@@ -653,6 +657,8 @@ export async function decide(id: string, action: "approve" | "reject" | "edit" |
   }
   await db.from("persona_drafts").update({ status: "approved", decided_at: new Date().toISOString(), error: null }).eq("id", id);
   await log(db, "approved", { draftId: id, target: d.target, summary: `Approved by ${by}` });
+  // A video takes Bluesky up to a minute: the card says "sending…" meanwhile.
+  if ((d.meta as { video?: string } | null)?.video) await showCard(db, id).catch(() => {});
   await sendDraft(id, { auto: false }, db);
 }
 
@@ -724,7 +730,8 @@ export async function sendDraft(id: string, opts: { auto: boolean }, db: Db = cr
         try {
           if (!blueskyReady()) throw new PersonaError("Bluesky is not set up yet");
           if ((await personaSettings(db)).paused) throw new PersonaError("Smashy was paused before this went out");
-          const url = await postToBluesky(d.body);
+          const video = showcaseVideo((d.meta as { video?: string } | null)?.video);
+          const url = await postToBluesky(d.body, video);
           results.push(`Bluesky: ${url}`);
           await log(db, "posted", { draftId: id, target: "bluesky", summary: `Posted on Bluesky${opts.auto ? " (on its own)" : ""}`, url });
         } catch (e) {

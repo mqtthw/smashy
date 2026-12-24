@@ -95,6 +95,8 @@ export const peopleEn = {
   "people.room.view.gridShort": "Grid",
   "people.room.view.plain": "Color only",
   "people.room.reset": "Back to the usual background",
+  "people.room.holidays": "Holiday touches",
+  "people.room.holidaysBody": "A Santa hat on the logo and a little snow around Christmas, for example.",
   "people.showStats.title": "Show my stats",
   "people.showStats.body": "Your record, characters and most-played opponents from start.gg, on your profile.",
   "people.muted.title": "Muted words",

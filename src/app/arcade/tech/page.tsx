@@ -9,7 +9,7 @@ import UltTech from "@/components/arcade/UltTech";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return cardMeta((await getT())("history.arcade.ut.title"), "A free Super Smash Bros. Ultimate tech trainer in your browser: press shield just before you hit the floor. The tech window and the fighters come from the game's own files.", "tech");
+  return cardMeta((await getT())("history.arcade.seo.tech"), "A free Super Smash Bros. Ultimate tech trainer in your browser: press shield just before you hit the floor. The tech window and the fighters come from the game's own files.", "tech");
 }
 
 export default function TechPage() {

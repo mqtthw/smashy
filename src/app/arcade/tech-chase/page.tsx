@@ -9,7 +9,7 @@ import { cardMeta } from "@/lib/siteMeta";
 
 export async function generateMetadata(): Promise<Metadata> {
   // Its card is the picture a link to it shows (round 1106).
-  return cardMeta((await getT())("history.arcade.tech.title"), "A free browser reaction game inspired by Super Smash Bros. Melee's tech chase: read how they get up, chase with A and D, grab with Space.", "tech-chase");
+  return cardMeta((await getT())("history.arcade.seo.tech-chase"), "A free browser reaction game inspired by Super Smash Bros. Melee's tech chase: read how they get up, chase with A and D, grab with Space.", "tech-chase");
 }
 
 export default function TechChasePage() {

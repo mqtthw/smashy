@@ -97,6 +97,8 @@ export const peopleFr: Record<keyof typeof peopleEn, string> = {
   "people.room.view.gridShort": "Grille",
   "people.room.view.plain": "Couleur seule",
   "people.room.reset": "Revenir à l'arrière-plan habituel",
+  "people.room.holidays": "Touches de fête",
+  "people.room.holidaysBody": "Par exemple, un bonnet de père Noël sur le logo et un peu de neige à Noël.",
   "people.showStats.title": "Afficher mes stats",
   "people.showStats.body": "Ton bilan, tes persos et tes adversaires les plus affrontés sur start.gg, sur ton profil.",
   "people.muted.title": "Mots masqués",

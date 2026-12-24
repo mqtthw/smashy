@@ -222,6 +222,7 @@ export const mediaEn = {
   "media.char.videoPlayers": "Top {name} players to watch",
   "media.char.videoBy": "by {channel}",
   "media.char.links": "Links",
+  "media.char.trainers": "Practice in the Arcade",
   "media.char.videoChapters": "What the video covers, with a link to each part",
   "media.char.videoNotes": "What it teaches, in short",
   "media.char.videoNotesCredit": "Summed up by Smashy, in English, from {channel}'s own words in the video. The advice is theirs: watch the video for the full guide.",

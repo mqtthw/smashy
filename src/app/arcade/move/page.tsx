@@ -6,7 +6,7 @@ import FrameQuiz from "@/components/arcade/FrameQuiz";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return cardMeta((await getT())("history.arcade.fq.move.title"), "A free Super Smash Bros. Melee, Project+ and Ultimate quiz: a move shown as its frames (startup, active, recovery). Which move is it?", "move"); // round 1366: its own link picture
+  return cardMeta((await getT())("history.arcade.seo.move"), "A free Super Smash Bros. Melee, Project+ and Ultimate quiz: a move shown as its frames (startup, active, recovery). Which move is it?", "move"); // round 1366: its own link picture
 }
 
 export default function Page() {

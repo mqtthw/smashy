@@ -8,7 +8,7 @@ import CallThePunish from "@/components/arcade/CallThePunish";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return cardMeta((await getT())("history.arcade.punish.title"), "A free Super Smash Bros. Melee game: real tournament replays stop after an opening hit. Call the punish: which move came next?", "punish");
+  return cardMeta((await getT())("history.arcade.seo.punish"), "A free Super Smash Bros. Melee game: real tournament replays stop after an opening hit. Call the punish: which move came next?", "punish");
 }
 
 export default function PunishPage() {

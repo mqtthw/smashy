@@ -37,7 +37,13 @@ const JOBS = {
   "reels": { url: "/reels?q=Ganon%20seconds&game=ultimate", burst: [14, 600] },
   "feed": { url: "/" },
   "events": { url: "/events" },
+  "events-list": { url: "/events", after: "document.querySelector('main select')?.closest('label, form, div')?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -330)" },
+  "di-page": { url: "/arcade/di", detail: "1", clicks: ["Ultimate"], after: "[...document.querySelectorAll('main button')].find((b) => (b.textContent + (b.getAttribute('aria-label') || '')).toLowerCase().includes('kirby'))?.click(); window.scrollTo(0, 0)" },
+  "parry-page": { url: "/arcade/parry", detail: "1" },
+  // The question Matthew chose: its words here, its picture is pasted in from raw/moment-4-kill.png by render.py.
+  "kill-page": { url: "/arcade/kill", detail: "1", clicks: ["Play"], after: "[...document.querySelectorAll('main *')].filter((e) => !e.children.length && /hits .*does it kill/i.test(e.textContent)).forEach((e) => { e.textContent = 'Sheik\u2019s down smash hits Fox at 120%. With no DI, does it kill?'; })" },
   "history": { url: "/history" },
+  "new": { url: "/new" },
   "practice": { url: "/practice" },
 };
 
@@ -77,6 +83,10 @@ await send("Emulation.setUserAgentOverride", {
 await send("Page.enable");
 await send("Runtime.enable");
 // Look like the store app (apps/mobile): the site hides its "get the app" buttons there.
+// No captions over the footage.
+await send("Page.addScriptToEvaluateOnNewDocument", { source: `if (/youtube/.test(location.host)) document.addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = ".ytp-caption-window-container,.caption-window{display:none!important}"; document.head.append(s); })` });
+// No holiday touches: the pictures stay up all year.
+await send("Page.addScriptToEvaluateOnNewDocument", { source: "try { localStorage.setItem('smashy-season', 'off'); } catch {}" });
 await send("Page.addScriptToEvaluateOnNewDocument", { source: "window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: {} };" });
 
 const shoot = async (name) => {

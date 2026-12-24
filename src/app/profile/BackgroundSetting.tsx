@@ -5,6 +5,7 @@ import Hint from "@/components/ui/Hint";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n/base";
 import { ROOM_COLORS, ROOM_DEFAULT, ROOM_KEY, ROOM_SHAPES, applyRoom, readRoom, roomSpeed, writeRoom, type Room } from "@/lib/room";
+import { SEASON_KEY } from "@/lib/season";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useStoredState } from "@/lib/useStoredState";
 
@@ -47,6 +48,7 @@ function Choices<V extends string>({ name, title, choices, value, pick, classNam
 export default function BackgroundSetting() {
   const t = useT();
   const [saved, setSaved] = useStoredState(ROOM_KEY, "");
+  const [holidays, setHolidays] = useStoredState(SEASON_KEY, "");
   const lessMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   // The shape is only drawn on wide screens, so smaller ones aren't asked about it.
   const wide = useMediaQuery("(min-width: 72rem)");
@@ -70,6 +72,13 @@ export default function BackgroundSetting() {
       {writeRoom(room) !== writeRoom(ROOM_DEFAULT) && (
         <button type="button" onClick={() => set(ROOM_DEFAULT)} className="self-start py-2 text-sm font-semibold text-brand">{t("people.room.reset")}</button>
       )}
+      <div className="flex items-center justify-between gap-4">
+        <span className="flex items-center gap-2">
+          <label htmlFor="holiday-touches" className="cursor-pointer font-semibold">{t("people.room.holidays")}</label>
+          <Hint>{t("people.room.holidaysBody")}</Hint>
+        </span>
+        <input id="holiday-touches" type="checkbox" role="switch" checked={holidays !== "off"} onChange={(e) => setHolidays(e.target.checked ? "on" : "off")} className="h-5 w-5" />
+      </div>
     </section>
   );
 }

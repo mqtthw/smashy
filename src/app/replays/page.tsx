@@ -9,7 +9,7 @@ import { pageMeta } from "@/lib/siteMeta";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { T } from "@/lib/i18n/client";
 
-export const metadata: Metadata = pageMeta("Replay stats", "Drop in your Slippi replays and see your Melee numbers: openings per kill, damage per opening, neutral wins and more.");
+export const metadata: Metadata = pageMeta("Slippi replay stats: see your Melee numbers", "Drop in your Slippi replays and see your Melee numbers: openings per kill, damage per opening, neutral wins and more.");
 
 /** The reader, knowing who's signed in and what they've saved. */
 async function WithAccount() {

@@ -224,6 +224,7 @@ export const mediaEs: Record<keyof typeof mediaEn, string> = {
   "media.char.videoPlayers": "Jugadores de {name} destacados para ver",
   "media.char.videoBy": "de {channel}",
   "media.char.links": "Enlaces",
+  "media.char.trainers": "Practica en el Arcade",
   "media.char.videoChapters": "Lo que cubre el video, con enlace a cada parte",
   "media.char.videoNotes": "Lo que enseña, en resumen",
   "media.char.videoNotesCredit": "Resumen de Smashy, en inglés, a partir de lo que dice {channel} en el video. Los consejos son suyos: mira el video para la guía completa.",

@@ -838,16 +838,30 @@ export async function playerSetEvents(startggPlayerId: number | string): Promise
 
 /** One tournament by slug, or null if it doesn't exist / has no supported in-person events. */
 export async function getTournament(slug: string): Promise<SmashyTournament | null> {
+  return orThrow(await keptTournament(slug));
+}
+
+/** The kept part of `getTournament`. start.gg not answering (a 15-second timeout, busy, no data) isn't thrown in here
+ *  (round 1638, as getTournamentResults in round 1629): Next.js logs an error thrown inside a kept answer as a page
+ *  error, though every caller (the event page, its calendar file, adding an event, the public API) catches it.
+ *  A tournament never has an `unreadable` field, so it can't look like the failure marker. */
+async function keptTournament(slug: string): Promise<SmashyTournament | null | Unreadable> {
   "use cache: remote"; // shared by every server (round 524)
   const query = `
     query Tournament($slug: String!, $videogameIds: [ID]!) {
       tournament(slug: $slug) { ${TOURNAMENT_FIELDS} }
     }
   `;
-  const data = await startggQuery<{ tournament: RawTournament | null }>(query, {
-    slug,
-    videogameIds: SUPPORTED_GAME_IDS,
-  });
+  let data: { tournament: RawTournament | null };
+  try {
+    data = await startggQuery<{ tournament: RawTournament | null }>(query, {
+      slug,
+      videogameIds: SUPPORTED_GAME_IDS,
+    });
+  } catch (e) {
+    cacheLife("seconds"); // not kept: the next visitor tries again
+    return unreadable(`start.gg tournament unreadable: ${errorText(e)}`);
+  }
   const found = data.tournament ? toSmashyTournament(data.tournament, "all") : null;
   // "Not there" is often "not yet" (a page made private for now, or its Smash events not added yet),
   // so a miss is only kept for minutes. While it's on (from a day before until a day after), each

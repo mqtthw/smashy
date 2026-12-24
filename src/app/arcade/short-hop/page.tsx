@@ -8,7 +8,7 @@ import ShortHop from "@/components/arcade/ShortHop";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return cardMeta((await getT())("history.arcade.sh.title"), "A free Super Smash Bros. Melee short hop trainer in your browser: let go of jump before the jump squat ends. Each character's own jump squat, from the game.", "short-hop");
+  return cardMeta((await getT())("history.arcade.seo.short-hop"), "A free Super Smash Bros. Melee short hop trainer in your browser: let go of jump before the jump squat ends. Each character's own jump squat, from the game.", "short-hop");
 }
 
 export default function ShortHopPage() {

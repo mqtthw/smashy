@@ -126,7 +126,7 @@ export default function Logo({
 }) {
   const id = `logo-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   return (
-    <span role="img" aria-label={label} className={`inline-flex items-baseline leading-none ${className}`}>
+    <span role="img" aria-label={label} data-mark={markOnly || undefined} className={`logo relative inline-flex items-baseline leading-none ${className}`}>
       {markOnly ? <Mark id={id} /> : <Wordmark id={id} />}
     </span>
   );

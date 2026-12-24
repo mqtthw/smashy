@@ -9,7 +9,7 @@ import Parry from "@/components/arcade/Parry";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return cardMeta((await getT())("history.arcade.pa.title"), "A free Super Smash Bros. Ultimate parry trainer in your browser: hold shield and let go just before the hit. The parry window and the fighters come from the game's own files.", "parry");
+  return cardMeta((await getT())("history.arcade.seo.parry"), "A free Super Smash Bros. Ultimate parry trainer in your browser: hold shield and let go just before the hit. The parry window and the fighters come from the game's own files.", "parry");
 }
 
 export default function ParryPage() {

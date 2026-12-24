@@ -39,6 +39,7 @@ import GuideNotes from "@/components/GuideNotes";
 import MoreSummary from "@/components/hub/MoreSummary";
 import { guideNotes } from "@/lib/ultimateGuideNotes";
 import { GUIDE_VIDEO_YEARS } from "@/lib/guideVideoYears.data";
+import GameTrainers, { hasTrainers } from "@/components/hub/GameTrainers";
 import { withBuiltInCounts } from "@/lib/matchupSources";
 
 type TFn = (key: MessageKey, values?: Values) => string;
@@ -139,6 +140,7 @@ async function CharacterHub({ params, searchParams }: Pick<PageProps<"/games/[ga
           to find the matchups at the bottom, so they come first here. */}
       <nav aria-label={name} className="scroll-fade -mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:flex-wrap">
         <a href="#matchups" className="chip shrink-0">{t("media.mu.title")}</a>
+        {hasTrainers(game) && <a href="#trainers" className="chip shrink-0">{t("media.char.trainers")}</a>}
         {(discord || cookbook || frameData.length > 0) && <a href="#links" className="chip shrink-0">{t("media.char.links")}</a>}
         {guideVideos.length > 0 && <a href="#guide-videos" className="chip shrink-0">{t("media.char.guideVideos", { name })}</a>}
         {library && <a href="#library" className="chip shrink-0">{t("media.char.library", { name })}</a>}
@@ -231,6 +233,8 @@ async function CharacterHub({ params, searchParams }: Pick<PageProps<"/games/[ga
           </p>
         </section>
       )}
+
+      <GameTrainers game={game} t={t} />
 
       {/* One card of plain buttons (round 1315): the Discord, the cookbook and frame data were three cards that each
           explained a link before its button. Who made each is named under the buttons; the sentences are behind the "?". */}

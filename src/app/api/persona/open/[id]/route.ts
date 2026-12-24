@@ -5,7 +5,8 @@
 // constant time, and anything without a valid one gets 401 before anything else runs.
 import { connection } from "next/server";
 import { composeUrl } from "@/lib/persona";
-import { checkOpen } from "@/lib/personaRules";
+import { checkOpen, showcaseVideoUrl } from "@/lib/personaRules";
+import { sharePage } from "@/lib/personaShare";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -24,5 +25,8 @@ export async function GET(request: Request) {
   await connection();
   const to = await composeUrl(id, platform).catch(() => null);
   if (!to) return new Response("Not found", { status: 404 });
-  return new Response(null, { status: 302, headers: { Location: to, "Cache-Control": "no-store" } });
+  const headers = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
+  // A post with a video: X's compose link takes words only, so this page hands X both.
+  if (to.video) return new Response(sharePage({ body: to.body, xUrl: to.to, video: showcaseVideoUrl(to.video.slug, ""), name: `smashy-${to.video.slug}.mp4` }), { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });
+  return new Response(null, { status: 302, headers: { ...headers, Location: to.to } });
 }

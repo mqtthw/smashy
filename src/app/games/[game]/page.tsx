@@ -24,6 +24,7 @@ import { LangProvider, T } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
 import NewTab from "@/components/ui/NewTab";
 import Hint from "@/components/ui/Hint";
+import GameTrainers, { hasTrainers } from "@/components/hub/GameTrainers";
 
 const isGame = (g: string): g is GameKey => GAME_KEYS.includes(g as GameKey);
 
@@ -31,7 +32,7 @@ export async function generateMetadata({ params }: PageProps<"/games/[game]">): 
   const { game } = await params;
   if (!isGame(game)) return { title: "Not found" };
   return {
-    title: `${GAMES[game].short} resources`,
+    title: `${GAMES[game].short} characters, guides & combos`,
     description: `${GAMES[game].name} guides, combo videos, matchup notes, and tech for every character.`,
   };
 }
@@ -76,6 +77,7 @@ async function GameHub({ params, searchParams }: Pick<PageProps<"/games/[game]">
       {/* One row to jump down the page (round 1316): it runs long, and the sections were only reachable by scrolling. */}
       <nav aria-label={GAMES[game].name} className="scroll-fade -mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
         <a href="#characters" className="chip shrink-0">{t("media.game.characters")}</a>
+        {hasTrainers(game) && <a href="#trainers" className="chip shrink-0">{t("media.char.trainers")}</a>}
         {essentials.length > 0 && <a href="#essentials" className="chip shrink-0">{t("media.game.essentials", { game: short })}</a>}
         {lessons.length > 0 && <a href="#guide-lessons" className="chip shrink-0">{t("media.dir.learn")}</a>}
         {directory.length > 0 && <a href="#link-directory" className="chip shrink-0">{t("media.char.links")}</a>}
@@ -90,6 +92,8 @@ async function GameHub({ params, searchParams }: Pick<PageProps<"/games/[game]">
           <FighterGrid game={game} base={`/games/${game}`} fighters={roster.map((c) => ({ ...c, count: counts.get(c.key) }))} />
         </CharacterFinder>
       </section>
+
+      <GameTrainers game={game} t={t} />
 
       {essentials.length > 0 && (
         <section aria-labelledby="essentials" className="flex scroll-mt-16 flex-col gap-2">

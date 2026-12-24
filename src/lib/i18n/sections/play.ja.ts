@@ -331,6 +331,8 @@ export const playJa: Record<keyof typeof playEn, string> = {
   "play.replays.save.remove": "プロフィールから削除",
   "play.replays.save.err": "保存できませんでした。もう一度お試しください。",
   "play.replays.save.signIn": "ログインするとプロフィールに保存できます。",
+  "play.replays.save.kept": "ログイン前の成績",
+  "play.replays.save.drop": "保存しない",
   "play.replays.save.current": "プロフィールに{n}試合分の記録があります。|プロフィールに{n}試合分の記録があります。",
   "play.replays.save.shownNow": "（プロフィールに表示中）",
   "play.replays.save.hiddenNow": "（自分だけが見られます）",

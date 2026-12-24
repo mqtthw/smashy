@@ -9,7 +9,7 @@ import LedgeRead from "@/components/arcade/LedgeRead";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return cardMeta((await getT())("history.arcade.lg.title"), "A free Super Smash Bros. Ultimate ledge trainer in your browser: a fighter on the ledge gets up, rolls, attacks, jumps or lets go. Name it as fast as you can. The animations come from the game's own files.", "ledge");
+  return cardMeta((await getT())("history.arcade.seo.ledge"), "A free Super Smash Bros. Ultimate ledge trainer in your browser: a fighter on the ledge gets up, rolls, attacks, jumps or lets go. Name it as fast as you can. The animations come from the game's own files.", "ledge");
 }
 
 export default function LedgePage() {

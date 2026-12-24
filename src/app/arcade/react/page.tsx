@@ -8,7 +8,7 @@ import ReactionTest from "@/components/arcade/ReactionTest";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return cardMeta((await getT())("history.arcade.react.title"), "A free Super Smash Bros. Melee reaction test: real moves from the game, only the ones you can react to. Press before it hits.", "react");
+  return cardMeta((await getT())("history.arcade.seo.react"), "A free Super Smash Bros. Melee reaction test: real moves from the game, only the ones you can react to. Press before it hits.", "react");
 }
 
 export default function ReactPage() {

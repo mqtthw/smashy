@@ -8,6 +8,8 @@ import type { NextConfig } from "next";
 // the instant shells. So is form-action: Chrome applies it to sign-in redirects (Discord, Apple).
 const CSP_BASE = "object-src 'none'; base-uri 'self'";
 
+const POST_MEDIA = ["./public/social/*", "./public/outlines/melee/cards/*.jpg"];
+
 const nextConfig: NextConfig = {
   // Whether the Arcade trainers' link-preview pictures are in this copy (round 1106, lib/siteMeta.ts cardMeta): they're
   // made from the game's art, so the open-source copy has none and its pages keep the site's own picture.
@@ -36,7 +38,13 @@ const nextConfig: NextConfig = {
   // file next to it, so it's loaded as-is (not bundled), and that file ships with the one route
   // that runs it.
   serverExternalPackages: ["ffmpeg-static"],
-  outputFileTracingIncludes: { "/api/post-videos/finish": ["./node_modules/ffmpeg-static/ffmpeg*"] },
+  // The two routes that post on Bluesky read the post's video or picture from disk (lib/personaBluesky.ts, round 1635):
+  // about 15 MB each, so keep public/social small.
+  outputFileTracingIncludes: {
+    "/api/post-videos/finish": ["./node_modules/ffmpeg-static/ffmpeg*"],
+    "/api/persona/drafts": POST_MEDIA,
+    "/api/discord/interactions": POST_MEDIA,
+  },
   // No server code reads these folders from disk, so they stay out of every server function (round 1580). A stray
   // file read once had the build pack all the Arcade's game files (165 MB) into each function, and Vercel bills for
   // every stored megabyte of every kept build. Browsers still get public/ as plain files, as before.
@@ -90,7 +98,7 @@ const nextConfig: NextConfig = {
       // (each one a billed CDN request; one player's DI survival select screen made ~150k in a day). Icons change
       // rarely, so browsers keep them a week and refresh in the background after that.
       {
-        source: "/:dir(stock|look)/:path*",
+        source: "/:dir(stock|look|season)/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
       },
     ];

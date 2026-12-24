@@ -3,9 +3,12 @@
 // The room behind every page: a grid floor that slides toward you and one wireframe solid, turning (look/background.css
 // has the floor and the colors). The solid is drawn on a small canvas, 30 times a second, only where there's room for it
 // beside the page and only while it moves; phones and small tablets never draw it.
-import { useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
 import { ROOM_KEY, applyRoom, readRoom, roomSpeed, sectionShape, type Room as RoomChoice, type RoomShape } from "@/lib/room";
 import { ROOM_SOLIDS } from "@/lib/roomSolids";
+import { SEASON_KEY, applySeason, seasonFor, type Season } from "@/lib/season";
+import { useStoredState } from "@/lib/useStoredState";
 
 const SIZE = 680; // canvas units; the stylesheet decides how big it looks
 const RADIUS = 232;
@@ -149,13 +152,30 @@ function start(canvas: HTMLCanvasElement) {
   };
 }
 
+/** Loaded only while it's the season (lib/season.ts). */
+const TOUCHES = {
+  christmas: dynamic(() => import("./Snow"), { ssr: false }),
+  newyear: dynamic(() => import("./Confetti"), { ssr: false }),
+} satisfies Record<Season, unknown>;
+
 export default function Room() {
   const ref = useRef<HTMLCanvasElement>(null);
+  const [season, setSeason] = useState<Season | null>(null);
+  const [holidays] = useStoredState(SEASON_KEY, "");
   useEffect(() => (ref.current ? start(ref.current) : undefined), []);
+  useEffect(() => {
+    // Holiday touches can be switched off on Profile, here or in another tab.
+    const now = seasonFor(window.location.search, holidays, new Date());
+    applySeason(now, document.documentElement);
+    const frame = requestAnimationFrame(() => setSeason(now));
+    return () => cancelAnimationFrame(frame);
+  }, [holidays]);
+  const Touch = season && TOUCHES[season];
   return (
     <div className="room" aria-hidden="true">
       <div className="room-floor" />
       <canvas ref={ref} />
+      {Touch && <Touch />}
     </div>
   );
 }

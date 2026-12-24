@@ -8,7 +8,7 @@ import LCancel from "@/components/arcade/LCancel";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return cardMeta((await getT())("history.arcade.lc.title"), "A free Super Smash Bros. Melee L-cancel trainer in your browser: real aerials fall at each character's own speed. Press in the seven frames before landing.", "l-cancel");
+  return cardMeta((await getT())("history.arcade.seo.l-cancel"), "A free Super Smash Bros. Melee L-cancel trainer in your browser: real aerials fall at each character's own speed. Press in the seven frames before landing.", "l-cancel");
 }
 
 export default function LCancelPage() {

@@ -8,7 +8,7 @@ import StageQuiz from "@/components/arcade/StageQuiz";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return cardMeta((await getT())("history.arcade.stage.title"), "A free Super Smash Bros. Melee stage quiz: name the stage from a slice of it, and know its platforms and ledges, all read from the game.", "stage");
+  return cardMeta((await getT())("history.arcade.seo.stage"), "A free Super Smash Bros. Melee stage quiz: name the stage from a slice of it, and know its platforms and ledges, all read from the game.", "stage");
 }
 
 export default function StagePage() {

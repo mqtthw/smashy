@@ -4,7 +4,7 @@
 import { connection } from "next/server";
 import { PersonaError, personaAuthorized, submit, type Submission } from "@/lib/persona";
 
-export const maxDuration = 60;
+export const maxDuration = 180; // a post that goes out on its own may wait for Bluesky to take its video
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() && v.length <= max ? v : null);
 

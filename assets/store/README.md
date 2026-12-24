@@ -1,5 +1,10 @@
 # Store screenshots and graphics
 
+**2026-12-23, after the new look (round 1627):** the iPhone 6.9", Google phone and feature graphic pictures were retaken and the frame redrawn
+(Tomorrow, solid leaning planes). `ONLY=phone` or `ONLY=feature` with `render.py` makes just those. Playing fills the screen now, so the DI and parry
+close-ups are their own pictures (`raw/moment-*.png`); the Does it kill moment and the Reels clip are set into today's page. Still in the **old** look: every
+`iphone63-*` and `ipad-*` picture. Holiday touches are turned off for the shots.
+
 Remade 2026-12-11 for the Arcade-first listing (the round-642 set was the old red look). The screenshots in `raw/`
 were taken from smashy.gg with `source/shoot-games.mjs` (headless Chrome as a phone, 440 × 956 at 3×, and an iPad,
 1032 × 1376 at 2×; it presses Play and takes a burst so the best moment can be picked), signed out, made to look like

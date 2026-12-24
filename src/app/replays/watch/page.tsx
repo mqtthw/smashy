@@ -10,7 +10,7 @@ import { cardMeta } from "@/lib/siteMeta";
 import { T } from "@/lib/i18n/client";
 
 // A frame of a real replay is the picture a link to it shows (round 1106).
-export const metadata: Metadata = cardMeta("Watch a replay", "Drop in a Slippi replay and watch it in your browser: every Melee character in every move, on the real stage, frame by frame.", "replay");
+export const metadata: Metadata = cardMeta("Watch a Slippi replay in your browser", "Drop in a Slippi replay and watch it in your browser: every Melee character in every move, on the real stage, frame by frame.", "replay");
 
 export default function WatchReplayPage() {
   return (

@@ -331,6 +331,8 @@ export const playFr: Record<keyof typeof playEn, string> = {
   "play.replays.save.remove": "Retirer de mon profil",
   "play.replays.save.err": "Impossible d'enregistrer. Réessaie.",
   "play.replays.save.signIn": "Connecte-toi pour les enregistrer sur ton profil.",
+  "play.replays.save.kept": "Tes chiffres d'avant ta connexion",
+  "play.replays.save.drop": "Ne pas les garder",
   "play.replays.save.current": "Ton profil a des stats d'1 partie.|Ton profil a des stats de {n} parties.",
   "play.replays.save.shownNow": "(affichées sur ton profil)",
   "play.replays.save.hiddenNow": "(toi seul peux les voir)",

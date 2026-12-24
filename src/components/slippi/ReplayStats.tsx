@@ -8,7 +8,8 @@ import type { ReadResult, SkipReason } from "@/lib/slippiRead";
 import { useT } from "@/lib/i18n/client";
 import { bestCombos, likelyMe, totalsFor, type ReplayGame } from "@/lib/slippiStats";
 import { SLIPPIPEDIA_MAX_BYTES } from "@/lib/slippipediaRead";
-import { toSavedSummary } from "@/lib/replayProfile";
+import { toSavedSummary, type SavedReplaySummary } from "@/lib/replayProfile";
+import { forgetReplayStats, keptReplayStats } from "@/lib/keptReplayStats";
 import { REPLAY_BATCH, newestReplays, replaysInFolder, takeBatch, type DirHandle } from "@/lib/replayPick";
 import { SummaryView, TallyList, VersusView } from "./ReplayParts";
 import BestCombos from "./BestCombos";
@@ -49,6 +50,21 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
   const recent = useMemo(() => (me ? trend(games, me) : null), [games, me]);
   // Combos come from replay files only (a Slippipedia database has none).
   const combos = useMemo(() => (me && games.some((g) => g.combos) ? bestCombos(games, me) : null), [games, me]);
+
+  // Numbers read before signing in, waiting to be saved (round 1636). Fresh replays take their place.
+  const [kept, setKept] = useState<SavedReplaySummary | null>(null);
+  useEffect(() => {
+    if (!signedIn) return;
+    const found = keptReplayStats();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- only this browser has them, so they can't be there on the first draw
+    if (found) setKept(found);
+  }, [signedIn]);
+  const waiting = signedIn && !summary ? kept : null;
+  // They came back to save these, and they're below what's on a phone's screen: the page goes to them.
+  const keptHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (kept) keptHeading.current?.scrollIntoView({ block: "start" });
+  }, [kept]);
 
   const busy = progress !== null || importing;
   useEffect(() => {
@@ -277,7 +293,7 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
       </section>
 
       {/* Round 1525: no files to hand? A Slippi code's stats from Lunar Melee's archive. */}
-      {!busy && !totals && <LunarLookup />}
+      {!busy && !totals && !waiting && <LunarLookup />}
 
       {!busy && totals && (
         <section aria-labelledby="replay-stats-heading" className="card flex flex-col gap-4 p-4">
@@ -318,7 +334,17 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
 
       {!busy && totals && combos && <BestCombos combos={combos} />}
 
-      {!busy && (summary || saved) && <SaveReplayPanel summary={summary} signedIn={signedIn} saved={saved} handle={handle} />}
+      {!busy && waiting && (
+        <section aria-labelledby="kept-stats-heading" className="card flex flex-col gap-4 p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="kept-stats-heading" ref={keptHeading} className="scroll-mt-20 font-bold">{t("play.replays.save.kept")}</h2>
+            <button type="button" className="link text-sm" onClick={() => (forgetReplayStats(), setKept(null))}>{t("play.replays.save.drop")}</button>
+          </div>
+          <SummaryView s={waiting} />
+        </section>
+      )}
+
+      {!busy && (summary || waiting || saved) && <SaveReplayPanel summary={summary ?? waiting} signedIn={signedIn} saved={saved} handle={handle} onSaved={forgetReplayStats} />}
 
       {!busy && skipped.length > 0 && (
         <details className="card p-4 text-sm">

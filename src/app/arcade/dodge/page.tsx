@@ -9,7 +9,7 @@ import FloorRead from "@/components/arcade/FloorRead";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return cardMeta((await getT())("history.arcade.dg.title"), "A free Super Smash Bros. Ultimate reaction trainer in your browser: a shielding fighter rolls or spot dodges. Name it as fast as you can. The animations come from the game's own files.", "dodge");
+  return cardMeta((await getT())("history.arcade.seo.dodge"), "A free Super Smash Bros. Ultimate reaction trainer in your browser: a shielding fighter rolls or spot dodges. Name it as fast as you can. The animations come from the game's own files.", "dodge");
 }
 
 export default function DodgePage() {
