@@ -203,6 +203,7 @@ export const browseJa: Record<keyof typeof browseEn, string> = {
 
   // One bracket
   "browse.bracket.loadFailed": "現在{source}からこのトーナメント表を読み込めません。少し待ってからもう一度お試しください。",
+  "browse.bracket.elsewhereFailed": "今は大会の他のプールを検索できませんでした。少ししてからもう一度お試しください。",
   "browse.bracket.via": "{source}より",
   "browse.bracket.share": "トーナメント表をシェア",
   "browse.openOn": "{source}で開く",

@@ -358,9 +358,13 @@ export default function DiSurvival() {
     nextHit(performance.now());
   }, [nextHit, stage, victim]);
 
+  // When the page was left by a link: Next keeps it and starts the frame loop again when you come back, so the game waits,
+  // as it does for a hidden tab. All the time away used to be judged at once, and a life was gone.
+  const leftAt = useRef<number | null>(null);
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
     if (!ctx) return;
+    if (leftAt.current !== null && game.current.phase !== "idle") game.current.at += performance.now() - leftAt.current;
     // Scrolled out of sight the game keeps going, but isn't drawn (round 1060).
     const view = watchShown(ctx.canvas);
     let id = requestAnimationFrame(function frame(now) {
@@ -409,6 +413,7 @@ export default function DiSurvival() {
       id = requestAnimationFrame(frame);
     });
     return () => {
+      leftAt.current = performance.now();
       cancelAnimationFrame(id);
       view.stop();
     };

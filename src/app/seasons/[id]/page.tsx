@@ -20,7 +20,7 @@ import { getLang, getT } from "@/lib/i18n/server";
 import { regionName } from "@/lib/regions";
 import { canManageSeason, getSeason, getSeasonAdmins, getSeasonEvents, getStandings, hasSeasonInvite, type ShownRow } from "@/lib/seasons";
 import { ownPictureMeta } from "@/lib/siteMeta";
-import { getUserId } from "@/lib/supabase/server";
+import { createClient, getUserId } from "@/lib/supabase/server";
 import { memberId } from "@/lib/viewer";
 import { dayLabel, dayRange } from "../parts";
 
@@ -32,13 +32,13 @@ export async function generateMetadata({ params }: PageProps<"/seasons/[id]">): 
 
 async function SeasonView({ params }: { params: PageProps<"/seasons/[id]">["params"] }) {
   const { id } = await params;
-  const season = await getSeason(id);
+  const season = await getSeason(id, { strict: true }); // a busy database isn't "no such season"
   if (!season) notFound();
   const [userId, t, lang] = await Promise.all([getUserId(), getT(), getLang()]);
   // A season taken down by a moderator: only moderators still see it (to restore it).
   const moderator = userId ? await isSiteAdmin(userId).catch(() => false) : false;
   if (season.removed && !moderator) notFound();
-  const [admins, events, canManage, invited] = await Promise.all([getSeasonAdmins(season), getSeasonEvents(season.id), canManageSeason(season, userId), hasSeasonInvite(season.id, userId)]);
+  const [admins, events, canManage, invited] = await Promise.all([getSeasonAdmins(season, { viewer: await createClient() }), getSeasonEvents(season.id), canManageSeason(season, userId), hasSeasonInvite(season.id, userId)]);
   const manage = canManage && !season.removed;
   // Teens are named only to members with a profile (a bare login counts as a guest, round 719).
   const rows = await getStandings(season, events, await memberId(userId));
@@ -126,9 +126,12 @@ async function SeasonView({ params }: { params: PageProps<"/seasons/[id]">["para
           {dayRange(season.startsOn, season.endsOn, lang)}
           {season.region ? ` · ${regionName(season.region)}` : ""}
         </p>
-        <p className="text-sm">
-          {t("season.runBy", { names: admins.map((a) => `@${a.handle}`).join(", ") })}
-        </p>
+        {/* Nobody this visitor may see (a teen's season, for a guest): no line. */}
+        {admins.length > 0 && (
+          <p className="text-sm">
+            {t("season.runBy", { names: admins.map((a) => `@${a.handle}`).join(", ") })}
+          </p>
+        )}
         <p className="text-meta text-muted">{t("season.scenesOwn")}</p>
         <div className="mt-1 flex flex-wrap gap-2">
           {manage && <Link href={`/seasons/${season.id}/manage`} className="btn btn-sm btn-primary">{t("season.manage")}</Link>}

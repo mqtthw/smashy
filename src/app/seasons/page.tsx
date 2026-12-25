@@ -14,7 +14,7 @@ import { getLang, getT } from "@/lib/i18n/server";
 import { regionName } from "@/lib/regions";
 import { listSeasons, type SeasonListItem } from "@/lib/seasons";
 import { pageMeta } from "@/lib/siteMeta";
-import { getUserId } from "@/lib/supabase/server";
+import { createClient, getUserId } from "@/lib/supabase/server";
 import { T } from "@/lib/i18n/client";
 import { dayRange } from "./parts";
 
@@ -24,7 +24,7 @@ async function SeasonList({ searchParams }: { searchParams: PageProps<"/seasons"
   const sp = await searchParams;
   const game = isGameKey(sp.game) ? sp.game : null;
   const [userId, t, lang] = await Promise.all([getUserId(), getT(), getLang()]);
-  const { mine, all } = await listSeasons({ game, userId });
+  const { mine, all } = await listSeasons({ game, userId, viewer: await createClient() });
   // Your own keys (Smashy account, and your start.gg player if you linked it), for "Where you're ranked".
   const linked = userId ? await getLinkedPlayer(userId).catch(() => null) : null;
   const myKeys = userId ? [memberKey(userId), ...(linked ? [startggKey(linked.playerId)] : [])] : [];

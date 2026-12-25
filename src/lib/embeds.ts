@@ -44,10 +44,11 @@ export function toEmbed(url: string): Embed | null {
     return { kind: "player", provider: "YouTube", src: `https://www.youtube-nocookie.com/embed/${yt}${start ? `?start=${start}` : ""}`, needsTwitchParent: false, href };
   }
 
-  // Twitch clips and VODs (Twitch requires a "parent" = the site's hostname, added at render time)
+  // Twitch clips and VODs (Twitch requires a "parent" = the site's hostname, added at render time).
+  // The phone site's clip links have no channel: m.twitch.tv/clip/<slug>.
   let clip: string | null = null;
   if (host === "clips.twitch.tv") clip = u.pathname.slice(1).split("/")[0];
-  else if (host === "twitch.tv") clip = u.pathname.match(/^\/[^/]+\/clip\/([^/?]+)/)?.[1] ?? null;
+  else if (host === "twitch.tv") clip = u.pathname.match(/^\/(?:[^/]+\/)?clip\/([^/?]+)/)?.[1] ?? null;
   if (clip && /^[A-Za-z0-9_-]{4,120}$/.test(clip)) {
     return { kind: "player", provider: "Twitch", src: `https://clips.twitch.tv/embed?clip=${clip}&autoplay=false`, needsTwitchParent: true, href };
   }

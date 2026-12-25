@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { GAME_KEYS, type GameKey } from "@/lib/games";
 import { CHAT_MAX_LENGTH, CHAT_ROOMS, chatContactInfoReason, contactInfoReason, type ChatRoom } from "@/lib/guardrails";
 import type { ChatMessage } from "@/lib/play";
-import { isPlayGame, LOOKING_MINUTES, tagsMatchmaking } from "@/lib/playGames";
+import { isPlayGame, LOOKING_MINUTES, slowModeKey, tagsMatchmaking } from "@/lib/playGames";
 import { taggedCharacters } from "@/lib/characterTags";
 import { characterName } from "@/lib/characters";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -23,7 +23,8 @@ const DURATIONS = [30, 60, 120, 180];
 const MODES = ["friendlies", "practice", "warmup", "doubles"];
 const SKILLS = ["any", "beginner", "intermediate", "advanced"];
 
-export type HostState = { error?: string; ok?: number };
+/** `game`: the game the lobby was opened for. */
+export type HostState = { error?: string; ok?: number; game?: GameKey };
 
 export async function hostLobby(_prev: HostState, formData: FormData): Promise<HostState> {
   const userId = await requireUser();
@@ -48,8 +49,7 @@ export async function hostLobby(_prev: HostState, formData: FormData): Promise<H
   if (!/^SW[- ]?\d{4}[- ]?\d{4}[- ]?\d{4}$/i.test(connectInfo) && contactInfoReason(connectInfo)) {
     return { error: t("play.err.phone") };
   }
-  const blocked = contactInfoReason(title) ?? (notes ? contactInfoReason(notes) : null) ?? contactInfoReason(region);
-  if (blocked) return { error: blocked };
+  if ([title, notes ?? "", region].some(contactInfoReason)) return { error: t("play.err.lobbyContact") };
 
   const supabase = await createClient();
   const { error } = await supabase.from("lobbies").insert({
@@ -67,7 +67,7 @@ export async function hostLobby(_prev: HostState, formData: FormData): Promise<H
     return { error: /already have an open lobby/.test(error.message) ? t("play.err.alreadyOpen") : t("play.err.openFailed") };
   }
   refresh();
-  return { ok: Date.now() };
+  return { ok: Date.now(), game };
 }
 
 export async function closeLobby(lobbyId: string) {
@@ -84,8 +84,7 @@ export async function sendChat(room: string, body: string): Promise<{ error?: st
   if (!CHAT_ROOMS.includes(room as ChatRoom)) return { error: t("play.err.unknownRoom") };
   if (!text) return { error: t("play.err.typeFirst") };
   if (text.length > CHAT_MAX_LENGTH) return { error: t("play.err.tooLong", { n: CHAT_MAX_LENGTH }) };
-  const blocked = chatContactInfoReason(text);
-  if (blocked) return { error: blocked };
+  if (chatContactInfoReason(text)) return { error: t("play.err.notAllowed") };
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -94,7 +93,8 @@ export async function sendChat(room: string, body: string): Promise<{ error?: st
     .select("id, room, author_id, author_tag, body, created_at")
     .single();
   if (error) {
-    if (/slow mode/i.test(error.message)) return { error: error.message.replace(/^.*?(Slow mode)/i, "$1") };
+    const slow = slowModeKey(error.message);
+    if (slow) return { error: t(slow) };
     if (error.code === "23514") return { error: t("play.err.notAllowed") };
     return { error: t("play.err.sendFailed") };
   }
@@ -287,11 +287,12 @@ export async function cancelPlayRequest(id: string) {
   refresh();
 }
 
-/** Both saved codes for an accepted request (only its two players get them). */
-export async function playRequestCodes(id: string): Promise<{ from: string | null; to: string | null } | null> {
+/** Both saved codes for an accepted request (only its two players get them). "failed": couldn't be read, so nothing is known. */
+export async function playRequestCodes(id: string): Promise<{ from: string | null; to: string | null } | null | "failed"> {
   await requireUser();
   const supabase = await createClient();
-  const { data } = await supabase.rpc("play_request_codes", { p_id: id });
+  const { data, error } = await supabase.rpc("play_request_codes", { p_id: id });
+  if (error) return "failed";
   const row = (data as { from_code: string | null; to_code: string | null }[] | null)?.[0];
   return row ? { from: row.from_code, to: row.to_code } : null;
 }

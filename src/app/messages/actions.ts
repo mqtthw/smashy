@@ -4,7 +4,8 @@ import { randomUUID } from "node:crypto";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { blockedReason, checkImage, hasImageSafetyKey } from "@/lib/imageSafety";
-import { getMessage, getMessageablePeople, getNewerMessages, getOlderMessages, MESSAGE_IMAGES_BUCKET, MESSAGE_MAX_LENGTH, MESSAGE_REACTIONS, type ChatMessage } from "@/lib/messages";
+import { getMessage, getMessageablePeople, getNewerMessages, getOlderMessages, MESSAGE_IMAGES_BUCKET, MESSAGE_MAX_LENGTH, MESSAGE_REACTIONS, teenLeftDirectChat, type ChatMessage } from "@/lib/messages";
+import { contactInfoReason } from "@/lib/guardrails";
 import { overLimit } from "@/lib/limits";
 import { processImage } from "@/lib/postImages";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -73,11 +74,18 @@ export async function sendMessage(conversationId: string, formData: FormData): P
   if (!body && !hasPhoto) return { error: t("play.msg.err.writeFirst") };
 
   const supabase = await createClient();
-  let photo: { path: string; width: number; height: number } | null = null;
-  if (hasPhoto) {
+  const contactInfo = contactInfoReason(body) !== null;
+  if (hasPhoto || contactInfo) {
     // Check they can send here before doing any work on the photo.
     const { data: allowed } = await supabase.rpc("conversation_can_send", { conv: conversationId });
     if (allowed !== true) return { error: t("play.msg.err.cantSendHere") };
+    // A teen who deleted this chat still gets the next message in it: same rules as if they were here.
+    const teen = await teenLeftDirectChat(conversationId, userId);
+    if (hasPhoto && teen !== false) return { error: t("play.msg.err.noPhotosHere") }; // unknown counts as no
+    if (contactInfo && teen !== false) return { error: t(teen ? "play.err.notAllowed" : "play.msg.err.sendFailed") };
+  }
+  let photo: { path: string; width: number; height: number } | null = null;
+  if (hasPhoto) {
     // No photos in a chat with anyone under 18 in it (round 722; the database refuses them too).
     const { data: photosOk } = await supabase.rpc("conversation_allows_photos", { conv: conversationId });
     if (photosOk !== true) return { error: t("play.msg.err.noPhotosHere") };
@@ -170,7 +178,7 @@ export async function loadOlderMessages(conversationId: string, before: string) 
   return getOlderMessages(String(conversationId), String(before));
 }
 
-/** Messages after the newest one a chat shows: catching up after it was in the background (round 624). */
+/** The recent part of a chat and anything after it: catching up after it was in the background (round 624). */
 export async function loadNewerMessages(conversationId: string, after: string) {
   await requireUser();
   return getNewerMessages(String(conversationId), String(after));

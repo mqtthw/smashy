@@ -4,7 +4,8 @@
 // goes through a database function that checks it against the member's own sign-in.
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { actionError, GENERIC_ACTION_ERROR, GONE_ERROR, type ActionResult } from "@/lib/actionErrors";
+import type { ActionResult } from "@/lib/actionErrors";
+import { actionProblem } from "@/lib/actionProblem";
 import { getT } from "@/lib/i18n/server";
 import { isBirthdayNeeded } from "@/lib/birthdayNeeded";
 import { isLadderGame, readScore } from "@/lib/ladder";
@@ -19,13 +20,6 @@ async function requireUser() {
   return userId;
 }
 
-/** actionError's own two messages in the visitor's language (the database's rule messages pass as they are). */
-async function translated(res: ActionResult): Promise<ActionResult> {
-  if (res.error !== GENERIC_ACTION_ERROR && res.error !== GONE_ERROR) return res;
-  const t = await getT();
-  return { error: res.error === GONE_ERROR ? t("play.err.goneDeleted") : t("common.tryAgain") };
-}
-
 /** Find a match for a game, or keep waiting: the match id when paired, otherwise waiting. */
 export async function findMatch(game: string, connect: string): Promise<ActionResult & { matchId?: string; waiting?: boolean }> {
   await requireUser();
@@ -36,7 +30,7 @@ export async function findMatch(game: string, connect: string): Promise<ActionRe
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("ladder_find_match", { p_game: game, p_connect: code });
   if (isBirthdayNeeded(error)) return { error: t("people.err.needBirthday") };
-  if (error) return error.code === "23514" ? { error: t("play.ladder.err.badCode") } : translated(actionError(error));
+  if (error) return error.code === "23514" ? { error: t("play.ladder.err.badCode") } : actionProblem(error);
   return data ? { matchId: data as string } : { waiting: true };
 }
 
@@ -44,7 +38,7 @@ export async function leaveQueue(): Promise<ActionResult> {
   await requireUser();
   const { error } = await (await createClient()).rpc("ladder_leave_queue");
   if (!error) refresh();
-  return translated(actionError(error));
+  return actionProblem(error);
 }
 
 export async function reportScore(matchId: string, mine: number, theirs: number): Promise<ActionResult> {
@@ -54,7 +48,7 @@ export async function reportScore(matchId: string, mine: number, theirs: number)
   if ("error" in score) return { error: (await getT())("play.ladder.err.bestOf3") };
   const { error } = await (await createClient()).rpc("ladder_report", { p_match: matchId, p_mine: score.mine, p_theirs: score.theirs });
   if (!error) refresh();
-  return translated(actionError(error));
+  return actionProblem(error);
 }
 
 export async function answerScore(matchId: string, agree: boolean): Promise<ActionResult> {
@@ -62,7 +56,7 @@ export async function answerScore(matchId: string, agree: boolean): Promise<Acti
   if (!UUID.test(matchId)) return { error: (await getT())("play.ladder.err.notYours") };
   const { error } = await (await createClient()).rpc("ladder_answer", { p_match: matchId, p_agree: agree === true });
   if (!error) refresh();
-  return translated(actionError(error));
+  return actionProblem(error);
 }
 
 export async function cancelMatch(matchId: string): Promise<ActionResult> {
@@ -70,5 +64,5 @@ export async function cancelMatch(matchId: string): Promise<ActionResult> {
   if (!UUID.test(matchId)) return { error: (await getT())("play.ladder.err.notYours") };
   const { error } = await (await createClient()).rpc("ladder_cancel", { p_match: matchId });
   if (!error) refresh();
-  return translated(actionError(error));
+  return actionProblem(error);
 }

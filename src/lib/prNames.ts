@@ -51,6 +51,3 @@ export async function savePrName(hostId: string, who: { userId: string } | { gue
   const { error } = await db.from("pr_names").insert(row);
   if (error) throw error;
 }
-
-/** The name to send to Challonge: the PR name when set, else the tag. */
-export const nameForCopy = (tag: string, prName: string | undefined) => (prName?.trim() ? prName.trim() : tag);

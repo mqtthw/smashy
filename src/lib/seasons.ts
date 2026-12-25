@@ -4,6 +4,7 @@
 import "server-only";
 import { cacheLife } from "next/cache";
 import { createAdminClient } from "./supabase/admin";
+import type { createClient } from "./supabase/server";
 import { ADULT_AGE, ageFromBirthdate } from "./age";
 import { gameOfEvent, type GameKey } from "./games";
 import { getHostedEvent } from "./hostedEvents";
@@ -48,14 +49,20 @@ export async function getSeason(id: string, { strict = false } = {}): Promise<Se
   return data ? toSeason(data as Row) : null;
 }
 
-/** The creator first, then co-admins; with `withInvited`, people invited who haven't accepted yet, last. */
-export async function getSeasonAdmins(season: Pick<Season, "id" | "ownerId">, withInvited = false): Promise<SeasonAdmin[]> {
+/** Reads names as the person looking, so the database leaves out whoever they may not see (teens, for a guest). */
+type ViewerClient = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * The creator first, then co-admins; with `withInvited`, people invited who haven't accepted yet, last.
+ * `viewer`: for a page anyone can open, only the people this viewer may see. Without it, everyone (the admins' own page).
+ */
+export async function getSeasonAdmins(season: Pick<Season, "id" | "ownerId">, { withInvited = false, viewer }: { withInvited?: boolean; viewer?: ViewerClient } = {}): Promise<SeasonAdmin[]> {
   const db = createAdminClient();
   const { data: rows } = await db.from("season_admins").select("user_id, accepted_at").eq("season_id", season.id);
   const list = ((rows ?? []) as { user_id: string; accepted_at: string | null }[]).filter((r) => r.user_id !== season.ownerId && (withInvited || r.accepted_at));
   const invited = new Set(list.filter((r) => !r.accepted_at).map((r) => r.user_id));
   const ids = [season.ownerId, ...list.filter((r) => r.accepted_at).map((r) => r.user_id), ...invited];
-  const { data: profiles } = await db.from("profiles").select("id, tag, handle").in("id", ids);
+  const { data: profiles } = await (viewer ?? db).from("profiles").select("id, tag, handle").in("id", ids);
   const byId = new Map(((profiles ?? []) as { id: string; tag: string; handle: string }[]).map((p) => [p.id, p]));
   return ids.flatMap((id) => (byId.has(id) ? [{ userId: id, tag: byId.get(id)!.tag, handle: byId.get(id)!.handle, owner: id === season.ownerId, invited: invited.has(id) }] : []));
 }
@@ -76,8 +83,11 @@ export async function canManageSeason(season: Pick<Season, "id" | "ownerId">, us
 
 export type SeasonListItem = Season & { owner: { tag: string; handle: string } | null; events: number };
 
-/** Public seasons (newest end date first), optionally for one game; plus the viewer's own, unlisted ones included. */
-export async function listSeasons(opts: { game?: GameKey | null; userId?: string | null } = {}): Promise<{ mine: SeasonListItem[]; all: SeasonListItem[] }> {
+/**
+ * Public seasons (newest end date first), optionally for one game; plus the viewer's own, unlisted ones included.
+ * An owner this viewer may not see (a teen, for a guest) is null.
+ */
+export async function listSeasons(opts: { game?: GameKey | null; userId?: string | null; viewer: ViewerClient }): Promise<{ mine: SeasonListItem[]; all: SeasonListItem[] }> {
   const db = createAdminClient();
   let q = db.from("seasons").select(FIELDS).is("removed_at", null).eq("visibility", "public").order("ends_on", { ascending: false }).limit(60);
   if (opts.game) q = q.eq("game", opts.game);
@@ -88,7 +98,7 @@ export async function listSeasons(opts: { game?: GameKey | null; userId?: string
   const ids = [...new Set([...all, ...mine].map((s) => s.id))];
   const owners = [...new Set([...all, ...mine].map((s) => s.ownerId))];
   const [{ data: profs }, { data: evs }] = await Promise.all([
-    owners.length ? db.from("profiles").select("id, tag, handle").in("id", owners) : Promise.resolve({ data: [] }),
+    owners.length ? opts.viewer.from("profiles").select("id, tag, handle").in("id", owners) : Promise.resolve({ data: [] }),
     ids.length ? db.from("season_events").select("season_id").in("season_id", ids).limit(5000) : Promise.resolve({ data: [] }),
   ]);
   const ownerOf = new Map(((profs ?? []) as { id: string; tag: string; handle: string }[]).map((p) => [p.id, { tag: p.tag, handle: p.handle }]));

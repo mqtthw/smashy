@@ -14,13 +14,13 @@ import { useT } from "@/lib/i18n/client";
 /** The codes Smashy's emails carry have 8 digits. */
 const CODE_LENGTH = 8;
 
-export default function JoinPanel({ next, google, emailReady }: { next: string; google: boolean; emailReady: boolean }) {
+export default function JoinPanel({ next, google, emailReady, onDone }: { next: string; google: boolean; emailReady: boolean; onDone?: () => void }) {
   const t = useT();
   return (
     <div className="group flex flex-col gap-4">
       {/* Out of the way once a code is on its way; "Use a different email" brings them back. */}
       <div className="flex flex-col gap-2 group-has-[input[name=code]]:hidden">
-        <AppleSignInButton next={next} />
+        <AppleSignInButton next={next} onDone={onDone} />
         <ProviderForm provider="discord" next={next}>
           <ProviderButton label={t("signin.discord")} className="bg-[#5865F2] text-white hover:bg-[#4a57e0]"><DiscordMark /></ProviderButton>
         </ProviderForm>

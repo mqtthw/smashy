@@ -6,6 +6,7 @@ import EmptyNote from "@/components/social/EmptyNote";
 import CopyButton from "@/components/ui/CopyButton";
 import { closeLobby } from "@/app/play/actions";
 import GameBadge from "@/components/GameBadge";
+import { liveRefresh } from "@/lib/liveRefresh";
 import type { Lobby } from "@/lib/play";
 import { subscribeAsUser } from "@/lib/supabase/realtime";
 import LiveReportButton from "./LiveReportButton";
@@ -22,14 +23,23 @@ export default function LobbyList({ lobbies, viewerId, serverNow }: { lobbies: L
   const [pending, startTransition] = useTransition();
   const t = useT();
 
-  // Refresh the list whenever any lobby opens or closes.
-  useEffect(
-    () =>
-      subscribeAsUser((supabase) =>
-        supabase.channel("lobbies").on("postgres_changes", { event: "*", schema: "public", table: "lobbies" }, () => router.refresh()),
-      ),
-    [router],
-  );
+  // Refresh the list when a lobby opens. Nobody but its host hears that one closed (a closed lobby is hidden from
+  // everyone else, so the database sends them nothing): while the list has someone else's, look again every minute.
+  const others = !!lobbies?.some((l) => l.hostId !== viewerId && Date.parse(l.closesAt) > now);
+  useEffect(() => {
+    const every = others ? 60_000 : 0;
+    const live = liveRefresh({ refresh: () => router.refresh(), settleMs: 400, jitterMs: 0, minGapMs: 3_000, connectedEveryMs: every, offlineEveryMs: every, catchUpAfterMs: every || Infinity });
+    const stop = subscribeAsUser((supabase) =>
+      // The random part: this runs again when `others` changes, while the old channel may still be closing.
+      supabase.channel(`lobbies-${Math.random().toString(36).slice(2)}`).on("postgres_changes", { event: "*", schema: "public", table: "lobbies" }, live.onChange),
+    );
+    document.addEventListener("visibilitychange", live.onVisible);
+    return () => {
+      live.stop();
+      document.removeEventListener("visibilitychange", live.onVisible);
+      stop();
+    };
+  }, [router, others]);
 
   if (!lobbies) return <p className="px-4 py-3 text-sm text-muted">{t("common.offline")}</p>;
   const open = lobbies.filter((l) => Date.parse(l.closesAt) > now);

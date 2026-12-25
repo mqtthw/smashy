@@ -2,10 +2,12 @@
 
 import GameOptions from "@/components/GameOptions";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { hostLobby, type HostState } from "@/app/play/actions";
 import { keepValuesOnSubmit } from "@/lib/forms";
-import type { GameKey } from "@/lib/games";
+import { GAMES, type GameKey } from "@/lib/games";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n/base";
 import { tryAction } from "./tryAction";
@@ -24,14 +26,21 @@ const CONNECT: Record<GameKey, { label: MessageKey; placeholder: MessageKey | { 
 
 /**
  * `slippiCode`: the member's saved code, filled in for Melee (an arena or room code changes every time, so those
- * aren't). `hostingUntil`: they already have a lobby in this list, so there's nothing to host until it closes: the
- * whole form used to be filled in before hearing that (round 1625).
+ * aren't). `hosting`: they already have an open lobby, so there's nothing to host until it closes: the whole form
+ * used to be filled in before hearing that (round 1625). `showing`: the game the list is for (null: every game); a
+ * lobby for another game isn't in it, so a link leads there.
  */
-export default function HostLobbyForm({ defaultGame, defaultRegion, slippiCode = "", hostingUntil, serverNow }: { defaultGame: GameKey; defaultRegion: string; slippiCode?: string; hostingUntil: string | null; serverNow: number }) {
+export default function HostLobbyForm({ defaultGame, defaultRegion, slippiCode = "", showing, hosting, serverNow }: { defaultGame: GameKey; defaultRegion: string; slippiCode?: string; showing: GameKey | null; hosting: { game: GameKey; closesAt: string } | null; serverNow: number }) {
   const [open, setOpen] = useState(false);
   const t = useT();
   const [game, setGame] = useState<GameKey>(defaultGame);
-  const [state, action, pending] = useActionState<HostState, FormData>((prev, data) => tryAction(() => hostLobby(prev, data), t("common.offline")), {});
+  const router = useRouter();
+  const [state, action, pending] = useActionState<HostState, FormData>(async (prev, data) => {
+    const res: HostState = await tryAction(() => hostLobby(prev, data), t("common.offline"));
+    // Opened for another game: go to the list it's in.
+    if (res.game && showing && res.game !== showing) router.push(`/play?room=${res.game}`);
+    return res;
+  }, {});
   const now = useNow(serverNow);
   const form = useRef<HTMLFormElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -52,7 +61,10 @@ export default function HostLobbyForm({ defaultGame, defaultRegion, slippiCode =
   }, [open]);
 
   const hint = CONNECT[game].placeholder;
-  if (hostingUntil && Date.parse(hostingUntil) > now) return null;
+  if (hosting && Date.parse(hosting.closesAt) > now) {
+    if (!showing || hosting.game === showing) return null;
+    return <Link href={`/play?room=${hosting.game}`} className="btn btn-md btn-outline">{t("play.host.yours", { game: GAMES[hosting.game].short })}</Link>;
+  }
   if (!open) {
     return (
       <button ref={opener} type="button" onClick={() => setOpen(true)} className="btn btn-md btn-outline">

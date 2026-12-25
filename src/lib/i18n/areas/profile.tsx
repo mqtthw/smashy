@@ -101,6 +101,7 @@ addEnglish({
   "people.err.crewLong": "Crew or college can be up to 40 characters.",
   "people.err.crewContact": "No links or contact info in your crew or college.",
   "people.err.handleTaken": "That handle is taken. Try another.",
+  "people.err.bioContact": "No links or contact info in your bio.",
   "people.delete.back": "Profile",
   "people.delete.title": "Delete your account",
   "people.delete.lead": "This deletes, right away and for good:",

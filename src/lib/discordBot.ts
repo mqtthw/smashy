@@ -7,7 +7,7 @@ import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { createGuestClient } from "./supabase/guest";
 import { siteUrl } from "./siteMeta";
-import { localeFor, pickLang, translate, type Lang, type MessageKey, type Values } from "./i18n/core";
+import { localeFor, pickLang, placeKey, translate, type Lang, type MessageKey, type Values } from "./i18n/core";
 import { plain } from "./discordMessages";
 import { getMyActiveHostedSets } from "./hostedEvents";
 import { getMySets } from "./brackets/startgg";
@@ -29,13 +29,20 @@ const MEDAL: Record<number, string> = { 1: "🥇", 2: "🥈", 3: "🥉" };
 
 type HostedRow = { id: string; name: string; starts_at: string; timezone: string | null; status: string };
 
-async function linkedHost(guildId: string | undefined): Promise<{ id: string; tag: string; handle: string } | null> {
+/** The linked member's tag as a signed-out visitor sees it, or "this TO" for a teen: the answers are posted for the whole server. */
+async function hostName(hostId: string, t: Tr): Promise<{ name: string; hidden: boolean }> {
+  const { data } = await createGuestClient().from("profiles").select("tag").eq("id", hostId).maybeSingle();
+  const tag = (data as { tag: string } | null)?.tag;
+  return tag ? { name: plain(tag), hidden: false } : { name: t("hostsetup.bot.thisHost"), hidden: true };
+}
+
+async function linkedHost(guildId: string | undefined): Promise<{ id: string; handle: string } | null> {
   if (!guildId || !/^\d{5,25}$/.test(guildId)) return null;
   const db = createAdminClient();
   const { data } = await db.from("discord_servers").select("host_id").eq("guild_id", guildId).maybeSingle();
   if (!data) return null;
-  const { data: p } = await db.from("profiles").select("id, tag, handle").eq("id", data.host_id).maybeSingle();
-  return (p as { id: string; tag: string; handle: string } | null) ?? null;
+  const { data: p } = await db.from("profiles").select("id, handle").eq("id", data.host_id).maybeSingle();
+  return (p as { id: string; handle: string } | null) ?? null;
 }
 
 /** The member's own events (main brackets, not extra ones), as a visitor sees them. */
@@ -99,8 +106,7 @@ async function connect(i: Interaction, t: Tr, code: string | undefined) {
   await db.from("discord_link_codes").delete().eq("code", clean!);
   const { error } = await db.from("discord_servers").upsert({ guild_id: i.guild_id!, host_id: row.host_id, linked_by: userIdOf(i), linked_at: new Date().toISOString() }, { onConflict: "guild_id" });
   if (error) return reply(t("alert.bot.error"), true);
-  const { data: p } = await db.from("profiles").select("tag").eq("id", row.host_id).maybeSingle();
-  return reply(t("alert.bot.connected", { name: plain((p?.tag as string | undefined) ?? "") }));
+  return reply(t("alert.bot.connected", { name: (await hostName(row.host_id as string, t)).name }));
 }
 
 type PlayerRow = { id: string; tag: string; handle: string; home_city: string | null; mains: unknown };
@@ -166,7 +172,7 @@ export async function competitorText(raw: string, t: Tr): Promise<string | null>
     const wins = main.filter((m) => m.place === 1).length;
     const top8 = main.filter((m) => m.place <= 8).length;
     lines.push(t("alert.bot.compMajors", { majors: main.length, top8, wins }));
-    for (const m of main.slice(0, 3)) lines.push(`• ${t("alert.bot.compPlacing", { place: m.place, major: plain(m.majorName), game: GAMES[m.game].short, year: m.startAt.slice(0, 4) })}`);
+    for (const m of main.slice(0, 3)) lines.push(`• ${t("history.bot.placing", { place: t(placeKey(m.place), { n: m.place }), major: plain(m.majorName), game: GAMES[m.game].short, year: m.startAt.slice(0, 4) })}`);
   } else lines.push(t("alert.bot.compNoMajors"));
   lines.push(link(`/players/${who.playerId}`));
   return lines.join("\n");
@@ -206,9 +212,10 @@ export async function answer(i: Interaction): Promise<object> {
     if (path[0] === "h2h") return reply(await headToHeadText(options.player1 ?? "", options.player2 ?? "", t));
     const host = await linkedHost(i.guild_id);
     if (!host) return reply(t("alert.bot.notLinked", { url: link("/host/discord") }), true);
-    const events = await eventsOf(host);
+    const [events, { name, hidden }] = await Promise.all([eventsOf(host), hostName(host.id, t)]);
     const now = Date.now();
-    const name = plain(host.tag);
+    // "this TO" can open a sentence.
+    const opening = (text: string) => (hidden ? text.charAt(0).toUpperCase() + text.slice(1) : text);
     if (path[0] === "bracket") {
       const live = events.find((e) => e.status === "in_progress");
       if (live) return reply(t("alert.bot.live", { event: plain(live.name), url: link(`/host/${live.id}/bracket`) }));
@@ -220,12 +227,12 @@ export async function answer(i: Interaction): Promise<object> {
     }
     if (path[0] === "upcoming") {
       const next = upcomingOf(events, now).slice(0, 5);
-      if (!next.length) return reply(t("alert.bot.noUpcoming", { name, url: link(`/u/${host.handle}?tab=events`) }));
+      if (!next.length) return reply(opening(t("alert.bot.noUpcoming", { name, url: link(hidden ? "/events" : `/u/${host.handle}?tab=events`) })));
       return reply([t("alert.bot.upcomingTitle", { name }), ...next.map((e) => `• **${plain(e.name)}**, ${when(e, lang)}: ${link(`/host/${e.id}`)}`)].join("\n"));
     }
     if (path[0] === "season") {
       const season = await currentSeasonOf(host.id);
-      if (!season) return reply(t("alert.bot.noSeason", { name }));
+      if (!season) return reply(opening(t("alert.bot.noSeason", { name })));
       // As a signed-out visitor sees it (teens unnamed), with rank changes, like Copy as text.
       const rows = await getStandings(season, await getSeasonEvents(season.id), null);
       if (!rows.some((r) => r.rank !== null)) return reply(t("alert.bot.seasonEmpty", { season: plain(season.name), url: link(`/seasons/${season.id}`) }));

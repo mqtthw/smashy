@@ -19,8 +19,9 @@ import PlaceMark from "@/components/ui/PlaceMark";
 import CharacterStocks from "@/components/history/CharacterStocks";
 import { bracketLabel } from "@/lib/bracketLabel";
 import { bracketPath } from "@/lib/brackets/types";
+import { isTimeZone } from "@/lib/timeZone";
 import { seriesIdFor, seriesNameFor } from "@/lib/weeklies";
-import { currentBracket, formatEventDate, formatEventTime, isRunning, otherYear, unixNow } from "@/lib/format";
+import { currentBracket, formatEventDate, formatEventTime, isRunning, otherYear, unixNow, yearIn } from "@/lib/format";
 import { GAMES } from "@/lib/games";
 import { getTournament, getTournamentResults, getTournamentWinners, type EventWinners } from "@/lib/startgg";
 import { PageSkeleton } from "@/components/ui/Skeleton";
@@ -83,7 +84,7 @@ function SavedMajor({ major, events, slug, tr, lang }: { major: Major; events: M
         logo={major.imageUrl}
         title={major.name}
         facts={[
-          { icon: "calendar", main: `${majorDates(major, lang)} ${new Date(major.startAt).getUTCFullYear()}` },
+          { icon: "calendar", main: `${majorDates(major, lang)} ${yearIn(Date.parse(major.startAt) / 1000, isTimeZone(major.timezone ?? "") ? major.timezone : "UTC")}` },
           !!major.city && { icon: "pin", main: major.city },
           !!major.entrants && { icon: "users", main: tr("browse.entrants", { n: major.entrants }) },
         ]}
@@ -117,7 +118,7 @@ export async function generateMetadata({ params }: PageProps<"/events/[slug]">):
   // Before it, the game and the city (round 1640): people search "smash ultimate tournament san francisco".
   let title = upcomingTitle({ name: t.name, city: t.city, online: !t.city && !t.venueAddress, games: t.events.map((e) => e.game) });
   if (isOver(t.startAt, t.endAt)) {
-    title = resultsTitle(t.name, new Date(t.startAt * 1000).getUTCFullYear());
+    title = resultsTitle(t.name, yearIn(t.startAt, t.timezone));
     const winners = await getTournamentWinners(t.slug).catch(() => ({}) as Record<string, EventWinners>);
     const top = [...t.events].sort((a, b) => (b.numEntrants ?? 0) - (a.numEntrants ?? 0)).find((e) => winners[e.id]);
     if (top) {

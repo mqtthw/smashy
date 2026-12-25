@@ -119,6 +119,9 @@ export default function LCancel() {
   const canvas = useRef<HTMLCanvasElement>(null);
   // The round as it runs, read by the animation and the press (no re-render a frame).
   const live = useRef<{ phase: Phase; fallAt: number | null; result: Result | null }>({ phase: "loading", fallAt: null, result: null });
+  // The round already judged. Next keeps a page you leave and runs its effects again when you come back, which played the
+  // round again and added an 11th try.
+  const judged = useRef<Round | null>(null);
   const hits = useMemo(() => results.map((r) => r.result.verdict.kind === "in"), [results]);
   const score = hits.filter(Boolean).length;
 
@@ -127,8 +130,10 @@ export default function LCancel() {
     setPhase("loading");
   }, []);
 
-  const end = useCallback((drop: Drop, result: Result) => {
+  const end = useCallback((of: Round, result: Result) => {
     if (live.current.phase === "done") return;
+    judged.current = of;
+    const { drop } = of;
     live.current.phase = "done";
     live.current.result = result;
     setPhase("done");
@@ -145,12 +150,12 @@ export default function LCancel() {
     if (!round || (s.phase !== "hang" && s.phase !== "fall")) return;
     // Before the fall starts counts as the earliest press there is.
     const frame = s.fallAt === null ? 1 : pressFrame(s.fallAt, at);
-    end(round.drop, { verdict: judgeCancel(round.drop.land, frame), press: frame });
+    end(round, { verdict: judgeCancel(round.drop.land, frame), press: frame });
   }, [round, end]);
 
   // The round: load its files, hang, fall, land; it plays on to the landing after it's judged.
   useEffect(() => {
-    if (!round) return;
+    if (!round || judged.current === round) return;
     // Set here and not where the round is dealt: until this runs, the last fall's frame loop is still going, and it
     // would take this one for its own (as in Parry.tsx).
     live.current = { phase: "loading", fallAt: null, result: null };
@@ -181,7 +186,7 @@ export default function LCancel() {
       // Judged early (a press while hanging): the fall still plays, from now.
       if (s.phase === "done" && !fallFrom && hangFrom) fallFrom = now;
       const f = fallFrom ? drawFrameAt(now - fallFrom) + 1 : null;
-      if (s.phase === "fall" && f !== null && f >= d.land + MISSED_AFTER) end(d, { verdict: { kind: "missed" }, press: null });
+      if (s.phase === "fall" && f !== null && f >= d.land + MISSED_AFTER) end(round, { verdict: { kind: "missed" }, press: null });
       if (ctx && files) draw(ctx, round, files, f, f !== null && f >= d.land ? s.result : null, look.color);
       raf = requestAnimationFrame(tick);
     };

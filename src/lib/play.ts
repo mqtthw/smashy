@@ -48,6 +48,21 @@ export async function getOpenLobbies(game?: GameKey): Promise<Lobby[]> {
   }));
 }
 
+/** This member's own open lobby, whatever its game (they can have one at a time). */
+export async function getMyOpenLobby(userId: string): Promise<{ game: GameKey; closesAt: string } | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("lobbies")
+    .select("game, closes_at")
+    .eq("host_id", userId)
+    .is("closed_at", null)
+    .gt("closes_at", new Date().toISOString())
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? { game: data.game as GameKey, closesAt: data.closes_at } : null;
+}
+
 /** The last 100 messages in a room (oldest first, for display). */
 export async function getRecentChat(room: ChatRoom): Promise<ChatMessage[]> {
   const supabase = await createClient();

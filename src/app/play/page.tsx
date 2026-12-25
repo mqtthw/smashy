@@ -12,7 +12,7 @@ import { isPlayGame } from "@/lib/playGames";
 import { unixNow } from "@/lib/format";
 import type { GameKey } from "@/lib/games";
 import { CHAT_ROOMS, type ChatRoom as Room } from "@/lib/guardrails";
-import { getOpenLobbies, getRecentChat } from "@/lib/play";
+import { getMyOpenLobby, getOpenLobbies, getRecentChat } from "@/lib/play";
 import { regionName } from "@/lib/regions";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { hasBirthday } from "@/lib/viewer";
@@ -99,10 +99,11 @@ async function PlayContent({ searchParams }: { searchParams: PageProps<"/play">[
   }
 
   const supabase = await createClient();
-  const [lobbies, chat, { data: profile }, requests, friends, settings, birthday] = await Promise.all([
+  const [lobbies, hosting, chat, { data: profile }, requests, friends, settings, birthday] = await Promise.all([
     // A slow database costs this part, not the page: a live refresh that failed used to swap the whole page, and
     // whatever was being typed, for the error screen (round 1625). null: couldn't be read.
     getOpenLobbies(game).catch(() => null),
+    getMyOpenLobby(userId).catch(() => null),
     getRecentChat(room).catch(() => null),
     supabase.from("profiles").select("home_city, region").eq("id", userId).maybeSingle(),
     getPlayRequests(userId),
@@ -126,7 +127,7 @@ async function PlayContent({ searchParams }: { searchParams: PageProps<"/play">[
       <section className="card mx-4 mt-3 overflow-visible">
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-2">
           <h2 className="font-bold">{t("play.openLobbies")}</h2>
-          <HostLobbyForm key={room} defaultGame={game ?? "melee"} defaultRegion={profile?.home_city ?? regionName(profile?.region)} slippiCode={settings.codes.melee} hostingUntil={lobbies?.find((l) => l.hostId === userId)?.closesAt ?? null} serverNow={unixNow() * 1000} />
+          <HostLobbyForm key={room} defaultGame={game ?? "melee"} defaultRegion={profile?.home_city ?? regionName(profile?.region)} slippiCode={settings.codes.melee} showing={game ?? null} hosting={hosting} serverNow={unixNow() * 1000} />
         </div>
         <LobbyList lobbies={lobbies} viewerId={userId} serverNow={unixNow() * 1000} />
       </section>

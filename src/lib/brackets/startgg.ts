@@ -443,6 +443,39 @@ async function withFeeds(bracket: Bracket, pending: PendingSeeds): Promise<Brack
   return { ...bracket, rounds: bracket.rounds.map((r) => ({ ...r, sets: r.sets.map((x) => (fill.has(x.id) ? { ...x, projectedIn: fill.get(x.id) } : x)) })) };
 }
 
+// More entrants than any one player meets on their way through a bracket.
+const MAX_PLAYER_IDS = 60;
+
+/**
+ * The start.gg player ids of a few entrants, by entrant id: a bracket's own sets come without them (see slotFields),
+ * so the commentator page and the bracket path ask for just the players they show. Teams have none, and none when
+ * start.gg can't say (those pages then leave out head-to-heads).
+ */
+export async function getStartggPlayerIds(entrantIds: string[]): Promise<Map<string, string>> {
+  // In one order whoever asks, so the kept answer is shared.
+  const ids = [...new Set(entrantIds.filter((id) => /^\d{1,12}$/.test(id)))].slice(0, MAX_PLAYER_IDS).sort();
+  if (!ids.length) return new Map();
+  const found = await loadPlayerIds(ids).catch(() => null);
+  return new Map(!found || isUnreadable(found) ? [] : found);
+}
+
+async function loadPlayerIds(ids: string[]): Promise<[string, string][] | Unreadable> {
+  "use cache: remote";
+  type Raw = Record<string, { participants: { player: { id: string | number } | null }[] | null } | null>;
+  try {
+    // start.gg can't look up a list of entrants, so each is its own field of one request.
+    const data = await startggQuery<Raw>(`query PlayerIds { ${ids.map((id) => `e${id}: entrant(id: ${id}) { participants { player { id } } }`).join(" ")} }`, {});
+    cacheLife("days"); // an entrant stays the same person
+    return ids.flatMap((id): [string, string][] => {
+      const people = data[`e${id}`]?.participants ?? [];
+      return people.length === 1 && people[0].player ? [[id, String(people[0].player.id)]] : [];
+    });
+  } catch (e) {
+    cacheLife("seconds"); // not kept: the next visitor tries again
+    return unreadable(`start.gg player ids unreadable: ${errorText(e)}`);
+  }
+}
+
 type RawSetDetail = RawSet & {
   startedAt: number | null;
   vodUrl: string | null;

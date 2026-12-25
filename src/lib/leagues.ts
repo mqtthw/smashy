@@ -65,7 +65,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function getLeague(id: string): Promise<League | null> {
   if (!UUID.test(id)) return null;
-  const { data } = await (await createClient()).from("leagues").select(FIELDS).eq("id", id).maybeSingle();
+  const { data, error } = await (await createClient()).from("leagues").select(FIELDS).eq("id", id).maybeSingle();
+  if (error) throw error; // a busy database isn't "no such league"
   return data ? toLeague(data as unknown as Row) : null;
 }
 

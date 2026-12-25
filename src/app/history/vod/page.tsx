@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import LoadFailed from "@/components/brackets/LoadFailed";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { T } from "@/lib/i18n/client";
 import { getT } from "@/lib/i18n/server";
@@ -20,7 +21,9 @@ async function AddVod({ searchParams }: { searchParams: PageProps<"/history/vod"
   await connection();
   const t = await getT();
   const majorSlug = typeof sp.major === "string" ? sp.major : null;
-  const major = majorSlug ? await getMajor(majorSlug).catch(() => null) : null;
+  const major = majorSlug ? await getMajor(majorSlug).catch(() => undefined) : null;
+  // Couldn't be read: the form without the major it's about would only mislead.
+  if (major === undefined) return <LoadFailed text={t("history.loadFailed")} again={t("browse.tryAgain")} />;
   const asked = Number(sp.year);
   const thisYear = new Date().getUTCFullYear();
   const year = major ? new Date(major.startAt).getUTCFullYear() : Number.isInteger(asked) && asked >= HISTORY_FIRST_YEAR && asked <= thisYear ? asked : thisYear;
@@ -28,14 +31,15 @@ async function AddVod({ searchParams }: { searchParams: PageProps<"/history/vod"
     const back = `/history/vod?${major ? `major=${encodeURIComponent(major.slug)}` : `year=${year}`}`;
     return <Link prefetch={false} href={`/signin?next=${encodeURIComponent(back)}`} className="btn btn-md btn-primary self-start">{t("history.vod.signIn")}</Link>;
   }
-  const majors: VodMajorOption[] = (await getPastMajors(year).catch(() => [])).map((m) => ({ slug: m.slug, name: m.name, games: m.games }));
+  const saved = await getPastMajors(year).catch(() => null);
+  const majors: VodMajorOption[] = (saved ?? []).map((m) => ({ slug: m.slug, name: m.name, games: m.games }));
   if (major && !majors.some((m) => m.slug === major.slug)) majors.unshift({ slug: major.slug, name: major.name, games: major.games });
   return (
     <>
       <p className="text-sm text-muted">
         {t("history.report.forYear", { year })} <Link href={`/history?year=${year}`} className="link">{t("history.report.backToYear", { year })}</Link>
       </p>
-      {majors.length ? <VodForm majors={majors} selected={major?.slug ?? null} /> : <p className="card p-4 text-sm text-muted">{t("history.none", { year })}</p>}
+      {majors.length ? <VodForm majors={majors} selected={major?.slug ?? null} /> : !saved ? <LoadFailed text={t("history.loadFailed")} again={t("browse.tryAgain")} /> : <p className="card p-4 text-sm text-muted">{t("history.none", { year })}</p>}
     </>
   );
 }

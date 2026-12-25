@@ -1,5 +1,4 @@
 import TimeAgo from "@/components/ui/TimeAgo";
-import FormButton from "@/components/messages/FormButton";
 import { unixNow } from "@/lib/format";
 import FollowBack from "./FollowBack";
 import { localAlert, pingCharacter } from "@/lib/pushText";
@@ -10,7 +9,7 @@ import PushToggle from "@/components/push/PushToggle";
 import { redirect } from "next/navigation";
 import { signInPath } from "@/lib/returnTo";
 import { Suspense } from "react";
-import { acceptFollowRequest, removeFollower } from "@/app/follow-actions";
+import FollowRequestButtons from "@/components/social/FollowRequestButtons";
 import MarkRead from "@/components/social/MarkRead";
 import EmptyNote from "@/components/social/EmptyNote";
 import PageHeader from "@/components/ui/PageHeader";
@@ -90,10 +89,10 @@ function describe(n: NotificationItem, t: (key: MessageKey, values?: Values) => 
 
 async function Inbox({ searchParams }: { searchParams: PageProps<"/notifications">["searchParams"] }) {
   const userId = await getUserId();
-  if (!userId) redirect(signInPath("/notifications"));
-  const [t, lang] = await Promise.all([getT(), getLang()]);
   const { tab } = await searchParams;
   const filter: Filter = tab === "events" || tab === "social" ? tab : "all";
+  if (!userId) redirect(signInPath(filter === "all" ? "/notifications" : `/notifications?tab=${filter}`));
+  const [t, lang] = await Promise.all([getT(), getLang()]);
   // "Follow back" for new followers you don't follow yet: everyone you follow (or asked to) is read
   // alongside the notifications (round 674; it used to wait for them).
   const supabase = await createClient();
@@ -128,12 +127,7 @@ async function Inbox({ searchParams }: { searchParams: PageProps<"/notifications
                 <span id={`req-${p.id}`} className="block truncate font-semibold">{p.tag}</span>
                 <span className="block truncate text-sm text-muted">@{p.handle}</span>
               </Link>
-              <form action={acceptFollowRequest.bind(null, p.id)}>
-                <FormButton className="btn btn-sm btn-inverse" describedBy={`req-${p.id}`}>{t("setroom.notif.accept")}</FormButton>
-              </form>
-              <form action={removeFollower.bind(null, p.id)}>
-                <FormButton className="btn btn-sm btn-outline" describedBy={`req-${p.id}`}>{t("setroom.notif.decline")}</FormButton>
-              </form>
+              <FollowRequestButtons followerId={p.id} describedBy={`req-${p.id}`} />
             </div>
           ))}
         </section>

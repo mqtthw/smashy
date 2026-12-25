@@ -3,7 +3,7 @@
 // Routines, Log and Reminder. The tab is in the address (#goals), so other pages can link straight to one.
 import Icon from "@/components/ui/Icon";
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
 import Hint from "@/components/ui/Hint";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n/core";
@@ -150,23 +150,26 @@ export default function PracticeApp() {
       {p.ready && <BreakBanner />}
       <SampleCard />
 
-      {!p.ready ? (
-        <p className="text-muted" role="status">{t("practice.loading")}</p>
-      ) : tab === "board" ? (
-        <BoardTab onStart={() => go("today")} />
-      ) : tab === "tree" ? (
-        <TreeTab />
-      ) : tab === "goals" ? (
-        <GoalsTab />
-      ) : tab === "routines" ? (
-        <RoutinesTab />
-      ) : tab === "log" ? (
-        <LogTab />
-      ) : tab === "remind" ? (
-        <RemindTab />
-      ) : (
-        <Today goTab={go} />
-      )}
+      {/* A new key per account: the tabs start over when someone signs in or out, so nothing of one member stays for the next. */}
+      <Fragment key={p.userId ?? "device"}>
+        {!p.ready ? (
+          <p className="text-muted" role="status">{t("practice.loading")}</p>
+        ) : tab === "board" ? (
+          <BoardTab onStart={() => go("today")} />
+        ) : tab === "tree" ? (
+          <TreeTab />
+        ) : tab === "goals" ? (
+          <GoalsTab />
+        ) : tab === "routines" ? (
+          <RoutinesTab />
+        ) : tab === "log" ? (
+          <LogTab />
+        ) : tab === "remind" ? (
+          <RemindTab />
+        ) : (
+          <Today goTab={go} />
+        )}
+      </Fragment>
     </div>
   );
 }

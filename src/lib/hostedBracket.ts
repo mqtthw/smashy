@@ -38,6 +38,7 @@ import type { HostedEvent } from "./hostedEvents";
 import { createAdminClient } from "./supabase/admin";
 import { accountsBehind } from "./hostedTeams";
 import { assignSetups } from "./hostedSetups";
+import { setStarted } from "./setups";
 import { discordCalls, discordResults, discordStarted } from "./discord";
 import { createClient } from "./supabase/server";
 import { lockIsFree } from "./bracketLock";
@@ -440,8 +441,8 @@ export async function redoSwissRound(event: HostedEvent): Promise<number> {
   const current = sets.filter((s) => s.bracket === "SW" && s.round === round);
   if (current.some((s) => s.state === "done" || s.state === "live")) throw new Error(`Round ${round} is already being played.`);
   const { data: started } = await db.from("hosted_sets").select("id, live").in("id", current.map((s) => s.key));
-  // A set whose players already began striking or reported a game has started, even if it has no result yet.
-  if ((started ?? []).some((r) => { const live = r.live as { games?: unknown[]; struck?: unknown[]; report?: unknown } | null; return !!live && ((live.games?.length ?? 0) > 0 || (live.struck?.length ?? 0) > 0 || !!live.report); })) {
+  // A set whose players already began striking, or reported a game or a final score, has started, even if it has no result yet.
+  if ((started ?? []).some((r) => setStarted(r.live as Parameters<typeof setStarted>[0]))) {
     throw new Error(`Round ${round} is already being played.`);
   }
   const { error } = await db.from("hosted_sets").delete().in("id", current.map((s) => s.key));
@@ -469,9 +470,9 @@ export async function deleteBracket(eventId: string) {
 export type PlayerInfo = { tag: string; handle: string; avatarUrl: string | null; seed: number | null };
 
 /** `db`: read with this client instead of the viewer's (link previews pass the guest client). */
-export async function bracketPlayers(eventId: string, db?: SupabaseClient): Promise<Map<string, PlayerInfo>> {
+export async function bracketPlayers(eventId: string, db?: SupabaseClient, strict = false): Promise<Map<string, PlayerInfo>> {
   const supabase = db ?? (await createClient());
-  const [{ data }, { data: guests }] = await Promise.all([
+  const [{ data, error }, { data: guests, error: guestsError }] = await Promise.all([
     supabase
       .from("hosted_entrants")
       .select("user_id, seed, profile:profiles!hosted_entrants_user_id_fkey ( tag, handle, avatar_path )")
@@ -479,6 +480,8 @@ export async function bracketPlayers(eventId: string, db?: SupabaseClient): Prom
       .limit(600),
     supabase.from("hosted_guests").select("id, tag, seed").eq("event_id", eventId).limit(600),
   ]);
+  // For something made once and for good (the Challonge copy), a slow read must stop it, not leave names out.
+  if (strict && (error || guestsError)) throw new Error("names unreadable");
   const out = new Map<string, PlayerInfo>();
   // Walk-ins: a tag only (no profile to link to).
   for (const g of (guests ?? []) as { id: string; tag: string; seed: number | null }[]) out.set(g.id, { tag: g.tag, handle: "", avatarUrl: null, seed: g.seed });

@@ -4,6 +4,8 @@
 // keeps each member to their own clips (lib/../supabase/migrations/20270125680000_replay_clips.sql).
 import { revalidatePath } from "next/cache";
 import { createPost } from "@/app/feed-actions";
+import { ADULT_AGE, ageFromBirthdate } from "@/lib/age";
+import { contactInfoReason } from "@/lib/guardrails";
 import { getT } from "@/lib/i18n/server";
 import { clipSummary, decodeClip, MAX_CLIP_FRAMES, MIN_CLIP_FRAMES } from "@/lib/replayClip";
 import { createClient, getVerifiedUserId } from "@/lib/supabase/server";
@@ -12,12 +14,20 @@ export type ClipResult = { id?: string; postId?: string; error?: string };
 
 const cleanTitle = (raw: unknown) => String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
 
+/** Clip titles are public, so members under 18 (or with no birthday on file) can't put contact info in one, as in posts. */
+async function teenContact(userId: string, name: string): Promise<boolean> {
+  if (!contactInfoReason(name)) return false;
+  const { data, error } = await (await createClient()).from("private_profile_data").select("date_of_birth").eq("user_id", userId).maybeSingle();
+  return !!error || !data?.date_of_birth || ageFromBirthdate(data.date_of_birth) < ADULT_AGE;
+}
+
 export async function saveReplayClip(data: string, title: string): Promise<ClipResult> {
   const t = await getT();
   const userId = await getVerifiedUserId();
   if (!userId) return { error: t("play.clip.signIn") };
   const name = cleanTitle(title);
   if (!name) return { error: t("play.clip.needTitle") };
+  if (await teenContact(userId, name)) return { error: t("play.err.notAllowed") };
   let clip;
   try {
     clip = await decodeClip(data);
@@ -48,6 +58,7 @@ export async function renameReplayClip(id: string, title: string): Promise<ClipR
   if (!userId) return { error: t("play.clip.signIn") };
   const name = cleanTitle(title);
   if (!name) return { error: t("play.clip.needTitle") };
+  if (await teenContact(userId, name)) return { error: t("play.err.notAllowed") };
   const { error } = await (await createClient()).from("replay_clips").update({ title: name }).eq("id", id).eq("user_id", userId);
   if (error) return { error: t("play.clip.saveFailed") };
   revalidatePath("/replays/clips");

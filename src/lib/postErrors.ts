@@ -1,13 +1,16 @@
-// Turns a database error from saving a post into a message for people.
+import type { MessageKey } from "./i18n/base";
+
+// Turns a database error from saving a post into a message for people, in their language (`t`).
 // The database's own messages for its rules are already written for people (its codes P0001 and
-// P0429 mark them), so they're passed on; anything else gets a generic message.
-export function postErrorMessage(message: string, code?: string): string {
-  if (/contact info/i.test(message)) return "Sharing or asking for contact info isn't allowed here.";
-  if (/^New accounts can post/.test(message)) return message;
-  if (/too fast/i.test(message)) return "You're posting too fast. Wait a minute and try again.";
-  if (/^Post not found/.test(message)) return "That post isn't available anymore.";
+// P0429 mark them), so the ones with no phrase of ours are passed on; anything else gets a generic message.
+export function postErrorMessage(t: (key: MessageKey) => string, message: string, code?: string): string {
+  // The second wording is what editing a post answers.
+  if (/contact info|^Posts can't include phone numbers/i.test(message)) return t("feed.err.contact");
+  if (/^New accounts can post/.test(message)) return t("feed.err.newAccount");
+  if (/too fast/i.test(message)) return t("feed.err.tooFast");
+  if (/^Post not found/.test(message)) return t("feed.err.postGone");
   if (code === "P0001" || code === "P0429") return message;
-  return "Couldn't post that. Please try again.";
+  return t("browse.set.err.postFailed");
 }
 
 /**

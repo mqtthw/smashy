@@ -4,6 +4,8 @@ import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { createClient, getUserId } from "./supabase/server";
 import { avatarUrl } from "./avatarLinks";
+import { ADULT_AGE, ageFromBirthdate } from "./age";
+import { getT } from "./i18n/server";
 
 export const MESSAGE_MAX_LENGTH = 1000;
 export const MESSAGE_IMAGES_BUCKET = "message-images";
@@ -109,19 +111,20 @@ type MessageRow = {
 };
 export const MESSAGE_COLUMNS = "id, sender_id, body, image_path, image_width, image_height, deleted_at, created_at, reply_to_id";
 
-const snippet = (m: { body: string; image_path: string | null; deleted_at: string | null }) =>
-  m.deleted_at ? "Message unsent" : m.body ? m.body.slice(0, 120) : m.image_path ? "Photo" : "";
+const snippet = (m: { body: string; image_path: string | null; deleted_at: string | null }, t: Awaited<ReturnType<typeof getT>>) =>
+  m.deleted_at ? t("play.msg.unsent") : m.body ? m.body.slice(0, 120) : m.image_path ? t("play.msg.photo") : "";
 
-export async function toChatMessages(rows: MessageRow[]): Promise<ChatMessage[]> {
-  const supabase = await createClient();
-  const viewerId = await getUserId();
+/** `strict`: throw if the reactions can't be read, instead of showing none (when re-reading messages already on screen). */
+export async function toChatMessages(rows: MessageRow[], { strict = false } = {}): Promise<ChatMessage[]> {
+  const [supabase, viewerId, t] = await Promise.all([createClient(), getUserId(), getT()]);
   const ids = rows.map((r) => r.id);
   const replyIds = [...new Set(rows.map((r) => r.reply_to_id).filter((x): x is string => !!x))];
-  const [urls, { data: reacts }, { data: replied }] = await Promise.all([
+  const [urls, { data: reacts, error: reactsError }, { data: replied }] = await Promise.all([
     signMessageImages(rows.filter((r) => r.image_path && !r.deleted_at).map((r) => r.image_path!)),
-    ids.length ? supabase.from("message_reactions").select("message_id, emoji, user_id").in("message_id", ids) : Promise.resolve({ data: [] }),
+    ids.length ? supabase.from("message_reactions").select("message_id, emoji, user_id").in("message_id", ids) : Promise.resolve({ data: [], error: null }),
     replyIds.length ? supabase.from("messages").select("id, sender_id, body, image_path, deleted_at").in("id", replyIds) : Promise.resolve({ data: [] }),
   ]);
+  if (strict && reactsError) throw reactsError;
   const byMessage = new Map<string, Map<string, { emoji: string; count: number; mine: boolean }>>();
   for (const r of (reacts ?? []) as { message_id: string; emoji: string; user_id: string }[]) {
     const m = byMessage.get(r.message_id) ?? new Map();
@@ -143,12 +146,42 @@ export async function toChatMessages(rows: MessageRow[]): Promise<ChatMessage[]>
     deleted: !!r.deleted_at,
     createdAt: r.created_at,
     replyTo: (() => {
-      const t = r.reply_to_id ? repliedTo.get(r.reply_to_id) : null;
-      return t ? { id: t.id, senderId: t.sender_id, snippet: snippet(t) } : null;
+      const to = r.reply_to_id ? repliedTo.get(r.reply_to_id) : null;
+      return to ? { id: to.id, senderId: to.sender_id, snippet: snippet(to, t) } : null;
     })(),
     reactions: [...(byMessage.get(r.id)?.values() ?? [])].sort((a, b) => MESSAGE_REACTIONS.indexOf(a.emoji as never) - MESSAGE_REACTIONS.indexOf(b.emoji as never)),
   }));
 }
+
+/** Under 18, or no birthday on file (treated as a teen, like every other age rule). Null: couldn't be checked. */
+async function isMinor(userId: string): Promise<boolean | null> {
+  const { data, error } = await createAdminClient().from("private_profile_data").select("date_of_birth").eq("user_id", userId).maybeSingle();
+  if (error) return null;
+  return !data || ageFromBirthdate(data.date_of_birth) < ADULT_AGE;
+}
+
+/**
+ * Is the other person in this direct chat a teen who deleted it from their inbox? The next message brings the chat
+ * back for them, but the database's "no photos or contact info with someone under 18" rule only counts people who
+ * are still in it, so the app checks this one case itself. Null: couldn't be checked.
+ */
+export async function teenLeftDirectChat(conversationId: string, viewerId: string): Promise<boolean | null> {
+  const supabase = await createClient();
+  const { data: left, error } = await supabase
+    .from("conversation_members")
+    .select("user_id, conversation:conversations ( kind )")
+    .eq("conversation_id", conversationId)
+    .eq("status", "left")
+    .neq("user_id", viewerId);
+  if (error) return null;
+  // Someone who left a group no longer sees it.
+  const other = left.find((m) => m.conversation?.kind === "direct");
+  return other ? isMinor(other.user_id) : false;
+}
+
+// "Seen" only once they've accepted: someone looking at a message request isn't shown as having read it.
+const seenAt = (kind: string | undefined, other: { status: string; last_read_at: string } | undefined) =>
+  kind === "direct" && other?.status === "active" ? other.last_read_at ?? null : null;
 
 /** One conversation with its latest messages, or null if you're not in it. */
 export async function getConversation(id: string, viewerId: string): Promise<Conversation | null> {
@@ -180,11 +213,11 @@ export async function getConversation(id: string, viewerId: string): Promise<Con
     myRole: me.role,
     members: others.map((m) => ({ id: m.profile!.id, tag: m.profile!.tag, handle: m.profile!.handle, avatarUrl: avatarUrl(m.profile!.avatar_path), role: m.role, status: m.status === "request" ? ("request" as const) : ("active" as const) })),
     canSend: canSend === true,
-    photosAllowed: photosAllowed === true, // unknown (the check failed) counts as no
+    // Unknown (a check failed) counts as no.
+    photosAllowed: photosAllowed === true && !(conv.kind === "direct" && others[0]?.status === "left" && (await isMinor(others[0].user_id)) !== false),
     waitingOnThem: conv.kind === "direct" && others[0]?.status === "request",
     myMuted: me.muted,
-    // "Seen" only once they've accepted: someone looking at a message request isn't shown as having read it.
-    otherReadAt: conv.kind === "direct" && others[0]?.status === "active" ? others[0].last_read_at ?? null : null,
+    otherReadAt: seenAt(conv.kind, others[0]),
     hasOlder: (rows ?? []).length === 100,
     myLastReadAt: me.last_read_at,
     messages: await toChatMessages(((rows ?? []) as MessageRow[]).reverse()),
@@ -195,32 +228,40 @@ export async function getConversation(id: string, viewerId: string): Promise<Con
 export async function getOlderMessages(conversationId: string, before: string): Promise<{ messages: ChatMessage[]; hasOlder: boolean }> {
   if (!/^[0-9a-f-]{36}$/.test(conversationId) || Number.isNaN(Date.parse(before))) return { messages: [], hasOlder: false };
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("messages")
     .select(MESSAGE_COLUMNS)
     .eq("conversation_id", conversationId)
     .lt("created_at", before)
     .order("created_at", { ascending: false })
     .limit(50);
+  if (error) throw error; // the chat says so and keeps its button; "nothing older" would take it away
   const rows = (data ?? []) as MessageRow[];
   return { messages: await toChatMessages(rows.reverse()), hasOlder: rows.length === 50 };
 }
 
 /**
  * Up to 100 messages after a moment, oldest first (round 624: a chat catching up after the app was in
- * the background or the live connection dropped, when no live updates arrived).
+ * the background or the live connection dropped, when no live updates arrived), and when the other
+ * person last read a direct chat (its live "seen" signal is missed the same way).
  */
-export async function getNewerMessages(conversationId: string, after: string): Promise<ChatMessage[]> {
-  if (!/^[0-9a-f-]{36}$/.test(conversationId) || Number.isNaN(Date.parse(after))) return [];
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("messages")
-    .select(MESSAGE_COLUMNS)
-    .eq("conversation_id", conversationId)
-    .gt("created_at", after)
-    .order("created_at", { ascending: true })
-    .limit(100);
-  return toChatMessages((data ?? []) as MessageRow[]);
+export async function getNewerMessages(conversationId: string, after: string): Promise<{ messages: ChatMessage[]; hasMore: boolean; otherReadAt: string | null }> {
+  if (!/^[0-9a-f-]{36}$/.test(conversationId) || Number.isNaN(Date.parse(after))) return { messages: [], hasMore: false, otherReadAt: null };
+  const [supabase, viewerId] = await Promise.all([createClient(), getUserId()]);
+  const [{ data, error }, { data: members }] = await Promise.all([
+    supabase
+      .from("messages")
+      .select(MESSAGE_COLUMNS)
+      .eq("conversation_id", conversationId)
+      .gt("created_at", after)
+      .order("created_at", { ascending: true })
+      .limit(100),
+    supabase.from("conversation_members").select("user_id, status, last_read_at, conversation:conversations ( kind )").eq("conversation_id", conversationId),
+  ]);
+  if (error) throw error; // not "nothing new": the chat tries again
+  const rows = (data ?? []) as MessageRow[];
+  const other = members?.find((m) => m.user_id !== viewerId);
+  return { messages: await toChatMessages(rows, { strict: true }), hasMore: rows.length === 100, otherReadAt: seenAt(other?.conversation?.kind, other) };
 }
 
 /** One message (for a photo link after a live update). Null if you can't see it. */

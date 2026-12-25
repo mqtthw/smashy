@@ -30,7 +30,7 @@ type Tr = (key: MessageKey, values?: Values) => string;
 /** "every Monday at 7:00 PM CST" or "every other Thursday at 6:30 PM CST" (in the visitor's language). */
 function scheduleText(unix: number, tz: string, intervalDays: 7 | 14, t: Tr, lang: Lang) {
   const day = new Intl.DateTimeFormat(localeFor(lang), { weekday: "long", timeZone: tz }).format(new Date(unix * 1000));
-  return t(intervalDays === 14 ? "browse.weekly.everyOther" : "browse.weekly.every", { day, time: formatEventTime(unix, tz) });
+  return t(intervalDays === 14 ? "browse.weekly.everyOther" : "browse.weekly.every", { day, time: formatEventTime(unix, tz, lang) });
 }
 
 export async function generateMetadata({ params }: PageProps<"/events/weekly/[id]">): Promise<Metadata> {
@@ -69,7 +69,7 @@ async function WeeklyDetails({ params }: Pick<PageProps<"/events/weekly/[id]">, 
   const { id } = await params;
   const w = await getExpectedWeekly(id);
   if (!w) {
-    const posted = await getPostedEdition(id).catch(() => null);
+    const posted = await getPostedEdition(id); // a failed read shows the error page, not "not found"
     if (posted) redirect(`/events/${posted}`);
     notFound();
   }

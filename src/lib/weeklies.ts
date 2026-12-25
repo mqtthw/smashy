@@ -43,27 +43,67 @@ export function seriesKey(name: string): string {
 
 // "The Contract #224", "Monday Night Melee 521", "ZONEBREAKER_86": series words + edition number.
 // Numbers right after words like "Season" aren't edition numbers, so those names aren't counted up.
-const EDITION = /^(.*?)(\s*#\s*|[\s_]+)(\d+)\b/;
+const NUMBER = /(\s*#\s*|[\s_]+)(\d+)\b/g;
 const NOT_EDITION = /\b(season|week|episode|ep|vol|volume|s)$/i;
+const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+const MONTH_BEFORE = new RegExp(`\\b${MONTH}\\.?$`, "i");
+const MONTH_AFTER = new RegExp(`^\\s+${MONTH}\\b`, "i");
 
-function editionMatch(name: string) {
-  const m = name.match(EDITION);
-  return m && !NOT_EDITION.test(m[1].trim()) ? m : null;
+type NumberIn = { before: string; sep: string; n: string; after: string };
+
+/** The part of a name before " - " or "(". */
+const mainPart = (name: string) => name.split(/\s[-–—|]\s|\s*[([]/)[0];
+
+/** "Smash 64", "Smash Bros. 4": a number that can be the game's. */
+const isGameNumber = (x: NumberIn) => /^(4|64)$/.test(x.n) && !x.sep.includes("#") && /\b(smash|bros\.?|ssb)$/i.test(x.before);
+
+/**
+ * The numbers in a name that stand on their own, without the game's. At the end of a name it counts as the edition:
+ * "Monday Smash 4" comes between 3 and 5, and must keep their address.
+ */
+function numbersIn(name: string): NumberIn[] {
+  return [...name.matchAll(NUMBER)]
+    .map((m) => ({ before: name.slice(0, m.index), sep: m[1], n: m[2], after: name.slice(m.index + m[0].length) }))
+    .filter((x) => !(isGameNumber(x) && /\S/.test(x.after)));
 }
 
-/** Display name for the series: the name up to its edition number, or before " - " / "(". */
+const isEdition = (x: NumberIn) => !NOT_EDITION.test(x.before.trim());
+
+/** Part of a date ("12/18", "10.29.26", "Dec 18") or a year: never counted up. */
+function isDate({ before, sep, n, after }: NumberIn): boolean {
+  return /^[./-]\d/.test(after) || (!sep.includes("#") && (/^(19|20)\d\d$/.test(n) || MONTH_BEFORE.test(before) || MONTH_AFTER.test(after)));
+}
+
+/** The number that goes up each time: one with a "#", else the first that isn't a date. Null when there's none. */
+function editionIn(name: string): NumberIn | null {
+  const numbers = numbersIn(name).filter((x) => !isDate(x));
+  const found = numbers.find((x) => x.sep.includes("#") && isEdition(x)) ?? numbers[0];
+  return found && isEdition(found) ? found : null;
+}
+
+/** Display name for the series: the name up to its first number (edition, date or year), or before " - " / "(". */
 function seriesDisplayName(name: string): string {
-  const cut = name.split(/\s[-–—|]\s|\s*[([]/)[0];
-  const numbered = editionMatch(cut);
-  const base = numbered ? numbered[1] : cut.replace(/\b(season|week|episode|vol|volume)\s*\d+.*$/i, "");
+  const cut = mainPart(name);
+  const first = numbersIn(cut)[0];
+  const base = first && isEdition(first) ? first.before : cut.replace(/\b(season|week|episode|vol|volume)\s*\d+.*$/i, "");
   return base.replace(/[\s:#_-]+$/, "").trim() || name;
 }
 
-/** "The Contract #224" -> "The Contract #225"; names without an edition number use the series name. */
-function nextEditionName(lastName: string, editionsAhead: number): string {
-  const m = editionMatch(lastName.split(/\s[-–—|]\s|\s*[([]/)[0]);
-  if (!m) return seriesDisplayName(lastName);
-  return `${m[1]}${m[2]}${Number(m[3]) + editionsAhead}`;
+/** "The Contract #224" -> "The Contract #225"; names without an edition number use the series name. `games`: what it ran. */
+function nextEditionName(lastName: string, editionsAhead: number, games: GameKey[]): string {
+  const name = mainPart(lastName);
+  const last = editionIn(name);
+  if (!last) {
+    const series = seriesDisplayName(lastName);
+    // "Smash Night Dec 18": the month is last time's too.
+    return MONTH_BEFORE.test(numbersIn(name)[0]?.before ?? "") ? series.replace(MONTH_BEFORE, "").trim() || series : series;
+  }
+  // "Weekly Smash 64" with only Smash 64 brackets: the game after all.
+  const game = last.n === "64" ? "smash64" : "smash4";
+  if (isGameNumber(last) && games.length && games.every((g) => g === game)) return name.trim();
+  // Last time's date, before the number, isn't next time's.
+  const before = last.before.replace(/\s*\b\d{1,4}([./-])\d{1,2}(?:\1\d{1,4})?\b/g, "");
+  return `${before}${last.sep}${Number(last.n) + editionsAhead}`;
 }
 
 function slugify(s: string) {
@@ -254,7 +294,7 @@ export function predictWeeklies(
       .filter((g, _, all) => g.typicalEntrants > 0 || all.length === 1);
     predictions.push({
       id: seriesIdFor(last.name, last.city)!,
-      name: nextEditionName(last.name, editionsAhead),
+      name: nextEditionName(last.name, editionsAhead, last.events.map((e) => e.game)),
       seriesName,
       city: last.city!,
       venueName: last.venueName,

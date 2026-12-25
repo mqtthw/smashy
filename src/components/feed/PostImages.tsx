@@ -4,6 +4,7 @@ import Icon from "@/components/ui/Icon";
 import { useEffect, useRef, useState } from "react";
 import type { PostImage } from "@/lib/postImageLinks";
 import { useT } from "@/lib/i18n/client";
+import { onlyWhenClosed, useModalDialog } from "@/lib/useModalDialog";
 
 /**
  * A post's photos, Twitter-style: one photo keeps its shape (very tall ones are cropped to 3:4),
@@ -43,7 +44,7 @@ export default function PostImages({ images }: { images: PostImage[] }) {
 
 function PhotoViewer({ images, start, onClose }: { images: PostImage[]; start: number; onClose: () => void }) {
   const t = useT();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useModalDialog(); // traps focus; Esc closes (fires "close")
   const [i, setI] = useState(start);
   const touchX = useRef<number | null>(null);
   const many = images.length > 1;
@@ -58,17 +59,11 @@ function PhotoViewer({ images, start, onClose }: { images: PostImage[]; start: n
     };
   }, []);
 
-  useEffect(() => {
-    // Traps focus; Esc closes (fires "close"). No close() on cleanup: that would fire onClose and
-    // shut the viewer the moment React re-runs this effect (it does in development).
-    if (dialog.current && !dialog.current.open) dialog.current.showModal();
-  }, []);
-
   const img = images[i];
   return (
     <dialog
       ref={dialog}
-      onClose={onClose}
+      onClose={onlyWhenClosed(onClose)}
       onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
       onKeyDown={(e) => {
         if (many && e.key === "ArrowRight") go(1);

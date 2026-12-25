@@ -9,6 +9,30 @@ import { runAction } from "@/components/ui/Toaster";
 import { useT } from "@/lib/i18n/client";
 import SignInLink from "@/components/ui/SignInLink";
 
+const presses = new Map<string, { saved: unknown; newest: number; waiting: number }>();
+
+/**
+ * Sends one press of a button that has already changed on screen. Answers what the button should go back to when it
+ * failed, or null to leave it. That's the last thing the server is known to have, not what the button showed before
+ * the press: on a bad connection that was another press's guess, so two failed taps left the heart filled. An older
+ * press leaves the button to the newer one. `key` names the post's button, so its copies on screen count as one.
+ */
+export async function sendPress<T>(key: string, shown: T, guess: T, send: () => Promise<boolean>): Promise<T | null> {
+  const p = presses.get(key) ?? { saved: shown, newest: 0, waiting: 0 };
+  presses.set(key, p);
+  const mine = ++p.newest;
+  p.waiting++;
+  try {
+    if (await send()) {
+      p.saved = guess;
+      return null;
+    }
+    return mine === p.newest ? (p.saved as T) : null;
+  } finally {
+    if (--p.waiting === 0) presses.delete(key);
+  }
+}
+
 export default function LikeButton({
   postId,
   liked,
@@ -53,14 +77,15 @@ export default function LikeButton({
       aria-label={named(t("feed.like.like"))}
       aria-pressed={state.liked}
       onClick={(e) => {
-        const before = state;
         const next = !state.liked;
+        const guess = { liked: next, count: Math.max(0, state.count + (next ? 1 : -1)) };
         setTapped(true);
         if (next) hitSpark(e.currentTarget.querySelector("svg"));
-        setState({ liked: next, count: Math.max(0, state.count + (next ? 1 : -1)) });
+        setState(guess);
         startTransition(async () => {
           // On failure the heart goes back and a notice says why.
-          if (!(await runAction(() => toggleLike(postId, next)))) setState(before);
+          const back = await sendPress(`like:${postId}`, state, guess, () => runAction(() => toggleLike(postId, next)));
+          if (back) setState(back);
         });
       }}
       className={`-m-2.5 flex items-center gap-1.5 p-2.5 ${state.liked ? "text-like" : "text-muted hover:text-like"}`}

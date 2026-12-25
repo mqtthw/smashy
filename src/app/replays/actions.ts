@@ -28,12 +28,16 @@ export async function setReplayStatsShown(shown: boolean): Promise<ReplaySaveRes
   const userId = await getVerifiedUserId();
   if (!userId) return { error: "signIn" };
   const { error } = await (await createClient()).from("replay_stats").update({ shown: shown === true }).eq("user_id", userId);
-  return error ? { error: "save" } : { ok: true };
+  if (error) return { error: "save" };
+  revalidatePath("/replays");
+  return { ok: true };
 }
 
 export async function removeReplayStats(): Promise<ReplaySaveResult> {
   const userId = await getVerifiedUserId();
   if (!userId) return { error: "signIn" };
   const { error } = await (await createClient()).from("replay_stats").delete().eq("user_id", userId);
-  return error ? { error: "save" } : { ok: true };
+  if (error) return { error: "save" };
+  revalidatePath("/replays");
+  return { ok: true };
 }

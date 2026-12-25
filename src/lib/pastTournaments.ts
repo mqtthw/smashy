@@ -3,6 +3,7 @@
 // and dates, but not by size, so the entrant minimum and "biggest first" are done here. Plain logic, tested.
 import { isGameKey, type GameKey } from "./games";
 import { isRegion } from "./regions";
+import { safeReturnPath } from "./returnTo";
 import type { SmashyTournament } from "./startgg";
 
 /** start.gg's records start around 2015; the year list runs from there to this year. */
@@ -31,6 +32,18 @@ export function readPastQuery(sp: Record<string, string | string[] | undefined>,
 
 /** Searching all of start.gg would read only its newest few hundred tournaments: a region or a name is needed. */
 export const canSearch = (q: PastQuery) => !!q.region || !!q.name;
+
+/** The page with this search on it, to come back to after signing in ("/brackets" alone when it's too long to carry). */
+export function pastSearchPath(q: PastQuery): string {
+  const p = new URLSearchParams();
+  if (q.name) p.set("q", q.name);
+  if (q.region) p.set("region", q.region);
+  if (q.game) p.set("game", q.game);
+  if (q.year) p.set("year", String(q.year));
+  if (q.min) p.set("min", String(q.min));
+  if (q.sort !== "newest") p.set("sort", q.sort);
+  return (p.size ? safeReturnPath(`/brackets?${p}`) : null) ?? "/brackets";
+}
 
 /** A tournament's biggest bracket in the game asked for (any of Smashy's games when none). */
 export function biggestBracket(t: SmashyTournament, game: GameKey | null): number {

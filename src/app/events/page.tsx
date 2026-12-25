@@ -34,6 +34,7 @@ import HostedEventsRow from "@/components/host/HostedEventsRow";
 import MyEventsRow from "@/components/host/MyEventsRow";
 import { getMyStartggEvents } from "@/lib/myStartgg";
 import { followedLabel, getFollowedEntrants, getMyHostedEvents, getUpcomingHostedEvents } from "@/lib/hostedEvents";
+import { signupsOpen } from "@/lib/onlineSeriesPick";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { LangProvider, T } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
@@ -201,7 +202,7 @@ async function OnlineEvents() {
         name: e.name,
         startAt: Math.floor(Date.parse(e.startsAt) / 1000),
         games: [{ game: e.game, entrants: e.entrantCount || null }],
-        signupsOpen: e.status === "open" && Date.parse(e.startsAt) / 1000 > nowSec,
+        signupsOpen: signupsOpen({ status: e.status, startsAt: e.startsAt, extra: !!e.parentId }, nowSec * 1000),
         onSmashy: true,
         live: e.status === "in_progress",
         friends: followedLabel(friendsIn[e.id]),

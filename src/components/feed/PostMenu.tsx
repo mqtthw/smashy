@@ -1,7 +1,7 @@
 "use client";
 
 import Icon from "@/components/ui/Icon";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useSharedPostState } from "@/lib/sharedPostState";
 import { usePathname, useRouter } from "next/navigation";
 import { deletePost, dismissPost, editPost, reportPost, setPinnedPost, setPostGame, toggleBookmark } from "@/app/feed-actions";
@@ -24,7 +24,7 @@ const REASONS: { value: string; label: MessageKey }[] = [
 /** Where the keyboard goes when a post leaves the list: the next post, or the page (not back to the top of it). */
 function placeAfter(card: Element | null | undefined): () => void {
   const posts = [...document.querySelectorAll("article")];
-  const next = card ? posts.slice(posts.indexOf(card as HTMLElement) + 1).find((a) => !a.closest("[hidden]")) : undefined; // not in a hidden game tab (round 630)
+  const next = card ? posts.slice(posts.indexOf(card as HTMLElement) + 1).find((a) => a.getClientRects().length > 0) : undefined; // not one on a hidden page or tab (round 630)
   return () => {
     const target = (next?.isConnected && next.querySelector<HTMLElement>("a[href], button")) || document.querySelector<HTMLElement>("main");
     if (target?.tagName === "MAIN" && !target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
@@ -72,9 +72,20 @@ export default function PostMenu({
 
   // Closing puts the keyboard back on ⋯: what was pressed in the menu is gone (round 1625).
   const toggle = useRef<HTMLButtonElement>(null);
+  // Not when the person has moved on while it was saving, to another box on the page or another part of this menu:
+  // on a slow connection that took the cursor, and a phone's keyboard, away from what they were typing.
+  const showing = useRef(open);
+  useEffect(() => {
+    showing.current = open;
+  }, [open]);
+  const here = () => {
+    const at = document.activeElement;
+    return !at || at === document.body || !!box.current?.contains(at);
+  };
   const close = () => {
+    if (showing.current && showing.current !== open) return;
     setOpen(null);
-    toggle.current?.focus({ preventScroll: true });
+    if (here()) toggle.current?.focus({ preventScroll: true });
   };
 
   return (
@@ -145,7 +156,7 @@ export default function PostMenu({
                   // It used to say nothing either way: a failed delete looked like a finished one (round 1625).
                   if (!(await runAction(() => deletePost(postId, afterDelete)))) return;
                   showToast(t("feed.menu.deleted"));
-                  moveOn();
+                  if (here()) moveOn();
                 });
               }}
               className="w-full rounded-lg px-3 py-2 text-left disabled:opacity-50 text-danger hover:bg-surface"
@@ -160,6 +171,7 @@ export default function PostMenu({
                 onClick={() =>
                   startTransition(async () => {
                     const ok = await runAction(() => dismissPost(postId));
+                    const stayed = here();
                     close();
                     if (!ok) return;
                     showToast(t("feed.menu.dismissed"));
@@ -168,7 +180,7 @@ export default function PostMenu({
                     if (card instanceof HTMLElement) {
                       const moveOn = placeAfter(card);
                       card.hidden = true;
-                      moveOn();
+                      if (stayed) moveOn();
                     }
                   })
                 }

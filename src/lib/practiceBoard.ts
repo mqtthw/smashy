@@ -132,6 +132,29 @@ export function cleanBoard(v: unknown, goalIds?: Set<string>): Board {
   return fitBoard({ items, strokes, links });
 }
 
+/** A change to a list (`from` became `to`) made again on a newer copy: only what was added, changed or removed, so what another device did stays. */
+export function changeList<T extends { id: string }>(from: T[], to: T[], now: T[]): T[] {
+  const [was, next] = [new Map(from.map((x) => [x.id, x])), new Map(to.map((x) => [x.id, x]))];
+  const here = new Set(now.map((x) => x.id));
+  const out = now
+    .filter((x) => next.has(x.id) || !was.has(x.id))
+    .map((x) => {
+      const n = next.get(x.id);
+      return n && JSON.stringify(n) !== JSON.stringify(was.get(x.id)) ? n : x;
+    });
+  out.push(...to.filter((x) => !was.has(x.id) && !here.has(x.id)));
+  // The order (what lies on top) comes along when both sides hold the same things.
+  if (out.length !== to.length || !out.every((x) => next.has(x.id))) return out;
+  const mine = new Map(out.map((x) => [x.id, x]));
+  return to.map((x) => mine.get(x.id)!);
+}
+/** The same for a whole board. */
+export const changeBoard = (from: Board, to: Board, now: Board): Board => ({
+  items: changeList(from.items, to.items, now.items),
+  strokes: changeList(from.strokes, to.strokes, now.strokes),
+  links: changeList(from.links, to.links, now.links),
+});
+
 /** How much of the plan the board takes, in characters. */
 export const boardSize = (b: Board): number => JSON.stringify(b).length;
 

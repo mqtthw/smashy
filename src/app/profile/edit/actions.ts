@@ -27,7 +27,7 @@ export async function uploadAvatar(formData: FormData): Promise<{ error?: string
   const tooMany = await overLimit("avatar_upload");
   if (tooMany) return { error: tooMany };
   const problem = await setAvatar(userId, file);
-  if (problem) return { error: problem };
+  if (problem) return { error: (await getT())(problem) };
   refresh();
   return {};
 }
@@ -57,9 +57,9 @@ export async function updateProfile(_prev: EditState, formData: FormData): Promi
   // Names that look like Smashy staff are only for site admins (the official account keeps its own).
   const staff = await isSiteAdmin(userId);
   const badTag = tagProblem(tag, { staff });
-  if (badTag) return { error: badTag };
+  if (badTag) return { error: t(badTag) };
   const badHandle = handleProblem(handle, { staff });
-  if (badHandle) return { error: badHandle };
+  if (badHandle) return { error: t(badHandle) };
   if (homeCity && homeCity.length > 60) return { error: t("people.err.cityLong") };
   // Everything on a profile is public: no links, phone numbers or other contact info anywhere on it.
   if (contactInfoReason(tag)) return { error: t("people.err.tagContact") };
@@ -67,8 +67,7 @@ export async function updateProfile(_prev: EditState, formData: FormData): Promi
   if (bio && bio.length > 160) return { error: t("people.err.bioLong") };
   if (crew && crew.length > 40) return { error: t("people.err.crewLong") };
   // Profiles are public: keep phone numbers, emails, and other contact info out of bios.
-  const blocked = bio ? contactInfoReason(bio) : null;
-  if (blocked) return { error: blocked.replace("in chat", "in bios").replace("here", "in bios") };
+  if (bio && contactInfoReason(bio)) return { error: t("people.err.bioContact") };
   const crewBlocked = crew ? contactInfoReason(crew) : null;
   if (crewBlocked) return { error: t("people.err.crewContact") };
 
@@ -90,5 +89,8 @@ export async function updateProfile(_prev: EditState, formData: FormData): Promi
   const { error } = await supabase.from("profiles").update({ tag, handle, home_city: homeCity, bio, crew, lfg_doubles: lfgDoubles, games, protected: isProtected, mains, ...socials, ...(region ? { region } : {}) }).eq("id", userId);
   // The database's own rule messages (e.g. no contact info on profiles) are written for people.
   if (error) return { error: error.code === "23505" ? t("people.err.handleTaken") : error.code === "P0001" ? error.message : t("people.err.couldntSave") };
+  // Pages the browser remembers (this form, the profile page) would still show the old answers, and saving the old
+  // form again would put them back.
+  refresh();
   redirect(`/u/${handle}?saved=1`); // the page says "Profile saved" (components/profile/SavedNote.tsx)
 }

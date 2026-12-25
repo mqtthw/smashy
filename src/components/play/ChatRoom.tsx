@@ -128,8 +128,7 @@ export default function ChatRoom({ room, initial: fresh, viewerId, pingOn = fals
 
   const send = () => {
     if (pending || !text.trim()) return;
-    const blocked = chatContactInfoReason(text);
-    if (blocked) return setError(blocked);
+    if (chatContactInfoReason(text)) return setError(t("play.err.notAllowed"));
     startTransition(async () => {
       const res = await tryAction(() => sendChat(room, text), t("common.offline"));
       if (!("message" in res)) return setError(res.error ?? t("play.err.sendFailed"));

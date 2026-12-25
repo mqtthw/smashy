@@ -7,7 +7,7 @@ import Icon from "@/components/ui/Icon";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useT } from "@/lib/i18n/client";
-import { addMinute, advanceFrom, blockMs, clearLive, count, endLive, goTo, isStale, pauseLive, startLive, togglePause, totalMs, useLive } from "@/lib/practiceLive";
+import { addMinute, advanceFrom, blockMs, clearLive, count, endLive, goTo, isStale, pauseLive, startLive, timerKey, togglePause, totalMs, useLive } from "@/lib/practiceLive";
 import { plannedFor } from "@/lib/practice";
 import { logSession, usePractice } from "@/lib/practiceStore";
 import GameTracker from "./GameTracker";
@@ -226,16 +226,15 @@ export default function PracticeTimer() {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable) || e.ctrlKey || e.metaKey || e.altKey) return;
+      const what = timerKey(e.key, !!live.blocks[live.index]?.count);
+      if (!what) return;
       // Held keys count once, and Space on a focused button doesn't press it as well.
       if (e.repeat) return e.preventDefault();
       if (el?.tagName === "BUTTON" || el?.tagName === "A") el.blur();
-      if (e.key === " ") togglePause();
-      else if (e.key === "ArrowRight") goTo(live.index + 1);
-      else if (e.key === "ArrowLeft") goTo(live.index - 1);
-      // J and K count only in blocks that count, so a stray press elsewhere isn't logged.
-      else if ((e.key === "j" || e.key === "J") && live.blocks[live.index]?.count) count("hits");
-      else if ((e.key === "k" || e.key === "K") && live.blocks[live.index]?.count) count("misses");
-      else return;
+      if (what === "pause") togglePause();
+      else if (what === "next") goTo(live.index + 1);
+      else if (what === "back") goTo(live.index - 1);
+      else count(what);
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);

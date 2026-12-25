@@ -135,7 +135,8 @@ export default function OnlineEventsList({ rows }: { rows: OnlineRow[] }) {
       ) : (
         days.map((d) => (
           <section key={d.key} aria-label={d.label}>
-            <h2 style={{ top: barHeight }} className="sched-head glass-sticky">{d.label}</h2>
+            {/* Under the filters, which start below the clock in the phone app (globals.css moves them down). */}
+            <h2 style={{ top: `calc(${barHeight}px + env(safe-area-inset-top, 0px))` }} className="sched-head glass-sticky">{d.label}</h2>
             <ul className="card mx-3 divide-y divide-line sm:mx-4">
               {d.rows.map((r) => (
                 <li key={r.key}>

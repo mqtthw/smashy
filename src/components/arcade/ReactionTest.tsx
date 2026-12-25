@@ -103,11 +103,12 @@ export default function ReactionTest({ autoStart = false }: { autoStart?: boolea
   const [phase, setPhase] = useState<Phase>("loading");
   const [verdicts, setVerdicts] = useState<Verdict[]>([]);
   const [over, setOver] = useState(false);
-  const [before, setBefore] = useState(0); // the best when this round began (round 1625: "New best!")
   // round 1364: the moves asked, in order, for the end card's move-by-move list.
   const [askedMoves, setAskedMoves] = useState<ReactMove[]>(first ? [first.move] : []);
   const [bestStored, setBest] = useStoredState("arcade.react.best", "0");
   const best = Number(bestStored) || 0;
+  // The best when this round began (round 1625: "New best!"); a game that starts at once has no start card to note it.
+  const [before, setBefore] = useState(autoStart ? best : 0);
   // Read through a ref (round 1625): saving a new best must not run the last try's effect again, which dealt an 11th try.
   const bestNow = useRef(best);
   useEffect(() => {
@@ -116,6 +117,9 @@ export default function ReactionTest({ autoStart = false }: { autoStart?: boolea
   const canvas = useRef<HTMLCanvasElement>(null);
   // The round as it runs, read by the animation and the press (no re-render a frame).
   const live = useRef<{ phase: Phase; shownAt: number | null; pressedAt: number | null }>({ phase: "loading", shownAt: null, pressedAt: null });
+  // The round already judged. Next keeps a page you leave and runs its effects again when you come back, which played the
+  // round again and added an 11th try.
+  const judged = useRef<Round | null>(null);
   const results = useMemo(() => verdicts.map((v) => v.kind === "in"), [verdicts]);
   const score = results.filter(Boolean).length;
   const finished = over;
@@ -127,8 +131,9 @@ export default function ReactionTest({ autoStart = false }: { autoStart?: boolea
     setPhase("loading");
   }, []);
 
-  const end = useCallback((v: Verdict) => {
+  const end = useCallback((of: Round, v: Verdict) => {
     if (live.current.phase === "done") return;
+    judged.current = of;
     live.current.phase = "done";
     setPhase("done");
     setVerdicts((list) => {
@@ -143,12 +148,12 @@ export default function ReactionTest({ autoStart = false }: { autoStart?: boolea
     const s = live.current;
     if (!round || (s.phase !== "waiting" && s.phase !== "move")) return;
     s.pressedAt = at;
-    end(judge(round.move.data, s.shownAt, at));
+    end(round, judge(round.move.data, s.shownAt, at));
   }, [round, end]);
 
   // The round: load its files, wait (standing), play the move, then let it finish after it's judged.
   useEffect(() => {
-    if (!round) return;
+    if (!round || judged.current === round) return;
     // Set here and not where the round is dealt: until this runs, the last round's frame loop is still going, and it
     // would take this one for its own (as in Parry.tsx).
     live.current = { phase: "loading", shownAt: null, pressedAt: null };
@@ -181,7 +186,7 @@ export default function ReactionTest({ autoStart = false }: { autoStart?: boolea
       }
       let f: number | null = null;
       if (moveFrom) f = drawFrameAt(now - moveFrom) + 1;
-      if (s.phase === "move" && f !== null && f >= round.move.data.start + LATE_AFTER) end({ kind: "missed" });
+      if (s.phase === "move" && f !== null && f >= round.move.data.start + LATE_AFTER) end(round, { kind: "missed" });
       if (ctx && files) draw(ctx, round, files, f === null ? null : Math.min(f, round.move.data.total));
       raf = requestAnimationFrame(tick);
     };

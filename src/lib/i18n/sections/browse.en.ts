@@ -201,6 +201,7 @@ export const browseEn = {
 
   // One bracket
   "browse.bracket.loadFailed": "We couldn't load this bracket from {source} right now. Try again in a minute.",
+  "browse.bracket.elsewhereFailed": "Couldn't look through the event's other pools right now. Try again in a minute.",
   "browse.bracket.via": "via {source}",
   "browse.bracket.share": "Share bracket",
   "browse.openOn": "Open on {source}",

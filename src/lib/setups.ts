@@ -62,8 +62,7 @@ export type NoShow = {
  * the event has none, the set has started (a stage was struck, a game was played or a score was
  * reported), both sides said they're here, or it has no place to play yet.
  *
- * `since` is when the clock started: when the set got its setup, or, for an event where setups
- * aren't handed out automatically, when it was called. Null = not yet.
+ * `since` is when the clock started (see clockStart). Null = not yet.
  */
 export function noShowStatus(opts: { minutes: number | null; since: number | null; now: number; started: boolean; here: Here | undefined }): NoShow | null {
   const { minutes, since, now, started } = opts;
@@ -72,6 +71,16 @@ export function noShowStatus(opts: { minutes: number | null; since: number | nul
   if (!missing.length) return null;
   const deadline = since + minutes * 60_000;
   return { deadline, overdue: now >= deadline, missing };
+}
+
+/**
+ * When a set's no-show clock starts, in milliseconds (null = not yet): when it got its place to play or, if the TO hands
+ * places out by hand, when it was called. Every round robin set is called at the start, while its players can only be in
+ * one of them, so there it waits for the place.
+ */
+export function clockStart(opts: { stationAt: string | null | undefined; calledAt: number | null; setups: number | null; roundRobin: boolean }): number | null {
+  if (opts.stationAt) return Date.parse(opts.stationAt);
+  return opts.setups || opts.roundRobin ? null : opts.calledAt;
 }
 
 /** Whether anything has happened in a set's live room: a strike, a ban, a game, or a reported score. */

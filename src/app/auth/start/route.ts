@@ -3,6 +3,7 @@
 // it comes back in is the extra one.
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
+import { AGE_BLOCK_COOKIE } from "@/lib/age";
 import { authErrorCode, signinErrorPath } from "@/lib/authErrors";
 import { RETURN_COOKIE, RETURN_MAX_AGE, safeReturnPath } from "@/lib/returnTo";
 import { SIGNIN_TAB_COOKIE, SIGNIN_TAB_MAX_AGE, isSignInProvider, oauthRequest } from "@/lib/signinTab";
@@ -19,6 +20,8 @@ export async function GET(request: NextRequest) {
   }
 
   const jar = await cookies();
+  // Turned away for being under 13 (lib/age.ts): /signin says so.
+  if (jar.has(AGE_BLOCK_COOKIE)) return NextResponse.redirect(`${origin}/signin`);
   const next = safeReturnPath(searchParams.get("next"));
   if (next) jar.set(RETURN_COOKIE, next, { ...cookieOptions, maxAge: RETURN_MAX_AGE });
   else jar.delete(RETURN_COOKIE);

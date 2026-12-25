@@ -14,6 +14,7 @@ addEnglish({
   "play.chat.note": "Messages disappear after 24 hours. No links or contact info.",
   "play.chat.newCount": "1 new message|{n} new messages",
   "play.host.button": "+ Host a lobby",
+  "play.host.yours": "Your {game} lobby",
   "play.host.game": "Game",
   "play.host.openFor": "Open for",
   "play.host.30min": "30 minutes",

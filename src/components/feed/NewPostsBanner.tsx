@@ -3,19 +3,21 @@
 import Icon from "@/components/ui/Icon";
 import { useRouter, useSearchParams } from "next/navigation";
 import { urlGame } from "./FeedPanes";
+import { newestHref } from "./newestHref";
 import { useEffect, useState, useTransition } from "react";
 import { loadBrowserClient } from "@/lib/supabase/lazy";
 import { useT } from "@/lib/i18n/client";
 
 /**
  * "3 new posts" at the top of the feed: checks every minute (while the tab is open) for posts made
- * since the page loaded. Tapping it reloads the feed and scrolls to the top.
+ * since the page loaded. Tapping it reloads the feed and scrolls to the top (guests go to the newest posts).
  */
 export default function NewPostsBanner({ since, game, following = false, viewerId = null }: { since: string; game?: string; following?: boolean; viewerId?: string | null }) {
   const router = useRouter();
   const t = useT();
   const [count, setCount] = useState(0);
   const [from, setFrom] = useState(since);
+  const [newest, setNewest] = useState<string | null>(null); // guests: when the newest post was made
   const [loading, startLoading] = useTransition(); // the button stays, busy, until the new posts are here
   // Game tabs switch without a server trip (round 559): read the tab from the address (round 630).
   const tab = urlGame(useSearchParams());
@@ -31,7 +33,9 @@ export default function NewPostsBanner({ since, game, following = false, viewerI
         const res = await fetch(`/api/feed/latest${shown ? `?game=${encodeURIComponent(shown)}` : ""}`).catch(() => null);
         if (!res?.ok || !alive) return;
         const { at } = (await res.json().catch(() => ({ at: [] }))) as { at?: string[] };
-        if (alive) setCount((at ?? []).filter((time) => Date.parse(time) > Date.parse(from)).length);
+        if (!alive) return;
+        setCount((at ?? []).filter((time) => Date.parse(time) > Date.parse(from)).length);
+        setNewest(at?.[0] ?? null); // newest first
         return;
       }
       // Members: the first check is a minute after the page loads; the library downloads then.
@@ -64,12 +68,14 @@ export default function NewPostsBanner({ since, game, following = false, viewerI
   // Always there, empty until there's news: screen readers only announce what changes inside a live region.
   if (!count) return <div role="status" />;
   return (
-    <div role="status" className="rise sticky top-12 z-10 flex justify-center py-1">
+    <div role="status" className="rise sticky top-[calc(3rem+env(safe-area-inset-top,0px))] z-10 flex justify-center py-1">
       <button
         type="button"
         disabled={loading}
         aria-busy={loading}
         onClick={() => {
+          // A guest's first page is a kept copy: reading it again showed the same posts, and the button was gone.
+          if (!viewerId && !following) return startLoading(() => router.push(newestHref(shown, newest, Date.now())));
           const asked = new Date().toISOString();
           window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
           startLoading(() => {

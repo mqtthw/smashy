@@ -507,6 +507,7 @@ addEnglish({
   "hostrun.err.pickTime": "Pick a start date and time.",
   "hostrun.err.addWhere": "Add where it is (venue or city).",
   "hostrun.err.description": "The description can be up to 2000 characters.",
+  "hostrun.err.contactInfo": "No links, emails, phone numbers or social handles in event details.",
   "hostrun.err.saveFailed": "Couldn't save. Please try again.",
   "hostrun.err.notEditable": "This event can't be edited anymore (the bracket has started, or it was canceled).",
   "hostrun.err.manyBrackets": "You've added a lot of brackets today. Try again tomorrow.",

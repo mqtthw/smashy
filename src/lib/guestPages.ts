@@ -24,12 +24,13 @@ export const GUEST_PAGES_RETRY_S = 120;
 
 /**
  * Pages whose data comes from start.gg (or parry.gg) when they're opened: brackets from other
- * sites, tournament pages and their calendar files, predicted weeklies, and set pages. Smashy's own
+ * sites (with their commentator, path and seeding pages), tournament pages and their calendar files,
+ * predicted weeklies, and set pages. Smashy's own
  * pages (hosted events and their brackets, the feed, profiles) aren't here: they only read Smashy.
  */
 export function readsOutside(path: string): boolean {
   return (
-    /^\/brackets\/[^/]+\/[^/]+\/?$/.test(path) ||
+    /^\/brackets\/[^/]+\/[^/]+(\/(commentary|path|seeding))?\/?$/.test(path) ||
     /^\/sets\/[^/]+\/[^/]+\/?$/.test(path) ||
     /^\/events\/weekly\/[^/]+\/?$/.test(path) ||
     /^\/events\/[^/]+(\/calendar\.ics)?\/?$/.test(path)
@@ -46,7 +47,8 @@ export function crawlerOffLimits(path: string): boolean {
   // something walked ~1,900 set cards, each drawn from scratch; link previews and browsers showing the
   // graphic on a page still get them.
   // Round 791: a player's own page (/players/<number>) is open to search engines now; the compare page isn't.
-  return /^\/(brackets|sets)\/[^/]+\/[^/]+\/?(opengraph-image|top8\.png)?$/.test(path) || (/^\/players\/[^/]+\/?$/.test(path) && !isPlayerPage(path)) || /\/calendar\.ics$/.test(path);
+  // A bracket's commentator, path and seeding pages ask start.gg as well. Not its /overlay: streaming apps load that.
+  return /^\/(brackets|sets)\/[^/]+\/[^/]+\/?(opengraph-image|top8\.png)?$/.test(path) || /^\/brackets\/[^/]+\/[^/]+\/(commentary|path|seeding)\/?$/.test(path) || (/^\/players\/[^/]+\/?$/.test(path) && !isPlayerPage(path)) || /\/calendar\.ics$/.test(path);
 }
 
 /**

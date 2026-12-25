@@ -7,6 +7,7 @@ import type { ActionResult } from "@/lib/actionErrors";
 import { byPlayNow, reportResult } from "@/lib/bracketEngine";
 import { loadEngineSets, playersWithAccounts, saveChanges, withBracketLock } from "@/lib/hostedBracket";
 import { accountsBehind, slotInSet } from "@/lib/hostedTeams";
+import { startsInAnyLanguage } from "@/lib/hostedAlerts";
 import { assignSetups, stationNotes } from "@/lib/hostedSetups";
 import { getHostedEvent, runBy, runsEvent, type HostedEvent } from "@/lib/hostedEvents";
 import { contactInfoReason } from "@/lib/guardrails";
@@ -201,6 +202,7 @@ export async function reportFinalScore(setId: string, winner: PlayerSlot, score:
     .in("user_id", to)
     .eq("type", "event_update")
     .eq("event_href", href)
+    .or(startsInAnyLanguage("alert.ev.toConfirm")) // not a call for help or a setup note about the same set
     .gt("created_at", new Date(Date.now() - 5 * 60_000).toISOString());
   if (to.length && !(count ?? 0)) {
     const tag = await sideTags(row);
@@ -221,6 +223,7 @@ export async function reportFinalScore(setId: string, winner: PlayerSlot, score:
       .in("user_id", others)
       .eq("type", "event_update")
       .eq("event_href", href)
+      .or(startsInAnyLanguage("alert.ev.reported"))
       .gt("created_at", new Date(Date.now() - 5 * 60_000).toISOString());
     if (!pinged) {
       const tag = await sideTags(row);
@@ -486,6 +489,7 @@ export async function callHost(setId: string): Promise<ActionResult> {
     .eq("user_id", event.hostId)
     .eq("type", "event_update")
     .eq("event_href", href)
+    .or(startsInAnyLanguage("alert.ev.help")) // a reported score reaches the host as an alert about this set too
     .gt("created_at", new Date(Date.now() - 5 * 60_000).toISOString());
   if ((count ?? 0) > 0) return { error: (await getT())("entering.err.justCalled") };
   const [{ data: me }, { data: set }] = await Promise.all([

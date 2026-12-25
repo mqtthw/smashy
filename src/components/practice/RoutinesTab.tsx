@@ -316,7 +316,10 @@ function Week() {
               className="field min-w-0 flex-1 py-1"
               value={p.doc.week[d]}
               aria-label={dayName(d)}
-              onChange={(e) => updateDoc((doc) => ({ ...doc, week: doc.week.map((x, i) => (i === d ? e.target.value : x)) }))}
+              onChange={(e) => {
+                const id = e.target.value;
+                updateDoc((doc) => ({ ...doc, week: doc.week.map((x, i) => (i === d ? id : x)) }));
+              }}
             >
               <option value="">{t("practice.week.free")}</option>
               {p.doc.routines.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}

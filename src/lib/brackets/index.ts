@@ -30,15 +30,18 @@ export function getSet(source: BracketSource, id: string): Promise<SetDetail | n
   return source === "startgg" ? getStartggSet(id) : getParryggSet(id);
 }
 
-/** A pasted start.gg or parry.gg link -> the Smashy bracket page for it (or null if we can't tell). */
+/**
+ * A pasted start.gg or parry.gg link -> the Smashy bracket page for it, or null when it points at no event. Throws when
+ * the site didn't answer: that isn't the link's fault.
+ */
 export async function bracketPathForLink(url: string): Promise<string | null> {
   const s = url.trim();
   if (/start\.gg\//i.test(s)) {
-    const r = await resolveStartggLink(s).catch(() => null);
+    const r = await resolveStartggLink(s);
     return r ? bracketPath("startgg", r.eventId, r.groupId) : null;
   }
   if (/parry\.gg\//i.test(s)) {
-    const r = await resolveParryggLink(s).catch(() => null);
+    const r = await resolveParryggLink(s);
     return r ? bracketPath("parrygg", r.eventId, r.groupId) : null;
   }
   return null;

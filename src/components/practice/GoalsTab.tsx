@@ -14,11 +14,13 @@ import { PracticeLink } from "./shared";
 
 /** Adds a goal (from an idea, a replay stat or a matchup page). False when the list is full. */
 export function addGoal(g: { text: string; cue?: string; link?: string }): boolean {
+  // Made once, outside the step: a save that's tried again repeats the step, and must not add the goal twice.
+  const goal = cleanGoal({ ...g, id: newId(), created: new Date().toISOString() });
+  if (!goal) return false;
   let added = false;
   updateDoc((d) => {
+    if (d.goals.some((x) => x.id === goal.id)) return d;
     if (d.goals.filter((x) => !x.done).length >= LIMITS.goals || d.goals.length >= LIMITS.goals) return d;
-    const goal = cleanGoal({ ...g, id: newId(), created: new Date().toISOString() });
-    if (!goal) return d;
     added = true;
     const next = { ...d, goals: [...d.goals, goal] };
     // The first thing on the list is the focus: there is nothing else to choose between.
@@ -102,7 +104,8 @@ function GoalRow({ g, i, count, before, after, isFocus = false }: { g: Goal; i: 
         aria-label={`${g.done ? t("practice.goals.reopen") : t("practice.goals.done")}: ${g.text}`}
         onChange={(e) => {
           if (!g.done) hitSpark(e.currentTarget);
-          updateDoc((d) => ({ ...d, goals: d.goals.map((x) => (x.id === g.id ? { ...x, done: !x.done } : x)) }));
+          const done = !g.done; // the answer, not "the other way": the step can be repeated when a save is tried again
+          updateDoc((d) => ({ ...d, goals: d.goals.map((x) => (x.id === g.id ? { ...x, done } : x)) }));
         }}
       />
       <div className="min-w-0 flex-1">

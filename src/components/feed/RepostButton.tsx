@@ -1,9 +1,10 @@
 "use client";
 
 import Icon from "@/components/ui/Icon";
-import { startTransition, useEffect, useRef, useState } from "react";
+import { startTransition, useRef, useState } from "react";
 import { useSharedPostState } from "@/lib/sharedPostState";
 import { useDismiss } from "@/lib/useDismiss";
+import { onlyWhenClosed, useModalDialog } from "@/lib/useModalDialog";
 import { toggleRepost } from "@/app/feed-actions";
 import { runAction } from "@/components/ui/Toaster";
 import type { FeedGame } from "@/lib/postConstants";
@@ -15,6 +16,7 @@ import { useT } from "@/lib/i18n/client";
 const PostComposer = dynamic(() => import("./PostComposer"));
 import { hitSpark } from "@/lib/hitSpark";
 import SignInLink from "@/components/ui/SignInLink";
+import { sendPress } from "./LikeButton";
 
 /**
  * The "Quote post" window. A real dialog: the keyboard stays inside it, Escape closes it, and
@@ -23,15 +25,11 @@ import SignInLink from "@/components/ui/SignInLink";
  */
 function QuoteDialog({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
   const t = useT();
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    // No close() on cleanup: that would fire onClose the moment React re-runs this effect (it does in development).
-    if (dialog.current && !dialog.current.open) dialog.current.showModal();
-  }, []);
+  const dialog = useModalDialog();
   return (
     <dialog
       ref={dialog}
-      onClose={onClose}
+      onClose={onlyWhenClosed(onClose)}
       onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
       aria-label={t("feed.repost.quoteTitle")}
       className="m-auto mt-20 w-[calc(100%-2rem)] max-w-lg card-cut p-0 text-foreground"
@@ -66,6 +64,13 @@ export default function RepostButton({
   const [menu, setMenu] = useState(false);
   const [quoting, setQuoting] = useState(false);
   const box = useDismiss(menu, () => setMenu(false));
+  const toggle = useRef<HTMLButtonElement>(null);
+  // The pressed line goes away with the menu: the keyboard goes back to the button, not to the top of the page.
+  // For Quote that's before the window opens, so closing the window comes back here too.
+  const closeMenu = () => {
+    toggle.current?.focus({ preventScroll: true });
+    setMenu(false);
+  };
 
   // The number is part of the name, as on the heart (LikeButton).
   const named = (label: string) => (state.count > 0 ? `${label}, ${state.count}` : label);
@@ -88,6 +93,7 @@ export default function RepostButton({
   return (
     <div ref={box} className="relative">
       <button
+        ref={toggle}
         type="button"
         aria-label={named(state.reposted ? t("feed.repost.optionsReposted") : t("feed.repost.options"))}
         aria-expanded={menu}
@@ -101,13 +107,14 @@ export default function RepostButton({
           <button
             type="button"
             onClick={() => {
-              setMenu(false);
+              closeMenu();
               if (!state.reposted) hitSpark(box.current?.querySelector("svg"));
-              const before = state;
               const next = !state.reposted;
-              setState({ reposted: next, count: Math.max(0, state.count + (next ? 1 : -1)) });
+              const guess = { reposted: next, count: Math.max(0, state.count + (next ? 1 : -1)) };
+              setState(guess);
               startTransition(async () => {
-                if (!(await runAction(() => toggleRepost(postId, next)))) setState(before);
+                const back = await sendPress(`repost:${postId}`, state, guess, () => runAction(() => toggleRepost(postId, next)));
+                if (back) setState(back);
               });
             }}
             className="w-full rounded-lg px-3 py-2 text-left hover:bg-surface"
@@ -117,7 +124,7 @@ export default function RepostButton({
           <button
             type="button"
             onClick={() => {
-              setMenu(false);
+              closeMenu();
               setQuoting(true);
             }}
             className="w-full rounded-lg px-3 py-2 text-left hover:bg-surface"

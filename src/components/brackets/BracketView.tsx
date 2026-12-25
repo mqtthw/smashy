@@ -8,6 +8,7 @@ import AutoRefresh from "./AutoRefresh";
 import Icon from "@/components/ui/Icon";
 import { useStoredState } from "@/lib/useStoredState";
 import { scoreText } from "@/lib/brackets/score";
+import { refreshWindow } from "@/lib/brackets/refreshWindow";
 import { upsetFactor } from "@/lib/brackets/upset";
 import { bracketPath, setPath, type Bracket, type BracketRound, type BracketSet, type BracketSource, type SetPlayer } from "@/lib/brackets/types";
 import { useT } from "@/lib/i18n/client";
@@ -239,22 +240,41 @@ function LiveStrip({ rounds, source }: { rounds: BracketRound[]; source: Bracket
  */
 function ElsewhereInEvent({ bracket, query }: { bracket: Bracket; query: string }) {
   const t = useT();
-  const [found, setFound] = useState<{ q: string; hits: { tag: string; groupId: string }[] } | null>(null);
+  // hits null: it couldn't be looked up, which isn't the same as nobody found.
+  const [found, setFound] = useState<{ q: string; hits: { tag: string; groupId: string }[] | null } | null>(null);
+  const [asks, setAsks] = useState(0);
   useEffect(() => {
     let stale = false;
     const timer = setTimeout(() => {
       findPlayerInEvent(bracket.event.eventId, query)
         .then((hits) => !stale && setFound({ q: query, hits }))
-        .catch(() => !stale && setFound({ q: query, hits: [] }));
+        .catch(() => !stale && setFound({ q: query, hits: null }));
     }, 400);
     return () => {
       stale = true;
       clearTimeout(timer);
     };
-  }, [bracket.event.eventId, query]);
+  }, [bracket.event.eventId, query, asks]);
   const label = (id: string) => bracket.event.groups.find((g) => g.id === id)?.label ?? null;
-  const hits = found?.q === query ? found.hits.filter((h) => h.groupId !== bracket.groupId && label(h.groupId)) : null;
-  if (hits === null) return <p className="px-4 pt-3 text-meta text-muted">{t("hostbracket.view.lookingElsewhere")}</p>;
+  if (found?.q !== query) return <p className="px-4 pt-3 text-meta text-muted">{t("hostbracket.view.lookingElsewhere")}</p>;
+  if (!found.hits) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
+        <span role="status" className="text-meta text-muted">{t("browse.bracket.elsewhereFailed")}</span>
+        <button
+          type="button"
+          onClick={() => {
+            setFound(null);
+            setAsks((n) => n + 1);
+          }}
+          className="btn btn-sm btn-outline"
+        >
+          {t("browse.tryAgain")}
+        </button>
+      </div>
+    );
+  }
+  const hits = found.hits.filter((h) => h.groupId !== bracket.groupId && label(h.groupId));
   if (!hits.length) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
@@ -274,12 +294,14 @@ export default function BracketView({
   myName = null,
   myHref = null,
   top8Href = null,
+  movesOn = false,
 }: {
   bracket: Bracket;
   initialQuery?: string;
   myName?: string | null;
   myHref?: string | null; // their sets are in another pool: "My sets" goes there
   top8Href?: string | null; // Top 8 is played in another pool: "Top 8" goes there
+  movesOn?: boolean; // this pool is finished, and the link opens the event's next phase once that starts
 }) {
   const t = useT();
   const [view, setView] = useStoredState("smashy-bracket-view", "rounds");
@@ -441,13 +463,14 @@ export default function BracketView({
     };
   }, [full]);
 
-  // The search bar wraps to two or three lines on a phone: its real height places what sticks or lands under it.
+  // The search bar wraps to two or three lines on a phone: its real height places what sticks or lands under it. In the
+  // iPhone app the bar itself sticks below the phone's clock (globals.css), so that strip counts too.
   const rootRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const bar = barRef.current;
     if (!bar) return;
-    const watch = new ResizeObserver(() => rootRef.current?.style.setProperty("--bracket-bar", `${bar.offsetHeight}px`));
+    const watch = new ResizeObserver(() => rootRef.current?.style.setProperty("--bracket-bar", `calc(${bar.offsetHeight}px + env(safe-area-inset-top, 0px))`));
     watch.observe(bar);
     return () => watch.disconnect();
   }, []);
@@ -470,7 +493,7 @@ export default function BracketView({
     <div ref={rootRef} className={full && !printing ? "fixed inset-0 z-[70] flex flex-col bg-background pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-foreground" : undefined}>
       {/* Only for brackets read from another site (start.gg, parry.gg): we can't hear their changes. One hosted
           on Smashy has live updates (BracketLive) and reloads only when something changed. */}
-      {!bracket.finished && source !== "smashy" && <AutoRefresh />}
+      {(!bracket.finished || movesOn) && source !== "smashy" && <AutoRefresh seconds={movesOn ? 60 : 30} {...refreshWindow(bracket)} />}
       <div ref={barRef} className="sticky top-0 z-[5] flex flex-wrap items-center gap-2 border-b border-line glass-sticky px-4 py-2 print:hidden">
         <label htmlFor="bracket-search" className="sr-only">{t("hostbracket.view.find")}</label>
         <input

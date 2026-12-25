@@ -35,10 +35,6 @@ export default function HigherLower({ pool, first }: { pool: HlCard[]; first: St
   const [newTopic, setNewTopic] = useState(false);
   const [bestStored, setBest] = useStoredState("arcade.hl.best", "0");
   const best = Number(bestStored) || 0;
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
 
   // Round 1625: someone who pressed Higher or Lower with the keyboard finds the same button under it on the next card
   // (the focus used to go back to the top of the page with every card).
@@ -96,8 +92,18 @@ export default function HigherLower({ pool, first }: { pool: HlCard[]; first: St
       setBest(String(n));
       setNewBest(true);
     }
-    timer.current = setTimeout(() => advance(n), SLIDE_MS);
   };
+  // The next card, a moment after a right answer. As an effect it starts again when you come back to a page left in that
+  // moment; the timer alone was gone, and the game was stuck with no buttons.
+  const latestAdvance = useRef(advance);
+  useEffect(() => {
+    latestAdvance.current = advance;
+  });
+  useEffect(() => {
+    if (phase !== "right") return;
+    const id = setTimeout(() => latestAdvance.current(streak), SLIDE_MS);
+    return () => clearTimeout(id);
+  }, [phase, streak]);
 
   const share = () => shareResult(`${t("history.arcade.hl.shareText", { n: streak })}\nhttps://smashy.gg/arcade/higher-lower`, t("ui.copied"), t("ui.shareFailed"));
 

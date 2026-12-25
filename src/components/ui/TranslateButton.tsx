@@ -38,7 +38,8 @@ export default function TranslateButton({ text, source, tone = "light" }: { text
     if (result) return setShowing((s) => !s);
     startTransition(async () => {
       setError(null);
-      const res = await translate(source, reader);
+      const res = await translate(source, reader).catch(() => null); // no connection, or no answer to who's asking
+      if (!res) return setError(t("ui.translateFailed"));
       if (res.same) setSame(true);
       else if (res.signIn) setNeedsSignIn(true);
       else if (res.error || !res.text) setError(res.error ?? t("ui.translateFailed"));

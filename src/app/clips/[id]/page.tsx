@@ -32,7 +32,7 @@ async function Clip({ params }: PageProps<"/clips/[id]">) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const supabase = await createClient();
-  const [{ data: row }, viewerId] = await Promise.all([
+  const [{ data: row, error }, viewerId] = await Promise.all([
     supabase
       .from("replay_clips")
       .select("id, title, stage, frames, players, data, user_id, created_at, owner:profiles!replay_clips_user_id_fkey ( tag, handle ), posts:posts!posts_replay_clip_id_fkey ( id, created_at )")
@@ -40,6 +40,7 @@ async function Clip({ params }: PageProps<"/clips/[id]">) {
       .maybeSingle(),
     getUserId(),
   ]);
+  if (error) throw error; // a slow database isn't a missing clip: the error page offers to try again
   if (!row) notFound();
   const owner = row.owner as { tag: string; handle: string } | null;
   const post = [...((row.posts as { id: string; created_at: string }[] | null) ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at))[0] ?? null;

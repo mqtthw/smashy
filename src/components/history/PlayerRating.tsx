@@ -5,6 +5,7 @@
 import MoveMark from "@/components/ui/MoveMark";
 import Link from "next/link";
 import { GAMES, type GameKey } from "@/lib/games";
+import { placeIn } from "@/lib/i18n/core";
 import { getLang, getT } from "@/lib/i18n/server";
 import { CLIMB_DAYS, ratingBoard, type RatingBoard } from "@/lib/majorRatings";
 import RatingTier from "./RatingTier";
@@ -52,7 +53,7 @@ export default async function PlayerRating({ playerId }: { playerId: string }) {
                 {row.climb ? <MoveMark by={row.climb} title={t("history.rank.climbers", { days: CLIMB_DAYS })} className="ml-2 text-meta" /> : null}
               </span>
               <Link href={`/rankings?game=${game}&view=rating`} className="block text-meta text-muted hover:underline">
-                {t("history.rank.player.place", { rank: row.rank, n: total, game: GAMES[game].short })}
+                {t("history.rank.player.place", { rank: lang === "fr" ? placeIn("fr", row.rank) : row.rank, n: total, game: GAMES[game].short })}
                 {row.peak && row.peak > row.rating ? ` · ${t("history.rank.player.peak", { peak: row.peak.toLocaleString(lang) })}` : ""}
               </Link>
             </span>

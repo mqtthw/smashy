@@ -4,21 +4,25 @@ import { isTimeZone } from "@/lib/timeZone";
 import { sentInAnyLanguage, translatorsFor, type Tr } from "@/lib/i18n/recipients";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { actionError, type ActionResult } from "@/lib/actionErrors";
+import { actionError, GENERIC_ACTION_ERROR, GONE_ERROR, type ActionResult } from "@/lib/actionErrors";
 import { GAME_KEYS, GAMES, type GameKey } from "@/lib/games";
 import { challongeConfigured, copyToChallonge } from "@/lib/challonge";
-import { getPrNames, nameForCopy, savePrName } from "@/lib/prNames";
+import { getPrNames, savePrName } from "@/lib/prNames";
 import { contactInfoReason } from "@/lib/guardrails";
 import { cleanPublicText } from "@/lib/wordFilter";
 import { createClient, getVerifiedUserId } from "@/lib/supabase/server";
 import { disqualified, fixResult, outSoFar, reportResult, undoResult } from "@/lib/bracketEngine";
 import { BRACKET_NAME_MIN, MAX_EXTRA_BRACKETS, bracketFullName, cleanBracketName, planBringOver } from "@/lib/eventBrackets";
 import { getHostedEntrants, getHostedEvent, runsEvent } from "@/lib/hostedEvents";
+import { startsInAnyLanguage } from "@/lib/hostedAlerts";
+import { copyName } from "@/lib/hostedNames";
+import { eventAccounts } from "@/lib/hostedTeams";
 import { cleanTeamName, readPartner, TEAM_NAME_MAX } from "@/lib/teams";
 import { connectedMessage, postDiscord, readWebhook, signupMessage } from "@/lib/discordMessages";
 import { getHook, sendTo } from "@/lib/discord";
 import { siteUrl } from "@/lib/siteMeta";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createGuestClient } from "@/lib/supabase/guest";
 import { isSiteAdmin } from "@/lib/scenes";
 import { officialAccountId } from "@/lib/official";
 import { getLang, getT } from "@/lib/i18n/server";
@@ -39,6 +43,13 @@ async function requireUser() {
   const userId = await getVerifiedUserId();
   if (!userId) redirect("/signin");
   return userId;
+}
+
+/** actionError's own two messages in the visitor's language (the database's rule messages pass as they are). */
+async function translated(res: ActionResult): Promise<ActionResult> {
+  if (res.error !== GENERIC_ACTION_ERROR && res.error !== GONE_ERROR) return res;
+  const t = await getT();
+  return { error: res.error === GONE_ERROR ? t("play.err.goneDeleted") : t("common.tryAgain") };
 }
 
 function intIn(v: FormDataEntryValue | null, min: number, max: number, fallback: number) {
@@ -97,8 +108,7 @@ export async function saveHostedEvent(_prev: HostFormState, formData: FormData):
   // No phone numbers, emails or links to other apps in event details (the same rule as chat).
   const texts = [[main ? "bracket_name" : "name", name], ["description", description], ["location", location], ["region", region]] as const;
   for (const [field, text] of texts) {
-    const blocked = text ? contactInfoReason(text) : null;
-    if (blocked) return { error: blocked.replace("in chat", "in event details"), field };
+    if (text && contactInfoReason(text)) return { error: (await getT())("hostrun.err.contactInfo"), field };
   }
 
   const row = {
@@ -133,7 +143,7 @@ export async function saveHostedEvent(_prev: HostFormState, formData: FormData):
     delete changes.game;
     // Only before the bracket starts: changing the format or ruleset mid-bracket would break it.
     const { data: saved, error } = await supabase.from("hosted_events").update(changes).eq("id", id).eq("host_id", userId).in("status", ["open", "closed"]).select("id");
-    if (error) return { error: actionError(error).error ?? (await getT())("hostrun.err.saveFailed") };
+    if (error) return { error: (await translated(actionError(error))).error ?? (await getT())("hostrun.err.saveFailed") };
     if (!saved?.length) return { error: (await getT())("hostrun.err.notEditable") };
     if (before && Math.abs(Date.parse(before.starts_at as string) - Date.parse(row.starts_at)) > 60_000 && !(await toldRecently(id, "alert.ev.newTime", 30))) {
       await notifyEntrants(id, (t) => t("alert.ev.newTime", { event: name }));
@@ -156,7 +166,7 @@ export async function saveHostedEvent(_prev: HostFormState, formData: FormData):
     .single();
   if (error) {
     if (error.code === "P0429") return { error: main ? (await getT())("hostrun.err.manyBrackets") : (await getT())("hostrun.err.manyEvents") };
-    return { error: actionError(error).error ?? (main ? (await getT())("hostrun.err.addBracketFailed") : (await getT())("hostrun.err.createFailed")) };
+    return { error: (await translated(actionError(error))).error ?? (main ? (await getT())("hostrun.err.addBracketFailed") : (await getT())("hostrun.err.createFailed")) };
   }
   if (!main && formData.get("share") === "on") {
     // A post with the event's card (it shows sign-ups now, and results later). Never blocks creating.
@@ -191,7 +201,7 @@ async function rpc(fn: string, args: Record<string, unknown>): Promise<ActionRes
   // The callers below pass the function's name and arguments as plain text, so they aren't checked
   // against the database types here; each database function checks its own arguments.
   const { error } = await supabase.rpc(fn as never, args as never);
-  if (error) return actionError(error);
+  if (error) return translated(actionError(error));
   refresh();
   return {};
 }
@@ -256,7 +266,7 @@ export async function joinHostedTeam(ev: string, partner: string): Promise<Actio
     partnerId = person.id as string;
   }
   const { error } = await supabase.rpc("join_hosted_team", { ev, partner: orNull(partnerId), partner_name: orNull(who.kind === "name" ? who.name : null) });
-  if (error) return actionError(error);
+  if (error) return translated(actionError(error));
   if (partnerId) await tellTeammate(ev, userId, [partnerId], "joined").catch(() => {}); // a nice-to-have: never fails the sign-up
   refresh();
   return {};
@@ -272,7 +282,7 @@ export async function leaveHostedTeam(ev: string): Promise<ActionResult> {
   const { data: mates } = await db.from("hosted_team_members").select("user_id").eq("guest_id", mine.guest_id).not("user_id", "is", null).neq("user_id", userId);
   const supabase = await createClient();
   const { error } = await supabase.rpc("leave_hosted_team", { ev });
-  if (error) return actionError(error);
+  if (error) return translated(actionError(error));
   const { data: still } = await db.from("hosted_guests").select("id").eq("id", mine.guest_id).maybeSingle();
   if (still) return { error: (await getT())("entering.err.teamsLocked") };
   const others = ((mates ?? []) as { user_id: string }[]).map((m) => m.user_id);
@@ -329,7 +339,7 @@ export async function setHostedStatus(ev: string, status: "open" | "closed" | "c
   if (!["open", "closed", "canceled"].includes(status) || !UUID.test(ev)) return { error: (await getT())("hostrun.err.updateFailed") };
   const supabase = await createClient();
   const { data: changed, error } = await supabase.from("hosted_events").update({ status }).eq("id", ev).eq("host_id", userId).in("status", ["open", "closed"]).select("name");
-  if (error) return actionError(error);
+  if (error) return translated(actionError(error));
   if (status === "canceled" && changed?.length) {
     const told = await notifyEntrants(ev, (t) => t("alert.ev.canceled", { event: changed[0].name as string }));
     // Its extra brackets that haven't started are canceled with it. Someone in both hears once.
@@ -358,8 +368,9 @@ async function toldRecently(eventId: string, key: Parameters<typeof sentInAnyLan
 
 async function notifyEntrants(eventId: string, text: (t: Tr) => string, skip: Set<string> = new Set()): Promise<Set<string>> {
   const db = createAdminClient();
-  const { data: people } = await db.from("hosted_entrants").select("user_id").eq("event_id", eventId).limit(600);
-  const ids = (people ?? []).map((p) => p.user_id as string).filter((id) => !skip.has(id));
+  // The change itself is already saved: not being able to tell people doesn't undo it.
+  const people = await eventAccounts(eventId, db).catch((e) => (console.error("event_update: couldn't read who signed up", e), [] as string[]));
+  const ids = people.filter((id) => !skip.has(id));
   const trOf = await translatorsFor(ids); // each in their own language
   const rows = ids.map((user_id) => ({ user_id, actor_id: null, type: "event_update", event_name: text(trOf(user_id)).slice(0, 200), event_href: `/host/${eventId}` }));
   const told = new Set(ids);
@@ -373,7 +384,10 @@ async function notifyEntrants(eventId: string, text: (t: Tr) => string, skip: Se
 export async function announceToPlayers(eventId: string, message: string): Promise<ActionResult> {
   const event = await hostedEventForHost(eventId);
   if (!event || ["canceled", "completed"].includes(event.status)) return { error: (await getT())("hostrun.err.messageOwn") };
-  if (event.entrantCount === 0) return { error: (await getT())("hostrun.err.nobodyYet") };
+  // Who has an account to tell: players, and in doubles the members of the teams.
+  const accounts = await eventAccounts(event.id).catch(() => null);
+  if (!accounts) return { error: (await getT())("common.tryAgain") };
+  if (!accounts.length) return { error: (await getT())("hostrun.err.nobodyYet") };
   const raw = String(message ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
   if (raw.length < 3) return { error: (await getT())("hostrun.err.writeMessage") };
   const clean = cleanPublicText(raw);
@@ -385,9 +399,9 @@ export async function announceToPlayers(eventId: string, message: string): Promi
     .select("id", { count: "exact", head: true })
     .eq("type", "event_update")
     .eq("event_href", `/host/${eventId}`)
-    .or(sentInAnyLanguage("alert.ev.hostSays"))
+    .or(startsInAnyLanguage("alert.ev.hostSays")) // a long one is saved without its end
     .gt("created_at", since);
-  if ((count ?? 0) >= 5 * Math.max(1, event.entrantCount)) return { error: (await getT())("hostrun.err.messageLimit") };
+  if ((count ?? 0) >= 5 * accounts.length) return { error: (await getT())("hostrun.err.messageLimit") };
   await notifyEntrants(eventId, (t) => t("alert.ev.hostSays", { text: clean.text, event: event.name }));
   return {};
 }
@@ -593,6 +607,15 @@ export async function importStartggPlayers(eventId: string, slug: string): Promi
   return { added: ids.length, ids };
 }
 
+/**
+ * Entries were taken out here rather than by the database's own "remove", so the people waiting are let in here too. That
+ * function does it: the entry it's given is already gone, so it removes nothing and moves the waitlist up.
+ */
+async function letWaitlistIn(eventId: string, removedId: string) {
+  const { error } = await (await createClient()).rpc("host_remove_entrant", { ev: eventId, person: removedId });
+  if (error) console.error("moving the waitlist up failed", error.code, error.message);
+}
+
 /** Take back an import made a moment ago (only the names it added, and only before the bracket starts). */
 export async function undoStartggImport(eventId: string, ids: string[]): Promise<ActionResult> {
   await requireUser();
@@ -605,6 +628,7 @@ export async function undoStartggImport(eventId: string, ids: string[]): Promise
     console.error("start.gg import: couldn't undo", error.code, error.message);
     return { error: (await getT())("hostrun.err.undoOneByOne") };
   }
+  await letWaitlistIn(event.id, ids[0]);
   refresh();
   return {};
 }
@@ -763,6 +787,7 @@ export async function undoBringPlayers(eventId: string, accounts: string[], gues
     console.error("bring players: couldn't undo", (a.error ?? g.error)!.message);
     return { error: (await getT())("hostrun.err.undoOneByOne") };
   }
+  await letWaitlistIn(event.id, [...accounts, ...guests][0]);
   refresh();
   return {};
 }
@@ -928,20 +953,30 @@ export async function copyBracketToChallonge(eventId: string): Promise<ActionRes
       const db = createAdminClient();
       const { data: again } = await db.from("hosted_events").select("challonge_url").eq("id", event.id).single();
       if (again?.challonge_url) return again.challonge_url as string; // a second click while the first ran
-      const [sets, seeded, players] = await Promise.all([loadEngineSets(event.id), bracketEntrants(event), bracketPlayers(event.id)]);
+      // Also as a signed-out visitor: Challonge is public, so a name visitors can't see here doesn't go there.
+      const unread = async (): Promise<never> => {
+        throw new Error((await getT())("hostrun.err.readFailed"));
+      };
+      const [sets, seeded, players, asGuest] = await Promise.all([
+        loadEngineSets(event.id),
+        bracketEntrants(event),
+        bracketPlayers(event.id, undefined, true).catch(unread),
+        bracketPlayers(event.id, createGuestClient(), true).catch(unread),
+      ]);
       // A round robin with several pools isn't one "everyone plays everyone" bracket, which is all Challonge's round robin is.
       if (sets.some((s) => (s.pool ?? 1) > 1)) throw new Error((await getT())("hostrun.err.challongePools"));
       const inBracket = new Set(sets.flatMap((s) => [s.p[0].id, s.p[1].id]).filter(Boolean) as string[]);
       const order = seeded.filter((id) => inBracket.has(id));
       // Names on the scene's PR (set by the host), so Braacket matches the league's existing players.
       const pr = await getPrNames(event.hostId, players);
+      // Anyone hidden from visitors (a teen, or a team with one) goes out as "Player 4", unless the host typed a name for them.
+      const nameOf = (id: string, place: number) => copyName(place, players.get(id), asGuest.get(id), pr.get(id));
       const link = await copyToChallonge({
         name: event.name,
         gameName: GAMES[event.game].name,
         format,
         startsAt: event.startsAt,
-        // Tags as the host sees them; anyone hidden by privacy rules (e.g. a teen) goes out as "Player 4".
-        players: order.map((id, i) => ({ id, tag: nameForCopy(players.get(id)?.tag ?? `Player ${i + 1}`, pr.get(id)), seed: i + 1 })),
+        players: order.map((id, i) => ({ id, tag: nameOf(id, i + 1), seed: i + 1 })),
         sets,
       });
       await db.from("hosted_events").update({ challonge_url: link }).eq("id", event.id);
@@ -992,7 +1027,7 @@ export async function shareHostedResult(eventId: string): Promise<ActionResult &
     body = t(event.teamSize === 2 ? "hostrun.post.wePlaced" : "hostrun.post.iPlaced", { place: ordinalFor(lang, n), event: event.name });
   }
   const { data, error } = await supabase.from("posts").insert({ author_id: userId, game: event.game, body, hosted_event_id: eventId }).select("id").single();
-  if (error) return actionError(error);
+  if (error) return translated(actionError(error));
   refresh();
   return { postId: data.id as string };
 }
@@ -1013,7 +1048,7 @@ export async function postHostedEvent(eventId: string): Promise<ActionResult & {
     { event: event.name },
   );
   const { data, error } = await supabase.from("posts").insert({ author_id: userId, game: event.game, body, hosted_event_id: eventId }).select("id").single();
-  if (error) return actionError(error);
+  if (error) return translated(actionError(error));
   refresh();
   return { postId: data.id as string };
 }
@@ -1071,7 +1106,7 @@ export async function runHostedAgain(eventId: string): Promise<ActionResult & { 
     })
     .select("id")
     .single();
-  if (error) return { error: error.code === "P0429" ? (await getT())("hostrun.err.manyEvents") : (actionError(error).error ?? (await getT())("hostrun.err.nextFailed")) };
+  if (error) return { error: error.code === "P0429" ? (await getT())("hostrun.err.manyEvents") : ((await translated(actionError(error))).error ?? (await getT())("hostrun.err.nextFailed")) };
   // The same crew usually runs a weekly: this edition's co-TOs come along. The database applies the
   // usual rules (host only, no one blocked, 5 at most); each is told, and can step down. A co-TO who
   // can't be added is skipped: it never stops the new event from being made.

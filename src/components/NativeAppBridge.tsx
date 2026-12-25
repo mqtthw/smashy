@@ -42,7 +42,7 @@ export default function NativeAppBridge() {
         plugin.addListener("registration", ((t: { value: string }) => {
           if (t.value !== storedToken()) {
             rememberToken(t.value);
-            void saveAppPushDevice(platform, t.value);
+            void saveAppPushDevice(platform, t.value).catch(() => {});
           }
         }) as (d: never) => void),
       );

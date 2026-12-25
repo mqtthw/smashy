@@ -8,6 +8,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import CharacterIcon from "@/components/CharacterIcon";
 import CharactersVsRatings from "@/components/history/CharactersVsRatings";
+import LoadFailed from "@/components/brackets/LoadFailed";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { MIN_DECIDED, majorCharacterSets, usageByCharacter } from "@/lib/characterUsage";
 import { GAMES, isGameKey, type GameKey } from "@/lib/games";
@@ -40,7 +41,9 @@ async function Characters({ searchParams }: { searchParams: PageProps<"/history/
           <Link key={k} href={`/history/characters?game=${k}`} aria-current={k === game ? "page" : undefined} className="chip py-1">{GAMES[k].short}</Link>
         ))}
       </nav>
-      {!data || !list.length ? (
+      {!data ? (
+        <LoadFailed text={t("history.loadFailed")} again={t("browse.tryAgain")} />
+      ) : !list.length ? (
         <p className="card p-4 text-sm text-muted">{t("history.chars.none")}</p>
       ) : (
         <>

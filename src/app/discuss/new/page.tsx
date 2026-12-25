@@ -5,6 +5,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signInPath } from "@/lib/returnTo";
 import { Suspense } from "react";
+import { newThreadPath } from "@/components/discuss/newThreadPath";
 import ThreadComposer from "@/components/discuss/ThreadComposer";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { CHARACTERS } from "@/lib/characters";
@@ -19,13 +20,14 @@ export async function generateMetadata(): Promise<Metadata> {
 
 async function Composer({ searchParams }: { searchParams: PageProps<"/discuss/new">["searchParams"] }) {
   const sp = await searchParams;
-  if (!(await getUserId())) redirect(signInPath("/discuss/new"));
   const game = (FEED_GAMES as readonly string[]).includes(String(sp.game)) ? (sp.game as FeedGame) : "general";
   const valid = (c: unknown) => (game !== "general" && CHARACTERS[game].some((x) => x.key === c) ? String(c) : "");
   const character = valid(sp.character);
   const vs = character ? valid(sp.vs) : "";
   const newPlayer = sp.flair === "newplayer";
   const smash6 = sp.flair === "smash6"; // round 1006: from Discuss's Smash 6 tab
+  // After signing in, the form opens with the same choices.
+  if (!(await getUserId())) redirect(signInPath(newThreadPath({ game: game === "general" ? "" : game, character, vs, flair: newPlayer || smash6 ? String(sp.flair) : "" })));
   const [t, lang] = await Promise.all([getT(), getLang()]);
   return (
     <LangProvider lang={lang}>

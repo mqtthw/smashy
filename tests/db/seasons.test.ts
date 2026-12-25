@@ -64,4 +64,22 @@ describe.skipIf(!hasDb)("seasons", () => {
     expect(byKey(memberRows, teen.id).hiddenFromGuests).toBe(true);
     expect(byKey(memberRows, owner.id).hiddenFromGuests).toBe(false);
   });
+
+  it("names a teen who runs a season to members only", async () => {
+    const { getSeason, getSeasonAdmins, listSeasons } = await import("@/lib/seasons");
+    type Viewer = Parameters<typeof listSeasons>[0]["viewer"];
+    const [adult, teen] = await Promise.all([makeUser("SeasonHelper"), makeUser("SeasonTeenTO", { teen: true })]);
+    const { data: s } = await admin.from("seasons").insert({ owner_id: teen.id, name: "TestDb Teen TO", game: "melee", visibility: "public", starts_on: "2026-01-01", ends_on: "2026-12-31", points: [[1, 100]] }).select("id").single();
+    made.push(s!.id);
+    await admin.from("season_admins").insert({ season_id: s!.id, user_id: adult.id, accepted_at: new Date().toISOString() });
+    const season = (await getSeason(s!.id))!;
+    const names = async (viewer?: Viewer) => (await getSeasonAdmins(season, { viewer })).map((a) => a.userId);
+    expect(await names(guest() as Viewer)).toEqual([adult.id]);
+    expect(await names(adult.c as Viewer)).toEqual([teen.id, adult.id]);
+    expect(await names()).toEqual([teen.id, adult.id]); // the admins' own page
+    // `userId` puts it in "mine" whatever else is listed.
+    const owner = async (viewer: Viewer) => (await listSeasons({ userId: teen.id, viewer })).mine.find((x) => x.id === s!.id)!.owner;
+    expect(await owner(guest() as Viewer)).toBeNull();
+    expect((await owner(adult.c as Viewer))?.handle).toBeTruthy();
+  });
 });

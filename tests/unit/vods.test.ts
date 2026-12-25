@@ -9,6 +9,7 @@ describe("a VOD link", () => {
     expect(readVodLink("http://youtu.be/dQw4w9WgXcQ")?.url.startsWith("https://")).toBe(true);
     expect(readVodLink("https://www.twitch.tv/videos/2290000000")?.provider).toBe("Twitch");
     expect(readVodLink("https://clips.twitch.tv/SomeClipName-abc123")?.provider).toBe("Twitch");
+    expect(readVodLink("https://m.twitch.tv/clip/SomeClipName-abc123")).toEqual({ url: "https://m.twitch.tv/clip/SomeClipName-abc123", provider: "Twitch" });
     expect(readVodLink("https://streamable.com/abc12")?.provider).toBe("Streamable");
   });
 

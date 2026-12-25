@@ -15,6 +15,15 @@ describe("which pages read start.gg when opened", () => {
     }
   });
 
+  it("covers a bracket's commentator, path and seeding pages, for guests and crawlers, but not its overlay", () => {
+    for (const page of ["commentary", "path", "seeding"]) {
+      expect(readsOutside(`/brackets/startgg/1616744/${page}`), page).toBe(true);
+      expect(crawlerOffLimits(`/brackets/startgg/1616744/${page}`), page).toBe(true);
+    }
+    expect(readsOutside("/brackets/startgg/1616744/overlay")).toBe(false);
+    expect(crawlerOffLimits("/brackets/startgg/1616744/overlay")).toBe(false);
+  });
+
   it("leaves Smashy's own pages alone", () => {
     for (const path of ["/", "/events", "/brackets", "/host/3f2a/bracket", "/host/3f2a", "/u/mango", "/reels/abc", "/games/ultimate/roy", "/players/222927", "/search", "/api/errors"]) {
       expect(readsOutside(path), path).toBe(false);

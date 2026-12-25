@@ -139,6 +139,7 @@ export const hostsetupFr: Record<keyof typeof hostsetupEn, string> = {
   "hostsetup.about.seasons.text": "Lance une saison, ajoute tes brackets Smashy et tes tournois start.gg, règle les points, et Smashy tient le classement. Ton PR, au nom de ta scène.",
   "hostsetup.about.discord.title": "Smashy dans ton Discord",
   "hostsetup.about.discord.text": "Ajoute le bot Smashy à ton serveur : les joueurs tapent /bracket, /upcoming, /results ou /next sans quitter Discord.",
+  "hostsetup.bot.thisHost": "ce TO",
   "hostsetup.about.night": "Comment se passe une soirée",
   "hostsetup.about.night.1": "Crée le tournoi et partage son lien, ou imprime son affiche avec un QR code. Les joueurs s'inscrivent.",
   "hostsetup.about.night.2": "Une TV dans la salle ? L'écran de la salle affiche qui joue maintenant et sur quel setup, en gros, et se met à jour tout seul.",

@@ -139,6 +139,7 @@ export const hostsetupJa: Record<keyof typeof hostsetupEn, string> = {
   "hostsetup.about.seasons.text": "シーズンを作り、Smashyのトーナメントやstart.ggの大会を追加してポイントを決めれば、Smashyが順位表を管理します。シーンの名前で作るあなたたちのPR。",
   "hostsetup.about.discord.title": "DiscordでSmashy",
   "hostsetup.about.discord.text": "サーバーにSmashyボットを追加すると、プレイヤーはDiscordのまま /bracket、/upcoming、/results、/next を使えます。",
+  "hostsetup.bot.thisHost": "この主催者",
   "hostsetup.about.night": "大会当日の流れ",
   "hostsetup.about.night.1": "大会を作ってリンクをシェアするか、QRコード付きのポスターを印刷します。選手が参加登録します。",
   "hostsetup.about.night.2": "会場にテレビはありますか？ 会場スクリーンが、今どの台で誰が対戦しているかを大きな文字で表示し、自動で更新されます。",

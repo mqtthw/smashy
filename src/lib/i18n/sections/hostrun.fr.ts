@@ -223,6 +223,7 @@ export const hostrunFr: Record<keyof typeof hostrunEn, string> = {
   "hostrun.err.pickTime": "Choisis une date et une heure de début.",
   "hostrun.err.addWhere": "Indique où ça se passe (salle ou ville).",
   "hostrun.err.description": "La description peut faire jusqu'à 2000 caractères.",
+  "hostrun.err.contactInfo": "Pas de liens, d'e-mails, de numéros de téléphone ni de réseaux sociaux dans les détails du tournoi.",
   "hostrun.err.saveFailed": "Impossible d'enregistrer. Réessaie.",
   "hostrun.err.notEditable": "Ce tournoi ne peut plus être modifié (le bracket a commencé, ou il a été annulé).",
   "hostrun.err.manyBrackets": "Tu as ajouté beaucoup de brackets aujourd'hui. Réessaie demain.",

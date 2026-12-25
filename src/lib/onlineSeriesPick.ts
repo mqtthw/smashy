@@ -5,6 +5,9 @@ export type OfficialNext = { id: string; name: string; game: GameKey; startsAt: 
 
 /** Sign-ups close this long after the listed start, even if the bracket never started (the database's own rule). */
 export const LATE_JOIN_MS = 3 * 3600_000;
+/** Whether an event still takes sign-ups. An extra bracket does until its host closes or starts it (they're often made on the day). */
+export const signupsOpen = (e: { status: string; startsAt: string; extra: boolean }, now: number): boolean =>
+  e.status === "open" && (e.extra || now < Date.parse(e.startsAt) + LATE_JOIN_MS);
 /** The home page starts showing one this long before it begins. */
 export const SHOW_FROM_MS = 21 * 24 * 3600_000;
 /** A smaller count than this isn't shown on the card: "1 signed up" puts people off. The event's page always shows it. */

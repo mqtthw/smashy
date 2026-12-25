@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { AVATARS_BUCKET } from "./avatarLinks";
 import { blockedReason, checkImage, hasImageSafetyKey } from "./imageSafety";
+import type { MessageKey } from "./i18n/base";
 import { createAdminClient } from "./supabase/admin";
 
 const SIDE = 400;
@@ -18,11 +19,11 @@ export async function deleteAvatarFiles(userId: string, keep?: string) {
 
 const MAX_BYTES = 8 * 1024 * 1024;
 
-/** Sets someone's profile picture. A string is a message for them. */
-export async function setAvatar(userId: string, file: File): Promise<string | null> {
-  if (!hasImageSafetyKey()) return "Profile pictures aren't switched on yet.";
-  if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) return "Use a JPG, PNG, WebP or GIF image.";
-  if (file.size > MAX_BYTES) return "That image is too big (8 MB max).";
+/** Sets someone's profile picture. Anything but null is the phrase that tells them why not. */
+export async function setAvatar(userId: string, file: File): Promise<MessageKey | null> {
+  if (!hasImageSafetyKey()) return "people.err.pictureOff";
+  if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) return "people.err.pictureType";
+  if (file.size > MAX_BYTES) return "people.err.pictureBig";
   return saveAvatar(userId, Buffer.from(await file.arrayBuffer()));
 }
 
@@ -51,9 +52,7 @@ export async function copyStartggAvatar(userId: string, url: string): Promise<bo
   }
 }
 
-const KEPT_THEIRS = "They already have a picture.";
-
-async function saveAvatar(userId: string, input: Buffer, { onlyIfEmpty = false } = {}): Promise<string | null> {
+async function saveAvatar(userId: string, input: Buffer, { onlyIfEmpty = false } = {}): Promise<MessageKey | null> {
   let data: Buffer;
   try {
     data = await sharp(input, { limitInputPixels: 50_000_000, failOn: "error" })
@@ -62,25 +61,25 @@ async function saveAvatar(userId: string, input: Buffer, { onlyIfEmpty = false }
       .webp({ quality: 85 })
       .toBuffer();
   } catch {
-    return "That file couldn't be read as an image.";
+    return "people.err.pictureUnreadable";
   }
   try {
     const reason = blockedReason(await checkImage(data));
-    if (reason) return "This picture can't be used on Smashy. It looks like it breaks the rules (Smashy has teen users).";
+    if (reason) return "people.err.pictureBlocked";
   } catch (e) {
     console.error("Avatar safety check failed", e instanceof Error ? e.message : e);
-    return "Couldn't check the picture right now. Please try again.";
+    return "people.err.pictureCheck";
   }
   const db = createAdminClient();
   const path = `${userId}/${randomUUID()}.webp`;
   const { error: upError } = await db.storage.from(AVATARS_BUCKET).upload(path, data, { contentType: "image/webp", cacheControl: "31536000" });
-  if (upError) return "Couldn't save the picture. Please try again.";
+  if (upError) return "people.err.pictureSave";
   let update = db.from("profiles").update({ avatar_path: path }).eq("id", userId);
   if (onlyIfEmpty) update = update.is("avatar_path", null); // they picked one meanwhile: keep theirs
   const { data: saved, error } = await update.select("id");
   if (error || !saved?.length) {
     await db.storage.from(AVATARS_BUCKET).remove([path]);
-    return error ? "Couldn't save the picture. Please try again." : KEPT_THEIRS;
+    return "people.err.pictureSave";
   }
   await deleteAvatarFiles(userId, path); // the old one
   return null;

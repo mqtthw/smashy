@@ -7,11 +7,12 @@ import GameOptions from "@/components/GameOptions";
 import type { GameKey } from "@/lib/games";
 import { parseClipLink } from "@/lib/reelLinks";
 import { shareClip, type ShareClipState } from "../actions";
+import { answerOffline } from "@/lib/answerOffline";
 import { useT } from "@/lib/i18n/client";
 
 export default function ShareClipForm({ defaultGame }: { defaultGame: GameKey }) {
   const t = useT();
-  const [state, action, pending] = useActionState<ShareClipState, FormData>(shareClip, {});
+  const [state, action, pending] = useActionState<ShareClipState, FormData>(answerOffline(shareClip, () => ({ error: t("common.offline") })), {});
   const [link, setLink] = useState("");
   const [sent, setSent] = useState(""); // the link the last answer is about
   const [left, setLeft] = useState(false); // red only once they've left the box, not while still typing

@@ -1,5 +1,6 @@
 "use client";
 // League step L3: reporting your weekly set, and the organizer settling sets.
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { attempt } from "@/components/host/attempt";
 import { useT } from "@/lib/i18n/client";
@@ -16,6 +17,7 @@ export function MyLeagueSet({
   shownScore: { mine: number; theirs: number } | null; oppTag: string;
 }) {
   const t = useT();
+  const router = useRouter();
   const need = Math.floor(bestOf / 2) + 1;
   const [mine, setMine] = useState(need);
   const [theirs, setTheirs] = useState(0);
@@ -24,7 +26,11 @@ export function MyLeagueSet({
   const send = (a: number, b: number) =>
     start(async () => {
       const res = await attempt(() => reportLeagueSet(leagueId, setId, a, b), t("common.offline"));
-      if (res.error) return setNote({ error: true, text: res.error });
+      if (res.error) {
+        setNote({ error: true, text: res.error });
+        if (res.error !== t("common.offline")) router.refresh(); // the set may have been settled meanwhile: show it as it is now
+        return;
+      }
       setNote({ text: t(res.state === "confirmed" ? "league.my.confirmedNote" : res.state === "disputed" ? "league.my.disputedNote" : "league.my.reportedNote") });
     });
   const games = Array.from({ length: need + 1 }, (_, i) => i);

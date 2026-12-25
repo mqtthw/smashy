@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deleteReplayClip, postReplayClip, renameReplayClip } from "@/app/replays/clip-actions";
 import { showToast } from "@/components/ui/Toaster";
+import { tryAction } from "@/lib/actionTry";
 import { useT } from "@/lib/i18n/client";
 import { POST_MAX_LENGTH } from "@/lib/postConstants";
 
@@ -32,11 +33,16 @@ export function PostClipForm({ id, title, onPosted }: { id: string; title: strin
         e.preventDefault();
         setError(null);
         start(async () => {
-          const res = await postReplayClip(id, body, spoiler);
-          if (res.error) setError(res.error);
+          let postId: string | null = null;
+          const failed = await tryAction(async () => {
+            const res = await postReplayClip(id, body, spoiler);
+            postId = res.postId ?? null;
+            return res;
+          }, t("common.offline"));
+          if (failed) setError(failed);
           else {
-            setPosted(res.postId ?? null);
-            onPosted?.(res.postId ?? null);
+            setPosted(postId);
+            onPosted?.(postId);
           }
         });
       }}
@@ -71,9 +77,9 @@ export default function ClipTools({ id, title, postId }: { id: string; title: st
         onSubmit={(e) => {
           e.preventDefault();
           start(async () => {
-            const res = await renameReplayClip(id, name);
-            showToast(res.error ?? t("play.clip.renamed"));
-            if (!res.error) router.refresh();
+            const failed = await tryAction(() => renameReplayClip(id, name), t("common.offline"));
+            showToast(failed ?? t("play.clip.renamed"));
+            if (!failed) router.refresh();
           });
         }}
       >
@@ -91,8 +97,8 @@ export default function ClipTools({ id, title, postId }: { id: string; title: st
         onClick={() => {
           if (!window.confirm(t("play.clip.deleteConfirm"))) return;
           start(async () => {
-            const res = await deleteReplayClip(id);
-            if (res.error) showToast(res.error);
+            const failed = await tryAction(() => deleteReplayClip(id), t("common.offline"));
+            if (failed) showToast(failed);
             else router.push("/replays/clips");
           });
         }}

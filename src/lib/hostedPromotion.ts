@@ -2,9 +2,8 @@
 // notification for every player), and day-before reminders for people signed up. Server-only.
 import "server-only";
 import { finalPlacements, type EngineSet } from "./bracketEngine";
-import { pageAll } from "./pageAll";
 import { createAdminClient } from "./supabase/admin";
-import { accountsBehind } from "./hostedTeams";
+import { accountsBehind, eventAccounts } from "./hostedTeams";
 import { langsFor, trFor } from "./i18n/recipients";
 import { placeIn } from "./i18n/core";
 
@@ -87,11 +86,11 @@ export async function sendHostedReminders(): Promise<number> {
   const list = ((events ?? []) as { id: string; name: string; parent_id: string | null }[]).sort((a, b) => Number(!!a.parent_id) - Number(!!b.parent_id));
   for (const e of list) {
     const href = `/host/${e.id}`;
-    const entrants = await pageAll<{ user_id: string }>((a, b) => db.from("hosted_entrants").select("user_id").eq("event_id", e.id).order("user_id").range(a, b));
+    const accounts = await eventAccounts(e.id, db);
     const hrefs = e.parent_id ? [href, `/host/${e.parent_id}`] : [href];
     const { data: already } = await db.from("notifications").select("user_id").eq("type", "event_reminder").in("event_href", hrefs);
     const done = new Set((already ?? []).map((r) => r.user_id as string));
-    const rows = entrants.filter((x) => !done.has(x.user_id)).map((x) => ({ user_id: x.user_id, actor_id: null, type: "event_reminder", event_name: e.name, event_href: href }));
+    const rows = accounts.filter((id) => !done.has(id)).map((user_id) => ({ user_id, actor_id: null, type: "event_reminder", event_name: e.name, event_href: href }));
     if (!rows.length) continue;
     const { error } = await db.from("notifications").insert(rows);
     if (error) console.error("hosted reminders failed", error.message);

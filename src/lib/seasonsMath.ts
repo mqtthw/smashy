@@ -86,13 +86,25 @@ export function computeStandings(opts: {
   /** Extra merges that apply unless an admin set one (a member linked to their start.gg player). */
   autoMerge?: Map<string, string>;
 }): StandingRow[] {
-  const merged = new Map<string, string>(opts.autoMerge ?? []);
+  const merged = new Map<string, string>();
   const names = new Map<string, string>();
   const leftOut = new Set<string>();
   for (const o of opts.overrides) {
-    if (o.mergedInto) merged.set(o.key, o.mergedInto); // (a linked start.gg player stays with its member)
+    // A merge that would close a circle joins nobody new, and would split everyone in it into separate rows.
+    if (o.mergedInto && rootOf(o.mergedInto, merged) !== o.key) merged.set(o.key, o.mergedInto);
     if (o.displayName?.trim()) names.set(o.key, o.displayName.trim());
     if (o.leftOut) leftOut.add(o.key);
+  }
+  for (const [player, member] of opts.autoMerge ?? []) {
+    if (merged.has(player)) continue; // an admin said who this is
+    // An admin had merged the member into the start.gg entry before they linked it: the member leads now, with
+    // whatever the admins set on that entry. (Both links together were a circle: one player in two rows.)
+    if (rootOf(member, merged) === player) {
+      merged.delete(member);
+      if (names.has(player) && !names.has(member)) names.set(member, names.get(player)!);
+      if (leftOut.has(player)) leftOut.add(member);
+    }
+    merged.set(player, member);
   }
 
   // A player's name: the newest one they played under; for merged entries, the newest under the entry they now count as.

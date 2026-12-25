@@ -10,6 +10,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { Suspense } from "react";
 import GameBadge from "@/components/GameBadge";
 import PlaceMark from "@/components/ui/PlaceMark";
+import LoadFailed from "@/components/brackets/LoadFailed";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { GAME_KEYS, GAMES, type GameKey } from "@/lib/games";
 import { majorHref } from "@/lib/handMajors";
@@ -31,7 +32,7 @@ const validKey = (key: string) => /^[\p{L}\p{N}]{1,40}$/u.test(key);
  * crawlers open a name a few times in a row, so the same scan of every game's brackets (about 600 KB of
  * records) ran 3 times per name. An admin's new name link shows within 15 minutes.
  */
-async function gather(key: string): Promise<{ game: GameKey; placings: NamePlacing[] }[]> {
+async function gather(key: string): Promise<{ games: { game: GameKey; placings: NamePlacing[] }[]; failed: boolean }> {
   "use cache: remote";
   cacheTag(MAJORS_TAG);
   let failed = false; // a failed lookup is kept for seconds, not minutes
@@ -51,7 +52,7 @@ async function gather(key: string): Promise<{ game: GameKey; placings: NamePlaci
   }
   if (failed) cacheLife("seconds");
   else cacheLife({ stale: 300, revalidate: 900, expire: 3600 });
-  return games;
+  return { games, failed };
 }
 
 /** The spelling used most often. */
@@ -64,15 +65,17 @@ const shownName = (all: NamePlacing[]) => {
 export async function generateMetadata(props: PageProps<"/history/name/[key]">): Promise<Metadata> {
   const key = decodeURIComponent((await props.params).key);
   if (!validKey(key)) return {};
-  const games = await gather(key).catch(() => []);
-  const name = shownName(games.flatMap((g) => g.placings));
+  const found = await gather(key).catch(() => null);
+  const name = shownName((found?.games ?? []).flatMap((g) => g.placings));
   return name ? { title: (await getT())("history.name.metaTitle", { name }), robots: { index: false } } : {};
 }
 
 async function NamePage({ params }: { params: PageProps<"/history/name/[key]">["params"] }) {
   const key = decodeURIComponent((await params).key);
   if (!validKey(key)) notFound();
-  const [t, games] = await Promise.all([getT(), gather(key)]);
+  const [t, { games, failed }] = await Promise.all([getT(), gather(key)]);
+  // Nothing found because the records couldn't be read: that isn't a name nobody used.
+  if (!games.length && failed) return <LoadFailed text={t("history.loadFailed")} again={t("browse.tryAgain")} />;
   if (!games.length) notFound();
   const name = shownName(games.flatMap((g) => g.placings));
 

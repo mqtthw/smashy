@@ -4,7 +4,8 @@
 import { isTimeZone } from "@/lib/timeZone";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { actionError, type ActionResult } from "@/lib/actionErrors";
+import type { ActionResult } from "@/lib/actionErrors";
+import { actionProblem } from "@/lib/actionProblem";
 import { isGameKey } from "@/lib/games";
 import { contactInfoReason } from "@/lib/guardrails";
 import { getT } from "@/lib/i18n/server";
@@ -67,7 +68,7 @@ export async function createLeague(_prev: LeagueFormState, formData: FormData): 
     })
     .select("id")
     .single();
-  if (error) return { error: actionError(error).error ?? t("league.err.save") };
+  if (error) return { error: (await actionProblem(error)).error ?? t("league.err.save") };
   redirect(`/leagues/${data.id}`);
 }
 
@@ -76,7 +77,7 @@ async function call(fn: "join_league" | "leave_league", id: string): Promise<Act
   const userId = await getVerifiedUserId();
   if (!userId) redirect(`/signin?next=${encodeURIComponent(`/leagues/${id}`)}`);
   const { error } = await (await createClient()).rpc(fn, { lg: id });
-  if (error) return actionError(error);
+  if (error) return actionProblem(error);
   revalidatePath(`/leagues/${id}`);
   return {};
 }
@@ -93,7 +94,7 @@ export async function removeLeaguePlayer(id: string, person: string): Promise<Ac
   if (!UUID.test(id) || !UUID.test(person)) return { error: (await getT())("league.err.unavailable") };
   if (!(await getVerifiedUserId())) redirect(`/signin?next=${encodeURIComponent(`/leagues/${id}`)}`);
   const { error } = await (await createClient()).rpc("league_remove_player", { lg: id, person });
-  if (error) return actionError(error);
+  if (error) return actionProblem(error);
   revalidatePath(`/leagues/${id}`);
   return {};
 }
@@ -176,7 +177,7 @@ export async function reportLeagueSet(leagueId: string, setId: string, mine: num
   if (!UUID.test(leagueId) || !UUID.test(setId)) return { error: (await getT())("league.err.unavailable") };
   if (!(await getVerifiedUserId())) redirect(`/signin?next=${encodeURIComponent(`/leagues/${leagueId}`)}`);
   const { data, error } = await (await createClient()).rpc("report_league_set", { s: setId, mine, theirs });
-  if (error) return actionError(error);
+  if (error) return actionProblem(error);
   revalidatePath(`/leagues/${leagueId}`);
   return { state: String(data) };
 }

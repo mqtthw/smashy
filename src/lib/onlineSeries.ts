@@ -24,7 +24,7 @@ async function keptOfficial(): Promise<{ events: OfficialNext[] } | Unreadable> 
   "use cache: remote";
   const { data, error } = await createAdminClient()
     .from("hosted_events")
-    .select("id, name, game, starts_at, entrants:hosted_entrants ( count )")
+    .select("id, name, game, starts_at, entrants:hosted_entrants ( count ), guests:hosted_guests ( count )")
     .eq("official", true)
     .eq("status", "open")
     .is("removed_at", null)
@@ -37,8 +37,8 @@ async function keptOfficial(): Promise<{ events: OfficialNext[] } | Unreadable> 
   }
   cacheLife({ stale: 300, revalidate: 900, expire: 3600 });
   return {
-    events: (data as unknown as { id: string; name: string; game: GameKey; starts_at: string; entrants: { count: number }[] }[]).map((e) => ({
-      id: e.id, name: e.name, game: e.game, startsAt: e.starts_at, entrants: e.entrants[0]?.count ?? 0,
+    events: (data as unknown as { id: string; name: string; game: GameKey; starts_at: string; entrants: { count: number }[]; guests: { count: number }[] }[]).map((e) => ({
+      id: e.id, name: e.name, game: e.game, startsAt: e.starts_at, entrants: (e.entrants[0]?.count ?? 0) + (e.guests[0]?.count ?? 0), // teams in a doubles bracket are guests rows
     })),
   };
 }

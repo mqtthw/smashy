@@ -107,6 +107,9 @@ export default function FloorRead({ mode }: { mode: FloorMode }) {
   });
   const canvas = useRef<HTMLCanvasElement>(null);
   const live = useRef<Live>(fresh());
+  // The try already judged. Next keeps a page you leave and runs its effects again when you come back, which played the
+  // try again and added an 11th try.
+  const judged = useRef<FloorPick | null>(null);
   const hits = useMemo(() => results.map((r) => won(r.pick, r.verdict)), [results]);
   const score = hits.filter(Boolean).length;
   const reads = results.filter((r) => won(r.pick, r.verdict)).map((r) => r.verdict.ms!);
@@ -119,6 +122,7 @@ export default function FloorRead({ mode }: { mode: FloorMode }) {
   }, [mode]);
 
   const record = useCallback((q: FloorPick, verdict: Verdict) => {
+    judged.current = q;
     setResults((list) => {
       const next = [...list, { pick: q, verdict }];
       const got = next.filter((x) => won(x.pick, x.verdict)).length;
@@ -136,6 +140,12 @@ export default function FloorRead({ mode }: { mode: FloorMode }) {
 
   useEffect(() => {
     if (!pick) return;
+    if (judged.current === pick) {
+      // Left while the result was still playing: go straight to Next.
+      live.current.phase = "done";
+      setPhase("done");
+      return;
+    }
     live.current = fresh();
     let on = true;
     let raf = 0;

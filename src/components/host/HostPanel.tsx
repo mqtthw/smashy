@@ -98,7 +98,7 @@ export default function HostPanel({
   };
 
   return (
-    <section className="card flex flex-col gap-3 p-4" aria-labelledby="host-tools" data-unsaved-seeding={dirty || undefined}>
+    <section className="card flex flex-col gap-3 p-4" aria-labelledby="host-tools" data-unsaved-seeding={dirty ? eventId : undefined}>
       <h2 id="host-tools" className="font-bold">{t("hostrun.panel.title")}</h2>
       {error && <p className="text-sm text-danger">{error}</p>}
       {editable && !mainHost ? null : editable ? (

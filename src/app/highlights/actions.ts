@@ -6,7 +6,9 @@ import { CHARACTERS } from "@/lib/characters";
 import { toEmbed } from "@/lib/embeds";
 import { GAME_KEYS, type GameKey } from "@/lib/games";
 import { GUIDE_MAX_LENGTH, HIGHLIGHT_TYPES, type HighlightType } from "@/lib/highlightTypes";
-import { actionError, type ActionResult } from "@/lib/actionErrors";
+import type { ActionResult } from "@/lib/actionErrors";
+import { actionProblem } from "@/lib/actionProblem";
+import { isRuleRefusal, postErrorMessage } from "@/lib/postErrors";
 import { createClient, getVerifiedUserId } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n/server";
 
@@ -44,7 +46,7 @@ export async function createHighlight(_prev: HighlightFormState, formData: FormD
     .select("id")
     .single();
   // The database's own rule messages (limits, and the under-18 contact-info rule) are written for people.
-  if (error) return { error: error.code === "P0001" || error.code === "P0429" ? error.message : t("media.err.couldntSave") };
+  if (error) return { error: isRuleRefusal(error.code) ? postErrorMessage(t, error.message, error.code) : t("media.err.couldntSave") };
   redirect(`/h/${data.id}`);
 }
 
@@ -55,7 +57,7 @@ export async function toggleVote(highlightId: string, vote: boolean): Promise<Ac
   const { error } = vote
     ? await supabase.from("highlight_votes").upsert({ highlight_id: highlightId, user_id: userId }, { onConflict: "highlight_id,user_id", ignoreDuplicates: true })
     : await supabase.from("highlight_votes").delete().eq("highlight_id", highlightId).eq("user_id", userId);
-  if (error) return actionError(error);
+  if (error) return actionProblem(error);
   refresh();
   return {};
 }

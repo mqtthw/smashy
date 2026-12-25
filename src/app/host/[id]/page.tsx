@@ -48,7 +48,8 @@ import PostCard from "@/components/feed/PostCard";
 import { getHostedEventPosts } from "@/lib/posts";
 import Results from "@/components/host/Results";
 import NintendoNotice from "@/components/host/NintendoNotice";
-import { LATE_JOIN_MS } from "@/lib/onlineSeriesPick";
+import { hostMessageText, startsInAnyLanguage } from "@/lib/hostedAlerts";
+import { LATE_JOIN_MS, signupsOpen } from "@/lib/onlineSeriesPick";
 import EventShareActions from "@/components/host/EventShareActions";
 import { bracketPlayers, bracketResults, connectCodeFor, latestResults, liveGameScores, loadEngineSets, openSets, setStations, toBracket, type OpenSet } from "@/lib/hostedBracket";
 import LiveReportButton from "@/components/play/LiveReportButton";
@@ -67,7 +68,7 @@ import PaidList from "@/components/host/PaidList";
 import DiscordCard from "@/components/host/DiscordCard";
 import { getDiscordStatus } from "@/lib/discord";
 import { NoShowDq } from "@/components/host/NoShowButtons";
-import { noShowStatus, setStarted } from "@/lib/setups";
+import { clockStart, noShowStatus, setStarted } from "@/lib/setups";
 import { getPaidEntries, getWaitlist } from "@/lib/hostedExtras";
 import { waitlistNames, waitlistPosition } from "@/lib/waitlist";
 import { entryIdFor } from "@/lib/hostedTeams";
@@ -159,11 +160,15 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
   const startMs = Date.parse(event.startsAt);
   const started = nowMs >= startMs;
   const opens = checkInOpensAt(event);
-  // An extra bracket takes sign-ups until the host closes them or starts it (they're often made on the day).
-  const canJoin = event.status === "open" && (nowMs < startMs + LATE_JOIN_MS || !!event.parentId) && !event.removed; // until the bracket starts (round 1615), or 3 hours after the listed time
+  const canJoin = signupsOpen({ status: event.status, startsAt: event.startsAt, extra: !!event.parentId }, nowMs) && !event.removed; // until the bracket starts (round 1615), or 3 hours after the listed time
   // Check-in stays open until the host starts the bracket (hosts often start a few minutes late).
   const beforeBracket = ["open", "closed"].includes(event.status) && !bracketStarted;
   const checkInOpen = event.checkinMinutes > 0 && opens !== null && nowMs >= opens && beforeBracket;
+  // Signed up and waiting for the host to start it (until 3 hours after the start time): from when check-in opens or,
+  // with no check-in, from an hour before the start.
+  const waitsFrom = event.checkinMinutes > 0 ? opens : startMs - 3_600_000;
+  const waiting = !!me && beforeBracket && !social && !event.removed && waitsFrom !== null && nowMs < startMs + LATE_JOIN_MS;
+  const watching = waiting && nowMs >= waitsFrom;
   const checkedInCount = entrants.filter((x) => x.checkedIn).length;
   const notCheckedIn = event.checkinMinutes > 0 ? entrants.filter((x) => !x.checkedIn) : [];
   // Players: their set that's being called now. Host: every set that's ready or being played.
@@ -198,7 +203,7 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
     const live = await openSets(event.id);
     // Recent "Help needed" calls to this TO, for any set (matched to the open sets below).
     const { data: calls } = live.length
-      ? await supabase.from("notifications").select("event_href").eq("user_id", userId!).eq("type", "event_update").like("event_name", "Help needed:%").like("event_href", "/host/set/%").gt("created_at", new Date(nowMs - 30 * 60_000).toISOString())
+      ? await supabase.from("notifications").select("event_href").eq("user_id", userId!).eq("type", "event_update").or(startsInAnyLanguage("alert.ev.help")).like("event_href", "/host/set/%").gt("created_at", new Date(nowMs - 30 * 60_000).toISOString())
       : { data: [] };
     const helpWanted = new Set(((calls ?? []) as { event_href: string }[]).map((c) => c.event_href));
     // Online events: which players (with accounts; walk-ins can't add one) haven't added a connect code.
@@ -207,6 +212,7 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
       const { data: codes } = await createAdminClient().from("hosted_connect_codes").select("user_id").eq("event_id", event.id);
       hasCode = new Set(((codes ?? []) as { user_id: string }[]).map((c) => c.user_id));
     }
+    const roundRobin = new Set(sets.filter((s) => s.bracket === "RR").map((s) => s.key));
     const guests = new Set(entrants.filter((x) => x.guest).map((x) => x.userId));
     const missingCode = (ids: (string | null)[]) =>
       hasCode ? ids.filter((id): id is string => !!id && !guests.has(id) && !hasCode!.has(id)).map((id) => tagOf.get(id) ?? t("event.player")) : [];
@@ -220,7 +226,7 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
     const clockFor = (s: Row) => {
       const clock = noShowStatus({
         minutes: event.noShowMinutes,
-        since: s.live?.stationAt ? Date.parse(s.live.stationAt) : event.setups ? null : since(s),
+        since: clockStart({ stationAt: s.live?.stationAt, calledAt: since(s), setups: event.setups, roundRobin: roundRobin.has(s.id) }),
         now: nowMs,
         started: s.state === "live" || setStarted(s.live),
         here: s.live?.here,
@@ -254,15 +260,15 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
   const loadHostMessages = async (): Promise<{ text: string; at: string }[]> => {
     if (!userId || (!isHost && !me)) return [];
     const db = isHost ? createAdminClient() : await createClient();
-    let q = db.from("notifications").select("event_name, created_at").eq("type", "event_update").eq("event_href", `/host/${event.id}`).like("event_name", "Host: %");
+    let q = db.from("notifications").select("event_name, created_at").eq("type", "event_update").eq("event_href", `/host/${event.id}`).or(startsInAnyLanguage("alert.ev.hostSays"));
     if (!isHost) q = q.eq("user_id", userId);
     const { data } = await q.order("created_at", { ascending: false }).limit(isHost ? 60 : 3);
     const seen = new Set<string>();
-    const suffix = ` (${event.name})`;
+    // The host reads everyone's copy, each in its reader's language: the same message is shown once.
     return ((data ?? []) as { event_name: string; created_at: string }[])
-      .filter((n) => !seen.has(n.event_name) && seen.add(n.event_name))
-      .slice(0, 3)
-      .map((n) => ({ text: n.event_name.replace(/^Host: /, "").replace(suffix, "").trim(), at: n.created_at }));
+      .map((n) => ({ text: hostMessageText(n.event_name, event.name), at: n.created_at }))
+      .filter((m) => !seen.has(m.text) && seen.add(m.text))
+      .slice(0, 3);
   };
   // Online: my opponent's connect code right under "Your set is ready" (the server shows it to the two players and the TO).
   const opponentId = mySet ? (mySet.p[0].id === myId ? mySet.p[1].id : mySet.p[0].id) : null;
@@ -423,9 +429,10 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
         <EventBrackets brackets={brackets} currentId={event.id} mine={myEntries} signedIn={!!userId} addHref={addBracketHref} now={nowMs} />
       )}
 
-      {/* Also while I'm signed up and waiting, until 3 hours after the start time (round 1625): my first set shows up by itself. */}
-      {((bracketStarted && !finished) || (!!me && checkInOpen && nowMs < startMs + LATE_JOIN_MS && !social && !event.removed)) && <BracketLive eventId={event.id} />}
+      {/* Also while I'm signed up and waiting (round 1625): my first set shows up by itself. */}
+      {((bracketStarted && !finished) || watching) && <BracketLive eventId={event.id} />}
       {me && !me.checkedIn && event.checkinMinutes > 0 && !checkInOpen && beforeBracket && opens !== null && <RefreshAt iso={new Date(opens).toISOString()} />}
+      {waiting && !watching && event.checkinMinutes === 0 && <RefreshAt iso={new Date(waitsFrom).toISOString()} />}
       {isHost && <PendingInTitle count={running.filter((s) => s.reported).length} />}
       {hostMessages.length > 0 && !finished && (
         <section className="card ev-note flex flex-col gap-1.5 p-4" aria-labelledby="host-messages">
@@ -702,7 +709,7 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
             checkIn={event.checkinMinutes > 0}
             teams={doubles}
           />
-          {swiss && event.status === "in_progress" && !sets.some(isElimination) && <SwissRound eventId={event.id} round={swiss.round} rounds={swiss.rounds} open={swiss.open} canRepair={swiss.untouched} />}
+          {swiss && event.status === "in_progress" && !sets.some(isElimination) && <SwissRound eventId={event.id} round={swiss.round} rounds={swiss.rounds} open={swiss.open} canRepair={swiss.untouched && !running.some((s) => s.reported)} />}
           {finalWaiting && event.status === "in_progress" && event.finalFormat && (
             <FinalBracketStart eventId={event.id} size={event.finalSize ?? 8} format={FORMAT_LABEL[event.finalFormat]} ready={finalWaiting.ready} first={event.format === "swiss" ? "Swiss rounds" : "pools"} />
           )}

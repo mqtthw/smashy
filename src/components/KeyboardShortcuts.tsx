@@ -41,8 +41,8 @@ export default function KeyboardShortcuts() {
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
       // A page that used the key itself, a held-down key, and the Arcade's games, where any key can be the answer:
-      // pressing n in a reaction test used to leave the game (round 1625).
-      if (e.defaultPrevented || e.repeat || /^\/arcade\/./.test(location.pathname)) return;
+      // pressing n in a reaction test used to leave the game (round 1625). The home page has one of them too.
+      if (e.defaultPrevented || e.repeat || /^\/arcade\/./.test(location.pathname) || seen(".arcade-stage")) return;
       const open = document.querySelector("dialog[open]");
       if (open && !(e.key === "?" && open === dialog.current)) return;
 
@@ -76,7 +76,8 @@ export default function KeyboardShortcuts() {
         if (search) search.focus();
         else router.push("/search");
       } else if (e.key === "j" || e.key === "k") {
-        const posts = [...document.querySelectorAll<HTMLElement>("main article")];
+        // On screen only: pages you left are kept, hidden, and so is a post you said "Not interested" to.
+        const posts = [...document.querySelectorAll<HTMLElement>("main article")].filter((p) => p.getClientRects().length > 0);
         if (!posts.length) return;
         e.preventDefault();
         const current = posts.findIndex((p) => p.getBoundingClientRect().top >= 60);

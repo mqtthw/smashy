@@ -26,6 +26,7 @@ export const playFr: Record<keyof typeof playEn, string> = {
 
   // Hosting a lobby
   "play.host.button": "+ Ouvrir un lobby",
+  "play.host.yours": "Ton lobby {game}",
   "play.host.game": "Jeu",
   "play.host.openFor": "Ouvert pendant",
   "play.host.30min": "30 minutes",
@@ -93,6 +94,9 @@ export const playFr: Record<keyof typeof playEn, string> = {
   "play.err.typeFirst": "Écris d'abord un message.",
   "play.err.tooLong": "Les messages peuvent faire jusqu'à {n} caractères.",
   "play.err.notAllowed": "Ce message n'est pas autorisé (pas de liens ni de coordonnées).",
+  "play.err.lobbyContact": "Les liens et les coordonnées ne sont pas autorisés dans un lobby.",
+  "play.err.slow": "Pas si vite : attends quelques secondes entre deux messages.",
+  "play.err.slowMinute": "Tu as envoyé beaucoup de messages. Attends une minute avant d'en envoyer d'autres.",
   "play.err.sendFailed": "Impossible d'envoyer. Réessaie.",
   "play.err.pickReason": "Choisis une raison.",
   "play.err.gone": "Ce n'est plus disponible.",

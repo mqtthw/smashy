@@ -25,6 +25,7 @@ export const playEn = {
 
   // Hosting a lobby
   "play.host.button": "+ Host a lobby",
+  "play.host.yours": "Your {game} lobby",
   "play.host.game": "Game",
   "play.host.openFor": "Open for",
   "play.host.30min": "30 minutes",
@@ -92,6 +93,9 @@ export const playEn = {
   "play.err.typeFirst": "Type a message first.",
   "play.err.tooLong": "Messages can be up to {n} characters.",
   "play.err.notAllowed": "That message isn't allowed (no links or contact info).",
+  "play.err.lobbyContact": "Links and contact info aren't allowed in a lobby.",
+  "play.err.slow": "Slow down: wait a few seconds between messages.",
+  "play.err.slowMinute": "You've sent a lot of messages. Wait a minute, then send more.",
   "play.err.sendFailed": "Couldn't send. Try again.",
   "play.err.pickReason": "Pick a reason.",
   "play.err.gone": "That's no longer available.",

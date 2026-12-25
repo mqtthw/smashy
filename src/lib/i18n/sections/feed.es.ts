@@ -116,6 +116,9 @@ export const feedEs: Record<keyof typeof feedEn, string> = {
 
   // Photos
   "feed.photo.addFailed": "No se pudo agregar esa foto.",
+  "feed.photo.fast": "Estás agregando fotos demasiado rápido. Inténtalo de nuevo en un rato.",
+  "feed.photo.blocked": "Esta foto no se puede publicar en Smashy. Parece romper las reglas (Smashy tiene usuarios adolescentes).",
+  "feed.photo.expired": "Una de tus fotos caducó. Quítala y agrégala de nuevo.",
   "feed.photo.readFailed": "No se pudo leer esa foto. Prueba con un JPG o PNG.",
   "feed.photo.max": "Hasta {n} fotos y videos",
   "feed.media.full": "Hasta 4 fotos y videos, 2 de ellos videos",
@@ -206,6 +209,9 @@ export const feedEs: Record<keyof typeof feedEn, string> = {
   "feed.err.tooManyReports": "Enviaste muchos reportes. Espera un poco e inténtalo de nuevo.",
   "feed.err.reportFailed": "No se pudo enviar el reporte. Inténtalo de nuevo.",
   "feed.err.emoji": "Ese emoji no está disponible.",
+  "feed.err.contact": "Aquí no se permite compartir ni pedir datos de contacto.",
+  "feed.err.tooFast": "Estás publicando demasiado rápido. Espera un minuto e inténtalo de nuevo.",
+  "feed.err.postGone": "Esa publicación ya no está disponible.",
 
   // A post's page
   "feed.post.backDiscussions": "Discusiones",

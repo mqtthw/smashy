@@ -21,6 +21,16 @@ export function suggestDivisions<T extends { seed: number | null }>(players: T[]
   return out;
 }
 
+/**
+ * The organizer's list after the server's changed: people who signed up meanwhile go last, people who left are
+ * dropped, and everyone else keeps their place and the seed and division typed so far.
+ */
+export function mergeSetupRows<T extends { userId: string }>(rows: T[], players: T[]): T[] {
+  const now = new Set(players.map((p) => p.userId));
+  const listed = new Set(rows.map((r) => r.userId));
+  return [...rows.filter((r) => now.has(r.userId)), ...players.filter((p) => !listed.has(p.userId))];
+}
+
 /** How many divisions to suggest: about 8 players each (6 to 10), never more than there are pairs. */
 export function suggestedDivisionCount(players: number): number {
   if (players < 2) return 1;

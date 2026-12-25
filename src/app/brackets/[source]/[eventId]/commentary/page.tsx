@@ -14,9 +14,11 @@ import MajorHeadToHead from "@/components/history/MajorHeadToHead";
 import LuckyHeadToHead from "@/components/stats/LuckyHeadToHead";
 import { luckyStatsOn } from "@/lib/luckyStats";
 import { PageSkeleton } from "@/components/ui/Skeleton";
-import { getBracket, isSource } from "@/lib/brackets";
+import { getBracket, getEventPodium, isSource } from "@/lib/brackets";
 import { otherSets, pickCommentarySet, runOf, runRecord } from "@/lib/brackets/commentary";
+import { movesOn, refreshWindow } from "@/lib/brackets/refreshWindow";
 import { scoreLine } from "@/lib/brackets/score";
+import { getStartggPlayerIds } from "@/lib/brackets/startgg";
 import { SOURCE_NAMES, bracketPath } from "@/lib/brackets/types";
 import type { SetPlayer } from "@/lib/brackets/types";
 import { localRound } from "@/lib/i18n/rounds";
@@ -40,6 +42,7 @@ async function Commentary(props: PageProps<"/brackets/[source]/[eventId]/comment
   const e = bracket.event;
   const set = pickCommentarySet(bracket, picked);
   const others = otherSets(bracket, set);
+  // With this pool, for a picked set. "Follow live" keeps the visitor's own link: without a pool it moves on with the event.
   const here = (q: Record<string, string | null>) => {
     const p = new URLSearchParams();
     if (bracket.groupId) p.set("group", bracket.groupId);
@@ -49,7 +52,10 @@ async function Commentary(props: PageProps<"/brackets/[source]/[eventId]/comment
 
   // Both players' head-to-head: only for players who allow being shown, and recent sets only for members (each
   // asks start.gg).
-  const [a, b] = set ? (set.players as [SetPlayer, SetPlayer]) : [null, null];
+  // The bracket's sets come without player ids: asked for these two.
+  const pair = set ? (set.players as [SetPlayer, SetPlayer]) : null;
+  const known = pair && source === "startgg" ? await getStartggPlayerIds(pair.map((p) => p.entrantId)) : null;
+  const [a, b] = pair ? pair.map((p): SetPlayer => ({ ...p, playerId: known?.get(p.entrantId) ?? p.playerId })) : [null, null];
   const ids = a?.playerId && b?.playerId ? [a.playerId, b.playerId] : null;
   const allowed = ids ? await Promise.all(ids.map((id) => playerOnSmashy(id).then((r) => r.allowed).catch(() => false))) : [false, false];
   const showH2h = !!ids && allowed[0] && allowed[1];
@@ -91,9 +97,11 @@ async function Commentary(props: PageProps<"/brackets/[source]/[eventId]/comment
     );
   };
 
+  // Before the first set too, so "not started" gives way to it; and between phases, when the link moves on to the next.
+  const onward = movesOn(bracket, group) && !(await getEventPodium(source, bracket));
   return (
     <>
-      {bracket.live && <AutoRefresh seconds={30} />}
+      {(!bracket.finished || onward) && <AutoRefresh seconds={onward ? 60 : 30} {...refreshWindow(bracket)} />}
       <header className="flex flex-col gap-1">
         <h1 className="text-meta font-normal text-muted">
           <Link href={bracketPath(source, e.eventId, bracket.groupId)} className="hover:underline">{e.tournamentName} · {e.eventName}</Link> · {t("event.comm.title")}
@@ -101,7 +109,7 @@ async function Commentary(props: PageProps<"/brackets/[source]/[eventId]/comment
         <p className="text-meta text-muted">
           {picked && set?.id === picked ? (
             <>
-              {t("event.comm.picked")} <Link href={here({})} className="link">{t("event.comm.followLive")}</Link>
+              {t("event.comm.picked")} <Link href={`/brackets/${source}/${encodeURIComponent(e.eventId)}/commentary${group ? `?group=${encodeURIComponent(group)}` : ""}`} className="link">{t("event.comm.followLive")}</Link>
             </>
           ) : (
             t("event.comm.followsLive")

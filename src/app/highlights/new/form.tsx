@@ -5,6 +5,7 @@ import { localeFor } from "@/lib/i18n/base";
 import GameOptions from "@/components/GameOptions";
 
 import { useActionState, useState } from "react";
+import { answerOffline } from "@/lib/answerOffline";
 import { CHARACTERS } from "@/lib/characters";
 import { toEmbed } from "@/lib/embeds";
 import { keepValuesOnSubmit } from "@/lib/forms";
@@ -19,7 +20,7 @@ const input = "field";
 export default function NewHighlightForm({ defaultGame, defaultCharacter = "", defaultVs = "", defaultType = "combo_video" }: { defaultGame: GameKey; defaultCharacter?: string; defaultVs?: string; defaultType?: HighlightType }) {
   const t = useT();
   const lang = useLang();
-  const [state, action, pending] = useActionState<HighlightFormState, FormData>(createHighlight, {});
+  const [state, action, pending] = useActionState<HighlightFormState, FormData>(answerOffline(createHighlight, () => ({ error: t("common.offline") })), {});
   const [type, setType] = useState<HighlightType>(defaultType);
   const [game, setGame] = useState<GameKey>(defaultGame);
   const [character, setCharacter] = useState(defaultCharacter);

@@ -67,18 +67,23 @@ export default function EventsBrowser({
   const [radiusRaw, setRadius] = useStoredState("smashy.events.radius", String(NEAR_KM));
   const radius = (NEAR_CHOICES_KM as readonly number[]).includes(Number(radiusRaw)) ? Number(radiusRaw) : NEAR_KM;
   const canNear = rows.some((r) => typeof r.lat === "number");
+  const asked = useRef(0); // the latest pick: a location that arrives after another one changes nothing
   const pickCity = (value: string) => {
+    const mine = ++asked.current;
     if (value !== NEAR) { setLocating("idle"); return setCity(value); }
     if (!("geolocation" in navigator)) return setLocating("failed");
     setLocating("busy");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (mine !== asked.current) return;
         setHereRaw(`${pos.coords.latitude.toFixed(3)},${pos.coords.longitude.toFixed(3)}`);
         setCity(NEAR);
         setLocating("idle");
       },
       // Blocked is worth saying apart: trying again does nothing until the browser's setting changes.
-      (err) => setLocating(err.code === err.PERMISSION_DENIED ? "blocked" : "failed"),
+      (err) => {
+        if (mine === asked.current) setLocating(err.code === err.PERMISSION_DENIED ? "blocked" : "failed");
+      },
       { maximumAge: 30 * 60_000, timeout: 15_000 },
     );
   };

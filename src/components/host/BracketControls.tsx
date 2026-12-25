@@ -47,7 +47,8 @@ export default function BracketControls({ eventId, started, finished = false, re
         disabled={pending || readyCount < 2}
         onClick={() =>
           // The TO reordered the seeding below and hasn't saved it (round 1625): the bracket would use the old order.
-          window.confirm(`${document.querySelector("[data-unsaved-seeding]") ? `${t("hostbracket.controls.unsavedSeeding")}\n\n` : ""}${t("hostbracket.controls.startConfirm", { who })}`) &&
+          // This event's only: the last pages visited stay in the document, hidden.
+          window.confirm(`${document.querySelector(`[data-unsaved-seeding="${eventId}"]`) ? `${t("hostbracket.controls.unsavedSeeding")}\n\n` : ""}${t("hostbracket.controls.startConfirm", { who })}`) &&
           start(async () => {
             const res = await attempt(() => startBracket(eventId), t("common.offline"));
             if (res.error) setError(res.error);

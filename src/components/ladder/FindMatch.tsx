@@ -86,10 +86,11 @@ export default function FindMatch({ game, queuedCode, others }: { game: LadderGa
       setError(null);
       setWaiting(true);
       setSince(from);
+    } else if (waiting && res.error !== t("common.offline") && res.error !== t("common.tryAgain")) {
+      if (!stopped.current) stop(res.error ?? null); // back to the form, and out of the queue: they could still be paired from it
     } else {
+      // While waiting, a lost connection or a busy database passes: the next check tries again.
       setError(res.error ?? null);
-      // Only a lost connection is worth trying again by itself; anything else goes back to the form.
-      if (res.error !== t("common.offline")) setWaiting(false);
     }
   }
 

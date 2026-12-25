@@ -114,6 +114,9 @@ export const feedEn = {
 
   // Photos
   "feed.photo.addFailed": "Couldn't add that photo.",
+  "feed.photo.fast": "You're adding photos too fast. Try again in a bit.",
+  "feed.photo.blocked": "This photo can't be posted on Smashy. It looks like it breaks the rules (Smashy has teen users).",
+  "feed.photo.expired": "One of your photos expired. Remove it and add it again.",
   "feed.photo.readFailed": "Couldn't read that photo. Try a JPG or PNG.",
   "feed.photo.max": "Up to {n} photos and videos",
   "feed.media.full": "Up to 4 photos and videos, 2 of them videos",
@@ -204,6 +207,9 @@ export const feedEn = {
   "feed.err.tooManyReports": "You've sent a lot of reports. Wait a bit, then try again.",
   "feed.err.reportFailed": "Couldn't send the report. Please try again.",
   "feed.err.emoji": "That emoji isn't available.",
+  "feed.err.contact": "Sharing or asking for contact info isn't allowed here.",
+  "feed.err.tooFast": "You're posting too fast. Wait a minute and try again.",
+  "feed.err.postGone": "That post isn't available anymore.",
 
   // A post's page
   "feed.post.backDiscussions": "Discussions",

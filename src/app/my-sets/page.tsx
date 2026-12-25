@@ -6,7 +6,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import GameBadge from "@/components/GameBadge";
 import { LiveDot } from "@/components/majors/MajorParts";
-import { AlertPermission, AutoRefresh, CalledAlert } from "@/components/mysets/LiveAlerts";
+import AutoRefresh from "@/components/brackets/AutoRefresh";
+import { AlertPermission, CalledAlert } from "@/components/mysets/LiveAlerts";
 import { getMySets, isActiveSoon, type MyEvent, type MySet } from "@/lib/brackets/startgg";
 import { bracketPath, playerName, setPath } from "@/lib/brackets/types";
 import { createClient, getUserId } from "@/lib/supabase/server";
@@ -191,7 +192,19 @@ async function StartggSets({ refreshing }: { refreshing: boolean }) {
     );
   }
   const supabase = await createClient();
-  const { data: link } = await supabase.from("startgg_links").select("startgg_user_id, startgg_player_id").eq("user_id", userId).maybeSingle();
+  const { data: link, error: linkError } = await supabase.from("startgg_links").select("startgg_user_id, startgg_player_id").eq("user_id", userId).maybeSingle();
+  // The page keeps itself up to date through this, so it comes back by itself.
+  const cantLoad = (
+    <>
+      {!refreshing && <AutoRefresh />}
+      <p className="p-6 text-muted">{t("entering.mysets.startggDown")}</p>
+    </>
+  );
+  // A slow database isn't "not linked": that took a linked player's sets away and stopped the "You're up" alert.
+  if (linkError) {
+    console.error("My sets: start.gg link not read", linkError.message);
+    return cantLoad;
+  }
   if (!link) {
     return (
       <div className="p-4">
@@ -208,14 +221,7 @@ async function StartggSets({ refreshing }: { refreshing: boolean }) {
     console.error("My sets failed", e);
     return null;
   });
-  if (!events) {
-    return (
-      <>
-        {!refreshing && <AutoRefresh />}
-        <p className="p-6 text-muted">{t("entering.mysets.startggDown")}</p>
-      </>
-    );
-  }
+  if (!events) return cantLoad;
   if (!events.length) {
     return (
       <div className="p-4">

@@ -10,11 +10,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import CharacterIcon from "@/components/CharacterIcon";
 import { GAMES } from "@/lib/games";
-import { useLang, useT } from "@/lib/i18n/client";
+import { useT } from "@/lib/i18n/client";
 import { LUNAR_SITE, fetchLunarReplay, lunarWatchPath } from "@/lib/lunar";
 import { LEAD_FRAMES, comboSpan, type ComboSide, type LunarCombo } from "@/lib/lunarCombos";
 import { sliceWatch } from "@/lib/replayClip";
 import type { Watch } from "@/lib/replayWatch";
+import { useViewerLocale, useViewerTimeZone } from "@/lib/viewerTimeZone";
 import NewTab from "@/components/ui/NewTab";
 
 const ClipPlayer = dynamic(() => import("@/components/slippi/ClipPlayer"), { ssr: false, loading: () => <div className="aspect-[16/10] w-full rounded-[4px] bg-(--inset)" /> });
@@ -87,7 +88,9 @@ export function LunarComboPlayer({ combo, active }: { combo: LunarCombo; active:
 /** Whose combo it is, how big, where and when, Lunar's credit, and the links to Lunar's 3D player and the whole game. */
 export function LunarComboDetails({ combo }: { combo: LunarCombo }) {
   const t = useT();
-  const lang = useLang();
+  // The visitor's own day: the server's differed for an evening set, and React threw the clip area away and drew it again.
+  const timeZone = useViewerTimeZone();
+  const locale = useViewerLocale();
   const who = (s: ComboSide) => s.name ?? s.characterName ?? "?";
   const sideLine = (s: ComboSide) => (
     <span className="inline-flex items-center gap-1">
@@ -95,7 +98,7 @@ export function LunarComboDetails({ combo }: { combo: LunarCombo }) {
       <span className="font-semibold text-white/90">{who(s)}</span>
     </span>
   );
-  const day = combo.startAt ? new Date(combo.startAt).toLocaleDateString(lang, { month: "short", day: "numeric", year: "numeric" }) : null;
+  const day = combo.startAt ? new Date(combo.startAt).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric", timeZone }) : null;
   const chip = "inline-flex min-h-10 items-center rounded-[3px] bg-white/15 px-3 py-1 text-xs sm:min-h-8 font-semibold text-white hover:bg-white/25";
   return (
     <>
@@ -109,11 +112,11 @@ export function LunarComboDetails({ combo }: { combo: LunarCombo }) {
       <p className="flex flex-wrap items-center gap-2">
         {/* Round 1149: Lunar's own player runs the real game in 3D; it can't be shown inside Smashy (Lunar forbids
             framing), so this opens it at the combo (`t`: Lunar's frame number, a moment before the first hit). */}
-        <a href={`${LUNAR_SITE}/replay?id=${combo.replayId}&t=${Math.max(0, combo.startFrame - LEAD_FRAMES)}`} target="_blank" rel="noopener noreferrer" className={chip}>
+        <a href={`${LUNAR_SITE}/replay?id=${combo.replayId}&t=${Math.max(0, combo.startFrame - LEAD_FRAMES)}`} target="_blank" rel="noopener noreferrer" className={`reel-combo-extra ${chip}`}>
           {t("media.reels.lunar.real3d")}
           <NewTab />
         </a>
-        <Link href={lunarWatchPath(combo.replayId)} className={chip}>
+        <Link href={lunarWatchPath(combo.replayId)} className={`reel-combo-extra ${chip}`}>
           {t("media.reels.lunar.wholeGame")}
         </Link>
         <a href={`${LUNAR_SITE}/replay?id=${combo.replayId}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center text-xs text-white/75 hover:underline sm:min-h-8">

@@ -10,10 +10,9 @@ import { keepReplayStats } from "@/lib/keptReplayStats";
 
 export type SavedState = { games: number; shown: boolean } | null;
 
-export default function SaveReplayPanel({ summary, signedIn, saved: initial, handle, onSaved }: { summary: SavedReplaySummary | null; signedIn: boolean; saved: SavedState; handle: string | null; onSaved?: () => void }) {
+export default function SaveReplayPanel({ summary, signedIn, saved, setSaved, handle, onSaved }: { summary: SavedReplaySummary | null; signedIn: boolean; saved: SavedState; setSaved: (saved: SavedState) => void; handle: string | null; onSaved?: () => void }) {
   const t = useT();
-  const [saved, setSaved] = useState<SavedState>(initial);
-  const [show, setShow] = useState(initial?.shown ?? false);
+  const [show, setShow] = useState(saved?.shown ?? false);
   const [note, setNote] = useState<string | null>(null);
   const [bad, setBad] = useState(false);
   const [pending, start] = useTransition();

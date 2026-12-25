@@ -15,7 +15,8 @@ import { playerEventPath, type EventPathPart } from "@/lib/brackets/eventPath";
  * bracket page (round 631: changing the search each time used to skip it). True when over it.
  */
 async function guestOverAllowance(): Promise<boolean> {
-  if (await getVerifiedUserId()) return false;
+  // Sign-in not answering doesn't stop the look: it counts as a guest's.
+  if (await getVerifiedUserId().catch(() => null)) return false;
   const h = await headers();
   const address = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "unknown";
   return !takeGuestPage(address, Date.now()).ok;
@@ -27,17 +28,22 @@ export async function openBracketLink(_prev: { error?: string }, formData: FormD
   if (!/(start|parry)\.gg\//i.test(link)) return { error: (await getT())("browse.brackets.errLink") };
   // Said as it is: it used to blame the link (round 1625).
   if (await guestOverAllowance()) return { error: (await getT())("browse.past.limit") };
-  const path = await bracketPathForLink(link);
+  const path = await bracketPathForLink(link).catch((e) => {
+    console.warn("Bracket link not looked up:", e instanceof Error ? e.message : e);
+    return undefined;
+  });
+  if (path === undefined) return { error: (await getT())("browse.bracket.loadFailed", { source: /start\.gg\//i.test(link) ? "start.gg" : "parry.gg" }) };
   if (!path) return { error: (await getT())("browse.brackets.errNotFound") };
   redirect(path);
 }
 
-/** "Find a player" found nobody in this pool: which pools of the event they're in (start.gg, round 456). */
-export async function findPlayerInEvent(eventId: string, query: string): Promise<{ tag: string; groupId: string }[]> {
+/** "Find a player" found nobody in this pool: which pools of the event they're in (start.gg, round 456).
+ *  Null when it couldn't be looked up (over the guest limit, or start.gg didn't answer). */
+export async function findPlayerInEvent(eventId: string, query: string): Promise<{ tag: string; groupId: string }[] | null> {
   const q = String(query ?? "").trim().slice(0, 40);
   if (!/^\d{1,12}$/.test(String(eventId)) || q.length < 2) return [];
-  if (await guestOverAllowance()) return [];
-  return findStartggEntrantPools(String(eventId), q).catch(() => []);
+  if (await guestOverAllowance()) return null;
+  return findStartggEntrantPools(String(eventId), q).catch(() => null);
 }
 
 /**

@@ -20,9 +20,10 @@ export async function generateMetadata({ params }: PageProps<"/rulesets/[id]/str
 
 async function Striker({ params }: { params: PageProps<"/rulesets/[id]/strike">["params"] }) {
   const { id } = await params;
-  const [ruleset, t, lang] = await Promise.all([getRuleset(id).catch(() => null), getT(), getLang()]);
+  const [ruleset, t, lang] = await Promise.all([getRuleset(id), getT(), getLang()]);
   if (!ruleset?.latest) notFound();
   const raw = ruleset.latest.rules as Record<string, unknown>;
+  const rules = rulesFromRuleset(raw, STAGES[ruleset.game]);
   return (
     <LangProvider lang={lang}>
       <header className="flex flex-col gap-1">
@@ -32,9 +33,10 @@ async function Striker({ params }: { params: PageProps<"/rulesets/[id]/strike">[
       </header>
       <StageStriker
         game={ruleset.game}
-        rules={rulesFromRuleset(raw, STAGES[ruleset.game])}
+        rules={rules}
         gentlemans={raw.gentlemans === true}
-        allStages={STAGES[ruleset.game]}
+        // With the ruleset's own stages ("other stages"), which players can agree on too.
+        allStages={[...new Set([...STAGES[ruleset.game], ...rules.starters, ...rules.counterpicks])]}
         rulesetName={t("browse.ruleset.sceneRules", { scene: ruleset.sceneName })}
         longFrom={typeof raw.best_of_top_from === "string" && raw.best_of_top_from.trim() ? raw.best_of_top_from.trim().slice(0, 40) : null}
         storageKey={`${ruleset.id}-v${ruleset.latest.version}`}

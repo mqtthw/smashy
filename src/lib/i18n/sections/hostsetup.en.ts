@@ -137,6 +137,7 @@ export const hostsetupEn = {
   "hostsetup.about.seasons.text": "Start a season, add your Smashy brackets and start.gg events, set the points, and Smashy keeps the standings. Your PR, under your scene's name.",
   "hostsetup.about.discord.title": "Smashy in your Discord",
   "hostsetup.about.discord.text": "Add the Smashy bot to your server: players type /bracket, /upcoming, /results or /next without leaving Discord.",
+  "hostsetup.bot.thisHost": "this TO",
   "hostsetup.about.night": "How a night goes",
   "hostsetup.about.night.1": "Make the event and share its link, or print its poster with a QR code. Players sign up.",
   "hostsetup.about.night.2": "Got a TV at the venue? The venue screen shows who plays now and on which setup, in big text, and updates itself.",

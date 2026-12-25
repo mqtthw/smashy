@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { matchups, drills } from "@/lib/practice";
-import { replayCharacter, replayDayId, replaySessions } from "@/lib/practiceReplays";
+import { newReplayDays, replayCharacter, replayDayId, replaySessions } from "@/lib/practiceReplays";
 import type { ReplayGame, ReplayPlayer } from "@/lib/slippiStats";
 
 const r = { count: 0, total: 0 };
@@ -39,5 +39,22 @@ describe("Slippi replays into the practice log", () => {
     expect(replayDayId("ME#1", "2026-12-08")).toBe(replayDayId("ME#1", "2026-12-08"));
     expect(replayDayId("ME#1", "2026-12-08")).not.toBe(replayDayId("ME#1", "2026-12-09"));
     expect(replayDayId("ME#1", "2026-12-08")).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+});
+
+describe("the same day in two accounts", () => {
+  const games = [game("2026-12-08T20:00:00", player("Port 1", "Fox", true), player("OP#1", "Marth", false)), game("2026-12-09T20:00:00", player("Port 1", "Fox", true), player("OP#1", "Marth", false))];
+  it("gets an id of its own in each, and a guest's stays as it was", () => {
+    const ids = [null, "ann", "bob"].map((owner) => replaySessions(games, "Port 1", words, owner)[0].id);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids[0]).toBe(replayDayId("Port 1", "2026-12-08"));
+    expect(ids[1]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+  it("skips days already in the log, under the new id or the old one", () => {
+    const list = replaySessions(games, "Port 1", words, "ann");
+    const old = { ...list[0], id: replayDayId("Port 1", "2026-12-08") };
+    expect(newReplayDays(list, "Port 1", [])).toEqual(list);
+    expect(newReplayDays(list, "Port 1", [old])).toEqual([list[1]]);
+    expect(newReplayDays(list, "Port 1", [old, list[1]])).toEqual([]);
   });
 });

@@ -23,7 +23,7 @@ import TechCheck from "@/components/practice/TechCheck";
 
 const MAX_BYTES = 30 * 1024 * 1024;
 
-export default function ReplayStats({ signedIn = false, saved = null, handle = null }: { signedIn?: boolean; saved?: SavedState; handle?: string | null }) {
+export default function ReplayStats({ signedIn = false, saved: savedBefore = null, handle = null }: { signedIn?: boolean; saved?: SavedState; handle?: string | null }) {
   const [games, setGames] = useState<ReplayGame[]>([]);
   const t = useT();
   const [skipped, setSkipped] = useState<{ file: string; reason: SkipReason }[]>([]);
@@ -65,6 +65,18 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
   useEffect(() => {
     if (kept) keptHeading.current?.scrollIntoView({ block: "start" });
   }, [kept]);
+
+  // What's on their profile. Kept here, not in the panel below: that one is rebuilt after every read, and would tick
+  // "show" again from what the page first said. The page saying something new (signing in, another tab) wins.
+  const [saved, setSaved] = useState(savedBefore);
+  const [heard, setHeard] = useState(savedBefore);
+  if (heard?.games !== savedBefore?.games || heard?.shown !== savedBefore?.shown) {
+    setHeard(savedBefore);
+    setSaved(savedBefore);
+  }
+  // Once shown, the panel stays: it says "removed" after the last saved numbers go.
+  const [had, setHad] = useState(false);
+  if (saved && !had) setHad(true);
 
   const busy = progress !== null || importing;
   useEffect(() => {
@@ -344,7 +356,7 @@ export default function ReplayStats({ signedIn = false, saved = null, handle = n
         </section>
       )}
 
-      {!busy && (summary || waiting || saved) && <SaveReplayPanel summary={summary ?? waiting} signedIn={signedIn} saved={saved} handle={handle} onSaved={forgetReplayStats} />}
+      {!busy && (summary || waiting || had) && <SaveReplayPanel summary={summary ?? waiting} signedIn={signedIn} saved={saved} setSaved={setSaved} handle={handle} onSaved={forgetReplayStats} />}
 
       {!busy && skipped.length > 0 && (
         <details className="card p-4 text-sm">

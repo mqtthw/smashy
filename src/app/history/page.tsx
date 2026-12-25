@@ -7,6 +7,7 @@ import OverflowRow from "@/components/ui/OverflowRow";
 import Link from "next/link";
 import { after, connection } from "next/server";
 import { Suspense } from "react";
+import LoadFailed from "@/components/brackets/LoadFailed";
 import GameBadge from "@/components/GameBadge";
 import { MajorDates, MajorPlace } from "@/components/majors/MajorText";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
@@ -49,7 +50,8 @@ async function Archive({ searchParams }: { searchParams: PageProps<"/history">["
   const year = years.includes(asked) ? asked : years[0];
   const game = isGameKey(sp.game) ? sp.game : null;
   const [t, lang] = await Promise.all([getT(), getLang()]);
-  const [all, yearMoments] = await Promise.all([getPastMajors(year).catch(() => []), getMoments(year).catch((): Moment[] => [])]);
+  const [list, yearMoments] = await Promise.all([getPastMajors(year).catch(() => null), getMoments(year).catch((): Moment[] => [])]);
+  const all = list ?? []; // null: the list couldn't be read, which isn't a year without majors
   const moments = game ? yearMoments.filter((m) => !m.game || m.game === game) : yearMoments;
   const majors = game ? all.filter((m) => m.games.includes(game)) : all;
   // Saved results (winners, each game's own entrant count). Majors without them yet get them in the
@@ -98,7 +100,9 @@ async function Archive({ searchParams }: { searchParams: PageProps<"/history">["
         <h2 id="history-year" className="font-bold">
           {majors.length ? t("history.count", { n: majors.length, year }) : year}
         </h2>
-        {majors.length === 0 ? (
+        {!list ? (
+          <LoadFailed text={t("history.loadFailed")} again={t("browse.tryAgain")} />
+        ) : majors.length === 0 ? (
           <p className="card p-4 text-sm text-muted">
             {game ? t("history.noneGame", { game: GAMES[game].short, year }) : t("history.none", { year })}
           </p>

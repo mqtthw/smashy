@@ -14,7 +14,8 @@ import { PageSkeleton } from "@/components/ui/Skeleton";
 import { getBracket, isSource } from "@/lib/brackets";
 import { entrantsBySeed, pathOf } from "@/lib/brackets/commentary";
 import { projectBracket } from "@/lib/brackets/projected";
-import { SOURCE_NAMES, bracketPath } from "@/lib/brackets/types";
+import { getStartggPlayerIds } from "@/lib/brackets/startgg";
+import { SOURCE_NAMES, bracketPath, type SetPlayer } from "@/lib/brackets/types";
 import { localRound } from "@/lib/i18n/rounds";
 import { getT } from "@/lib/i18n/server";
 import { getMajorHeadToHead } from "@/lib/majorSets";
@@ -35,13 +36,20 @@ async function Path(props: PageProps<"/brackets/[source]/[eventId]/path">) {
   if (!bracket) return <LoadFailed text={t("browse.bracket.loadFailed", { source: SOURCE_NAMES[source] })} again={t("browse.tryAgain")} />;
   const e = bracket.event;
   const players = entrantsBySeed(bracket);
-  const me = players.find((p) => p.entrantId === sp.player) ?? null;
+  const picked = players.find((p) => p.entrantId === sp.player) ?? null;
   const href = (entrant: string) => {
     const q = new URLSearchParams({ player: entrant });
     if (bracket.groupId) q.set("group", bracket.groupId);
     return `/brackets/${source}/${encodeURIComponent(e.eventId)}/path?${q}`;
   };
-  const steps = me ? pathOf(bracket, me.entrantId, projectBracket(bracket)) : [];
+  const route = picked ? pathOf(bracket, picked.entrantId, projectBracket(bracket)) : [];
+  // The bracket's sets come without player ids: asked for this player and the ones they meet.
+  const known = picked && route.length && source === "startgg" ? await getStartggPlayerIds([picked.entrantId, ...route.flatMap((s) => (s.opponent ? [s.opponent.entrantId] : []))]) : null;
+  const withId = (p: SetPlayer): SetPlayer => ({ ...p, playerId: known?.get(p.entrantId) ?? p.playerId });
+  const me = picked && withId(picked);
+  const steps = route.map((s) => ({ ...s, opponent: s.opponent && withId(s.opponent) }));
+  // Someone projected in from an earlier phase isn't in this bracket yet, so they have no path here to open.
+  const here = new Set(players.map((p) => p.entrantId));
   // Head-to-head at majors with each opponent (both with start.gg ids, neither hiding their stats).
   const ids = me?.playerId ? [me.playerId, ...steps.flatMap((s) => (s.opponent?.playerId ? [s.opponent.playerId] : []))] : [];
   const hidden = ids.length ? await playersHidingStats([...new Set(ids)]).catch(() => null) : new Set<string>();
@@ -92,7 +100,7 @@ async function Path(props: PageProps<"/brackets/[source]/[eventId]/path">) {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">
                       {s.opponent ? (
-                        s.opponent.playerId ? <Link href={href(s.opponent.entrantId)} className="hover:underline">{s.opponent.name}</Link> : s.opponent.name
+                        here.has(s.opponent.entrantId) ? <Link href={href(s.opponent.entrantId)} className="hover:underline">{s.opponent.name}</Link> : s.opponent.name
                       ) : (
                         <span className="text-muted">{t("browse.path.unknown")}</span>
                       )}

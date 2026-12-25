@@ -14,6 +14,17 @@
   }
 }
 
+/* An upright phone: a combo's picture and slider, no taller than the space left. On a short phone the slider ended up
+   under the title. Only for combos: a whole wide clip's area takes its height from the clip. */
+@media (width < 48rem) {
+  .reel-player-combo {
+    container-type: size;
+  }
+  .reel-frame-combo {
+    width: min(100cqw, (100cqh - 2.5rem) * 1.6);
+  }
+}
+
 /* A phone on its side, or a very low window: the clip on the left, its title and buttons beside it. */
 @media (orientation: landscape) and (max-height: 32rem) {
   .reel {
@@ -41,6 +52,14 @@
     width: min(22rem, 46%);
     justify-content: center;
     padding: 3.5rem 0.75rem 0.5rem;
+  }
+  /* A combo has more to say than fits beside it: one line of title, and its two extra links stay on its own page, so
+     the like and share buttons aren't cut off. */
+  .reel-combo-title {
+    -webkit-line-clamp: 1;
+  }
+  .reel .reel-combo-extra {
+    display: none;
   }
   /* There's no empty space to fill here. */
   .reel-fit {

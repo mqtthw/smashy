@@ -1,6 +1,6 @@
 // Seasons: points per placement, best N events, merges, the minimum to be ranked, ties, and the CSV.
 import { describe, expect, it } from "vitest";
-import { computeStandings, DEFAULT_POINTS, findStandingRow, standingRowId, pointsFor, readPointsTable, movementMark, movementSinceLatest, standingsCsv, standingsText, writePointsTable, type SeasonEventData } from "@/lib/seasonsMath";
+import { computeStandings, DEFAULT_POINTS, findStandingRow, standingRowId, pointsFor, readPointsTable, movementMark, movementSinceLatest, standingsCsv, standingsText, writePointsTable, type PlayerOverride, type SeasonEventData } from "@/lib/seasonsMath";
 
 const ev = (id: string, heldOn: string, results: [string, string, number][], weight = 1): SeasonEventData => ({
   id, name: `Weekly ${id}`, heldOn, weight, results: results.map(([key, name, place]) => ({ key, name, place })),
@@ -48,6 +48,25 @@ describe("season points", () => {
       autoMerge: new Map([["s:7", "u:1"]]),
     });
     expect(linked.map((r) => [r.key, r.rank, r.points])).toEqual([["u:1", null, 200]]);
+  });
+
+  it("keeps one row for a player merged into their start.gg entry before they linked it", () => {
+    const events = [ev("a", "2026-09-01", [["u:x", "Zed", 1], ["g:y", "Yan", 2]]), ev("b", "2026-09-08", [["s:1", "Zed", 1], ["g:y", "Yan", 2]])];
+    const merge = { key: "u:x", displayName: null, mergedInto: "s:1", leftOut: false };
+    const run = (overrides: PlayerOverride[], autoMerge = new Map([["s:1", "u:x"]])) =>
+      computeStandings({ events, overrides, points: DEFAULT_POINTS, bestOf: null, minEvents: 1, autoMerge }).map((r) => [r.key, r.name, r.rank, r.points, r.events]);
+    expect(run([merge], new Map())).toEqual([["s:1", "Zed", 1, 200, 2], ["g:y", "Yan", 2, 160, 2]]);
+    expect(run([merge])).toEqual([["u:x", "Zed", 1, 200, 2], ["g:y", "Yan", 2, 160, 2]]);
+    // Merging it back the other way too (what an admin tries when they see two rows) changes nothing, in either order.
+    const back = { key: "s:1", displayName: null, mergedInto: "u:x", leftOut: false };
+    expect(run([merge, back])).toEqual([["u:x", "Zed", 1, 200, 2], ["g:y", "Yan", 2, 160, 2]]);
+    expect(run([back, merge])).toEqual([["u:x", "Zed", 1, 200, 2], ["g:y", "Yan", 2, 160, 2]]);
+    // What the admins set on the start.gg entry still counts.
+    expect(run([merge, { key: "s:1", displayName: "Zed (SA)", mergedInto: null, leftOut: false }])[0]).toEqual(["u:x", "Zed (SA)", 1, 200, 2]);
+    expect(run([merge, { key: "s:1", displayName: null, mergedInto: null, leftOut: true }]).map((r) => r[0])).toEqual(["g:y"]);
+    // Through a third entry, and an admin's own answer to who the start.gg player is.
+    expect(run([{ ...merge, mergedInto: "g:zed" }, { ...merge, key: "g:zed", mergedInto: "s:1" }])[0]).toEqual(["u:x", "Zed", 1, 200, 2]);
+    expect(run([merge, { ...merge, key: "s:1", mergedInto: "g:y" }]).map((r) => [r[0], r[4]])).toEqual([["g:y", 2]]);
   });
 
   it("shares ranks on ties and keeps a player's best placement when merged entries met", () => {

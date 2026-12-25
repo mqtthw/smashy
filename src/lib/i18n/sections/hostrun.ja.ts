@@ -223,6 +223,7 @@ export const hostrunJa: Record<keyof typeof hostrunEn, string> = {
   "hostrun.err.pickTime": "開始日時を選んでください。",
   "hostrun.err.addWhere": "場所（会場または都市）を入力してください。",
   "hostrun.err.description": "説明は2000文字までです。",
+  "hostrun.err.contactInfo": "大会の情報には、リンク、メールアドレス、電話番号、SNSのアカウントを入れられません。",
   "hostrun.err.saveFailed": "保存できませんでした。もう一度お試しください。",
   "hostrun.err.notEditable": "この大会はもう編集できません（トーナメントが始まったか、中止されました）。",
   "hostrun.err.manyBrackets": "今日はたくさんのブラケットを追加しました。また明日お試しください。",

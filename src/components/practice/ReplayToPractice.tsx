@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useT } from "@/lib/i18n/client";
-import { replaySessions } from "@/lib/practiceReplays";
+import { newReplayDays, replaySessions } from "@/lib/practiceReplays";
 import { importSessions, usePractice } from "@/lib/practiceStore";
 import type { ReplayGame } from "@/lib/slippiStats";
 
@@ -15,11 +15,10 @@ export default function ReplayToPractice({ games, me }: { games: ReplayGame[]; m
   const [busy, setBusy] = useState(false);
   const add = async () => {
     setBusy(true);
-    const list = replaySessions(games, me, { routine: t("practice.replays.routine"), games: t("practice.games.title"), lcancel: t("practice.replays.lcancel") });
-    const known = new Set(p.sessions.map((s) => s.id));
-    const added = list.filter((s) => !known.has(s.id)).length;
-    const ok = await importSessions(list);
-    setDone(ok ? { added, skipped: list.length - added } : "failed");
+    const list = replaySessions(games, me, { routine: t("practice.replays.routine"), games: t("practice.games.title"), lcancel: t("practice.replays.lcancel") }, p.userId);
+    const fresh = newReplayDays(list, me, p.sessions);
+    const ok = await importSessions(fresh);
+    setDone(ok ? { added: fresh.length, skipped: list.length - fresh.length } : "failed");
     setBusy(false);
   };
   return (

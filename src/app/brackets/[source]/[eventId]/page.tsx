@@ -26,6 +26,7 @@ import { getBracket, getEventPodium, isSource } from "@/lib/brackets";
 import { getStartggTop8 } from "@/lib/brackets/startgg";
 import { bracketPath, SOURCE_NAMES, type BracketSource } from "@/lib/brackets/types";
 import { topCutGroupId } from "@/lib/brackets/phases";
+import { movesOn } from "@/lib/brackets/refreshWindow";
 import { BracketSkeleton } from "@/components/ui/Skeleton";
 import { LangProvider, T } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
@@ -68,7 +69,7 @@ async function load(props: PageProps<"/brackets/[source]/[eventId]">) {
   if (!isSource(source)) notFound();
   const group = typeof sp.group === "string" ? sp.group : null;
   const bracket = await bracketOnce(source, decodeURIComponent(eventId), group);
-  return { source, bracket, query };
+  return { source, bracket, query, group };
 }
 
 export async function generateMetadata(props: PageProps<"/brackets/[source]/[eventId]">): Promise<Metadata> {
@@ -94,7 +95,7 @@ export async function generateMetadata(props: PageProps<"/brackets/[source]/[eve
 }
 
 async function BracketContent(props: PageProps<"/brackets/[source]/[eventId]">) {
-  const { source, bracket, query } = await load(props);
+  const { source, bracket, query, group } = await load(props);
   if (bracket === null) notFound();
   const [t, lang] = await Promise.all([getT(), getLang()]);
   if (!bracket) {
@@ -148,7 +149,7 @@ async function BracketContent(props: PageProps<"/brackets/[source]/[eventId]">) 
               Round 1085: for TOs, the seeds beside ratings from majors (start.gg only, before it's over). */}
           <PageMore>
             {!bracket.finished && (
-              <Link href={`/brackets/${source}/${encodeURIComponent(e.eventId)}/commentary${bracket.groupId ? `?group=${encodeURIComponent(bracket.groupId)}` : ""}`}>{t("browse.bracket.commentary")}</Link>
+              <Link href={`/brackets/${source}/${encodeURIComponent(e.eventId)}/commentary${group ? `?group=${encodeURIComponent(group)}` : ""}`}>{t("browse.bracket.commentary")}</Link>
             )}
             {!bracket.finished && (
               <Link href={`/brackets/${source}/${encodeURIComponent(e.eventId)}/path${bracket.groupId ? `?group=${encodeURIComponent(bracket.groupId)}` : ""}`}>{t("browse.path.title")}</Link>
@@ -193,6 +194,7 @@ async function BracketContent(props: PageProps<"/brackets/[source]/[eventId]">) 
           myName={myName}
           myHref={myGroup ? bracketPath(source, e.eventId, myGroup) : null}
           top8Href={topCut && topCut !== bracket.groupId ? bracketPath(source, e.eventId, topCut) : null}
+          movesOn={!top && movesOn(bracket, group)}
         />
       ) : (
         <div className="px-4 pb-4">

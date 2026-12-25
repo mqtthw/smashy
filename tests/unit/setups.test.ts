@@ -1,6 +1,6 @@
 // A night that runs itself: handing free setups to called sets, and the no-show clock.
 import { describe, expect, it } from "vitest";
-import { minutesLeft, noShowStatus, planSetups, setStarted, type OpenSet } from "@/lib/setups";
+import { clockStart, minutesLeft, noShowStatus, planSetups, setStarted, type OpenSet } from "@/lib/setups";
 
 const T0 = 1_800_000_000_000;
 const set = (id: string, a: string, b: string, station: string | null = null, calledAt = T0, order = 0): OpenSet => ({ id, players: [a, b], station, calledAt, order });
@@ -75,5 +75,27 @@ describe("the no-show clock", () => {
     expect(minutesLeft(T0 + 3.2 * 60_000, T0)).toBe("in 3 min");
     expect(minutesLeft(T0 + 3 * 60_000 + 400, T0)).toBe("in 3 min"); // a clock that just started, read a moment early
     expect(minutesLeft(T0 + 30_000, T0)).toBe("in under a minute");
+  });
+});
+
+describe("when the no-show clock starts", () => {
+  const at = new Date(T0 + 60_000).toISOString();
+  it("is when the set gets its place, whatever the format", () => {
+    expect(clockStart({ stationAt: at, calledAt: T0, setups: 4, roundRobin: false })).toBe(T0 + 60_000);
+    expect(clockStart({ stationAt: at, calledAt: T0, setups: null, roundRobin: true })).toBe(T0 + 60_000);
+  });
+  it("is when the set was called, if the TO hands places out by hand", () => {
+    expect(clockStart({ stationAt: null, calledAt: T0, setups: null, roundRobin: false })).toBe(T0);
+    expect(clockStart({ stationAt: undefined, calledAt: T0, setups: 4, roundRobin: false })).toBeNull(); // a setup is on its way
+  });
+  it("never runs for a round robin set without a place: they're all called at once", () => {
+    expect(clockStart({ stationAt: null, calledAt: T0, setups: null, roundRobin: true })).toBeNull();
+  });
+});
+
+describe("a set that has started (a Swiss round with one isn't paired again)", () => {
+  it("counts a final score a player reported without using the set room", () => {
+    expect(setStarted({ struck: [], games: [], finals: { "1": { winner: 1, score: [2, 0] } } })).toBe(true);
+    expect(setStarted({ struck: [], games: [], finals: {} })).toBe(false);
   });
 });

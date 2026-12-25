@@ -77,6 +77,44 @@ describe("predictWeeklies", () => {
     expect(p.games).toEqual([{ game: "melee", typicalEntrants: 11 }]);
   });
 
+  // The last edition's name -> what the next one is shown as, and its address.
+  it.each([
+    ["The Contract #224", "The Contract #225", "the-contract"],
+    ["Monday Night Melee 521", "Monday Night Melee 522", "monday-night-melee"],
+    ["ZONEBREAKER_86", "ZONEBREAKER_87", "zonebreaker"],
+    // A date or a year isn't counted up.
+    ["Smash Night 12/18", "Smash Night", "smash-night"],
+    ["Smash Night 12-18", "Smash Night", "smash-night"],
+    ["Springtown Slam Melee 10.29.26", "Springtown Slam Melee", "springtown-slam-melee"],
+    ["Weekly Smash 2026", "Weekly Smash", "weekly-smash"],
+    ["Weekly Smash 2026 #5", "Weekly Smash 2026 #6", "weekly-smash"],
+    ["Smash Night 12/18 #5", "Smash Night #6", "smash-night"],
+    ["Smash Night Oct 29", "Smash Night", "smash-night-oct"],
+    ["Mario Night 29", "Mario Night 30", "mario-night"],
+    ["Smash in May", "Smash in May", "smash-in-may"],
+    // Neither is the game's own number.
+    ["Smash 64 Weekly #12", "Smash 64 Weekly #13", "smash-64-weekly"],
+    ["Smash 64 Weekly", "Smash 64 Weekly", "smash-64-weekly"],
+    ["Smash 4 Fridays 12", "Smash 4 Fridays 13", "smash-4-fridays"],
+    ["Weekly Smash #4", "Weekly Smash #5", "weekly-smash"],
+    // At the end of the name it's the edition.
+    ["Monday Night Smash 4", "Monday Night Smash 5", "monday-night-smash"],
+    ["Friday Smash 64", "Friday Smash 65", "friday-smash"],
+    // Nor a season's or a week's.
+    ["Melee Season 4", "Melee", "melee"],
+    ["Melee Season 4 #12", "Melee Season 4 #13", "melee"],
+  ])("%s -> %s", (name, next, id) => {
+    const editions = contract.map((t) => ({ ...t, name }));
+    const [p] = predictWeeklies(editions, [], now);
+    expect(p.name).toBe(next);
+    expect(p.id).toBe(`${id}--san-antonio`);
+  });
+
+  it("keeps the game's number at the end when that's the only game played", () => {
+    const editions = contract.map((t) => ({ ...t, name: "Weekly Smash 64", events: t.events.map((e) => ({ ...e, game: "smash64" as const })) }));
+    expect(predictWeeklies(editions, [], now)[0].name).toBe("Weekly Smash 64");
+  });
+
   it("skips series whose next edition is already on start.gg", () => {
     const posted = tournament("The Contract #225", "San Antonio", Date.UTC(2026, 10, 10, 1, 0) / 1000);
     expect(predictWeeklies(contract, [posted], now)).toEqual([]);
@@ -100,6 +138,11 @@ describe("a weekly's address once the event is posted (round 1640)", () => {
   it("leads to the soonest posted event of that series in that city, or one that just ended when there is no other", () => {
     expect(postedFor(seriesIdFor("The Contract #224", "San Antonio")!, posted)).toBe(next.slug);
     expect(postedFor("the-contract--austin", posted)).toBe("the-contract-9");
+  });
+
+  it("finds a series named with its game's number", () => {
+    const smash64 = tournament("Smash 64 Weekly #13", "Austin", oct12);
+    expect(postedFor(seriesIdFor("Smash 64 Weekly #12", "Austin")!, postedEditions([smash64], oct12 - DAY))).toBe(smash64.slug);
   });
 
   it("gives nothing for another city, an unknown series or an odd address", () => {

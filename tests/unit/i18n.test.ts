@@ -44,4 +44,10 @@ describe("languages", () => {
     expect([1, 2, 21].map((n) => place("fr", n))).toEqual(["1er", "2e", "21e"]);
     expect([placeIn("fr", 1), placeIn("fr", 3), placeIn("en", 12), placeIn("ja", 3)]).toEqual(["1er", "3e", "12th", "3"]);
   });
+
+  it("writes a place's counter once in the season pages' phrases", () => {
+    const place = translate("ja", placeKey(3), { n: 3 });
+    expect(translate("ja", "season.table.best", { place })).toBe("最高 3位");
+    expect(translate("ja", "season.andBelow", { place })).toBe("3位以下");
+  });
 });

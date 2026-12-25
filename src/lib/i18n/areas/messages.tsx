@@ -8,8 +8,6 @@ import { addEnglish } from "../base";
 addEnglish({
   "play.msg.title": "Messages",
   "play.msg.new": "New message",
-  "play.msg.unsent": "Message unsent",
-  "play.msg.photo": "Photo",
   "play.msg.backToMessages": "Messages",
   "play.msg.newIntro": "Pick one person to chat, or two or more for a group (up to 20 people).",
   "play.msg.to": "To",

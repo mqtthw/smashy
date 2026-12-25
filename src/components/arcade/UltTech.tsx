@@ -169,6 +169,11 @@ export default function UltTech({ mode }: { mode: Mode }) {
   });
   const canvas = useRef<HTMLCanvasElement>(null);
   const live = useRef<Live>(fresh());
+  // The fall already judged. Next keeps a page you leave and runs its effects again when you come back, which played the
+  // fall again and added an 11th try.
+  const judged = useRef<TechFall | null>(null);
+  // A try judged at half speed: the round keeps no best score, even switched back before its last try.
+  const slowRun = useRef(false);
   const hits = useMemo(() => results.map((r) => won(mode, r.verdict)), [results, mode]);
   const score = hits.filter(Boolean).length;
   const reads = results.filter((r) => won(mode, r.verdict)).map((r) => r.verdict.ms!);
@@ -181,10 +186,13 @@ export default function UltTech({ mode }: { mode: Mode }) {
   }, []);
 
   const record = useCallback((f: TechFall, verdict: Verdict) => {
+    judged.current = f;
+    if (rate.current !== 1) slowRun.current = true;
+    const counts = !slowRun.current;
     setResults((list) => {
       const next = [...list, { fall: f, verdict }];
       const got = next.filter((x) => won(mode, x.verdict)).length;
-      if (next.length >= TECH_ROUND && rate.current === 1 && got > bestNow.current) setBest(String(got));
+      if (next.length >= TECH_ROUND && counts && got > bestNow.current) setBest(String(got));
       return next;
     });
   }, [mode, setBest]);
@@ -208,6 +216,12 @@ export default function UltTech({ mode }: { mode: Mode }) {
   useEffect(() => {
     needLandFx();
     if (!fall) return;
+    if (judged.current === fall) {
+      // Left while the result was still playing: go straight to Next.
+      live.current.phase = "done";
+      setPhase("done");
+      return;
+    }
     live.current = fresh();
     let on = true;
     let raf = 0;
@@ -283,6 +297,8 @@ export default function UltTech({ mode }: { mode: Mode }) {
       if (e.repeat || e.key === "Tab" || e.key === "Enter" || e.metaKey || e.ctrlKey || e.altKey) return;
       const way = KEYS[e.key];
       if (mode === "read" && !way) return;
+      // With the result up, Space is for Next (or a switch).
+      if (live.current.phase === "done" && !way) return;
       e.preventDefault();
       press(e.timeStamp, way ?? "in");
     };
@@ -308,6 +324,7 @@ export default function UltTech({ mode }: { mode: Mode }) {
   });
 
   const restart = () => {
+    slowRun.current = false;
     setBefore(best);
     setResults([]);
     setOver(false);

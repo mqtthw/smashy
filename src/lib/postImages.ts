@@ -4,6 +4,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { blockedReason, checkImage, hasImageSafetyKey } from "./imageSafety";
+import type { MessageKey } from "./i18n/base";
 import { overLimit } from "./limits";
 import { POST_IMAGES_BUCKET as BUCKET, postImageUrl } from "./postImageLinks";
 import { createAdminClient } from "./supabase/admin";
@@ -29,49 +30,48 @@ export async function processImage(input: Buffer) {
   return { data, width: info.width, height: info.height };
 }
 
-/** Uploads one image for a post someone is writing. A string is a message for them. */
-export async function uploadPostImage(userId: string, file: File): Promise<UploadedImage | string> {
-  if (!hasImageSafetyKey()) return "Photo uploads aren't switched on yet.";
-  if (!ACCEPTED.includes(file.type)) return "Use a JPG, PNG, WebP or GIF image.";
-  if (file.size > MAX_UPLOAD_BYTES) return "That image is too big (8 MB max).";
+/** Uploads one image for a post someone is writing. A string is the phrase that tells them why it can't be used. */
+export async function uploadPostImage(userId: string, file: File): Promise<UploadedImage | MessageKey> {
+  if (!hasImageSafetyKey()) return "play.msg.err.photosOff";
+  if (!ACCEPTED.includes(file.type)) return "people.err.pictureType";
+  if (file.size > MAX_UPLOAD_BYTES) return "play.msg.err.photoTooBig";
 
   const db = createAdminClient();
   const hourAgo = new Date(Date.now() - 3600e3).toISOString();
   const { count } = await db.from("post_images").select("id", { count: "exact", head: true }).eq("user_id", userId).gt("created_at", hourAgo);
-  if ((count ?? 0) >= UPLOADS_PER_HOUR) return "You're adding photos too fast. Try again in a bit.";
+  if ((count ?? 0) >= UPLOADS_PER_HOUR) return "feed.photo.fast";
   // Counted before the paid safety check, so blocked photos (never saved) count too (round 637).
-  const tooMany = await overLimit("photo_check");
-  if (tooMany) return tooMany;
+  if (await overLimit("photo_check")) return "feed.photo.fast";
 
   let image: Awaited<ReturnType<typeof processImage>>;
   try {
     image = await processImage(Buffer.from(await file.arrayBuffer()));
   } catch {
-    return "That file couldn't be read as an image.";
+    return "play.msg.err.photoUnreadable";
   }
 
   try {
     const reason = blockedReason(await checkImage(image.data));
     if (reason) {
       console.warn("Image blocked by safety check", { userId, reason });
-      return "This image can't be posted on Smashy. It looks like it breaks the rules (Smashy has teen users).";
+      return "feed.photo.blocked";
     }
   } catch (e) {
     console.error("Image safety check failed", e instanceof Error ? e.message : e);
-    return "Couldn't check the image right now. Please try again.";
+    return "play.msg.err.photoCheck";
   }
 
   const path = `${userId}/${randomUUID()}.webp`;
   const { error: upError } = await db.storage.from(BUCKET).upload(path, image.data, { contentType: "image/webp", cacheControl: "31536000" });
   if (upError) {
     console.error("Image upload failed", upError.message);
-    return "Couldn't save the image. Please try again.";
+    return "people.err.pictureSave";
   }
   const { data, error } = await db.from("post_images").insert({ user_id: userId, path, width: image.width, height: image.height }).select("id").single();
   if (error) {
     await db.storage.from(BUCKET).remove([path]);
     console.error("Image row failed", error.message);
-    return "Couldn't save the image. Please try again.";
+    return "people.err.pictureSave";
   }
   return { id: data.id, url: postImageUrl(path), width: image.width, height: image.height };
 }
@@ -90,11 +90,11 @@ export function parseImageList(raw: FormDataEntryValue | null): { id: string; al
   }
 }
 
-/** Checks the images are this person's and not used yet. A string is a message for them. */
-export async function checkImagesUsable(userId: string, images: { id: string }[]): Promise<string | null> {
+/** Checks the images are this person's and not used yet. A string is the phrase that tells them what's wrong. */
+export async function checkImagesUsable(userId: string, images: { id: string }[]): Promise<MessageKey | null> {
   if (!images.length) return null;
   const { data } = await createAdminClient().from("post_images").select("id").in("id", images.map((i) => i.id)).eq("user_id", userId).is("post_id", null);
-  return (data ?? []).length === images.length ? null : "One of your photos expired. Remove it and add it again.";
+  return (data ?? []).length === images.length ? null : "feed.photo.expired";
 }
 
 /** Puts the uploaded images on the post, in order. Returns false if any couldn't be attached. */

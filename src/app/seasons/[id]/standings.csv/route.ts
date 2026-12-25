@@ -7,7 +7,8 @@ import { memberId } from "@/lib/viewer";
 
 export async function GET(_request: Request, { params }: RouteContext<"/seasons/[id]/standings.csv">) {
   const { id } = await params;
-  const season = await getSeason(id);
+  const season = await getSeason(id, { strict: true }).catch(() => undefined);
+  if (season === undefined) return new Response("Couldn't load the standings right now", { status: 503, headers: { "Retry-After": "60" } });
   if (!season || season.removed) return new Response("Season not found", { status: 404 });
   const [userId, t] = await Promise.all([getUserId(), getT()]);
   const events = await getSeasonEvents(season.id);

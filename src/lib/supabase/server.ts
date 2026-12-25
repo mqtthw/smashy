@@ -50,11 +50,15 @@ export async function getUserId(): Promise<string | null> {
  * Like getUserId, but asks Supabase's sign-in service instead of only reading the session token.
  * A deleted or signed-out account fails right away (a token alone stays valid for up to an hour).
  * Use it for anything that changes data (server actions). It costs one extra network request.
+ * Throws when the sign-in service can't be reached.
  */
 export async function getVerifiedUserId(): Promise<string | null> {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) return null;
   await connection();
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
+  // No answer from the sign-in service (a stall, a 502 to 504) isn't "signed out": as null it sent signed-in people
+  // off the page to sign in, and what they pressed was lost. Thrown, the buttons say the connection failed.
+  if (error?.name === "AuthRetryableFetchError") throw error;
   return error ? null : (data.user?.id ?? null);
 }

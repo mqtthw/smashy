@@ -6,7 +6,8 @@ import { CHARACTERS } from "@/lib/characters";
 import { characterFromText } from "@/lib/hashtags";
 import { FEED_GAMES, POST_MAX_LENGTH, sceneEmojiUrl, type FeedGame } from "@/lib/posts";
 import { isFlair, POLL_LENGTHS, THREAD_MAX_LENGTH, THREAD_TITLE_MAX, THREAD_TITLE_MIN } from "@/lib/postConstants";
-import { actionError, GENERIC_ACTION_ERROR, GONE_ERROR, type ActionResult } from "@/lib/actionErrors";
+import { actionError, GENERIC_ACTION_ERROR, type ActionResult } from "@/lib/actionErrors";
+import { actionProblem } from "@/lib/actionProblem";
 import { isRuleRefusal, postErrorMessage } from "@/lib/postErrors";
 import { searchPeople } from "@/lib/search";
 import { after } from "next/server";
@@ -39,7 +40,7 @@ function cleanBody(t: Translate, raw: FormDataEntryValue | null, max = POST_MAX_
   return body;
 }
 
-const friendlyError = (error: { message: string; code?: string }) => postErrorMessage(error.message, error.code);
+const friendlyError = (t: Translate, error: { message: string; code?: string }) => postErrorMessage(t, error.message, error.code);
 
 /** Plain text post or reply, or a discussion thread (a post with a title). */
 export async function createPost(_prev: ComposeState, formData: FormData): Promise<ComposeState> {
@@ -91,7 +92,7 @@ export async function createPost(_prev: ComposeState, formData: FormData): Promi
   const images = media.flatMap((m, position) => (m.kind === "image" ? [{ id: m.id, alt: m.alt, position }] : []));
   const videos = media.flatMap((m, position) => (m.kind === "video" ? [{ id: m.id, position }] : []));
   const imageProblem = await checkImagesUsable(userId, images);
-  if (imageProblem) return { error: imageProblem };
+  if (imageProblem) return { error: t(imageProblem) };
   for (const v of videos) if (!(await videoUsable(userId, v.id))) return { error: t("feed.video.expired") };
   const poll = parsePoll(t, formData);
   if (typeof poll === "string") return { error: poll };
@@ -118,7 +119,7 @@ export async function createPost(_prev: ComposeState, formData: FormData): Promi
     .single();
   if (error) {
     if (!isRuleRefusal(error.code)) console.error("createPost failed", error.code, error.message);
-    return { error: friendlyError(error) };
+    return { error: friendlyError(t, error) };
   }
   // A thread opens its page next, also when something below goes wrong: the form used to stay filled in, one press
   // away from posting it twice (round 1625).
@@ -179,14 +180,19 @@ function parsePoll(t: Translate, formData: FormData): { options: string[]; hours
   return { options, hours };
 }
 
-/** Vote in a poll (once; votes are private). */
-export async function votePoll(postId: string, choice: number): Promise<ActionResult> {
+/** Vote in a poll (once; votes are private). `choice` comes back when an earlier vote is the one that counts. */
+export async function votePoll(postId: string, choice: number): Promise<ActionResult & { choice?: number }> {
   const userId = await requireUser();
-  if (!Number.isInteger(choice) || choice < 0 || choice > 3) return { error: GENERIC_ACTION_ERROR };
+  if (!Number.isInteger(choice) || choice < 0 || choice > 3) return { error: (await getT())("common.tryAgain") };
   const supabase = await createClient();
   const { error } = await supabase.from("poll_votes").insert({ post_id: postId, user_id: userId, choice });
   if (error && error.code === "42501") return { error: (await getT())("feed.err.pollClosed") };
-  if (error) return actionError(error);
+  if (error?.code === "23505") {
+    // Already voted (the first answer got lost, or another tab): the poll has to show that vote, not this one.
+    const { data: mine } = await supabase.from("poll_votes").select("choice").eq("post_id", postId).eq("user_id", userId).maybeSingle();
+    return mine ? { choice: mine.choice } : { error: (await getT())("common.tryAgain") };
+  }
+  if (error) return actionProblem(error);
   // No page refresh: the poll shows its results itself (and re-running the feed would reshuffle For You).
   return {};
 }
@@ -208,7 +214,7 @@ export async function uploadImage(formData: FormData): Promise<{ image?: Uploade
   const file = formData.get("file");
   if (!(file instanceof File)) return { error: (await getT())("feed.err.pickImage") };
   const res = await uploadPostImage(userId, file);
-  return typeof res === "string" ? { error: res } : { image: res };
+  return typeof res === "string" ? { error: (await getT())(res) } : { image: res };
 }
 
 /**
@@ -271,7 +277,7 @@ export async function createTemplatePost(_prev: ComposeState, formData: FormData
     });
   if (error) {
     if (!isRuleRefusal(error.code)) console.error("createTemplatePost failed", error.code, error.message);
-    return { error: friendlyError(error) };
+    return { error: friendlyError(t, error) };
   }
   refresh();
   return { ok: Date.now() };
@@ -279,10 +285,9 @@ export async function createTemplatePost(_prev: ComposeState, formData: FormData
 
 /** Like actionError, but says so plainly when the post was deleted while someone was looking at it. */
 async function postActionError(supabase: Awaited<ReturnType<typeof createClient>>, postId: string, error: { code?: string; message: string }): Promise<ActionResult> {
-  const res = actionError(error);
-  if (res.error !== GENERIC_ACTION_ERROR) return res;
-  const { data } = await supabase.from("posts").select("id").eq("id", postId).maybeSingle();
-  return data ? res : { error: GONE_ERROR };
+  if (actionError(error).error !== GENERIC_ACTION_ERROR) return actionProblem(error);
+  const [{ data, error: readError }, t] = await Promise.all([supabase.from("posts").select("id").eq("id", postId).maybeSingle(), getT()]);
+  return { error: data || readError ? t("common.tryAgain") : t("play.err.goneDeleted") }; // not read (a stall) isn't deleted
 }
 
 export async function toggleLike(postId: string, like: boolean): Promise<ActionResult> {
@@ -322,7 +327,7 @@ export async function editPost(postId: string, body: string): Promise<ActionResu
   const text = String(body ?? "").replace(/\r\n/g, "\n");
   const { data: before } = await supabase.from("posts").select("body").eq("id", postId).eq("author_id", userId).maybeSingle();
   const { error } = await supabase.rpc("edit_post", { post: postId, new_body: text });
-  if (error) return actionError(error);
+  if (error) return isRuleRefusal(error.code) ? { error: friendlyError(await getT(), error) } : actionProblem(error);
   // A hashtag like #SSBU_CLOUD files a post under that character: re-check it after the edit.
   const { data: post } = await supabase.from("posts").select("game, character, vs_character, parent_id").eq("id", postId).eq("author_id", userId).maybeSingle();
   // A matchup ("Fox vs Marth") was picked on purpose: hashtags in the edited text don't change it.
@@ -352,10 +357,11 @@ export async function editPost(postId: string, body: string): Promise<ActionResu
  */
 export async function setPostGame(postId: string, game: string): Promise<ActionResult> {
   const userId = await requireUser();
-  if (!(FEED_GAMES as readonly string[]).includes(game)) return { error: GENERIC_ACTION_ERROR };
+  if (!(FEED_GAMES as readonly string[]).includes(game)) return { error: (await getT())("common.tryAgain") };
   const supabase = await createClient();
-  const { data: post } = await supabase.from("posts").select("game, parent_id, removed_at").eq("id", postId).eq("author_id", userId).maybeSingle();
-  if (!post || post.parent_id || post.removed_at) return { error: GONE_ERROR };
+  const { data: post, error: readError } = await supabase.from("posts").select("game, parent_id, removed_at").eq("id", postId).eq("author_id", userId).maybeSingle();
+  if (readError) return actionProblem(readError);
+  if (!post || post.parent_id || post.removed_at) return { error: (await getT())("play.err.goneDeleted") };
   if (post.game === game) return {};
   const { error } = await createAdminClient()
     .from("posts")
@@ -363,7 +369,7 @@ export async function setPostGame(postId: string, game: string): Promise<ActionR
     .eq("id", postId)
     .eq("author_id", userId)
     .is("parent_id", null);
-  if (error) return actionError(error);
+  if (error) return actionProblem(error);
   refresh();
   return {};
 }
@@ -375,7 +381,7 @@ export async function toggleBookmark(postId: string, save: boolean): Promise<Act
   const { error } = save
     ? await supabase.from("bookmarks").insert({ user_id: userId, post_id: postId })
     : await supabase.from("bookmarks").delete().eq("user_id", userId).eq("post_id", postId);
-  if (error && error.code !== "23505") return actionError(error);
+  if (error && error.code !== "23505") return actionProblem(error);
   // No page refresh: the menu keeps its own state (the Saved page reloads itself).
   return {};
 }
@@ -385,7 +391,7 @@ export async function setPinnedPost(postId: string | null): Promise<ActionResult
   const userId = await requireUser();
   const supabase = await createClient();
   const { error } = await supabase.from("profiles").update({ pinned_post_id: postId }).eq("id", userId);
-  if (error) return actionError(error);
+  if (error) return actionProblem(error);
   refresh();
   return {};
 }
@@ -394,7 +400,7 @@ export async function deletePost(postId: string, redirectTo?: string): Promise<A
   const userId = await requireUser();
   const supabase = await createClient();
   const { error } = await supabase.from("posts").delete().eq("id", postId).eq("author_id", userId);
-  if (error) return actionError(error);
+  if (error) return actionProblem(error);
   after(() => cleanupPostImages().catch((e) => console.error("Image cleanup failed", e))); // its photos go too
   after(() => cleanupPostVideos().catch((e) => console.error("Video cleanup failed", e))); // and its video
   if (redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")) redirect(redirectTo);
@@ -441,7 +447,7 @@ export async function toggleReaction(postId: string, emoji: string, on: boolean)
     : await supabase.from("post_reactions").delete().eq("post_id", postId).eq("user_id", userId).eq("emoji", emoji);
   // Messages from the database checks are written for people ("Join that scene to use its emojis.").
   if (error) {
-    const res = actionError(error);
+    const res = await actionProblem(error);
     if (res.error) return res;
   }
   // No page refresh, like the heart: the chips keep their own counts.

@@ -136,15 +136,17 @@ function DraftVideoView({ video, onRemove }: { video: DraftVideo; onRemove: () =
           className={`max-h-72 w-full object-contain ${video.status === "ready" ? "" : "opacity-50"}`}
         />
         {video.status !== "ready" && video.status !== "error" && (
-          <span className="absolute inset-x-3 bottom-3 flex flex-col gap-1 rounded-lg bg-black/70 p-2 text-sm text-white" role="status">
-            {video.status === "uploading" ? t("feed.video.uploading", { pct: video.progress }) : t("feed.video.processing")}
+          <span className="absolute inset-x-3 bottom-3 flex flex-col gap-1 rounded-lg bg-black/70 p-2 text-sm text-white">
+            <span aria-hidden="true">{video.status === "uploading" ? t("feed.video.uploading", { pct: video.progress }) : t("feed.video.processing")}</span>
             {video.status === "uploading" && (
-              <span className="h-1.5 overflow-hidden rounded-[1px] bg-white/20">
+              <span role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={video.progress} aria-label={t("feed.video.button")} className="h-1.5 overflow-hidden rounded-[1px] bg-white/20">
                 <span className="block h-full bg-white" style={{ width: `${video.progress}%` }} />
               </span>
             )}
           </span>
         )}
+        {/* Read out once, when the upload is done: every percent used to be. */}
+        <span role="status" className="sr-only">{video.status === "processing" ? t("feed.video.processing") : ""}</span>
         <button type="button" onClick={onRemove} className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-[3px] bg-black/70 text-sm text-white" aria-label={t("feed.video.remove")}>
           <Icon name="close" />
         </button>

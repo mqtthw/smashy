@@ -1,23 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Icon from "@/components/ui/Icon";
 import { useT } from "@/lib/i18n/client";
 
 const noop = () => () => {};
-
-/** Refreshes the page every 30 seconds while the tab is visible (for live events). */
-export function AutoRefresh() {
-  const router = useRouter();
-  useEffect(() => {
-    const t = setInterval(() => {
-      if (document.visibilityState === "visible") router.refresh();
-    }, 30_000);
-    return () => clearInterval(t);
-  }, [router]);
-  return null;
-}
 
 /**
  * When `calledKey` changes to a set you haven't been alerted about, shows a browser notification

@@ -401,10 +401,18 @@ export async function adaptivePages<T>(fetchPage: (page: number, perPage: number
  * Only their online brackets are kept. Cached for an hour (shared by every server) so start.gg isn't asked on every visit.
  */
 export async function getOnlineTournaments(): Promise<SmashyTournament[]> {
+  return orThrow(await keptOnlineTournaments());
+}
+
+/** The kept part of `getOnlineTournaments`. start.gg not answering (a 15-second timeout, busy, no data) isn't thrown
+ *  in here (round 1647, as rounds 1629, 1638 and 1642): Next.js logs an error thrown inside a kept answer as a page
+ *  error, though every caller (Events, Brackets, search, the side column) catches it and shows the page without the
+ *  list. A list is an array, so it can't look like the failure marker. */
+async function keptOnlineTournaments(): Promise<SmashyTournament[] | Unreadable> {
   // Shared across server instances (a plain "use cache" lives in one instance's memory, so most visits
   // were asking start.gg again: 3-5 second loads, and more of start.gg's rate limit used).
   "use cache: remote";
-  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
+  // Exactly one cacheLife call may run per call, so each path sets its own.
   const query = `
     query OnlineTournaments($page: Int!, $perPage: Int!, $videogameIds: [ID]!) {
       tournaments(query: {
@@ -418,12 +426,19 @@ export async function getOnlineTournaments(): Promise<SmashyTournament[]> {
       }
     }
   `;
-  const raws = await adaptivePages(async (page, perPage) => {
-    const data = await startggQuery<{
-      tournaments: { pageInfo: { totalPages: number }; nodes: RawTournament[] | null };
-    }>(query, { page, perPage, videogameIds: SUPPORTED_GAME_IDS });
-    return { totalPages: data.tournaments.pageInfo.totalPages, nodes: data.tournaments.nodes ?? [] };
-  }, 25, MAX_PAGES * 40); // online organizers list many events per tournament: 40 per page is over start.gg's limit
+  let raws: RawTournament[];
+  try {
+    raws = await adaptivePages(async (page, perPage) => {
+      const data = await startggQuery<{
+        tournaments: { pageInfo: { totalPages: number }; nodes: RawTournament[] | null };
+      }>(query, { page, perPage, videogameIds: SUPPORTED_GAME_IDS });
+      return { totalPages: data.tournaments.pageInfo.totalPages, nodes: data.tournaments.nodes ?? [] };
+    }, 25, MAX_PAGES * 40); // online organizers list many events per tournament: 40 per page is over start.gg's limit
+  } catch (e) {
+    cacheLife("seconds"); // not kept: the next visitor tries again
+    return unreadable(`start.gg online tournaments unreadable: ${errorText(e)}`);
+  }
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
   return raws.flatMap((raw) => toSmashyTournament(raw, "online") ?? []);
 }
 

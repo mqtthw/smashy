@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isReviewCode, isReviewEmail } from "@/lib/reviewSignIn";
 import { refreshTokenFor, signinKeyFromEnv } from "@/lib/appleSignIn";
+import { AGE_BLOCK_COOKIE } from "@/lib/age";
 import { RETURN_COOKIE, RETURN_MAX_AGE, safeReturnPath } from "@/lib/returnTo";
 import { SIGNIN_TAB_COOKIE, oauthRequest } from "@/lib/signinTab";
 
@@ -28,6 +29,8 @@ async function siteOrigin() {
 async function rememberReturn(formData: FormData | undefined) {
   const next = safeReturnPath(formData?.get("next"));
   const jar = await cookies();
+  // Turned away for being under 13 (lib/age.ts): /signin says so. The join window opens on every page, so it's checked here.
+  if (jar.has(AGE_BLOCK_COOKIE)) redirect("/signin");
   if (next) jar.set(RETURN_COOKIE, next, { ...cookieOptions, maxAge: RETURN_MAX_AGE });
   else jar.delete(RETURN_COOKIE);
   // Signing in here, in this tab: forget a new-tab sign-in that was started and left (lib/signinTab.ts).

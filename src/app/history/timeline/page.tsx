@@ -9,6 +9,7 @@ import { Suspense } from "react";
 import Documentaries from "@/components/history/Documentaries";
 import MomentList from "@/components/history/MomentList";
 import OverflowRow from "@/components/ui/OverflowRow";
+import LoadFailed from "@/components/brackets/LoadFailed";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { GAME_KEYS, GAMES, isGameKey } from "@/lib/games";
 import { byYear, getMoments, type Moment } from "@/lib/historyMoments";
@@ -22,8 +23,8 @@ async function Timeline({ searchParams }: { searchParams: PageProps<"/history/ti
   const sp = await searchParams;
   await connection();
   const game = isGameKey(sp.game) ? sp.game : null;
-  const [t, lang, all] = await Promise.all([getT(), getLang(), getMoments().catch((): Moment[] => [])]);
-  const moments = game ? all.filter((m) => !m.game || m.game === game) : all;
+  const [t, lang, all] = await Promise.all([getT(), getLang(), getMoments().catch((): Moment[] | null => null)]);
+  const moments = (all ?? []).filter((m) => !game || !m.game || m.game === game);
   return (
     <>
       <OverflowRow label={t("history.games")}>
@@ -32,7 +33,9 @@ async function Timeline({ searchParams }: { searchParams: PageProps<"/history/ti
           <Link key={g} href={`/history/timeline?game=${g}`} aria-current={game === g ? "page" : undefined} className="chip">{GAMES[g].short}</Link>
         ))}
       </OverflowRow>
-      {moments.length === 0 ? (
+      {!all ? (
+        <LoadFailed text={t("history.loadFailed")} again={t("browse.tryAgain")} />
+      ) : moments.length === 0 ? (
         <p className="card p-4 text-sm text-muted">{t("history.timeline.none")}</p>
       ) : (
         byYear(moments).map(({ year, moments: ms }) => (

@@ -27,6 +27,7 @@ export default function ReplyShell({
   const t = useT();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   return (
     <div>
       {card}
@@ -38,10 +39,12 @@ export default function ReplyShell({
         </div>
       )}
       {open && (
-        <div className="rise card mb-3 ml-12 mr-3">
+        <div ref={box} className="rise card mb-3 ml-12 mr-3">
           <PostComposer autoFocus parentId={threadId} replyTo={replyId} placeholder={t("feed.post.replyTo", { name: replyToTag })} onPosted={() => {
+              // The box goes away: back to where it was opened, unless the cursor has moved on (a slow connection).
+              const at = document.activeElement;
+              if (!at || at === document.body || box.current?.contains(at)) button.current?.focus({ preventScroll: true });
               setOpen(false);
-              button.current?.focus({ preventScroll: true }); // the box is gone: back to where it was opened
             }} />
         </div>
       )}

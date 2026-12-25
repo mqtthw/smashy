@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CHARACTERS } from "@/lib/characters";
 import { cleanDoc, docIsEmpty, EMPTY_DOC } from "@/lib/practice";
-import { BOARD, boardFull, boardSize, cleanBoard, MAP_CHALK, skillMap, cleanItem, cleanStroke, decodeBoard, edgePoint, encodeBoard, fitBoard, freshIds, ink, inkOn, linkLine, paper, shapeHeight, shareable, simplify, stagePicture, STICKER_GAMES, stickerCostumes, stickerIcon, strokeNear, strokePath, type Stroke } from "@/lib/practiceBoard";
+import { BOARD, boardFull, boardSize, changeBoard, changeList, cleanBoard, MAP_CHALK, skillMap, cleanItem, cleanStroke, decodeBoard, edgePoint, encodeBoard, fitBoard, freshIds, ink, inkOn, linkLine, paper, shapeHeight, shareable, simplify, stagePicture, STICKER_GAMES, stickerCostumes, stickerIcon, strokeNear, strokePath, type Stroke } from "@/lib/practiceBoard";
 import { wrap } from "@/lib/practiceBoardImage";
 
 const pen = (id: string, n: number): Stroke => ({ id, k: "pen", c: 1, w: 2, p: Array.from({ length: n * 2 }, (_, i) => 100 + i * 3) });
@@ -287,5 +287,46 @@ describe("the skill map", () => {
     expect(skillMap(some, words, [1200, 750])!.items[0].text).toBe("mine");
     const full = cleanBoard({ items: Array.from({ length: BOARD.items - 5 }, (_, i) => ({ id: `note-${i}`, k: "note", x: 10 + i, y: 10, text: "x" })) });
     expect(skillMap(full, words, [1200, 750])).toBeNull();
+  });
+});
+
+describe("a change made again on another device's copy", () => {
+  const note = (id: string, text = id, x = 40) => cleanItem({ id, k: "note", text, x, y: 40, w: 220, c: 1 })!;
+  const board = (items: string[], strokes: string[] = []) => ({ items: items.map((id) => note(id)), strokes: strokes.map((id) => pen(id, 3)), links: [] });
+  const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
+
+  it("gives exactly the new board when nothing else changed, order included", () => {
+    const from = board(["note-1", "note-2", "note-3"], ["pen-1"]);
+    const to = { ...from, items: [from.items[1], from.items[2], { ...from.items[0], x: 500 }], strokes: [] };
+    expect(changeBoard(from, to, from)).toEqual(to);
+    expect(changeBoard(to, from, to)).toEqual(from);
+  });
+  it("adds, changes and removes only its own things", () => {
+    const from = board(["note-1", "note-2"], ["pen-1"]);
+    const now = board(["note-1", "note-2", "theirs"], ["pen-1", "pen-theirs"]);
+    const to = { items: [note("note-1", "new words"), note("mine")], strokes: [], links: [] };
+    const out = changeBoard(from, to, now);
+    expect(ids(out.items)).toEqual(["note-1", "theirs", "mine"]);
+    expect(out.items[0].text).toBe("new words");
+    expect(ids(out.strokes)).toEqual(["pen-theirs"]);
+  });
+  it("undoes one change without taking the other device's drawing with it", () => {
+    const from = board(["note-1"]);
+    const to = board(["note-1", "mine"]);
+    const now = board(["note-1", "mine", "theirs"], ["pen-theirs"]);
+    const undone = changeBoard(to, from, now);
+    expect(ids(undone.items)).toEqual(["note-1", "theirs"]);
+    expect(ids(undone.strokes)).toEqual(["pen-theirs"]);
+    expect(ids(changeBoard(from, to, undone).items)).toEqual(["note-1", "theirs", "mine"]);
+  });
+  it("leaves alone what the other device changed or removed", () => {
+    const from = [note("note-1"), note("note-2")];
+    const out = changeList(from, [...from, note("mine")], [note("note-1", "their words")]);
+    expect(out.map((x) => [x.id, x.text])).toEqual([["note-1", "their words"], ["mine", "mine"]]);
+  });
+  it("is safe to make twice", () => {
+    const from = board(["note-1"]);
+    const to = board(["note-1", "mine"]);
+    expect(changeBoard(from, to, changeBoard(from, to, from))).toEqual(to);
   });
 });

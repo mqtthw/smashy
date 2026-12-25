@@ -8,10 +8,10 @@ describe("handles", () => {
     expect(suggestHandle("Mang0 ✨")).toBe("mang0");
   });
   it("refuses bad shapes, reserved names and staff look-alikes", () => {
-    expect(handleProblem("ab")).toMatch(/3–20/);
-    expect(handleProblem("Admin")).toMatch(/3–20/); // uppercase isn't allowed at all
-    expect(handleProblem("admin")).toMatch(/reserved/);
-    for (const h of ["smashy_support", "smashyhq", "the_admin", "mod_team", "official_staff"]) expect(handleProblem(h)).toMatch(/staff/);
+    expect(handleProblem("ab")).toBe("people.err.handleShape");
+    expect(handleProblem("Admin")).toBe("people.err.handleShape"); // uppercase isn't allowed at all
+    expect(handleProblem("admin")).toBe("people.err.handleReserved");
+    for (const h of ["smashy_support", "smashyhq", "the_admin", "mod_team", "official_staff"]) expect(handleProblem(h)).toBe("people.err.handleStaff");
   });
   it("lets site admins use staff-like handles", () => {
     expect(handleProblem("smashyhq", { staff: true })).toBeNull();
@@ -31,8 +31,8 @@ describe("tags", () => {
   });
   it("refuses blank, too-long and staff-like tags", () => {
     expect(tagProblem(cleanTag("​‍"))).not.toBeNull();
-    expect(tagProblem("x".repeat(31))).toMatch(/1–30/);
-    for (const t of ["Smashy Safety Team", "smashy", "Admin", "The Moderator", "Staff", "Official Team", "Support Team"]) expect(tagProblem(t)).toMatch(/staff/);
+    expect(tagProblem("x".repeat(31))).toBe("people.err.tagLength");
+    for (const t of ["Smashy Safety Team", "smashy", "Admin", "The Moderator", "Staff", "Official Team", "Support Team"]) expect(tagProblem(t)).toBe("people.err.tagStaff");
     expect(tagProblem("Smashy", { staff: true })).toBeNull();
   });
 });

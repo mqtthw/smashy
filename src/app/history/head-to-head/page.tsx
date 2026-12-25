@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import LoadFailed from "@/components/brackets/LoadFailed";
 import OverflowRow from "@/components/ui/OverflowRow";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
 import { GAME_KEYS, GAMES, isGameKey, type GameKey } from "@/lib/games";
@@ -58,7 +59,9 @@ async function YearGrid({ searchParams }: { searchParams: PageProps<"/history/he
       </OverflowRow>
       <p className="text-sm text-muted">{t("history.grid.intro", { game: g })}</p>
 
-      {!grid || grid.players.length < 2 ? (
+      {!grid ? (
+        <LoadFailed text={t("history.loadFailed")} again={t("browse.tryAgain")} />
+      ) : grid.players.length < 2 ? (
         <p className="card p-4 text-sm text-muted">{t("history.grid.few", { game: g, year })}</p>
       ) : (
         <>

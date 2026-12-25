@@ -2,7 +2,7 @@
 
 import GameOptions from "@/components/GameOptions";
 
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useId, useRef, useState } from "react";
 import { AddPhotoButton, DraftImages, MAX_IMAGES, useAddImages, type DraftImage } from "./ImagePicker";
 import { AddVideoButton, DraftVideosView, videoBusy, type DraftVideo } from "./VideoPicker";
 import { MAX_POST_VIDEOS } from "@/lib/postMedia";
@@ -145,6 +145,12 @@ export default function PostComposer({
       if (ask === mentionAsk.current) setMention({ start, end: caret, at: 0, people });
     }, 200);
   };
+  /** Puts the list away, also one still being looked up: its places in the text are gone once the text is replaced. */
+  const closeMentions = useCallback(() => {
+    if (mentionTimer.current) clearTimeout(mentionTimer.current);
+    mentionAsk.current++;
+    setMention(null);
+  }, []);
   const pickMention = (handle: string) => {
     if (!mention) return;
     const next = `${body.slice(0, mention.start)}@${handle} ${body.slice(mention.end)}`;
@@ -160,12 +166,16 @@ export default function PostComposer({
   // Drafts: what you're writing is kept in this browser, so a refresh or a closed tab doesn't lose
   // it (one draft per place: the feed, each reply box, each quote).
   const draftKey = `smashy-draft:${replyTo ?? parentId ?? (quoteOf ? `quote:${quoteOf}` : null) ?? rulesetId ?? "feed"}`; // quote: its own draft (round 630)
+  const lastOk = useRef<number | undefined>(undefined); // the newest post this box is known to have sent
   useEffect(() => {
     let saved: string | null = null;
     try {
       saved = window.localStorage.getItem(draftKey);
     } catch {}
-    if (saved) void Promise.resolve().then(() => setBody((cur) => cur || saved!));
+    // This also runs on coming back to a kept page. If the post went up meanwhile, the effect below has just emptied
+    // the box, and what was saved is that post.
+    const sent = lastOk.current;
+    if (saved) void Promise.resolve().then(() => lastOk.current === sent && setBody((cur) => cur || saved!));
   }, [draftKey]);
   useEffect(() => {
     if (template) return; // a "share a result" text is on top for now: the draft under it stays saved
@@ -198,7 +208,6 @@ export default function PostComposer({
   const postButton = useRef<HTMLButtonElement>(null);
 
   // Clear the box after a successful post.
-  const lastOk = useRef<number | undefined>(undefined);
   useEffect(() => {
     const ok = plainState.ok ?? 0;
     const ok2 = tplState.ok ?? 0;
@@ -210,6 +219,7 @@ export default function PostComposer({
         hitSpark(postButton.current);
         showToast(t("feed.compose.posted"));
       } else if (onPosted) showToast(problem); // this box is about to close, and the message with it
+      closeMentions();
       if (ok2 > ok) {
         setTemplate(null); // eslint-disable-line react-hooks/set-state-in-effect -- the server's answer is what empties the box
         setBody(under.current);
@@ -220,6 +230,11 @@ export default function PostComposer({
         return;
       }
       setBody(""); // clear the box once the server confirms the post
+      // The draft goes here too: a reply or quote box closes below, before the effect that keeps drafts sees it empty,
+      // and opened again with the posted text in it.
+      try {
+        window.localStorage.removeItem(draftKey);
+      } catch {}
       setImages([]);
       setVideos([]);
       setPoll(null);
@@ -231,9 +246,10 @@ export default function PostComposer({
       onPosted?.();
       askForReviewAfterWin(); // a post went up: a good moment to ask for a store rating (round 643)
     }
-  }, [plainState, tplState, onPosted, defaultGame, t]);
+  }, [plainState, tplState, onPosted, defaultGame, t, draftKey, closeMentions]);
 
   const choose = (picked: Template) => {
+    closeMentions();
     if (!template) under.current = body;
     setTemplate(picked);
     setBody(templateText(picked, t, lang));
@@ -298,7 +314,7 @@ export default function PostComposer({
             <span className="truncate">
               {template.kind === "placed" ? t("feed.compose.result") : t("feed.compose.signup")}: <b>{template.entry.tournamentName}</b>
             </span>
-            <button type="button" onClick={() => { setTemplate(null); setBody(under.current); under.current = ""; }} className="shrink-0 px-2 py-1 text-muted underline">{t("feed.compose.remove")}</button>
+            <button type="button" onClick={() => { closeMentions(); setTemplate(null); setBody(under.current); under.current = ""; }} className="shrink-0 px-2 py-1 text-muted underline">{t("feed.compose.remove")}</button>
           </div>
         </>
       )}

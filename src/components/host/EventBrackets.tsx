@@ -3,6 +3,7 @@ import Link from "next/link";
 import GameBadge from "@/components/GameBadge";
 import LocalTime from "@/components/ui/LocalTime";
 import { formatSummary, type EventBracket } from "@/lib/hostedEvents";
+import { signupsOpen } from "@/lib/onlineSeriesPick";
 import type { MessageKey } from "@/lib/i18n/core";
 import { getT } from "@/lib/i18n/server";
 import BracketJoin from "./BracketJoin";
@@ -43,15 +44,15 @@ export default async function EventBrackets({
       <ul className="divide-y divide-line">
         {brackets.map((b) => {
           const here = b.id === currentId;
-          // The main bracket stops taking sign-ups at its start time; extra ones when the host closes or starts them.
-          const joinable = b.status === "open" && (!b.main || now < Date.parse(b.startsAt));
+          const label = b.main ? t("hostrun.bring.mainBracket") : b.label;
+          const joinable = signupsOpen({ status: b.status, startsAt: b.startsAt, extra: !b.main }, now);
           const otherTime = main && !b.main && Math.abs(Date.parse(b.startsAt) - Date.parse(main.startsAt)) > 5 * 60_000;
           return (
             <li key={b.id} className="flex items-center gap-3 py-2">
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-x-2">
                   <Link href={`/host/${b.id}`} aria-current={here ? "page" : undefined} className={`font-semibold hover:underline ${here ? "text-brand" : ""}`}>
-                    {b.label}
+                    {label}
                   </Link>
                   {severalGames && <GameBadge game={b.game} />}
                   {here && <span className="text-meta text-muted">{t("event.brackets.thisPage")}</span>}
@@ -71,11 +72,11 @@ export default async function EventBrackets({
                 <span className="shrink-0 text-sm font-semibold"><Icon name="check" /> {t("event.brackets.youreIn")}</span>
               ) : signedIn && joinable && !here && b.teamSize === 2 ? (
                 // Doubles needs a partner's name, so signing up happens on that bracket's page.
-                <Link href={`/host/${b.id}`} className="btn btn-sm btn-primary shrink-0" aria-label={t("event.brackets.signUpFor", { label: b.label })}>
+                <Link href={`/host/${b.id}`} className="btn btn-sm btn-primary shrink-0" aria-label={t("event.brackets.signUpFor", { label })}>
                   {t("event.brackets.signUp")}
                 </Link>
               ) : signedIn && joinable && !here ? (
-                <BracketJoin eventId={b.id} label={b.label} full={b.players >= b.cap} />
+                <BracketJoin eventId={b.id} label={label} full={b.players >= b.cap} />
               ) : null}
             </li>
           );

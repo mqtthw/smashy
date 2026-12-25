@@ -3,6 +3,7 @@
 // are steps of their own after it, each saved as it's answered and each skippable, so someone who stops halfway
 // still has a working account.
 
+import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect, RedirectType } from "next/navigation";
 import { after } from "next/server";
@@ -47,7 +48,7 @@ export type HandleCheck = { state: "free" | "taken" | "invalid"; problem?: strin
 export async function checkHandle(raw: unknown): Promise<HandleCheck> {
   const handle = String(raw ?? "").trim().toLowerCase();
   const problem = handleProblem(handle);
-  if (problem) return { state: "invalid", problem };
+  if (problem) return { state: "invalid", problem: (await getT())(problem) };
   if (!(await getVerifiedUserId())) return { state: "invalid" };
   const free = await firstFree([handle, ...handleIdeas(handle)]);
   return free === handle ? { state: "free" } : { state: "taken", suggestion: free ?? undefined };
@@ -55,22 +56,24 @@ export async function checkHandle(raw: unknown): Promise<HandleCheck> {
 
 /** The first step: a tag makes the profile. The handle is worked out from it unless they wrote their own. */
 export async function createProfile(_prev: WelcomeState, formData: FormData): Promise<WelcomeState> {
-  const userId = await getVerifiedUserId();
-  if (!userId) redirect("/signin");
-
-  const [supabase, t] = await Promise.all([createClient(), getT()]);
-  // Double-check the account still exists (a browser can hold a login for a deleted account).
-  const { error: userError } = await supabase.auth.getUser();
-  if (userError) {
-    await supabase.auth.signOut();
+  const [userId, supabase, t] = await Promise.all([getVerifiedUserId(), createClient(), getT()]);
+  // Not a working login (a browser can hold one for a deleted account): cleared. No answer throws instead, and keeps it.
+  if (!userId) {
+    await supabase.auth.signOut({ scope: "local" });
     redirect(signinErrorPath("again"));
   }
 
   const cookieStore = await cookies();
+  // Turned away for being under 13 in this browser (lib/age.ts), then in by an email sent before that. Signed out first,
+  // or /signin would send them straight back here. The account stays: on a shared browser it can be someone else's.
+  if (cookieStore.has(AGE_BLOCK_COOKIE)) {
+    await supabase.auth.signOut({ scope: "local" });
+    redirect("/signin");
+  }
   const tag = cleanTag(String(formData.get("tag") ?? ""));
 
   const badTag = tagProblem(tag);
-  if (badTag) return { error: badTag };
+  if (badTag) return { error: t(badTag) };
   // Everything on a profile is public: no links, phone numbers or other contact info anywhere on it.
   if (contactInfoReason(tag)) return { error: t("feed.welcome.err.tagContact") };
   // "auto" is the handle shown under the tag, kept in step by the page; a missing or taken one is replaced here,
@@ -78,7 +81,7 @@ export async function createProfile(_prev: WelcomeState, formData: FormData): Pr
   const typedHandle = String(formData.get("handle") ?? "").trim().toLowerCase();
   const auto = formData.get("auto") === "1" || !typedHandle;
   const badHandle = auto ? null : handleProblem(typedHandle);
-  if (badHandle) return { error: badHandle };
+  if (badHandle) return { error: t(badHandle) };
   const wanted = auto ? [...(handleProblem(typedHandle) ? [] : [typedHandle]), ...handleIdeas(tag)] : [typedHandle];
 
   // Private beta: use the invite code (the database refuses a profile without one while invite-only is on).
@@ -221,7 +224,10 @@ export async function saveArea(_prev: WelcomeState, formData: FormData): Promise
   return next("area");
 }
 
-const next = (step: WelcomeStep): never => redirect(stepPath(stepAfter(step)));
+const next = (step: WelcomeStep): never => {
+  refresh(); // so Back shows what was just saved, not the empty form that would save over it
+  redirect(stepPath(stepAfter(step)));
+};
 
 /** The database's own rule messages (P0001) are written for people; anything else gets ours. */
 function failed(what: string, error: { code: string; message: string }, ours: string): WelcomeState {

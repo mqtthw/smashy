@@ -15,10 +15,13 @@ export const replayCharacter = (name: string): string | null => {
   return meleeName(key) ? key : null;
 };
 
-/** A stable id per player and day, shaped like a UUID, so adding the same replays twice adds nothing. */
-export function replayDayId(me: string, day: string): string {
+/**
+ * A stable id per player and day, shaped like a UUID, so adding the same replays twice adds nothing. `owner`: the
+ * account it's for, since two accounts can have the same player's day (or both be "Port 1").
+ */
+export function replayDayId(me: string, day: string, owner?: string | null): string {
   let h1 = 0x811c9dc5, h2 = 0x01000193, h3 = 0x9e3779b9, h4 = 0x85ebca6b;
-  for (const ch of `smashy-replays:${me}:${day}`) {
+  for (const ch of `smashy-replays:${me}:${day}${owner ? `:${owner}` : ""}`) {
     const c = ch.codePointAt(0)!;
     h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
     h2 = Math.imul(h2 ^ c, 2246822507) >>> 0;
@@ -29,7 +32,7 @@ export function replayDayId(me: string, day: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
-export function replaySessions(games: ReplayGame[], me: string, words: { routine: string; games: string; lcancel: string }): PracticeSession[] {
+export function replaySessions(games: ReplayGame[], me: string, words: { routine: string; games: string; lcancel: string }, owner?: string | null): PracticeSession[] {
   const days = new Map<string, { start: string; frames: number; vs: Map<string, { w: number; l: number }>; lw: number; ll: number }>();
   for (const g of games) {
     const mine = g.players.find((p) => playerKey(p) === me);
@@ -56,6 +59,12 @@ export function replaySessions(games: ReplayGame[], me: string, words: { routine
       .slice(0, LIMITS.blocks - 1)
       .map(([vs, e]) => ({ title: vs ? `${words.games} · ${meleeName(vs)}` : words.games, minutes: 0, hits: e.w, misses: e.l, games: true as const, ...(vs ? { vs } : {}) }));
     if (d.lw + d.ll) blocks.push({ title: words.lcancel, minutes: 0, hits: d.lw, misses: d.ll });
-    return { id: replayDayId(me, day), startedAt: new Date(d.start).toISOString(), minutes: Math.min(720, Math.round(d.frames / 3600)), routine: words.routine, blocks, note: "" };
+    return { id: replayDayId(me, day, owner), startedAt: new Date(d.start).toISOString(), minutes: Math.min(720, Math.round(d.frames / 3600)), routine: words.routine, blocks, note: "" };
   });
+}
+
+/** The days not in the log yet, the ones added before the ids had an owner included. */
+export function newReplayDays(list: PracticeSession[], me: string, log: PracticeSession[]): PracticeSession[] {
+  const known = new Set(log.map((s) => s.id));
+  return list.filter((s) => !known.has(s.id) && !known.has(replayDayId(me, dayKey(s.startedAt))));
 }

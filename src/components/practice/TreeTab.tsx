@@ -222,7 +222,10 @@ function NodePanel({ node, tree, onOpen, onAdd, onGone, isPage }: { node: TreeNo
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex min-w-0 flex-wrap items-center gap-2 text-meta font-semibold">
             {t("practice.tree.routine")}
-            <select className="field min-w-0 py-1 text-sm font-normal" value={routine ? routine.id : ""} onChange={(e) => setTree((x) => patchNode(x, node.id, { routine: e.target.value }))}>
+            <select className="field min-w-0 py-1 text-sm font-normal" value={routine ? routine.id : ""} onChange={(e) => {
+              const id = e.target.value;
+              setTree((x) => patchNode(x, node.id, { routine: id }));
+            }}>
               <option value="">{t("practice.tree.routineNone")}</option>
               {p.doc.routines.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>

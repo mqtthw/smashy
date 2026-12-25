@@ -33,6 +33,15 @@ const { competitorText, headToHeadText } = await import("@/lib/discordBot");
 const t = (key: string, values?: Record<string, unknown>) => `${key}${values ? JSON.stringify(values) : ""}`;
 
 describe("the bot's tournament-player answers", () => {
+  it("/player: a place reads as one in each language", async () => {
+    const { translate } = await import("@/lib/i18n/core");
+    const line = async (lang: "en" | "es" | "ja" | "fr") => (await competitorText("Mang0", ((k: never, v: never) => translate(lang, k, v)) as never))!.split("\n")[2];
+    expect(await line("en")).toBe("• 1st at Genesis 9 (Melee, 2023)");
+    expect(await line("es")).toBe("• 1.º en Genesis 9 (Melee, 2023)");
+    expect(await line("ja")).toBe("• Genesis 9で1位（Melee、2023年）");
+    expect(await line("fr")).toBe("• 1er à Genesis 9 (Melee, 2023)");
+  });
+
   it("/player: majors entered, top 8s and wins (side events left out), the best three, and their page", async () => {
     const text = (await competitorText("Mang0", t as never))!;
     expect(text).toContain("**C9 \\| Mang0**"); // the bar escaped for Discord

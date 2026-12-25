@@ -43,6 +43,7 @@ async function Step({ searchParams }: Props) {
   if (!profile) {
     // No profile yet: make sure the account still exists (a browser can hold a login for a deleted account).
     const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError?.name === "AuthRetryableFetchError") throw userError; // no answer: the login may be fine, so it stays
     if (userError) redirect("/auth/signout");
     // Private beta: a code is needed (an invite link fills it in).
     const { data: needsInvite } = await supabase.rpc("needs_invite");
@@ -62,9 +63,9 @@ async function Step({ searchParams }: Props) {
 
   const region = isRegion(profile.region) ? profile.region : ((await detectedRegion()) ?? HOME_REGION);
   const me = { tag: profile.tag, handle: profile.handle, city: profile.home_city, games: (profile.games ?? []).filter(isGameKey), mains: parseMains(profile.mains) };
-  if (step === "play") return <PlayStep me={me} />;
+  if (step === "play") return <PlayStep key={JSON.stringify([me.games, me.mains])} me={me} />;
   if (step === "birthday") return <BirthdayStep me={me} currentYear={new Date().getFullYear()} />;
-  if (step === "area") return <AreaStep me={me} region={region} cities={await citiesIn(region)} />;
+  if (step === "area") return <AreaStep key={JSON.stringify([region, me.city])} me={me} region={region} cities={await citiesIn(region)} />;
 
   // Done. Someone who was in the middle of something goes back to it; everyone else gets places to start.
   const task = worthReturningTo(back);

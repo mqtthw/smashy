@@ -24,5 +24,8 @@ export type PlayFriend = { id: string; tag: string; handle: string; avatarUrl: s
 
 export type MyPlaySettings = { pingGames: PlayGame[]; lookingGame: PlayGame | null; lookingUntil: string | null; codes: Partial<Record<PlayGame, string>> };
 
+/** The phrase for the database's slow-mode refusal (its own text is English), or null for any other error. */
+export const slowModeKey = (message: string) => (!/slow mode/i.test(message) ? null : /a minute/i.test(message) ? "play.err.slowMinute" as const : "play.err.slow" as const);
+
 /** Does this chat message tag @matchmaking? (The database uses the same rule.) */
 export const tagsMatchmaking = (text: string) => /(^|[^A-Za-z0-9_])@matchmaking([^A-Za-z0-9_]|$)/i.test(text);

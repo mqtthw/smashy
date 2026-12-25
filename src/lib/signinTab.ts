@@ -107,18 +107,31 @@ export function openSignInTab(provider: SignInProvider, next: string): boolean {
 }
 
 /**
+ * On coming back to a tab that opened a sign-in tab: a login that wasn't there when they left it came from that tab
+ * ("finish"). One that was there came another way, such as the email code typed here ("forget" the opened tab):
+ * moving on then would throw away the page they're on, and what they're typing in it.
+ */
+export function onComingBack(o: { before: boolean; now: boolean }): "finish" | "forget" | "wait" {
+  if (!o.now) return "wait";
+  return o.before ? "forget" : "finish";
+}
+
+/**
  * In the tab that opened a sign-in tab: wait for it to finish, then answer it and move on, signed in.
  * Only a tab that opened one reacts (it's remembered for the tab, so it survives moving between pages).
  */
 export function listenForSignIn(): () => void {
   if (typeof BroadcastChannel === "undefined") return () => {};
   const channel = new BroadcastChannel(SIGNIN_CHANNEL);
-  const finish = (needsSetup: boolean) => {
-    const opened = readOpened();
-    if (!opened) return false;
+  const forget = () => {
     try {
       window.sessionStorage.removeItem(OPENED_KEY);
     } catch {}
+  };
+  const finish = (needsSetup: boolean) => {
+    const opened = readOpened();
+    if (!opened) return false;
+    forget();
     const target = afterSignInTarget({ needsSetup, next: opened.next, here: `${window.location.pathname}${window.location.search}` });
     if (target === null) window.location.reload();
     else window.location.assign(target);
@@ -130,12 +143,20 @@ export function listenForSignIn(): () => void {
     finish(e.data.needsSetup === true);
   };
   // A sleeping tab can miss the message: on coming back to it, a login that wasn't there before is enough.
-  const onVisible = () => {
-    if (document.visibilityState === "visible" && hasLogin(document.cookie)) finish(false);
+  let before = hasLogin(document.cookie);
+  const onVisibility = () => {
+    const now = hasLogin(document.cookie);
+    if (document.visibilityState !== "visible") {
+      before = now;
+      return;
+    }
+    const what = onComingBack({ before, now });
+    if (what === "finish") finish(false);
+    else if (what === "forget") forget();
   };
-  document.addEventListener("visibilitychange", onVisible);
+  document.addEventListener("visibilitychange", onVisibility);
   return () => {
     channel.close();
-    document.removeEventListener("visibilitychange", onVisible);
+    document.removeEventListener("visibilitychange", onVisibility);
   };
 }

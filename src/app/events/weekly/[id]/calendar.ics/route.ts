@@ -1,13 +1,18 @@
 // Add to calendar: a .ics file for the next expected edition of a weekly.
-import { getExpectedWeekly } from "@/lib/events";
+import { getExpectedWeekly, getPostedEdition } from "@/lib/events";
 import { calendarFile } from "@/lib/rsvps";
 import { onHoliday } from "@/lib/weeklies";
 
 export async function GET(request: Request, { params }: RouteContext<"/events/weekly/[id]/calendar.ics">) {
   const { id } = await params;
-  const w = await getExpectedWeekly(id).catch(() => null);
-  if (!w) return new Response("Weekly not found", { status: 404 });
   const { origin } = new URL(request.url);
+  // Once its sign-up page is posted, this address leads to that event's file, as the weekly's page does.
+  const w = await getExpectedWeekly(id).catch(() => undefined);
+  const posted = w === null ? await getPostedEdition(id).catch(() => undefined) : null;
+  // A failed read isn't "no such weekly".
+  if (w === undefined || posted === undefined) return new Response("Couldn't load this weekly right now", { status: 503, headers: { "Retry-After": "60" } });
+  if (posted) return Response.redirect(`${origin}/events/${posted}/calendar.ics`, 307);
+  if (!w) return new Response("Weekly not found", { status: 404 });
   const body = calendarFile({
     uid: `weekly-${w.id}-${w.startAt}`,
     name: w.name,

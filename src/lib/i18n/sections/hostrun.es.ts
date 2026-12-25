@@ -223,6 +223,7 @@ export const hostrunEs: Record<keyof typeof hostrunEn, string> = {
   "hostrun.err.pickTime": "Elige la fecha y hora de inicio.",
   "hostrun.err.addWhere": "Agrega dónde es (local o ciudad).",
   "hostrun.err.description": "La descripción puede tener hasta 2000 caracteres.",
+  "hostrun.err.contactInfo": "No incluyas enlaces, correos, teléfonos ni redes sociales en los detalles del evento.",
   "hostrun.err.saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
   "hostrun.err.notEditable": "Este evento ya no se puede editar (el bracket ya empezó, o se canceló).",
   "hostrun.err.manyBrackets": "Hoy agregaste muchos brackets. Inténtalo mañana.",

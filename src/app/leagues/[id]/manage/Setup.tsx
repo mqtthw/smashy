@@ -1,20 +1,28 @@
 "use client";
 // The organizer's setup (league step L2): seeds, divisions (with a suggested split by seed), and
 // starting the league, which closes sign-ups and builds every week's pairings.
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { attempt } from "@/components/host/attempt";
 import { useT } from "@/lib/i18n/client";
-import { suggestDivisions, suggestedDivisionCount } from "@/lib/leagueSchedule";
+import { mergeSetupRows, suggestDivisions, suggestedDivisionCount } from "@/lib/leagueSchedule";
 import { saveLeagueSetup, startLeague, type SetupRow } from "../../actions";
 
 type Row = SetupRow & { tag: string };
 
 export default function Setup({ id, players }: { id: string; players: Row[] }) {
   const t = useT();
+  const router = useRouter();
   // The list keeps its order while you type (it re-sorted on every key, so rows jumped away from the
   // cursor); it's sorted by division and seed when the page opens and after "Suggest".
   const byDivision = (a: Row, b: Row) => (a.division ?? 99) - (b.division ?? 99) || (a.seed ?? 999) - (b.seed ?? 999);
   const [rows, setRows] = useState<Row[]>(() => [...players].sort(byDivision));
+  // Sign-ups stay open while this page is: whoever joined or left since shows as soon as the page hears of it.
+  const [seen, setSeen] = useState(players);
+  if (players !== seen) {
+    setSeen(players);
+    setRows((cur) => mergeSetupRows(cur, players));
+  }
   const [count, setCount] = useState(() => suggestedDivisionCount(players.length));
   const [note, setNote] = useState<{ error?: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -36,7 +44,9 @@ export default function Setup({ id, players }: { id: string; players: Row[] }) {
       const saved = await attempt(() => saveLeagueSetup(id, payload()), t("common.offline"));
       if (saved.error) return setNote({ error: true, text: saved.error });
       const res = await attempt(() => startLeague(id), t("common.offline")); // goes to the league page when it works
-      if (res.error) setNote({ error: true, text: res.error });
+      if (!res.error) return;
+      setNote({ error: true, text: res.error });
+      router.refresh(); // often someone who signed up meanwhile and has no division yet: show them
     });
   };
   const divisions = Math.max(count, ...rows.map((r) => r.division ?? 0));

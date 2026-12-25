@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLeagueSets, roundRobinWeeks, suggestDivisions, suggestedDivisionCount, weekDeadline } from "@/lib/leagueSchedule";
+import { buildLeagueSets, mergeSetupRows, roundRobinWeeks, suggestDivisions, suggestedDivisionCount, weekDeadline } from "@/lib/leagueSchedule";
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
 const key = (a: string, b: string) => [a, b].sort().join("-");
@@ -14,6 +14,17 @@ describe("league divisions (round 465)", () => {
   });
   it("suggests about 8 players a division", () => {
     expect([1, 7, 12, 18, 30].map(suggestedDivisionCount)).toEqual([1, 1, 2, 2, 4]);
+  });
+});
+
+describe("someone signs up while the organizer sets the league up", () => {
+  const row = (userId: string, seed: number | null, division: number | null) => ({ userId, seed, division });
+  it("adds them last, without a division, and keeps what was typed", () => {
+    const typed = [row("b", 1, 1), row("a", 2, 2)];
+    expect(mergeSetupRows(typed, [row("a", null, null), row("b", null, null), row("c", null, null)])).toEqual([row("b", 1, 1), row("a", 2, 2), row("c", null, null)]);
+  });
+  it("drops someone who left", () => {
+    expect(mergeSetupRows([row("b", 1, 1), row("a", 2, 2)], [row("a", null, null)])).toEqual([row("a", 2, 2)]);
   });
 });
 

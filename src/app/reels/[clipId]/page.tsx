@@ -29,6 +29,7 @@ import { getLang, getT } from "@/lib/i18n/server";
 import { signInPath } from "@/lib/returnTo";
 import NewTab from "@/components/ui/NewTab";
 
+/** For the page's title only: a slow database gives the plain title, not an error. */
 async function load(props: PageProps<"/reels/[clipId]">) {
   const { clipId } = await props.params;
   return getReel(decodeURIComponent(clipId)).catch(() => null);
@@ -44,7 +45,8 @@ async function ClipContent(props: PageProps<"/reels/[clipId]">) {
   // A video from a post (Reels mixes them in): its page is the post.
   const raw = decodeURIComponent((await props.params).clipId);
   if (/^post-[0-9a-f-]{36}$/.test(raw)) redirect(`/post/${raw.slice(5)}`);
-  const reel = await load(props);
+  // Not load(): a database that's slow for a moment isn't a missing clip. The error page offers to try again.
+  const reel = await getReel(raw);
   if (!reel) notFound();
   const userId = await getUserId();
   const supabase = await createClient();

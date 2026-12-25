@@ -82,7 +82,7 @@ export async function postAboutReel(_prev: TalkState, formData: FormData): Promi
   });
   if (error) {
     if (!isRuleRefusal(error.code)) console.error("postAboutReel failed", error.code, error.message);
-    return { error: postErrorMessage(error.message, error.code) };
+    return { error: postErrorMessage(await getT(), error.message, error.code) };
   }
   refresh();
   return { ok: Date.now(), mode };

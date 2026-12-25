@@ -10,6 +10,7 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
   if (data.user && !error) return NextResponse.redirect(`${origin}/`); // a working login: leave it alone
+  if (error?.name === "AuthRetryableFetchError") return NextResponse.redirect(`${origin}/`); // no answer: it may be working
   await supabase.auth.signOut({ scope: "local" });
   return NextResponse.redirect(`${origin}${signinErrorPath("again")}`);
 }

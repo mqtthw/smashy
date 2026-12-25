@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Fragment, Suspense, cache, type ReactNode } from "react";
 import ReportSet from "@/components/host/ReportSet";
 import SetRoom from "@/components/host/SetRoom";
+import BracketLive from "@/components/host/BracketLive";
 import CallHostButton from "@/components/host/CallHostButton";
 import { PlayerFinalReport, TOFinalReview } from "@/components/host/FinalScoreReport";
 import CopyOverlayLink from "@/components/host/CopyOverlayLink";
@@ -12,7 +13,7 @@ import StationInput from "@/components/host/StationInput";
 import { HereButton } from "@/components/host/NoShowButtons";
 import SetVods from "@/components/vods/SetVods";
 import LocalTime from "@/components/ui/LocalTime";
-import { noShowStatus, setStarted } from "@/lib/setups";
+import { clockStart, noShowStatus, setStarted } from "@/lib/setups";
 import { unixNow } from "@/lib/format";
 import { eventRules } from "@/lib/hostedRules";
 import { freshLive, nextFreeSetup, type LiveState } from "@/lib/liveSet";
@@ -152,7 +153,7 @@ async function HostedSet({ params }: { params: PageProps<"/host/set/[id]">["para
     playable && event.status === "in_progress"
       ? noShowStatus({
           minutes: event.noShowMinutes,
-          since: live.stationAt ? Date.parse(live.stationAt) : event.setups ? null : live.calledAt ? Date.parse(live.calledAt) : null,
+          since: clockStart({ stationAt: live.stationAt, calledAt: live.calledAt ? Date.parse(live.calledAt) : null, setups: event.setups, roundRobin: set.bracket === "RR" }),
           now: unixNow() * 1000,
           started: set.state === "live" || setStarted(live),
           here: live.here,
@@ -227,6 +228,8 @@ async function HostedSet({ params }: { params: PageProps<"/host/set/[id]">["para
           {me && !live.here?.[String(me) as "1" | "2"] && <HereButton setId={set.key} />}
         </div>
       )}
+      {/* Until the other player is known: the set room (which keeps itself up to date) isn't here yet. */}
+      {set.state === "waiting" && event.status === "in_progress" && <BracketLive eventId={event.id} />}
       {waitingFor && (
         <p className="card px-4 py-3 text-sm">
           <Icon name="clock" /> {localFeeder(waitingFor.text, t)}{t("common.period")}{" "}

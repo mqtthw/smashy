@@ -218,6 +218,11 @@ export default function Parry() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const live = useRef<Live>(fresh());
   const waitMs = useRef(WAIT_MIN);
+  // The attack already judged. Next keeps a page you leave and runs its effects again when you come back, which played the
+  // attack again and added an 11th try.
+  const judged = useRef<ParryPick | null>(null);
+  // A try judged at half speed: the round keeps no best score, even switched back before its last try.
+  const slowRun = useRef(false);
   const hits = useMemo(() => results.map((r) => r.verdict.result === "parry"), [results]);
   const score = hits.filter(Boolean).length;
 
@@ -231,12 +236,16 @@ export default function Parry() {
     const s = live.current;
     if (s.verdict) return;
     const { result, gap } = judgeParry(PARRY_CAST[p.attacker].moves[p.move]!.hit, drop);
-    s.verdict = { result, gap, drop };
+    const verdict: Verdict = { result, gap, drop };
+    s.verdict = verdict;
     s.hitAt = hitAt;
+    judged.current = p;
+    if (rate.current !== 1) slowRun.current = true;
+    const counts = !slowRun.current;
     setResults((list) => {
-      const next = [...list, { pick: p, verdict: s.verdict! }];
+      const next = [...list, { pick: p, verdict }];
       const got = next.filter((x) => x.verdict.result === "parry").length;
-      if (next.length >= PARRY_ROUND && rate.current === 1 && got > bestNow.current) setBest(String(got));
+      if (next.length >= PARRY_ROUND && counts && got > bestNow.current) setBest(String(got));
       return next;
     });
   }, [setBest]);
@@ -264,6 +273,12 @@ export default function Parry() {
 
   useEffect(() => {
     if (!pick) return;
+    if (judged.current === pick) {
+      // Left while the result was still playing: go straight to Next.
+      live.current.phase = "done";
+      setPhase("done");
+      return;
+    }
     // A new attack's state, set here and not where the attack is picked: until this effect runs, the last attack's
     // frame loop is still going, and it would take this one for its own.
     live.current = fresh();
@@ -325,7 +340,7 @@ export default function Parry() {
     if (!started || over) return;
     const ok = (e: KeyboardEvent) => !(e.key === "Tab" || e.key === "Enter" || e.metaKey || e.ctrlKey || e.altKey);
     const onDown = (e: KeyboardEvent) => {
-      if (!ok(e)) return;
+      if (!ok(e) || live.current.phase === "done") return; // with the result up, Space is for Next (or a switch)
       e.preventDefault();
       if (!e.repeat) down(e.timeStamp);
     };
@@ -361,6 +376,7 @@ export default function Parry() {
   });
 
   const restart = () => {
+    slowRun.current = false;
     setBefore(best);
     setResults([]);
     setOver(false);

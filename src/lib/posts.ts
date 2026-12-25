@@ -13,6 +13,7 @@ import { MAX_VIDEO_SECONDS, postVideoUrl, type PostVideo } from "./postVideoLink
 import type { PostMediaItem } from "./postMedia";
 import { avatarUrl } from "./avatarLinks";
 import { regionName } from "./regions";
+import { signupsOpen } from "./onlineSeriesPick";
 import { hotScore, type ThreadSort, type TopWindow } from "./threadRank";
 import { CLIPS_OF_WEEK, CLIPS_OF_WEEK_DAYS, TWEET_LOOKUPS, isClipPost, pickClipsOfWeek } from "./clipsOfWeek";
 import { tweetLinks } from "./embeds";
@@ -108,7 +109,7 @@ export type HostedEventCard = {
   where: string | null;
   startsAt: string;
   status: "open" | "closed" | "in_progress" | "completed" | "canceled";
-  signupsOpen: boolean; // open and not started yet
+  signupsOpen: boolean; // someone can still sign up
   players: number;
   cap: number;
   /** tag null: a player or team hidden from this viewer (a teen, for signed-out visitors). */
@@ -136,7 +137,7 @@ const POST_FIELDS = `
   author:profiles!posts_author_id_fkey ( id, tag, home_city, handle, avatar_path, pinned_post_id, mains ),
   quote:quote_of ( id, body, title, spoiler, created_at, removed_at, author:profiles!posts_author_id_fkey ( tag, handle ), images:post_images ( path, width, height, alt, position ), videos:post_videos ( poster_path ) ),
   quote_reel_id,
-  hosted_event:hosted_events!posts_hosted_event_id_fkey ( id, name, game, online, location, region, starts_at, status, entrant_cap, removed_at, entrants:hosted_entrants ( count ), guests:hosted_guests ( count ) ),
+  hosted_event:hosted_events!posts_hosted_event_id_fkey ( id, name, game, online, location, region, starts_at, status, entrant_cap, removed_at, parent_id, entrants:hosted_entrants ( count ), guests:hosted_guests ( count ) ),
   quote_reel:reels!posts_quote_reel_id_fkey ( clip_id, title, channel_name, thumbnail_url, game ),
   quote_set:set_refs!posts_quote_set_id_fkey ( source, external_id, tournament_name, event_name, round_label, p1_name, p2_name, p1_score, p2_score, winner ),
   likes:post_likes ( count ),
@@ -185,7 +186,7 @@ type Row = {
   replay_clip?: { id: string; title: string; stage: string; frames: number; players: unknown } | null;
   hosted_event?: {
     id: string; name: string; game: FeedGame; online: boolean; location: string | null; region: string | null; starts_at: string;
-    status: HostedEventCard["status"]; entrant_cap: number; removed_at: string | null; entrants: { count: number }[]; guests?: { count: number }[];
+    status: HostedEventCard["status"]; entrant_cap: number; removed_at: string | null; parent_id: string | null; entrants: { count: number }[]; guests?: { count: number }[];
   } | null;
   quote_reel: { clip_id: string; title: string; channel_name: string | null; thumbnail_url: string | null; game: FeedGame } | null;
   quote_set: {
@@ -312,10 +313,11 @@ async function loadPolls(ids: string[], userId: string | null): Promise<Map<stri
   if (error && !userId) throw error; // shared guest copy (round 636)
   if (!polls?.length) return out;
   const pollIds = polls.map((p) => p.post_id as string);
-  const [{ data: counts }, { data: mine }] = await Promise.all([
+  const [{ data: counts, error: countsError }, { data: mine }] = await Promise.all([
     supabase.rpc("poll_results", { posts: pollIds }),
     userId ? supabase.from("poll_votes").select("post_id, choice").eq("user_id", userId).in("post_id", pollIds) : Promise.resolve({ data: [] }),
   ]);
+  if (countsError && !userId) throw countsError; // shared guest copy (round 636)
   const myVote = new Map(((mine ?? []) as { post_id: string; choice: number }[]).map((v) => [v.post_id, v.choice]));
   for (const p of polls) {
     const options = p.options as string[];
@@ -417,7 +419,7 @@ async function toPosts(rows: Row[], userId: string | null, extrasStarted?: Promi
               where: r.hosted_event.online ? r.hosted_event.region : r.hosted_event.location,
               startsAt: r.hosted_event.starts_at,
               status: r.hosted_event.status,
-              signupsOpen: r.hosted_event.status === "open" && Date.parse(r.hosted_event.starts_at) > Date.now(),
+              signupsOpen: signupsOpen({ status: r.hosted_event.status, startsAt: r.hosted_event.starts_at, extra: !!r.hosted_event.parent_id }, Date.now()),
               players: (r.hosted_event.entrants?.[0]?.count ?? 0) + (r.hosted_event.guests?.[0]?.count ?? 0), // members plus walk-ins
               cap: r.hosted_event.entrant_cap,
               podium: podiums.get(r.hosted_event.id) ?? [],
@@ -533,10 +535,13 @@ async function getTimeline(opts: { game?: FeedGame; actorId?: string; following?
   // Likes, reactions and polls only need the ids: they load alongside the posts (round 671).
   const extras = postExtras(postIds, opts.userId);
   extras.catch(() => {}); // awaited below; this only keeps an early failure from going unhandled
-  const [{ data: rows }, { data: reposters }] = await Promise.all([
-    postIds.length ? supabase.from("posts").select(POST_FIELDS).in("id", postIds) : Promise.resolve({ data: [] }),
-    reposterIds.length ? supabase.from("profiles").select("id, tag, handle").in("id", reposterIds) : Promise.resolve({ data: [] }),
+  const [{ data: rows, error: rowsError }, { data: reposters, error: repostersError }] = await Promise.all([
+    postIds.length ? supabase.from("posts").select(POST_FIELDS).in("id", postIds) : Promise.resolve({ data: [], error: null }),
+    reposterIds.length ? supabase.from("profiles").select("id, tag, handle").in("id", reposterIds) : Promise.resolve({ data: [], error: null }),
   ]);
+  // Not read isn't "no posts": the feed said there was nothing there, and guests' shared copy kept that for minutes.
+  if (rowsError) throw rowsError;
+  if (repostersError) throw repostersError;
   const posts = new Map((await toPosts((rows ?? []) as unknown as Row[], opts.userId, extras)).map((p) => [p.id, p]));
   const people = new Map(((reposters ?? []) as { id: string; tag: string; handle: string }[]).map((p) => [p.id, p]));
 
@@ -657,7 +662,8 @@ export async function getProfilePosts(opts: { authorId: string; kind: "replies" 
 /** Your saved posts, most recently saved first. */
 export async function getSavedPosts(userId: string): Promise<Post[]> {
   const supabase = await createClient();
-  const { data } = await supabase.from("bookmarks").select("post_id").eq("user_id", userId).order("created_at", { ascending: false }).limit(100);
+  const { data, error } = await supabase.from("bookmarks").select("post_id").eq("user_id", userId).order("created_at", { ascending: false }).limit(100);
+  if (error) throw error; // not "Nothing saved yet"
   return getPostsByIds((data ?? []).map((b) => b.post_id as string), userId);
 }
 
@@ -1006,7 +1012,7 @@ export async function getPostWithReplies(id: string, userId: string | null) {
   // The post's own likes, reactions and poll only need its id: they load alongside the post (round 668).
   const mainExtras = postExtras([id], userId);
   mainExtras.catch(() => {}); // awaited below; this only keeps an early failure from going unhandled
-  const [{ data: post, error }, { data: replies }] = await Promise.all([
+  const [{ data: post, error }, { data: replies, error: repliesError }] = await Promise.all([
     supabase.from("posts").select(POST_FIELDS).eq("id", id).maybeSingle(),
     // The newest 500 (a busy thread's latest replies matter most); the page sorts them itself.
     supabase.from("posts").select(POST_FIELDS).eq("parent_id", id).order("created_at", { ascending: false }).limit(500),
@@ -1015,6 +1021,7 @@ export async function getPostWithReplies(id: string, userId: string | null) {
   // 22P02 is a mistyped id, which really is not found.
   if (error && error.code !== "22P02") throw error;
   if (!post) return null;
+  if (repliesError) throw repliesError; // "12 replies" over an empty thread otherwise
   // The post and its replies are finished side by side (they used to wait for each other).
   const [[main], list] = await Promise.all([
     toPosts([post as unknown as Row], userId, mainExtras),
@@ -1060,11 +1067,12 @@ export async function getThreads(opts: {
     if (opts.flair) older = older.eq("flair", opts.flair);
     if (opts.character) older = older.eq("character", opts.character);
     if (opts.noReplies) older = older.eq("reply_count", 0);
-    const [{ data, error }, { data: old }] = await Promise.all([
+    const [{ data, error }, { data: old, error: oldError }] = await Promise.all([
       q.gt("created_at", since(30)).order("created_at", { ascending: false }).limit(400),
       older.order("created_at", { ascending: false }).limit(400),
     ]);
     if (error) throw error;
+    if (oldError) throw oldError;
     const ranked = ((data ?? []) as { id: string; created_at: string; like_count: number | null; reply_count: number | null }[])
       .map((r) => ({ id: r.id, score: hotScore({ likeCount: r.like_count ?? 0, replyCount: r.reply_count ?? 0, createdAt: r.created_at }, nowMs) }))
       .sort((a, b) => b.score - a.score);
@@ -1092,7 +1100,7 @@ export async function getThreads(opts: {
 export async function getMatchupPosts(game: FeedGame, a: string, b: string, userId: string | null, limit = 20): Promise<Post[]> {
   warmMutes(userId);
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("posts")
     .select("id")
     .eq("game", game)
@@ -1102,5 +1110,6 @@ export async function getMatchupPosts(game: FeedGame, a: string, b: string, user
     .order("like_count", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(limit);
+  if (error) throw error;
   return withoutMuted(await getPostsByIds((data ?? []).map((r) => r.id as string), userId), userId);
 }

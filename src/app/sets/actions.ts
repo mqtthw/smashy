@@ -68,7 +68,7 @@ export async function postAboutSet(_prev: SetPostState, formData: FormData): Pro
   });
   if (error) {
     if (!isRuleRefusal(error.code)) console.error("postAboutSet failed", error.code, error.message);
-    return { error: postErrorMessage(error.message, error.code) };
+    return { error: postErrorMessage(t, error.message, error.code) };
   }
   refresh();
   return { ok: Date.now(), mode };

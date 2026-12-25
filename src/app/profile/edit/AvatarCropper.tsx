@@ -3,6 +3,7 @@
 import Icon from "@/components/ui/Icon";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n/client";
+import { onlyWhenClosed, useModalDialog } from "@/lib/useModalDialog";
 
 const MAX_VIEW = 288; // the crop box, in CSS pixels (smaller when the window can't hold it)
 const OUT = 512; // the saved picture, in pixels
@@ -19,7 +20,7 @@ export default function AvatarCropper({ src, onCancel, onDone }: { src: string; 
   // A 320px phone (or large text) leaves less than 288px inside the window: the box used to stick out of it (round 1625).
   // 4.5rem is the window's own margin and padding (its classes below); this only ever runs in the browser, after a tap.
   const [VIEW] = useState(() => Math.max(160, Math.min(MAX_VIEW, Math.floor(document.documentElement.clientWidth - 4.5 * parseFloat(getComputedStyle(document.documentElement).fontSize) - 2))));
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useModalDialog();
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(1);
@@ -30,10 +31,6 @@ export default function AvatarCropper({ src, onCancel, onDone }: { src: string; 
   const box = useRef<HTMLDivElement>(null);
   // The picture being cropped: the original, or a rotated copy (a temporary blob: link).
   const [working, setWorking] = useState(src);
-
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
 
   useEffect(() => {
     const el = new Image();
@@ -138,7 +135,7 @@ export default function AvatarCropper({ src, onCancel, onDone }: { src: string; 
   return (
     <dialog
       ref={dialog}
-      onClose={onCancel}
+      onClose={onlyWhenClosed(onCancel)}
       aria-label={t("people.crop.title")}
       className="m-auto w-[22rem] max-w-[calc(100vw-2rem)] card-cut p-5 text-foreground"
     >

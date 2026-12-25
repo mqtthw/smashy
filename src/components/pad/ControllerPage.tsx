@@ -65,7 +65,7 @@ export function GCPicture({ gc }: { gc: GC }) {
 }
 
 /** The set-up: one step at a time, read from the controller being set up; Start is one of the steps, so it's claimed. */
-function Setup({ pad, done }: { pad: Controller; done: () => void }) {
+function Setup({ pad, done }: { pad: Controller; done: (saved: boolean) => void }) {
   const t = useT();
   const [i, setI] = useState(0);
   const [waiting, setWaiting] = useState(true); // waiting for the controller to be let go before the next step
@@ -81,7 +81,7 @@ function Setup({ pad, done }: { pad: Controller; done: () => void }) {
     setWaiting(true);
     if (s.i >= SETUP_STEPS.length) {
       saveLayout(pad.id ?? pad.key, s.layout);
-      done();
+      done(true);
     }
   };
   const onNext = useRef(next);
@@ -143,7 +143,7 @@ function Setup({ pad, done }: { pad: Controller; done: () => void }) {
         <button type="button" className="btn btn-sm btn-outline" onClick={() => next(state.current.layout)}>
           {t("ui.ctl.skip")}
         </button>
-        <button type="button" className="btn btn-sm btn-ghost" onClick={done}>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => done(false)}>
           {t("ui.ctl.cancel")}
         </button>
       </div>
@@ -195,9 +195,9 @@ function PadCard({ pad }: { pad: Controller }) {
       {setting && (
         <Setup
           pad={pad}
-          done={() => {
+          done={(saved) => {
             setSetting(false);
-            setSavedNote(!!pad.id && !!savedLayouts()[padKey(pad.id)]);
+            setSavedNote(saved && !!pad.id && !!savedLayouts()[padKey(pad.id)]);
           }}
         />
       )}

@@ -1,12 +1,19 @@
 // "Download my data": everything Smashy keeps about you, as one JSON file. Read as you (the
 // database's own rules), so it can only ever include your own data.
 import { NextResponse } from "next/server";
+import { getT } from "@/lib/i18n/server";
 import { createClient, getVerifiedUserId } from "@/lib/supabase/server";
 
 const PAGE = 1000; // the database hands back at most this many rows per request
 
 export async function GET(request: Request) {
-  const userId = await getVerifiedUserId();
+  let userId: string | null;
+  try {
+    userId = await getVerifiedUserId();
+  } catch {
+    // The sign-in service didn't answer: a failed download to press again, not a crash.
+    return new NextResponse((await getT())("common.offline"), { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  }
   if (!userId) return NextResponse.redirect(new URL("/signin", request.url));
   const supabase = await createClient();
   const one = <T,>(p: PromiseLike<{ data: T | null }>) => Promise.resolve(p).then((r) => r.data ?? []);

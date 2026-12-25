@@ -10,8 +10,18 @@ export type ShownMessage = ChatMessage & {
   fresh?: boolean; // arrived while you were looking
 };
 
-/** Puts a saved message into the list: over the same message, over the unsent copy it came from, or at the end. */
-export function mergeMessage(list: ShownMessage[], m: ChatMessage, viewerId: string, { localKey, fresh = false }: { localKey?: string; fresh?: boolean } = {}): ShownMessage[] {
+/** Adds a saved message where its time puts it: above anything newer, and above what hasn't gone out yet. */
+function place(list: ShownMessage[], m: ShownMessage): ShownMessage[] {
+  const when = Date.parse(m.createdAt); // the server and the browser write times differently
+  const at = list.findIndex((x) => x.local || Date.parse(x.createdAt) > when);
+  return at < 0 ? [...list, m] : [...list.slice(0, at), m, ...list.slice(at)];
+}
+
+/**
+ * Puts a saved message into the list: over the same message, over the unsent copy it came from, or where its time
+ * puts it. `newPhotoLink`: the photo's link on screen stopped working, so take the new one.
+ */
+export function mergeMessage(list: ShownMessage[], m: ChatMessage, viewerId: string, { localKey, fresh = false, newPhotoLink = false }: { localKey?: string; fresh?: boolean; newPhotoLink?: boolean } = {}): ShownMessage[] {
   let at = list.findIndex((x) => x.id === m.id);
   if (at < 0 && localKey) at = list.findIndex((x) => x.local && x.key === localKey);
   if (at < 0 && m.senderId === viewerId) {
@@ -20,11 +30,46 @@ export function mergeMessage(list: ShownMessage[], m: ChatMessage, viewerId: str
     // "Failed" can also mean the answer got lost on the way back: the message did arrive.
     if (at < 0) at = same("failed");
   }
-  if (at < 0) return [...list, fresh ? { ...m, fresh } : m];
+  if (at < 0) return place(list, fresh ? { ...m, fresh } : m);
   const old = list[at];
-  // Keep showing the photo that's already on this device instead of loading it again.
-  const image = m.image && old.image?.url.startsWith("blob:") ? { ...m.image, url: old.image.url } : m.image;
-  return list.map((x, i) => (i === at ? { ...m, image, ...(old.key ? { key: old.key } : {}), ...(old.fresh ? { fresh: true } : {}) } : x));
+  if (old.deleted) return list; // unsent stays unsent: this copy was read just before
+  // Keep showing the photo that's already here instead of loading it again: its link is different each time it's read.
+  const image = m.deleted ? null : m.image && old.image && !newPhotoLink ? { ...m.image, url: old.image.url } : m.image ?? old.image;
+  const merged: ShownMessage = { ...m, image, replyTo: m.replyTo ?? old.replyTo, ...(old.key ? { key: old.key } : {}), ...(old.fresh ? { fresh: true } : {}) };
+  // One you just sent had this device's clock until now, so it can belong higher up.
+  if (old.local || Date.parse(old.createdAt) !== Date.parse(m.createdAt)) return place(list.filter((_, i) => i !== at), merged);
+  return list.map((x, i) => (i === at ? merged : x));
+}
+
+const CATCH_UP_OVERLAP = 50;
+
+/**
+ * Where a chat's catch-up starts reading: some way back, not after the newest message it shows. One that was missed
+ * can be older than one that arrived live, and recent ones can have been unsent or reacted to since.
+ */
+export function catchUpFrom(list: ShownMessage[]): string {
+  const saved = list.filter((m) => !m.local);
+  return saved.length > CATCH_UP_OVERLAP ? saved[saved.length - 1 - CATCH_UP_OVERLAP].createdAt : new Date(0).toISOString();
+}
+
+/** Merges a catch-up. `before` is what was shown when it started: a reaction you changed since then stays. */
+export function mergeCaughtUp(list: ShownMessage[], rows: ChatMessage[], viewerId: string, before: ShownMessage[]): ShownMessage[] {
+  const was = new Map(before.map((m) => [m.id, m.reactions]));
+  return rows.reduce((cur, m) => {
+    const now = cur.find((x) => x.id === m.id);
+    return mergeMessage(cur, now && now.reactions !== was.get(m.id) ? { ...m, reactions: now.reactions } : m, viewerId);
+  }, list);
+}
+
+/** The saved copy of a message that looked unsent, if it did arrive and only the answer was lost. */
+export function findArrived(rows: ChatMessage[], shown: ShownMessage[], viewerId: string, sent: { text: string; photo: boolean }): ChatMessage | undefined {
+  return rows.find((m) => m.senderId === viewerId && !m.deleted && m.body === sent.text && !!m.image === sent.photo && !shown.some((x) => x.id === m.id));
+}
+
+/** The later of two times ("Seen" never goes backwards). */
+export function laterOf(a: string | null, b: string | null): string | null {
+  if (!a || !b) return a ?? b;
+  return Date.parse(b) > Date.parse(a) ? b : a;
 }
 
 /** What to keep in the message box for next time: anything not sent yet, then what's being typed. */

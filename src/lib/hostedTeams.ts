@@ -4,6 +4,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
+import { pageAll } from "./pageAll";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -80,6 +81,19 @@ export async function accountsBehind(ids: (string | null | undefined)[], db: Sup
   for (const p of (profiles ?? []) as { id: string }[]) out.set(p.id, [p.id]);
   for (const m of (members ?? []) as { guest_id: string; user_id: string }[]) out.set(m.guest_id, [...(out.get(m.guest_id) ?? []), m.user_id]);
   return out;
+}
+
+/**
+ * Every Smashy account signed up for an event, once each: its players, and in doubles the members of its teams (who aren't
+ * in hosted_entrants). For telling them something. Throws if they can't be read.
+ */
+export async function eventAccounts(eventId: string, db: SupabaseClient = createAdminClient()): Promise<string[]> {
+  type Row = { user_id: string };
+  const [players, members] = await Promise.all([
+    pageAll<Row>((a, b) => db.from("hosted_entrants").select("user_id").eq("event_id", eventId).order("user_id").range(a, b)),
+    pageAll<Row>((a, b) => db.from("hosted_team_members").select("user_id").eq("event_id", eventId).not("user_id", "is", null).order("user_id").range(a, b)),
+  ]);
+  return [...new Set([...players, ...members].map((r) => r.user_id))];
 }
 
 /** The teams of an event that have at least one member with an account (they can report from a phone). */

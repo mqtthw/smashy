@@ -31,7 +31,8 @@ export async function savePicks(eventId: string, champion: string, top8: string[
   const userId = await requireUser();
   const t = await getT();
   if (typeof eventId !== "string" || !/^\d{1,12}$/.test(eventId)) return { error: t("play.pickem.err.unavailable") };
-  const event = await getPickemEvent(eventId).catch(() => null);
+  const event = await getPickemEvent(eventId).catch(() => undefined);
+  if (event === undefined) return { error: t("play.pickem.cantReach") }; // start.gg didn't answer; null means no such event
   const why = closed(event);
   if (why) return { error: t(why) };
   const picks = checkPicks(champion, top8, event!.seeds);
@@ -62,7 +63,8 @@ export async function clearPicks(eventId: string): Promise<ActionResult> {
   const userId = await requireUser();
   const t = await getT();
   if (typeof eventId !== "string" || !/^\d{1,12}$/.test(eventId)) return { error: t("play.pickem.err.unavailable") };
-  const event = await getPickemEvent(eventId).catch(() => null);
+  const event = await getPickemEvent(eventId).catch(() => undefined);
+  if (event === undefined) return { error: t("play.pickem.cantReach") }; // start.gg didn't answer; null means no such event
   if (event?.startAt && event.startAt * 1000 <= Date.now()) return { error: t("play.pickem.err.locked") };
   const { error } = await createAdminClient().from("pickem_picks").delete().eq("event_id", Number(eventId)).eq("user_id", userId);
   if (error) return { error: t("play.pickem.err.clearFailed") };
@@ -79,7 +81,8 @@ export async function saveSetPick(eventId: string, setId: string, entrantId: str
   const userId = await requireUser();
   const t = await getT();
   if (![eventId, setId, entrantId].every((x) => typeof x === "string" && /^\d{1,12}$/.test(x))) return { error: t("play.pickem.err.unavailable") };
-  const event = await getPickemEvent(eventId).catch(() => null);
+  const event = await getPickemEvent(eventId).catch(() => undefined);
+  if (event === undefined) return { error: t("play.pickem.cantReach") }; // start.gg didn't answer; null means no such event
   if (!event || !event.game || !event.singles) return { error: t("play.pickem.err.notMajor") };
   const sets = await getPickemSets(eventId).catch(() => null);
   if (!sets) return { error: t("play.pickem.sets.err.saveFailed") };

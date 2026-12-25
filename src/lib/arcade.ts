@@ -355,6 +355,16 @@ export function archiveDay(search: string, today: number): number {
   return Number.isInteger(n) && n >= 1 && n < today ? n : 0;
 }
 
+/**
+ * The day a gauntlet run is on: an earlier day asked for in the address, else the day the run was started on, else
+ * today. A run open when the day changes stays on its own day, so its answers and the streak aren't lost.
+ */
+export function runDay(search: string, started: number, today: number): { day: number; archived: number } {
+  const now = started || today;
+  const archived = archiveDay(search, now);
+  return { day: archived || now, archived };
+}
+
 export type DailyStats = { last: number; won: boolean; streak: number; best: number; played: number; wins: number };
 const NO_STATS: DailyStats = { last: 0, won: false, streak: 0, best: 0, played: 0, wins: 0 };
 

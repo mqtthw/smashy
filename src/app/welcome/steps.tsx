@@ -8,6 +8,7 @@ import MainBadge from "@/components/MainBadge";
 import RegionSelect from "@/components/RegionSelect";
 import Avatar from "@/components/ui/Avatar";
 import Icon from "@/components/ui/Icon";
+import { answerOffline } from "@/lib/answerOffline";
 import { CHARACTERS, MAX_MAINS, type Main } from "@/lib/characters";
 import { keepValuesOnSubmit } from "@/lib/forms";
 import { GAMES, GAME_KEYS, type GameKey } from "@/lib/games";
@@ -94,7 +95,7 @@ const SkipForm = () => <form id="skip-step" action={skipStep} hidden />;
 
 export function TagStep({ needsInvite, inviteCode, suggestedTag, email }: { needsInvite: boolean; inviteCode: string; suggestedTag: string; email: string }) {
   const t = useT();
-  const [state, action, pending] = useActionState<WelcomeState, FormData>(createProfile, {});
+  const [state, action, pending] = useActionState<WelcomeState, FormData>(answerOffline(createProfile, () => ({ error: t("common.offline") })), {});
   const [tag, setTag] = useState(suggestedTag);
   // The refusal they've already started fixing: it goes away as they type.
   const [seen, setSeen] = useState<WelcomeState | null>(null);
@@ -207,7 +208,7 @@ type Me = { tag: string; handle: string; city: string | null; games: GameKey[]; 
 
 export function PlayStep({ me }: { me: Me }) {
   const t = useT();
-  const [state, action, pending] = useActionState<WelcomeState, FormData>(saveGames, {});
+  const [state, action, pending] = useActionState<WelcomeState, FormData>(answerOffline(saveGames, () => ({ error: t("common.offline") })), {});
   const [games, setGames] = useState<GameKey[]>(me.games);
   const [mains, setMains] = useState<Main[]>(me.mains);
   // A main counts while its game is on; switching the game back on returns it.
@@ -259,7 +260,7 @@ export function PlayStep({ me }: { me: Me }) {
 
 export function BirthdayStep({ me, currentYear }: { me: Me; currentYear: number }) {
   const t = useT();
-  const [state, action, pending] = useActionState<WelcomeState, FormData>(saveBirthday, {});
+  const [state, action, pending] = useActionState<WelcomeState, FormData>(answerOffline(saveBirthday, () => ({ error: t("common.offline") })), {});
   return (
     <>
       <form action={action} onSubmit={keepValuesOnSubmit(action)} className="form-panel form-new">
@@ -276,7 +277,7 @@ export function BirthdayStep({ me, currentYear }: { me: Me; currentYear: number 
 
 export function AreaStep({ me, region, cities }: { me: Me; region: string; cities: string[] }) {
   const t = useT();
-  const [state, action, pending] = useActionState<WelcomeState, FormData>(saveArea, {});
+  const [state, action, pending] = useActionState<WelcomeState, FormData>(answerOffline(saveArea, () => ({ error: t("common.offline") })), {});
   const [city, setCity] = useState(me.city ?? "");
   return (
     <>

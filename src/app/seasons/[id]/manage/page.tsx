@@ -34,13 +34,13 @@ const DOUBLES = /doubles|dubs|2v2|teams/i;
 
 async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[id]/manage">["params"]; searchParams: PageProps<"/seasons/[id]/manage">["searchParams"] }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const season = await getSeason(id);
+  const season = await getSeason(id, { strict: true }); // a busy database isn't "no such season"
   if (!season || season.removed) notFound();
   const userId = await getUserId();
   if (!userId) redirect(`/signin?next=${encodeURIComponent(`/seasons/${id}/manage`)}`);
   if (!(await canManageSeason(season, userId))) redirect(`/seasons/${id}`);
   const [t, lang, admins, events, overrides, mine] = await Promise.all([
-    getT(), getLang(), getSeasonAdmins(season, true), getSeasonEvents(season.id), getSeasonOverrides(season.id), myFinishedBrackets(userId, season.game),
+    getT(), getLang(), getSeasonAdmins(season, { withInvited: true }), getSeasonEvents(season.id), getSeasonOverrides(season.id), myFinishedBrackets(userId, season.game),
   ]);
   const rows = await getStandings(season, events, userId);
   const nameOf = new Map(rows.map((r) => [r.key, r.name]));

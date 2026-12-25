@@ -16,6 +16,11 @@ function timeLeft(closesAt: string, now: number, t: ReturnType<typeof useT>): st
   return t("feed.poll.daysLeft", { n: Math.max(1, Math.round(s / 86400)) });
 }
 
+/** The poll with your vote added. */
+export function withVote(poll: Poll, choice: number): Poll {
+  return { ...poll, counts: poll.counts.map((c, i) => (i === choice ? c + 1 : c)), total: poll.total + 1, myChoice: choice };
+}
+
 /** A poll: tap a choice to vote (once). Results show after you vote, or when it closes. */
 export default function PollCard({ postId, poll, now, signedIn, isMine }: { postId: string; poll: Poll; now: number; signedIn: boolean; isMine: boolean }) {
   const t = useT();
@@ -37,11 +42,18 @@ export default function PollCard({ postId, poll, now, signedIn, isMine }: { post
     setVoted(true);
     box.current?.focus({ preventScroll: true }); // the pressed button turns into a result: keep the keyboard's place
     const before = state;
-    const counts = state.counts.map((c, i) => (i === choice ? c + 1 : c));
-    setState({ ...state, counts, total: state.total + 1, myChoice: choice });
+    setState(withVote(before, choice));
     startTransition(async () => {
+      let counted: number | undefined;
+      const ok = await runAction(async () => {
+        const res = await votePoll(postId, choice);
+        counted = res.choice;
+        return res;
+      });
       // A refused vote (the poll closed meanwhile) puts the choices back, with a notice.
-      if (!(await runAction(() => votePoll(postId, choice)))) setState(before);
+      if (!ok) setState(before);
+      // An earlier vote was saved after all (its answer got lost): that one counts, so it gets the check mark.
+      else if (counted !== undefined && counted !== choice) setState(withVote(before, counted));
     });
   };
 

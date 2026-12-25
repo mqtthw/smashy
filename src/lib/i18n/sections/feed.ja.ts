@@ -116,6 +116,9 @@ export const feedJa: Record<keyof typeof feedEn, string> = {
 
   // Photos
   "feed.photo.addFailed": "写真を追加できませんでした。",
+  "feed.photo.fast": "写真の追加が多すぎます。しばらくしてからもう一度お試しください。",
+  "feed.photo.blocked": "この写真はSmashyに投稿できません。ルールに反しているようです（Smashyには10代のユーザーもいます）。",
+  "feed.photo.expired": "写真の有効期限が切れました。その写真を削除してもう一度追加してください。",
   "feed.photo.readFailed": "写真を読み込めませんでした。JPGかPNGでお試しください。",
   "feed.photo.max": "写真と動画は合わせて{n}つまで",
   "feed.media.full": "写真と動画は合わせて4つまで（動画は2本まで）",
@@ -206,6 +209,9 @@ export const feedJa: Record<keyof typeof feedEn, string> = {
   "feed.err.tooManyReports": "報告の回数が多すぎます。少し待ってからもう一度お試しください。",
   "feed.err.reportFailed": "報告を送信できませんでした。もう一度お試しください。",
   "feed.err.emoji": "その絵文字は使えません。",
+  "feed.err.contact": "ここでは連絡先を載せたり聞いたりすることはできません。",
+  "feed.err.tooFast": "投稿のペースが速すぎます。1分ほど待ってからもう一度お試しください。",
+  "feed.err.postGone": "その投稿はもう表示できません。",
 
   // A post's page
   "feed.post.backDiscussions": "ディスカッション",

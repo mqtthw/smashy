@@ -31,12 +31,16 @@ async function Editor() {
   if (error) throw new Error(`profile: ${error.message}`); // a database hiccup, not a missing profile
   if (!p) redirect("/welcome");
   const [lang, t] = await Promise.all([getLang(), getT()]);
+  // The browser keeps this page, and what's typed in the form, after leaving it. Once something has been saved the form
+  // starts over from that; a new picture isn't part of the form, so it leaves unsaved typing alone.
+  const { avatar_path: picture, ...saved } = p;
   return (
     <LangProvider lang={lang}>
       <Link href={`/u/${p.handle}`} className="back-link text-meta text-muted hover:text-foreground"><Icon name="arrowLeft" /> {t("people.edit.back")}</Link>
       <h1 className="text-2xl font-bold">{t("people.profile.edit")}</h1>
-      <AvatarPicker tag={p.tag} current={avatarUrl(p.avatar_path)} />
+      <AvatarPicker tag={p.tag} current={avatarUrl(picture)} />
       <EditProfileForm
+        key={JSON.stringify(saved)}
         tag={p.tag}
         handle={p.handle}
         homeCity={p.home_city}

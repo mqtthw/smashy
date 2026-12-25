@@ -55,12 +55,19 @@ export default function MoreMenu({ className, profile, admin }: { className: str
   const panel = useRef<HTMLDivElement>(null);
   const onClient = useSyncExternalStore(noop, () => true, () => false);
 
+  const opener = useRef<HTMLButtonElement>(null);
   // Swipe left anywhere on the Feed (phones) opens it. Not from the screen's right edge, which iOS
   // keeps for "forward", and never in the Arcade's games (round 1018: on Android, dragging the DI stick or tapping
   // around the tech chase kept pulling the menu open).
   useEffect(() => {
     let start: { x: number; y: number } | null = null;
     const down = (e: TouchEvent) => {
+      // Only the copy whose ☰ is on screen: the bar above every page has one too, hidden on the Feed, and one swipe
+      // opened both, one on top of the other.
+      if (!opener.current?.getClientRects().length) {
+        start = null;
+        return;
+      }
       const p = e.touches[0];
       start = e.touches.length === 1 && p.clientX < window.innerWidth - 24 && window.matchMedia("(max-width: 767px)").matches && !inSideScroller(e.target as Element) && !inGame(e.target as Element) ? { x: p.clientX, y: p.clientY } : null;
     };
@@ -83,12 +90,12 @@ export default function MoreMenu({ className, profile, admin }: { className: str
 
   // While open: Escape closes, Tab stays inside the panel, and the page behind doesn't scroll. On
   // close, focus goes back to the ☰ button (round 585), unless a link in the panel was followed.
-  const opener = useRef<HTMLButtonElement>(null);
   const followedLink = useRef(false);
   useEffect(() => {
     if (!open) return;
     followedLink.current = false;
     const key = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return; // a window opened from here (sign in) has its own Tab and Escape
       if (e.key === "Escape") setOpen(false);
       if (e.key !== "Tab" || !panel.current) return;
       const items = [...panel.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")];

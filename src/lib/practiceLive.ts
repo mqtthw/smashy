@@ -31,6 +31,8 @@ export type Live = {
 
 const KEY = "smashy.practice.live";
 let cached: Live | null | undefined;
+/** The last write didn't reach storage: the session lives only in this window. */
+let blocked = false;
 const listeners = new Set<() => void>();
 
 function read(): Live | null {
@@ -46,7 +48,9 @@ function write(v: Live | null) {
   try {
     if (v) window.localStorage.setItem(KEY, JSON.stringify(v));
     else window.localStorage.removeItem(KEY);
+    blocked = false;
   } catch {
+    blocked = true;
     /* storage blocked: the session still runs in this window */
   }
   for (const l of listeners) l();
@@ -66,6 +70,17 @@ export const STALE_MS = 3 * 60 * 60 * 1000;
 export const isStale = (v: Live, now = Date.now()): boolean => now - (v.touched ?? v.startedAt) > STALE_MS;
 /** The moment the session really stopped: now, or when last touched for one left open. */
 const endAt = (v: Live, now: number): number => (isStale(v, now) ? (v.touched ?? v.startedAt) : now);
+
+/** What a key does in the running session; null leaves it to the browser, so Tab and Enter still work the buttons. */
+export function timerKey(key: string, counts: boolean): "pause" | "next" | "back" | "hits" | "misses" | null {
+  if (key === " ") return "pause";
+  if (key === "ArrowRight") return "next";
+  if (key === "ArrowLeft") return "back";
+  // J and K count only in blocks that count, so a stray press elsewhere isn't logged.
+  if (counts && (key === "j" || key === "J")) return "hits";
+  if (counts && (key === "k" || key === "K")) return "misses";
+  return null;
+}
 
 /** Milliseconds in block `i` up to `now`. */
 export function blockMs(v: Live, i: number, now = Date.now()): number {
@@ -197,7 +212,16 @@ export function clearLive() {
 }
 
 const subscribe = (l: () => void) => {
+  const first = !listeners.size;
   listeners.add(l);
+  // While nothing here was showing it, another window may have moved the session on or ended it.
+  if (first && !blocked) {
+    const v = read();
+    if (JSON.stringify(v) !== JSON.stringify(cached ?? null)) {
+      cached = v;
+      l();
+    }
+  }
   const onStorage = (e: StorageEvent) => {
     if (e.key !== KEY) return;
     cached = read();

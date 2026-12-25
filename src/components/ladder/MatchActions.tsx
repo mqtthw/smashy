@@ -29,9 +29,11 @@ export default function MatchActions({ matchId, status, reportedByMe, oppTag, my
       const res = await tryAction(fn, t("common.offline"));
       setError(res.error ?? null);
       if (!res.error) box.current?.focus({ preventScroll: true }); // the button that was pressed goes away
+      // Refused: usually the other player answered first, so show the match as it is now.
+      else if (res.error !== t("common.offline")) router.refresh();
     });
 
-  const waitingOnThem = status === "playing" || (status === "reported" && reportedByMe);
+  const waitingOnThem = status === "playing" || status === "disputed" || (status === "reported" && reportedByMe);
   useEffect(() => {
     if (!waitingOnThem) return;
     // Only while the tab is on screen (round 742); coming back to it checks at once.

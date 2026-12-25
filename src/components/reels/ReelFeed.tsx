@@ -12,6 +12,7 @@ import LiveReportButton from "@/components/play/LiveReportButton";
 import ShareButton from "@/components/ui/ShareButton";
 import { myLikedClipIds, mySavedClipIds, toggleReelLike, toggleSavedClip } from "@/app/reels/actions";
 import { toggleLike } from "@/app/feed-actions";
+import { sendPress } from "@/components/feed/LikeButton";
 import { runAction, showToast } from "@/components/ui/Toaster";
 import TranslateButton from "@/components/ui/TranslateButton";
 import ReelAge from "./ReelAge";
@@ -22,6 +23,7 @@ import NewTab from "@/components/ui/NewTab";
 import { seenCookieString } from "@/lib/reelSeenCookie";
 import { LunarComboDetails, LunarComboPlayer, lunarComboTitle } from "./LunarCombo";
 import { hitSpark } from "@/lib/hitSpark";
+import { withOwnPresses } from "./ownPresses";
 import { wheelStart, wheelStep } from "./wheelStep";
 import "./reels.css";
 
@@ -166,9 +168,12 @@ function MoreMenu({ reel, signedIn, active }: { reel: Reel; signedIn: boolean; a
             {t("media.reels.watchFullSet")}&nbsp;<Icon name="external" />
           <NewTab /></a>
         )}
-        <a href={clipUrl({ platform: reel.platform === "youtube" ? "youtube" : "twitch", clipId: reel.clipId })} target="_blank" rel="noopener noreferrer" className="rounded-[2px] px-3 py-2 hover:bg-white/10">
-          {t(reel.platform === "youtube" ? "media.reels.openYouTube" : "media.reels.openTwitch")}&nbsp;<Icon name="external" />
-        <NewTab /></a>
+        {/* A Lunar Melee combo isn't on Twitch; its details link to Lunar. */}
+        {!reel.lunar && (
+          <a href={clipUrl({ platform: reel.platform === "youtube" ? "youtube" : "twitch", clipId: reel.clipId })} target="_blank" rel="noopener noreferrer" className="rounded-[2px] px-3 py-2 hover:bg-white/10">
+            {t(reel.platform === "youtube" ? "media.reels.openYouTube" : "media.reels.openTwitch")}&nbsp;<Icon name="external" />
+          <NewTab /></a>
+        )}
         {!reel.fromYouTubeSearch && <Link href={`/reels/${encodeURIComponent(reel.clipId)}`} className="rounded-[2px] px-3 py-2 hover:bg-white/10">{t("media.reels.clipPage")}</Link>}
         {reel.fromYouTubeSearch && <p className="px-3 py-2 text-xs text-white/60">{t("media.reels.fromYouTubeSearchNote")}</p>}
         {signedIn && !reel.fromYouTubeSearch && (
@@ -192,6 +197,7 @@ type ItemProps = {
   saved: boolean;
   onLike: (liked: boolean) => void;
   onSave: (saved: boolean) => void;
+  onSettled: (kind: "like" | "save", shown: boolean) => void; // a tap was answered, leaving the button as `shown`
   frameRef?: (el: HTMLIFrameElement | null) => void;
   sound: boolean;
   soundPress: number; // goes up each time someone presses the sound button / "Tap for sound"
@@ -247,7 +253,7 @@ const FILL_FRAME = "max-md:absolute max-md:left-1/2 max-md:top-0 max-md:aspect-v
  * One clip, full screen: the player on a blurred copy of its own thumbnail, then the title and the
  * action row. Only the clip on screen loads a player (muted, autoplay); the rest show a still.
  */
-function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtLoad: clipLikedAtLoad, saved, onLike, onSave, frameRef, sound, soundPress, onEnded, near, soundHint, nextHint, onSoundHint, onNextHint }: ItemProps) {
+function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtLoad: clipLikedAtLoad, saved, onLike, onSave, onSettled, frameRef, sound, soundPress, onEnded, near, soundHint, nextHint, onSoundHint, onNextHint }: ItemProps) {
   const t = useT();
   const compact = compactFor(useLang());
   const post = reel.post;
@@ -295,17 +301,22 @@ function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtL
     if (next) hitSpark(e.currentTarget.querySelector("svg"));
     if (post) {
       setPostLiked(next);
-      if (!(await runAction(() => toggleLike(post.id, next)))) setPostLiked(!next);
+      const back = await sendPress(`reel-post-like:${post.id}`, liked, next, () => runAction(() => toggleLike(post.id, next)));
+      if (back !== null) setPostLiked(back);
       return;
     }
     onLike(next);
-    if (!(await runAction(() => toggleReelLike(reel.clipId, next)))) onLike(!next);
+    const back = await sendPress(`reel-like:${reel.clipId}`, liked, next, () => runAction(() => toggleReelLike(reel.clipId, next)));
+    if (back !== null) onLike(back);
+    onSettled("like", back ?? next);
   };
   const save = async () => {
     const next = !saved;
     setTapped((cur) => ({ ...cur, save: true }));
     onSave(next);
-    if (!(await runAction(() => toggleSavedClip(reel.clipId, next)))) onSave(!next);
+    const back = await sendPress(`reel-save:${reel.clipId}`, saved, next, () => runAction(() => toggleSavedClip(reel.clipId, next)));
+    if (back !== null) onSave(back);
+    onSettled("save", back ?? next);
   };
   // The two first-visit hints sit in the layout, under the clip (round 1625): laid over it they covered tall clips. Once
   // answered they turn invisible but keep their place until the next clip. Any tap answers the sound hint, and buttons
@@ -329,7 +340,7 @@ function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtL
 
       {/* A whole wide clip on a phone (round 818): its area is only as tall as the clip, so the clip and the
           details below it sit together in the middle, instead of the clip floating with empty space around it. */}
-      <div className={`reel-player relative flex min-h-0 flex-1 items-center justify-center px-2 pt-14 md:px-16 ${fill ? "max-md:px-0" : ""} ${canFill && whole ? "max-md:flex-none" : ""}`}>
+      <div className={`reel-player relative flex min-h-0 flex-1 items-center justify-center px-2 pt-14 md:px-16 ${fill ? "max-md:px-0" : ""} ${canFill && whole ? "max-md:flex-none" : ""} ${combo ? "reel-player-combo" : ""}`}>
         {combo ? (
           <div className="reel-frame-combo w-full max-w-3xl">
             <LunarComboPlayer combo={combo} active={active} />
@@ -392,7 +403,7 @@ function ReelItem({ reel, active, hostname, signedIn, liked: clipLiked, likedAtL
               title gets one line and the view count is left out, so they aren't said twice. */}
           {/* One line for Twitch clips (their player shows the title too) and for YouTube Shorts (round 816: a
               tall Short needs the room more than a second line of title). */}
-          <h2 className={`title-plain ${!post && (reel.platform === "twitch" || reel.platform === "youtube") ? "line-clamp-1" : "line-clamp-2"} text-lg font-bold leading-snug drop-shadow`}>{title || t("media.reels.untitled")}</h2>
+          <h2 className={`title-plain ${!post && (reel.platform === "twitch" || reel.platform === "youtube") ? "line-clamp-1" : "line-clamp-2"} ${combo ? "reel-combo-title" : ""} text-lg font-bold leading-snug drop-shadow`}>{title || t("media.reels.untitled")}</h2>
           {reel.title && !live && !combo && (
             // The word alone was an 18px-tall target (round 1625): taller here, taking up no more room.
             <div className="empty:hidden [&_button]:-my-1 [&_button]:py-1.5"><TranslateButton text={reel.title} source={{ kind: "reel", id: reel.clipId }} tone="dark" /></div>
@@ -540,16 +551,19 @@ export default function ReelFeed({
   // Likes already counted in each clip's number when it loaded (so the count doesn't jump).
   const [likedAtLoad, setLikedAtLoad] = useState<Set<string>>(new Set());
   const likesRead = useRef(false);
+  // Hearts and bookmarks tapped here and not answered yet (ownPresses.ts).
+  const pressedLikes = useRef(new Map<string, boolean>());
+  const pressedSaves = useRef(new Map<string, boolean>());
   useEffect(() => {
     if (!signedIn) return;
-    void mySavedClipIds().then((ids) => setSavedIds(new Set(ids))).catch(() => {});
+    void mySavedClipIds().then((ids) => setSavedIds(withOwnPresses(ids, pressedSaves.current))).catch(() => {});
     void myLikedClipIds()
       .then((ids) => {
         // Only the first time: this runs again when you come back to Reels, and a like given in between would have been
         // taken off the count (round 1625).
         if (!likesRead.current) setLikedAtLoad(new Set(ids));
         likesRead.current = true;
-        setLikedIds(new Set(ids));
+        setLikedIds(withOwnPresses(ids, pressedLikes.current));
       })
       .catch(() => {});
   }, [signedIn]);
@@ -810,6 +824,14 @@ export default function ReelFeed({
     return () => window.removeEventListener("message", onMessage);
   }, [onShortEnded]);
   const current = ready ? items[active] : undefined;
+  // A Twitch clip keeps the sound it started with (see ReelItem), so one that started muted is still silent after a tap
+  // elsewhere switches sound on. The speaker says so and "Tap for sound" stays: it said "Sound on", and pressing it
+  // turned sound off. This follows ReelItem's twitchMuted for the clip on screen.
+  const playing = shown ? current?.clipId : undefined;
+  const [started, setStarted] = useState({ clip: playing, soundPress, muted: !sound });
+  if (started.clip !== playing || started.soundPress !== soundPress) setStarted({ clip: playing, soundPress, muted: !sound });
+  const silent = sound && !!playing && current?.platform === "twitch" && started.muted;
+  const audible = sound && !silent;
   // Sound switched on or off while a Short is playing.
   useEffect(() => {
     if (current?.platform === "youtube") ytCommand(sound ? "unMute" : "mute");
@@ -923,19 +945,19 @@ export default function ReelFeed({
         type="button"
         onClick={() => {
           setSoundPress((n) => n + 1);
-          if (sound) setSoundPref(false);
+          if (audible) setSoundPref(false);
           else {
             setActivated(true); // this click is the interaction browsers need
             setSoundPref(true);
           }
         }}
         data-reel-sound
-        aria-pressed={sound}
-        aria-label={t(sound ? "media.reels.soundOnAria" : "media.reels.soundOffAria")}
-        title={t(sound ? "media.reels.soundOn" : "media.reels.soundOff")}
+        aria-pressed={audible}
+        aria-label={t(audible ? "media.reels.soundOnAria" : "media.reels.soundOffAria")}
+        title={t(audible ? "media.reels.soundOn" : "media.reels.soundOff")}
         className={roundTop}
       >
-        {sound ? (
+        {audible ? (
           <Icon name="volume" className="h-5 w-5" />
         ) : (
           <Icon name="volumeOff" className="h-5 w-5" />
@@ -1010,7 +1032,7 @@ export default function ReelFeed({
               soundPress={soundPress}
               onEnded={() => (i + 1 < items.length && !menuOpen() ? goTo(i + 1) : undefined)}
               near={Math.abs(i - active) <= 1}
-              soundHint={soundPref && !activated}
+              soundHint={soundPref && (!activated || (silent && i === active))}
               nextHint={hint && i === 0 && items.length > 1}
               onSoundHint={() => {
                 setActivated(true);
@@ -1021,18 +1043,18 @@ export default function ReelFeed({
                 goTo(1);
                 box.current?.focus({ preventScroll: true });
               }}
-              onLike={(on) => setLikedIds((cur) => {
-                const next = new Set(cur);
-                if (on) next.add(r.clipId);
-                else next.delete(r.clipId);
-                return next;
-              })}
-              onSave={(on) => setSavedIds((cur) => {
-                const next = new Set(cur);
-                if (on) next.add(r.clipId);
-                else next.delete(r.clipId);
-                return next;
-              })}
+              onLike={(on) => {
+                pressedLikes.current.set(r.clipId, on);
+                setLikedIds((cur) => withOwnPresses([...cur], new Map([[r.clipId, on]])));
+              }}
+              onSave={(on) => {
+                pressedSaves.current.set(r.clipId, on);
+                setSavedIds((cur) => withOwnPresses([...cur], new Map([[r.clipId, on]])));
+              }}
+              onSettled={(kind, shown) => {
+                const pressed = kind === "like" ? pressedLikes.current : pressedSaves.current;
+                if (pressed.get(r.clipId) === shown) pressed.delete(r.clipId); // else a newer tap is still on its way
+              }}
             />
           </div>
         )).concat(

@@ -2,7 +2,8 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { actionError, type ActionResult } from "@/lib/actionErrors";
+import type { ActionResult } from "@/lib/actionErrors";
+import { actionProblem } from "@/lib/actionProblem";
 import { getExpectedWeekly } from "@/lib/events";
 import { weeklyRef, type EventKind, type RsvpStatus } from "@/lib/rsvps";
 import { getTournament } from "@/lib/startgg";
@@ -21,7 +22,7 @@ export async function setRsvp(kind: EventKind, ref: string, status: RsvpStatus |
   if (status !== null && status !== "going" && status !== "interested") return { error: t("browse.err.notFound") };
   if (!status) {
     const { error } = await supabase.from("event_rsvps").delete().eq("user_id", userId).eq("event_kind", kind).eq("event_ref", ref);
-    if (error) return actionError(error);
+    if (error) return actionProblem(error);
     refresh();
     return {};
   }
@@ -33,7 +34,7 @@ export async function setRsvp(kind: EventKind, ref: string, status: RsvpStatus |
     .eq("event_kind", kind)
     .eq("event_ref", ref)
     .select("status");
-  if (changeError) return actionError(changeError);
+  if (changeError) return actionProblem(changeError);
   if (changed?.length) {
     refresh();
     return {};
@@ -61,7 +62,7 @@ export async function setRsvp(kind: EventKind, ref: string, status: RsvpStatus |
     starts_at: new Date(startAt * 1000).toISOString(),
     status,
   });
-  if (error) return actionError(error);
+  if (error && error.code !== "23505") return actionProblem(error); // 23505: answered a moment ago, so the page below shows it
   refresh();
   return {};
 }

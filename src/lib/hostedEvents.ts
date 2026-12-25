@@ -47,7 +47,7 @@ export type HostedEvent = {
   status: HostedStatus;
   removed: boolean;
   createdAt: string;
-  entrantCount: number;
+  entrantCount: number; // entries signed up (walk-ins included; teams in a doubles bracket)
   challongeUrl: string | null; // copied to Challonge for ranking sites (Braacket)
   seriesId: string | null; // the first edition of a weekly series (null = this is the first, or not a series)
   /** How many setups the venue has: called sets are given the next free one by themselves (null = the TO assigns by hand). */
@@ -99,7 +99,7 @@ const FIELDS = `id, host_id, name, game, online, location, region, starts_at, ti
   entrant_cap, checkin_minutes, description, status, removed_at, created_at, series_id, challonge_url, parent_id, bracket_name, team_size, setups, no_show_minutes, official,
   host:profiles!hosted_events_host_id_fkey ( tag, handle, avatar_path ),
   ruleset:rulesets ( id, name, scene:scenes ( name ) ),
-  entrants:hosted_entrants ( count )`;
+  entrants:hosted_entrants ( count ), guests:hosted_guests ( count )`;
 
 type Row = {
   id: string; host_id: string; name: string; game: GameKey; online: boolean; location: string | null; region: string | null;
@@ -108,6 +108,7 @@ type Row = {
   host: { tag: string; handle: string; avatar_path: string | null } | null;
   ruleset: { id: string; name: string; scene: { name: string } | null } | null;
   entrants: { count: number }[];
+  guests: { count: number }[];
 };
 
 function toEvent(r: Row): HostedEvent {
@@ -139,7 +140,7 @@ function toEvent(r: Row): HostedEvent {
     status: r.status,
     removed: !!r.removed_at,
     createdAt: r.created_at,
-    entrantCount: r.entrants?.[0]?.count ?? 0,
+    entrantCount: (r.entrants?.[0]?.count ?? 0) + (r.guests?.[0]?.count ?? 0),
     seriesId: r.series_id,
     challongeUrl: r.challonge_url ?? null,
     parentId: r.parent_id ?? null,

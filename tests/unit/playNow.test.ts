@@ -1,7 +1,7 @@
 // "I want to play now" (round 398): the @matchmaking rule and what the phone alerts say.
 import { describe, expect, it } from "vitest";
 import { translate, type Lang, type MessageKey, type Values } from "@/lib/i18n/core";
-import { isPlayGame, tagsMatchmaking } from "@/lib/playGames";
+import { isPlayGame, slowModeKey, tagsMatchmaking } from "@/lib/playGames";
 import { notificationPush, type PushNotificationInput } from "@/lib/pushText";
 
 const tr = (lang: Lang) => (key: MessageKey, values?: Values) => translate(lang, key, values);
@@ -17,6 +17,14 @@ describe("@matchmaking", () => {
     expect(tagsMatchmaking("@matchmakingbot")).toBe(false);
     expect(tagsMatchmaking("me@matchmaking")).toBe(false);
     expect(tagsMatchmaking("matchmaking")).toBe(false);
+  });
+});
+
+describe("chat's slow mode", () => {
+  it("has a phrase for each of the database's two messages", () => {
+    expect(slowModeKey("Slow mode: wait a few seconds between messages.")).toBe("play.err.slow");
+    expect(slowModeKey("Slow mode: wait a minute before sending more.")).toBe("play.err.slowMinute");
+    expect(slowModeKey("new row violates check constraint")).toBeNull();
   });
 });
 

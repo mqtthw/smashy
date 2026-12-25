@@ -22,14 +22,15 @@
 // character, no frame strip); the strip and the whole move show once answered. A best score of its own.
 import Icon from "@/components/ui/Icon";
 import dynamic from "next/dynamic";
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { challengeCode, newSeed, readChallenge, seededStream } from "@/lib/arcadeChallenge";
 import ArcadeBoard from "@/components/arcade/ArcadeBoard";
 import { GAUNTLET_LOOK, QUIZ_LOOK } from "@/components/arcade/ArcadeArt";
 import { AnswerKeys, Confetti, KeyNum, NextPuzzle, Pips, Reveal } from "@/components/arcade/ArcadeBits";
 import OtherDaily from "@/components/arcade/OtherDaily";
 import { Land, NextGame, shareResult } from "@/components/arcade/play";
-import { GAUNTLET, addResult, archiveDay, dayNumber, readStats, savedRun, setsRank, setsShare, type SetsRank } from "@/lib/arcade";
+import { showToast } from "@/components/ui/Toaster";
+import { GAUNTLET, addResult, dayNumber, readStats, runDay, savedRun, setsRank, setsShare, type SetsRank } from "@/lib/arcade";
 import { characterName } from "@/lib/characters";
 import { passedTopAlive } from "@/lib/diSurvival";
 import { QUIZ_LENGTH, REDRAWS, askedBefore, newDuel, newKillQuestion, newMoveGuess, toKillView, type Duel, type MoveGuess } from "@/lib/frameGames";
@@ -46,6 +47,7 @@ import { useUltPose, type UltPose } from "@/components/arcade/useUltPose";
 import { loadFx, type Fx } from "@/lib/ultEffects";
 import { FIGHTER_DETAIL_KEY } from "@/lib/outlines";
 import DetailSwitch from "@/components/arcade/DetailSwitch";
+import { usePageShown } from "@/lib/usePageShown";
 import { useStoredState } from "@/lib/useStoredState";
 
 // Melee's Does it kill? picture (round 1001): the real stage, moves and hit poses, loaded with its data only when a
@@ -292,9 +294,13 @@ export default function FrameQuiz({ kind, gauntlet = false }: { kind: QuizKind; 
   // (a reload goes on from the next question); and a streak of days played.
   const search = useSyncExternalStore(noChange, () => window.location.search, () => "");
   const today = useSyncExternalStore(noChange, () => dayNumber(Date.now()), () => 0);
+  // The day this run was started on (0: none yet), so a run open when the day changes finishes on its own day.
+  const [startedDay, setStartedDay] = useState(0);
+  const [, lookAgain] = useReducer((n: number) => n + 1, 0); // draws again, which reads the day again
   // round 1364: an earlier day ("?day=7") can be played too; it is not saved and doesn't count for the streak.
-  const archived = gauntlet ? archiveDay(search, today) : 0;
-  const day = archived || today;
+  const run = runDay(search, startedDay, today);
+  const archived = gauntlet ? run.archived : 0;
+  const day = gauntlet ? run.day : today;
   const kept = gauntlet && !archived;
   const [savedStored, setSaved] = useStoredState("arcade.gauntlet", "");
   const [statsStored, setStatsStored] = useStoredState("arcade.gauntlet.stats", "");
@@ -365,11 +371,11 @@ export default function FrameQuiz({ kind, gauntlet = false }: { kind: QuizKind; 
 
   // Round 1350: nothing asked twice in a round.
   const asked = useRef(new Set<string>());
-  const draw = async (i = 0) => {
+  const draw = async (i = 0, on = day) => {
     if (gauntlet) {
       setLoading(true);
       try {
-        return await gauntletQuestion(day, i);
+        return await gauntletQuestion(on, i);
       } finally {
         setLoading(false);
       }
@@ -378,11 +384,26 @@ export default function FrameQuiz({ kind, gauntlet = false }: { kind: QuizKind; 
     for (let i = 0; i < REDRAWS && askedBefore(asked.current, questionKey(q)); i++) q = await make();
     return q;
   };
+  /** Asks a question once its data is here: until then, and if it can't be had, the screen stays as it is. */
+  const show = async (from: () => Promise<Question>, begin?: () => void) => {
+    let q: Question;
+    try {
+      q = await from();
+    } catch {
+      showToast(t("common.offline"));
+      return;
+    }
+    begin?.();
+    setPicked(null);
+    setQuestion(q);
+  };
   const start = async () => {
     if (gauntlet) {
-      if (done || !day) return;
-      setPicked(null);
-      setQuestion(await draw(answers.length));
+      if (!day) return;
+      // The day it is now: a page left open overnight still had yesterday's.
+      const now = archived || dayNumber(Date.now());
+      const at = kept ? savedRun(savedStored, now).length : answers.length;
+      if (at < total) await show(() => draw(at, now), () => setStartedDay(archived ? 0 : now));
       return;
     }
     // After a challenge round: back to the ordinary title card, with this browser's own game and mode.
@@ -393,19 +414,35 @@ export default function FrameQuiz({ kind, gauntlet = false }: { kind: QuizKind; 
       return;
     }
     const s = forced ? forced.seed : newSeed();
-    if (forced) setChal("playing");
     rand.current = seededStream(s);
-    setSeed(s);
     asked.current.clear();
-    setAnswers([]);
-    setMissed([]);
-    setPicked(null);
-    setQuestion(await draw());
+    await show(draw, () => {
+      if (forced) setChal("playing");
+      setSeed(s);
+      setAnswers([]);
+      setMissed([]);
+    });
   };
   const next = async () => {
-    setPicked(null);
-    setQuestion(done ? null : await draw(answers.length));
+    if (done) {
+      setPicked(null);
+      setQuestion(null);
+    } else await show(() => draw(answers.length));
   };
+  // Looking at the page again with no question open: a run that's over gives way to the new day's.
+  usePageShown(() => {
+    if (!question) setStartedDay(0);
+  });
+  useEffect(() => {
+    if (question) return;
+    const look = () => {
+      if (document.visibilityState !== "visible") return;
+      setStartedDay(0);
+      lookAgain();
+    };
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, [question]);
 
   const look = gauntlet ? GAUNTLET_LOOK : QUIZ_LOOK[kind];
   const stats = readStats(statsStored);

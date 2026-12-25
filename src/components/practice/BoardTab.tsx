@@ -9,7 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n/core";
 import { cleanGoal, LIMITS, newId } from "@/lib/practice";
-import { BOARD, BOARD_STAGES, boardFull, boardId, CHALK, decodeBoard, encodeBoard, freshIds, ink, inkOn, linkLine, linkStroke, paper, SHAPES, shapeHeight, shareable, simplify, skillMap, stagePicture, STICKER_GAMES, stickerCostumes, stickerIcon, STICKERS, strokeNear, strokePath, WIDTHS, type Board, type BoardItem, type Ink, type Rect, type ShapeKind, type Stroke, type StrokeKind } from "@/lib/practiceBoard";
+import { BOARD, BOARD_STAGES, boardFull, boardId, changeBoard, changeList, CHALK, cleanBoard, decodeBoard, encodeBoard, freshIds, ink, inkOn, linkLine, linkStroke, paper, SHAPES, shapeHeight, shareable, simplify, skillMap, stagePicture, STICKER_GAMES, stickerCostumes, stickerIcon, STICKERS, strokeNear, strokePath, WIDTHS, type Board, type BoardItem, type Ink, type Rect, type ShapeKind, type Stroke, type StrokeKind } from "@/lib/practiceBoard";
 import { boardPicture, canvasBlob, stickerPictures } from "@/lib/practiceBoardImage";
 import { CHARACTERS } from "@/lib/characters";
 import { GAMES, type GameKey } from "@/lib/games";
@@ -43,8 +43,10 @@ const ZOOM_KEY = "smashy.practice.boardZoom";
 const ZOOMS = [0.25, 0.35, 0.5, 0.6, 0.75, 1, 1.25, 1.5, 2];
 /** On a phone these stay in the first row; the rest open with "+" (round 1625: four rows of tools hid the board). */
 const CORE: Tool[] = ["select", "pen", "text", "note", "eraser"];
+/** One change to the board. Undo takes back just that, so what another device added meanwhile stays. */
+type Change = { from: Board; to: Board };
 /** Undo, kept while the player looks at another tab (round 1625): used again only if the board is still the same. */
-let keptUndo: { board: Board; past: Board[]; next: Board[] } | null = null;
+let keptUndo: { owner: string | null; board: Board; past: Change[]; next: Change[] } | null = null;
 /** A small tilt for each note, from its id, so pinned notes look pinned. */
 const tilt = (id: string) => ((id.charCodeAt(0) + id.charCodeAt(id.length - 1)) % 5) - 2;
 
@@ -90,10 +92,10 @@ export default function BoardTab({ onStart }: { onStart: () => void }) {
   };
   const tinting = useRef<string | null>(null);
   const [newGoal, setNewGoal] = useState("");
-  const [hist, setHist] = useState<{ past: Board[]; next: Board[] }>(() => (keptUndo && JSON.stringify(keptUndo.board) === JSON.stringify(board) ? { past: keptUndo.past, next: keptUndo.next } : { past: [], next: [] }));
+  const [hist, setHist] = useState<{ past: Change[]; next: Change[] }>(() => (keptUndo && keptUndo.owner === p.userId && JSON.stringify(keptUndo.board) === JSON.stringify(board) ? { past: keptUndo.past, next: keptUndo.next } : { past: [], next: [] }));
   useEffect(() => {
-    keptUndo = { board, past: hist.past, next: hist.next };
-  }, [board, hist]);
+    keptUndo = { owner: p.userId, board, past: hist.past, next: hist.next };
+  }, [p.userId, board, hist]);
   // Phones: the tools that aren't in the first row, open or not.
   const [more, setMore] = useState(false);
   // The thing just pinned, which lands with a small bump.
@@ -176,28 +178,37 @@ export default function BoardTab({ onStart }: { onStart: () => void }) {
     return () => document.removeEventListener("fullscreenchange", onFull);
   }, []);
 
-  /** Changes the board (and the goals, when pinning a new one), remembering the old board for undo. */
+  const planGoals = p.doc.goals;
+  /** Changes the board (and the goals, when pinning a new one), remembering the change for undo. */
   const commit = useCallback(
     (next: Board, goals?: PracticeDoc["goals"]) => {
-      setHist((h) => ({ past: [...h.past.slice(-59), board], next: [] }));
-      updateDoc((d) => ({ ...d, board: next, goals: goals ?? d.goals }));
+      setHist((h) => ({ past: [...h.past.slice(-59), { from: board, to: cleanBoard(next) }], next: [] }));
+      updateDoc((d) => ({ ...d, board: changeBoard(board, next, d.board), goals: goals ? changeList(planGoals, goals, d.goals) : d.goals }));
     },
-    [board],
+    [board, planGoals],
   );
+  /** More of the change just made (a held arrow key, the color wheel): one thing to undo. */
+  const addToLast = (more: (items: BoardItem[]) => BoardItem[]) => {
+    setHist((h) => {
+      const last = h.past.at(-1);
+      return last ? { ...h, past: [...h.past.slice(0, -1), { ...last, to: { ...last.to, items: more(last.to.items) } }] } : h;
+    });
+    updateDoc((d) => ({ ...d, board: { ...d.board, items: more(d.board.items) } }));
+  };
   const undo = useCallback(() => {
-    const prev = hist.past[hist.past.length - 1];
-    if (!prev) return;
+    const last = hist.past[hist.past.length - 1];
+    if (!last) return;
     nudged.current.id = ""; // the next arrow press is a new change
-    setHist({ past: hist.past.slice(0, -1), next: [...hist.next, board] });
-    updateDoc((d) => ({ ...d, board: prev }));
-  }, [board, hist]);
+    setHist({ past: hist.past.slice(0, -1), next: [...hist.next, last] });
+    updateDoc((d) => ({ ...d, board: changeBoard(last.to, last.from, d.board) }));
+  }, [hist]);
   const redo = useCallback(() => {
     const next = hist.next[hist.next.length - 1];
     if (!next) return;
     nudged.current.id = "";
-    setHist({ past: [...hist.past, board], next: hist.next.slice(0, -1) });
-    updateDoc((d) => ({ ...d, board: next }));
-  }, [board, hist]);
+    setHist({ past: [...hist.past, next], next: hist.next.slice(0, -1) });
+    updateDoc((d) => ({ ...d, board: changeBoard(next.from, next.to, d.board) }));
+  }, [hist]);
   const remove = useCallback(
     (id: string) => {
       commit({ ...board, items: board.items.filter((x) => x.id !== id), links: board.links.filter((l) => l.a !== id && l.b !== id) });
@@ -327,12 +338,12 @@ export default function BoardTab({ onStart }: { onStart: () => void }) {
       if (document.visibilityState !== "hidden") return;
       const text = draftText.slice(0, BOARD.text);
       if (!text.trim() || !board.items.some((x) => x.id === editing && x.text !== text)) return;
-      setHist((h) => ({ past: [...h.past.slice(-59), board], next: [] })); // so undo takes back these words, not the change before them too
-      updateDoc((d) => ({ ...d, board: { ...d.board, items: d.board.items.map((x) => (x.id === editing ? { ...x, text } : x)) } }));
+      // Remembered, so undo takes back these words, not the change before them too.
+      commit({ ...board, items: board.items.map((x) => (x.id === editing ? { ...x, text } : x)) });
     };
     document.addEventListener("visibilitychange", keep);
     return () => document.removeEventListener("visibilitychange", keep);
-  }, [editing, draftText, board]);
+  }, [editing, draftText, board, commit]);
 
   // An open menu closes when anything else is pressed (round 1625), not only the board.
   useEffect(() => {
@@ -350,7 +361,7 @@ export default function BoardTab({ onStart }: { onStart: () => void }) {
     const now = performance.now();
     const same = nudged.current.id === id && now - nudged.current.at < 1000;
     nudged.current = { id, at: now };
-    if (same) updateDoc((d) => ({ ...d, board: { ...d.board, items: shift(d.board.items) } }));
+    if (same) addToLast(shift);
     else commit({ ...board, items: shift(board.items) });
   };
 
@@ -568,7 +579,7 @@ export default function BoardTab({ onStart }: { onStart: () => void }) {
     const it = selected ? board.items.find((x) => x.id === selected) : null;
     if (it && it.c !== c) {
       // Sliding around the colour picker is one change to undo, not hundreds.
-      if (typeof c === "string" && tinting.current === it.id) updateDoc((d) => ({ ...d, board: { ...d.board, items: d.board.items.map((x) => (x.id === it.id ? { ...x, c } : x)) } }));
+      if (typeof c === "string" && tinting.current === it.id) addToLast((items) => items.map((x) => (x.id === it.id ? { ...x, c } : x)));
       else patch(it.id, { c });
       tinting.current = typeof c === "string" ? it.id : null;
     } else if (!it && (tool === "select" || tool === "eraser")) setTool("pen");
@@ -1313,7 +1324,10 @@ function BoardThing({
         {g.cue && <p className="mt-1 text-[18px] leading-snug"><Icon name="chevronRight" /> {g.cue}</p>}
         <div className="mt-2 flex items-center gap-4 text-[16px]" onPointerDown={(e) => e.stopPropagation()}>
           <label className="inline-flex items-center gap-1.5">
-            <input type="checkbox" className="h-5 w-5" checked={g.done} onChange={(e) => updateDoc((d) => ({ ...d, goals: d.goals.map((x) => (x.id === g.id ? { ...x, done: e.target.checked } : x)) }))} />
+            <input type="checkbox" className="h-5 w-5" checked={g.done} onChange={(e) => {
+              const done = e.target.checked; // read now: the change can be made again later, when a save clashes
+              updateDoc((d) => ({ ...d, goals: d.goals.map((x) => (x.id === g.id ? { ...x, done } : x)) }));
+            }} />
             {t("practice.board.goalDone")}
           </label>
           {g.link && <PracticeLink href={g.link} className="underline">{t("practice.board.open")}</PracticeLink>}

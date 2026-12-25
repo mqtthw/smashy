@@ -64,10 +64,14 @@ export default function PracticeGlance() {
             className="field min-h-40 flex-1 font-normal text-foreground"
             maxLength={LIMITS.scratch}
             placeholder={t("practice.glance.scratchPh")}
+            // Not before the plan is here: words typed over an empty box would replace the notes already saved.
+            readOnly={!p.ready}
+            aria-busy={!p.ready}
             value={scratch ?? p.doc.scratch}
             onChange={(e) => {
-              setScratch(e.target.value);
-              updateDoc((d) => ({ ...d, scratch: e.target.value }));
+              const words = e.target.value;
+              setScratch(words);
+              updateDoc((d) => ({ ...d, scratch: words }));
             }}
             onBlur={() => setScratch(null)}
           />

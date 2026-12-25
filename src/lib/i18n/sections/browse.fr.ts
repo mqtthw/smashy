@@ -203,6 +203,7 @@ export const browseFr: Record<keyof typeof browseEn, string> = {
 
   // One bracket
   "browse.bracket.loadFailed": "Impossible de charger ce bracket depuis {source} pour le moment. Réessaie dans une minute.",
+  "browse.bracket.elsewhereFailed": "Impossible de chercher dans les autres pools de l'événement pour le moment. Réessaie dans une minute.",
   "browse.bracket.via": "via {source}",
   "browse.bracket.share": "Partager le bracket",
   "browse.openOn": "Ouvrir sur {source}",

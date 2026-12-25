@@ -152,6 +152,9 @@ export default function LedgeRead() {
   });
   const canvas = useRef<HTMLCanvasElement>(null);
   const live = useRef<Live>(fresh());
+  // The try already judged. Next keeps a page you leave and runs its effects again when you come back, which played the
+  // try again and added an 11th try.
+  const judged = useRef<LedgePick | null>(null);
   const hits = useMemo(() => results.map((r) => won(r.pick, r.verdict)), [results]);
   const score = hits.filter(Boolean).length;
   const reads = results.filter((r) => won(r.pick, r.verdict)).map((r) => r.verdict.ms!);
@@ -164,6 +167,7 @@ export default function LedgeRead() {
   }, []);
 
   const record = useCallback((p: LedgePick, verdict: Verdict) => {
+    judged.current = p;
     setResults((list) => {
       const next = [...list, { pick: p, verdict }];
       const got = next.filter((x) => won(x.pick, x.verdict)).length;
@@ -181,6 +185,12 @@ export default function LedgeRead() {
 
   useEffect(() => {
     if (!pick) return;
+    if (judged.current === pick) {
+      // Left while the result was still playing: go straight to Next.
+      live.current.phase = "done";
+      setPhase("done");
+      return;
+    }
     live.current = fresh();
     let on = true;
     let raf = 0;

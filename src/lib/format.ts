@@ -33,6 +33,11 @@ export function dateBadgeParts(unixSeconds: number, timezone: string | null, lan
   return { month, day };
 }
 
+/** The year of a moment in the venue's time zone: 7 PM on Dec 31 in Texas is already the next year in UTC. */
+export function yearIn(unixSeconds: number, timezone: string | null): number {
+  return Number(new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: timezone ?? FALLBACK_TZ }).format(new Date(unixSeconds * 1000)));
+}
+
 /** True when the date falls in another year than now (call only in request-time server code). */
 export function otherYear(unixSeconds: number, nowSeconds = unixNow()) {
   return new Date(unixSeconds * 1000).getUTCFullYear() !== new Date(nowSeconds * 1000).getUTCFullYear();

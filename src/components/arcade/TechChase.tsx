@@ -442,9 +442,19 @@ export default function TechChase() {
     if (e.other) act("grab");
   });
 
+  // When the page was left by a link: Next keeps it and starts the frame loop again when you come back, so the game waits,
+  // as it does for a hidden tab. All the time away used to be judged at once, and a life was gone.
+  const leftAt = useRef<number | null>(null);
+  const waited = (gone: number) => {
+    const g = game.current;
+    if (g.phase !== "round") return;
+    g.landAt += gone;
+    if (g.freezeUntil) g.freezeUntil += gone;
+  };
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
     if (!ctx) return;
+    if (leftAt.current !== null) waited(performance.now() - leftAt.current);
     // Scrolled out of sight the game keeps counting and judging, but isn't drawn (round 1060).
     const view = watchShown(ctx.canvas);
     let then = performance.now();
@@ -518,6 +528,7 @@ export default function TechChase() {
       id = requestAnimationFrame(frame);
     });
     return () => {
+      leftAt.current = performance.now();
       cancelAnimationFrame(id);
       view.stop();
     };
@@ -547,15 +558,10 @@ export default function TechChase() {
     // had got away and a life was gone).
     let hiddenAt = 0;
     const onHide = () => {
-      const g = game.current;
       if (document.hidden) hiddenAt = performance.now();
       else if (hiddenAt) {
-        const gone = performance.now() - hiddenAt;
+        waited(performance.now() - hiddenAt);
         hiddenAt = 0;
-        if (g.phase === "round") {
-          g.landAt += gone;
-          if (g.freezeUntil) g.freezeUntil += gone;
-        }
       }
     };
     document.addEventListener("visibilitychange", onHide);

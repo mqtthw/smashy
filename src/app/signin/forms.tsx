@@ -113,8 +113,9 @@ async function nonces(): Promise<{ raw: string; hashed: string }> {
 /**
  * Sign in with Apple, shown only inside the iPhone app (builds from round 431 on carry the native
  * part). Apple requires it next to Discord sign-in there (guideline 4.8).
+ * `onDone` runs once they're in, as the page moves on (the join window closes itself).
  */
-export function AppleSignInButton({ next = "" }: { next?: string }) {
+export function AppleSignInButton({ next = "", onDone }: { next?: string; onDone?: () => void }) {
   const [plugin, setPlugin] = useState<AppleSignInPlugin | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -138,7 +139,10 @@ export function AppleSignInButton({ next = "" }: { next?: string }) {
       // only as Next's own redirect signal: rethrow it.)
       const code = (e as { code?: string })?.code;
       if (code === "canceled") return;
-      if (code !== "failed" && (e as { digest?: string })?.digest?.startsWith("NEXT_REDIRECT")) throw e;
+      if (code !== "failed" && (e as { digest?: string })?.digest?.startsWith("NEXT_REDIRECT")) {
+        onDone?.();
+        throw e;
+      }
       setError(t("signin.appleFailed"));
     } finally {
       setBusy(false);

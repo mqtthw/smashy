@@ -26,6 +26,7 @@ export const playJa: Record<keyof typeof playEn, string> = {
 
   // Hosting a lobby
   "play.host.button": "+ ロビーを立てる",
+  "play.host.yours": "自分の{game}ロビー",
   "play.host.game": "ゲーム",
   "play.host.openFor": "募集時間",
   "play.host.30min": "30分",
@@ -93,6 +94,9 @@ export const playJa: Record<keyof typeof playEn, string> = {
   "play.err.typeFirst": "先にメッセージを入力してください。",
   "play.err.tooLong": "メッセージは{n}文字までです。",
   "play.err.notAllowed": "このメッセージは送信できません（リンクや連絡先は禁止です）。",
+  "play.err.lobbyContact": "ロビーにはリンクや連絡先を書けません。",
+  "play.err.slow": "送信が早すぎます。数秒待ってから送ってください。",
+  "play.err.slowMinute": "メッセージの送りすぎです。1分待ってから送ってください。",
   "play.err.sendFailed": "送信できませんでした。もう一度お試しください。",
   "play.err.pickReason": "理由を選んでください。",
   "play.err.gone": "これはもう利用できません。",

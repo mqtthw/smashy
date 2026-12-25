@@ -9,6 +9,7 @@ import Avatar from "@/components/ui/Avatar";
 import CopyButton from "@/components/ui/CopyButton";
 import LocalTime from "@/components/ui/LocalTime";
 import { GAMES } from "@/lib/games";
+import { liveRefresh } from "@/lib/liveRefresh";
 import { LOOKING_MINUTES, type MyPlaySettings, type PlayFriend, type PlayGame, type PlayRequest } from "@/lib/playGames";
 import { subscribeAsUser } from "@/lib/supabase/realtime";
 import { useT } from "@/lib/i18n/client";
@@ -39,14 +40,32 @@ export default function PlayNow({
   const router = useRouter();
   const now = useNow(serverNow, 15000);
 
-  // A request to you, or an answer to yours, shows up without reloading.
-  useEffect(
-    () =>
-      subscribeAsUser((supabase) =>
-        supabase.channel(`play-requests-${viewerId}`).on("postgres_changes", { event: "*", schema: "public", table: "play_requests" }, () => router.refresh()),
-      ),
-    [router, viewerId],
-  );
+  // A request to you, or an answer to yours, shows up without reloading (in a background tab, once it's looked at).
+  useEffect(() => {
+    const live = liveRefresh({ refresh: () => router.refresh(), settleMs: 400, jitterMs: 0, minGapMs: 3_000, catchUpAfterMs: Infinity });
+    const stop = subscribeAsUser((supabase) =>
+      // The random part: coming back quickly, the old channel of the same name may still be closing.
+      supabase.channel(`play-requests-${viewerId}-${Math.random().toString(36).slice(2)}`).on("postgres_changes", { event: "*", schema: "public", table: "play_requests" }, live.onChange),
+    );
+    document.addEventListener("visibilitychange", live.onVisible);
+    return () => {
+      live.stop();
+      document.removeEventListener("visibilitychange", live.onVisible);
+      stop();
+    };
+  }, [router, viewerId]);
+
+  // Coming back to Play (Back, or a link soon after leaving) shows the page as it was, and nothing was listening
+  // meanwhile: load it again once. That brings the requests, the lobbies and the chat.
+  const madeAt = useRef(serverNow);
+  useEffect(() => {
+    madeAt.current = serverNow;
+  }, [serverNow]);
+  const shownBefore = useRef(false);
+  useEffect(() => {
+    if (shownBefore.current || Date.now() - madeAt.current > 10_000) router.refresh();
+    shownBefore.current = true;
+  }, [router]);
 
   // What needs an answer comes first, then the matches to go and play, then the ones you're waiting on (round 1625).
   const order = (r: PlayRequest) => (r.status === "accepted" ? 1 : r.incoming ? 0 : 2);
@@ -71,7 +90,7 @@ export default function PlayNow({
       <p role="status" className="sr-only">{news.join(". ")}</p>
       {live.length > 0 && (
         <ul className="flex flex-col gap-2">
-          {live.map((r) => <RequestRow key={r.id} r={r} now={now} />)}
+          {live.map((r) => <RequestRow key={r.id} r={r} now={now} myCode={settings.codes[r.game] ?? ""} />)}
         </ul>
       )}
 
@@ -112,7 +131,7 @@ export default function PlayNow({
   );
 }
 
-function RequestRow({ r, now }: { r: PlayRequest; now: number }) {
+function RequestRow({ r, now, myCode }: { r: PlayRequest; now: number; myCode: string }) {
   const t = useT();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -149,20 +168,46 @@ function RequestRow({ r, now }: { r: PlayRequest; now: number }) {
           {t("playnow.req.cancel")}
         </button>
       )}
-      {r.status === "accepted" && <Codes r={r} />}
+      {r.status === "accepted" && <Codes r={r} myCode={myCode} />}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </li>
   );
 }
 
-/** After a yes: their code (to type in) and yours (so you can check they have the right one). */
-function Codes({ r }: { r: PlayRequest }) {
+/**
+ * After a yes: their code (to type in) and yours (so you can check they have the right one). `myCode`: your saved
+ * code, so saving one asks again at once. Until theirs is there (or while it can't be read), it asks every 15 seconds.
+ */
+function Codes({ r, myCode }: { r: PlayRequest; myCode: string }) {
   const t = useT();
   const [codes, setCodes] = useState<{ theirs: string | null; mine: string | null } | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    playRequestCodes(r.id).then((c) => setCodes(c ? { theirs: r.incoming ? c.from : c.to, mine: r.incoming ? c.to : c.from } : { theirs: null, mine: null }), () => setCodes({ theirs: null, mine: null }));
-  }, [r.id, r.incoming]);
-  if (!codes) return null;
+    let gone = false;
+    const ask = () =>
+      playRequestCodes(r.id).then(
+        (c) => {
+          if (gone) return;
+          setFailed(c === "failed");
+          if (c === "failed") return; // what's on screen stays
+          const theirs = c && (r.incoming ? c.from : c.to);
+          if (theirs) clearInterval(timer);
+          setCodes({ theirs, mine: c && (r.incoming ? c.to : c.from) });
+        },
+        () => {
+          if (!gone) setFailed(true);
+        },
+      );
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void ask();
+    }, 15_000);
+    void ask();
+    return () => {
+      gone = true;
+      clearInterval(timer);
+    };
+  }, [r.id, r.incoming, myCode]);
+  if (!codes) return failed ? <p className="text-sm text-muted">{t("common.offline")}</p> : null;
   return (
     <div className="flex flex-col gap-1 text-sm">
       {codes.theirs ? (

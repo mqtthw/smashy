@@ -12,8 +12,9 @@ import { formatEventDate } from "@/lib/format";
 import { GAME_KEYS, GAMES } from "@/lib/games";
 import { guestLookup } from "@/lib/guestLookup";
 import { getLang, getT } from "@/lib/i18n/server";
-import { FIRST_PAST_YEAR, MIN_ENTRANTS, biggestBracket, canSearch, pastRows, readPastQuery } from "@/lib/pastTournaments";
+import { FIRST_PAST_YEAR, MIN_ENTRANTS, biggestBracket, canSearch, pastRows, pastSearchPath, readPastQuery } from "@/lib/pastTournaments";
 import { REGIONS, regionName } from "@/lib/regions";
+import { signInPath } from "@/lib/returnTo";
 import { PAST_SEARCH_MAX, searchPastTournaments } from "@/lib/startgg";
 import { getUserId } from "@/lib/supabase/server";
 import { getViewerRegion } from "@/lib/viewerRegion";
@@ -102,7 +103,7 @@ export default async function PastFinder({ searchParams }: { searchParams: Promi
       {problem === "needs" && <p className="card p-4 text-sm text-muted">{t("browse.past.needs")}</p>}
       {problem === "limit" && (
         <p className="card p-4 text-sm text-muted">
-          {t("browse.past.limit")} <Link prefetch={false} href={`/signin?next=${encodeURIComponent("/brackets")}`} className="link">{t("browse.past.signIn")}</Link>
+          {t("browse.past.limit")} <Link prefetch={false} href={signInPath(pastSearchPath(q))} className="link">{t("browse.past.signIn")}</Link>
         </p>
       )}
       {problem === "failed" && <LoadFailed text={t("browse.past.failed")} again={t("browse.tryAgain")} />}

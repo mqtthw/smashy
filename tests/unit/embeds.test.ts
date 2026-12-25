@@ -15,6 +15,8 @@ describe("toEmbed", () => {
   it("embeds Twitch clips and VODs (needing the site hostname)", () => {
     expect(toEmbed("https://clips.twitch.tv/FunnyClipName-abc123")).toMatchObject({ provider: "Twitch", needsTwitchParent: true });
     expect(toEmbed("https://www.twitch.tv/someone/clip/CoolClip-XYZ")).toMatchObject({ provider: "Twitch" });
+    // Copied from Twitch's phone site: no channel in the address.
+    expect(toEmbed("https://m.twitch.tv/clip/CoolClip-XYZ")).toMatchObject({ kind: "player", provider: "Twitch", src: expect.stringContaining("clip=CoolClip-XYZ") });
     expect(toEmbed("https://www.twitch.tv/videos/123456789")).toMatchObject({ src: expect.stringContaining("video=123456789") });
   });
 

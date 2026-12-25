@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterSignInTarget, hasLogin, isSignInProvider, oauthRequest, startPath, wantsNewTab } from "@/lib/signinTab";
+import { afterSignInTarget, hasLogin, isSignInProvider, oauthRequest, onComingBack, startPath, wantsNewTab } from "@/lib/signinTab";
 
 describe("sign-in in a new tab", () => {
   it("only on a computer's browser", () => {
@@ -39,6 +39,12 @@ describe("sign-in in a new tab", () => {
     expect(hasLogin("sb-abc-auth-token.0=base64-xyz; sb-abc-auth-token.1=rest")).toBe(true);
     expect(hasLogin("sb-abc-auth-token-code-verifier=v; sb-abc-auth-token-flows-code-verifier=w")).toBe(false);
     expect(hasLogin("")).toBe(false);
+  });
+
+  it("coming back to the first tab: only a login that appeared meanwhile moves it on", () => {
+    expect(onComingBack({ before: false, now: true })).toBe("finish"); // the message was missed while it slept
+    expect(onComingBack({ before: true, now: true })).toBe("forget"); // in by email code here: leave the page alone
+    expect(onComingBack({ before: false, now: false })).toBe("wait");
   });
 
   describe("where the first tab goes afterwards", () => {

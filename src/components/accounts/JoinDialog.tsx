@@ -64,7 +64,8 @@ function JoinSteps({ google, inviteOnly, emailReady, next, onClose }: Props & { 
       </div>
       <p className="-mt-2 text-sm text-muted">{t(joinReason(next))}</p>
       {inviteOnly && <p className="rounded-[3px] bg-surface-2 p-2.5 text-sm">{t("signin.privateBeta")}</p>}
-      <JoinPanel next={next} google={google} emailReady={emailReady} />
+      {/* This window is on every page, so the move to /welcome after Apple's sheet doesn't close it by itself. */}
+      <JoinPanel next={next} google={google} emailReady={emailReady} onDone={onClose} />
     </div>
   );
 }

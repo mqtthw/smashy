@@ -14,7 +14,8 @@ import { INVITE_COOKIE, isInviteOnly } from "@/lib/invites";
 import JoinPanel from "@/components/accounts/JoinPanel";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { joinReason } from "@/lib/joinTarget";
-import { safeReturnPath } from "@/lib/returnTo";
+import { RETURN_COOKIE, safeReturnPath } from "@/lib/returnTo";
+import { signInNext } from "@/lib/signinNext";
 import LanguageSwitch from "@/components/LanguageSwitch";
 import { LangProvider, T } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
@@ -35,9 +36,9 @@ async function Steps({ searchParams }: Pick<PageProps<"/signin">, "searchParams"
   const cookieStore = await cookies();
   const { error, next: nextParam } = await searchParams;
   const t = await getT();
-  const next = safeReturnPath(nextParam) ?? "";
   // Only Smashy's own codes are shown: never words taken from the address (round 683).
   const errorCode = readAuthErrorCode(error);
+  const next = signInNext(nextParam, errorCode !== null, cookieStore.get(RETURN_COOKIE)?.value);
 
   if (cookieStore.get(AGE_BLOCK_COOKIE)) {
     return (

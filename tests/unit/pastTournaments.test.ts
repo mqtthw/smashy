@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { biggestBracket, canSearch, pastRows, readPastQuery } from "@/lib/pastTournaments";
+import { biggestBracket, canSearch, pastRows, pastSearchPath, readPastQuery } from "@/lib/pastTournaments";
 import type { SmashyEvent, SmashyTournament } from "@/lib/startgg";
 
 const ev = (game: SmashyEvent["game"], n: number | null): SmashyEvent => ({ id: `${game}${n}`, name: `${game} singles`, game, startAt: null, numEntrants: n });
@@ -22,6 +22,18 @@ describe("readPastQuery", () => {
     expect(canSearch(readPastQuery({}, 2026))).toBe(false);
     expect(canSearch(readPastQuery({ q: "genesis" }, 2026))).toBe(true);
     expect(canSearch(readPastQuery({ region: "US-CA" }, 2026))).toBe(true);
+  });
+});
+
+describe("pastSearchPath", () => {
+  it("carries the whole search through signing in, and reads back the same", () => {
+    const q = readPastQuery({ region: "FR", q: "Smash & Co", game: "pplus", year: "2019", min: "100", sort: "biggest" }, 2026);
+    const path = pastSearchPath(q);
+    expect(readPastQuery(Object.fromEntries(new URL(path, "https://x.invalid").searchParams), 2026)).toEqual(q);
+  });
+  it("is the plain page with nothing asked for, or when the search is too long to carry", () => {
+    expect(pastSearchPath(readPastQuery({}, 2026))).toBe("/brackets");
+    expect(pastSearchPath({ ...readPastQuery({}, 2026), name: "大".repeat(60) })).toBe("/brackets");
   });
 });
 

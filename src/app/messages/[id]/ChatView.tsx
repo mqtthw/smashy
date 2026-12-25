@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import MessageActions from "./MessageActions";
 import { tryAction } from "@/lib/actionTry";
-import { mergeMessage, readDraft, saveDraft, unsentText, withoutSent, type ShownMessage } from "@/lib/chatOutbox";
+import { catchUpFrom, findArrived, laterOf, mergeCaughtUp, mergeMessage, readDraft, saveDraft, unsentText, withoutSent, type ShownMessage } from "@/lib/chatOutbox";
 import type { ChatMessage, Person } from "@/lib/messages";
 import { shrinkImage } from "@/lib/shrinkImage";
 import { createClient } from "@/lib/supabase/client";
@@ -102,11 +102,11 @@ export default function ChatView({
   const refreshPhoto = (id: string) => {
     if (refetched.current.has(id)) return;
     refetched.current.add(id);
-    void loadMessage(id).then((m) => m && upsert(m), () => {});
+    void loadMessage(id).then((m) => m && upsert(m, { newPhotoLink: true }), () => {});
   };
   const nameOf = (id: string | null) => (id === viewerId ? t("play.msg.youName") : people.find((p) => p.id === id)?.tag ?? t("play.msg.formerMember"));
 
-  const upsert = useCallback((m: ChatMessage, how: { localKey?: string; fresh?: boolean } = {}) => setMessages((cur) => mergeMessage(cur, m, viewerId, how)), [viewerId]);
+  const upsert = useCallback((m: ChatMessage, how: { localKey?: string; fresh?: boolean; newPhotoLink?: boolean } = {}) => setMessages((cur) => mergeMessage(cur, m, viewerId, how)), [viewerId]);
 
   const read = useCallback(() => {
     // Looking at a message request doesn't mark it read or tell the sender ("They won't know you've seen this").
@@ -156,6 +156,7 @@ export default function ChatView({
     };
   }, [conversationId, viewerId]);
 
+  const seenAt = laterOf(otherReadAt, otherReadAtFirst); // the page's own copy can be newer
   const lastMineId = isGroup ? null : [...messages].reverse().find((m) => m.senderId === viewerId && !m.deleted && !m.local)?.id ?? null;
   const typingNow = Object.entries(typing).filter(([, until]) => until > 0).map(([id]) => nameOf(id)); // expired ones are dropped by the tick
   const sayTyping = () => {
@@ -186,6 +187,14 @@ export default function ChatView({
     waiting.current = waitingOnThem;
   }, [waitingOnThem]);
 
+  // What's on screen now, for the catch-up and "Try again" below.
+  const shown = useRef<ShownMessage[]>(initial);
+  useEffect(() => {
+    shown.current = messages;
+  }, [messages]);
+  const catchUp = useRef(() => {});
+  const unreadWhileHidden = useRef(false); // something arrived while this tab was in the background
+
   // Opening the chat marks it read; new messages arrive live (and are marked read while you're here).
   useEffect(() => {
     read();
@@ -194,23 +203,18 @@ export default function ChatView({
         .channel(`conversation-${conversationId}`)
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` }, async (payload) => {
           const row = payload.new as { id: string; sender_id: string | null; body: string; image_path: string | null; created_at: string };
-          // Photos are private: fetch the message again to get a link. Text shows right away.
-          if (row.image_path) {
-            const m = await loadMessage(row.id);
-            if (m) upsert(m, { fresh: true });
-          } else {
-            const r2 = row as typeof row & { reply_to_id?: string | null };
-            if (r2.reply_to_id) {
-              const m = await loadMessage(row.id); // to show what it replies to
-              if (m) upsert(m, { fresh: true });
-            } else {
-              upsert({ id: row.id, senderId: row.sender_id, body: row.body, image: null, deleted: false, createdAt: row.created_at, replyTo: null, reactions: [] }, { fresh: true });
-            }
-          }
+          const r2 = row as typeof row & { reply_to_id?: string | null };
+          // Photos are private: fetch the message again to get a link, or to show what it replies to. Text shows right away.
+          const m = row.image_path || r2.reply_to_id ? await loadMessage(row.id).catch(() => null) : null;
+          if (m) upsert(m, { fresh: true });
+          // Couldn't be fetched: its words at least. The next catch-up brings the rest.
+          else if (row.body) upsert({ id: row.id, senderId: row.sender_id, body: row.body, image: null, deleted: false, createdAt: row.created_at, replyTo: null, reactions: [] }, { fresh: true });
+          else return;
           if (row.sender_id === viewerId) return;
           if (!stick.current) setBelow(true);
           if (waiting.current) router.refresh(); // they wrote back, so they accepted: bring the box back
           if (document.visibilityState === "visible") read();
+          else unreadWhileHidden.current = true;
         })
         // Reactions arrive over the chat's private signal channel (above), not the database's live
         // feed: that feed can't keep "reaction removed" events to the chat's members.
@@ -218,55 +222,90 @@ export default function ChatView({
           const row = payload.new as { id: string; deleted_at: string | null };
           if (row.deleted_at) setMessages((cur) => cur.map((x) => (x.id === row.id ? { ...x, body: "", image: null, deleted: true } : x)));
         }),
+      // The live feed doesn't repeat what it missed while it was starting or away.
+      { onStatus: (up) => up && catchUp.current() },
     );
   }, [conversationId, viewerId, upsert, read, router]);
 
-  // Catch up on messages sent while the chat wasn't live: on open (the screen may be a kept copy) and
-  // when the app or tab comes back to the front, or the connection returns (round 624).
-  const newest = useRef<string | null>(null);
-  useEffect(() => {
-    newest.current = messages.findLast((m) => !m.local)?.createdAt ?? null; // an unsent one only has this device's clock
-  }, [messages]);
+  /** The recent part of the chat again, and everything after it. */
+  const loadRecent = useCallback(async () => {
+    const rows: ChatMessage[] = [];
+    let after = catchUpFrom(shown.current);
+    for (;;) {
+      const page = await loadNewerMessages(conversationId, after);
+      rows.push(...page.messages);
+      if (!page.hasMore) return { rows, otherReadAt: page.otherReadAt };
+      after = page.messages[page.messages.length - 1].createdAt;
+    }
+  }, [conversationId]);
+
+  // Catch up on what happened while the chat wasn't live: on open (the screen may be a kept copy), when the app or
+  // tab comes back to the front, or the connection returns (round 624), and each time the live feed above joins.
   useEffect(() => {
     let busy = false;
-    const catchUp = async () => {
-      if (busy || document.visibilityState !== "visible" || !newest.current) return;
+    let again = false;
+    let stopped = false;
+    const run = async () => {
+      if (stopped || document.visibilityState !== "visible") return;
+      if (busy) {
+        again = true; // the one under way may have read the chat too early
+        return;
+      }
       busy = true;
+      const before = shown.current;
       try {
-        const fresh = await loadNewerMessages(conversationId, newest.current);
-        fresh.forEach((m) => upsert(m));
+        const { rows, otherReadAt: readAt } = await loadRecent();
+        const news = rows.filter((m) => !shown.current.some((x) => x.id === m.id));
+        setMessages((cur) => mergeCaughtUp(cur, rows, viewerId, before));
+        setOtherReadAt((cur) => laterOf(cur, readAt));
         // Words kept from last time that turn out to have arrived leave the box.
-        const mine = fresh.filter((m) => m.senderId === viewerId);
+        const mine = news.filter((m) => m.senderId === viewerId);
         if (mine.length) setText((cur) => mine.reduce((words, m) => withoutSent(words, m.body), cur));
-        if (fresh.some((m) => m.senderId !== viewerId)) read();
+        if (!stopped && news.some((m) => m.senderId !== viewerId)) read();
       } catch {
         // offline: the next return to the front tries again
       } finally {
         busy = false;
+        if (again) {
+          again = false;
+          void run();
+        }
       }
     };
-    void catchUp();
-    document.addEventListener("visibilitychange", catchUp);
-    window.addEventListener("online", catchUp);
-    return () => {
-      document.removeEventListener("visibilitychange", catchUp);
-      window.removeEventListener("online", catchUp);
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && unreadWhileHidden.current) {
+        unreadWhileHidden.current = false;
+        read();
+      }
+      void run();
     };
-  }, [conversationId, viewerId, upsert, read]);
+    catchUp.current = () => void run();
+    void run();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", run);
+    return () => {
+      stopped = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", run);
+    };
+  }, [viewerId, loadRecent, read]);
 
   // The list is laid out from the bottom up (flex-col-reverse), so the browser itself opens it on the newest message
   // and keeps it there when a photo loads, the box grows or the keyboard opens, and holds your place when older ones
   // load above (round 1625; it used to be drawn at the top and then jump). While you're reading further up, a new
   // message at the bottom would push the page along: this takes its height back out.
-  const seen = useRef({ last: "", height: 0 });
+  const seen = useRef({ first: "", last: "", count: 0, height: 0 });
   useLayoutEffect(() => {
     const el = list.current;
     if (!el) return;
     const end = messages.at(-1);
     const last = end ? end.key ?? end.id : "";
+    const first = messages[0]?.id ?? "";
+    const was = seen.current;
     if (stick.current) el.scrollTop = 0;
-    else if (last !== seen.current.last) el.scrollTop -= el.scrollHeight - seen.current.height;
-    seen.current = { last, height: el.scrollHeight };
+    // A missed one can also land just above the last (older ones loading at the top change the first instead).
+    else if (last !== was.last || (first === was.first && messages.length !== was.count)) el.scrollTop -= el.scrollHeight - was.height;
+    seen.current = { first, last, count: messages.length, height: el.scrollHeight };
   }, [messages]);
   const toNewest = () => {
     stick.current = true;
@@ -373,7 +412,7 @@ export default function ChatView({
   };
 
   /** Sends what an unsent bubble holds. If it doesn't go through, the bubble says so and offers to try again. */
-  const deliver = async (key: string) => {
+  const deliver = async (key: string, again = false) => {
     const out = outgoing.current.get(key);
     if (!out) return;
     const fd = new FormData();
@@ -385,12 +424,25 @@ export default function ChatView({
     let failed: string | null;
     try {
       failed = await tryAction(async () => {
+        if (again) {
+          // The first try may have arrived with only its answer lost: look before sending it twice.
+          const { rows } = await loadRecent();
+          if (!shown.current.some((x) => x.local && x.key === key)) return; // it turned up while looking
+          saved = findArrived(rows, shown.current, viewerId, { text: out.text, photo: !!out.photo });
+          if (saved) return;
+        }
         const res = await sendMessage(conversationId, fd);
         saved = res.message;
         savedId = res.id;
         return res;
       }, t("play.msg.loadError"));
-    } catch {
+    } catch (e) {
+      // Smashy was updated since this page was loaded, and only a reload can send now. The words are already kept for
+      // the box (above); a photo waiting to go out would be lost, so then the bubble stays.
+      if (e instanceof Error && e.name === "UnrecognizedActionError" && here.current && ![...outgoing.current.values()].some((o) => o.photo)) {
+        window.location.reload();
+        return;
+      }
       failed = t("play.msg.loadError"); // signed out: the page is already on its way to signing in, and the words are kept
     }
     if (failed) {
@@ -433,7 +485,7 @@ export default function ChatView({
       ...cur.filter((x) => x.key !== key),
       ...cur.filter((x) => x.key === key).map((x): ShownMessage => ({ ...x, local: "sending", error: undefined, createdAt: new Date().toISOString() })),
     ]);
-    void deliver(key);
+    void deliver(key, true);
   };
   const discard = (key: string) => {
     outgoing.current.delete(key);
@@ -565,7 +617,7 @@ export default function ChatView({
                 <div className={`chat-side relative flex-wrap ${mine ? "justify-end" : isGroup ? "ml-9" : ""}`}>
                   <span className={mine ? "order-last" : ""}>
                     {m.local ? (m.image ? t("play.msg.checking") : t("play.msg.sending")) : time(m.createdAt, tz, locale)}
-                    {m.id === lastMineId && otherReadAt && Date.parse(otherReadAt) >= Date.parse(m.createdAt) && <> · {t("play.msg.seen")}</>}
+                    {m.id === lastMineId && seenAt && Date.parse(seenAt) >= Date.parse(m.createdAt) && <> · {t("play.msg.seen")}</>}
                   </span>
                   {!m.deleted && !m.local && (
                     <MessageActions

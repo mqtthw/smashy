@@ -14,8 +14,13 @@ export async function POST(request: Request) {
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
   if (!origin || !host || new URL(origin).host !== host) return NextResponse.json({ error: "Not allowed." }, { status: 403 });
 
-  const userId = await getVerifiedUserId();
   const t = await getT();
+  let userId: string | null;
+  try {
+    userId = await getVerifiedUserId();
+  } catch {
+    return NextResponse.json({ error: t("feed.video.saveFailed") }, { status: 503 }); // the sign-in service didn't answer
+  }
   if (!userId) return NextResponse.json({ error: t("feed.video.signIn") }, { status: 401 });
   const body = (await request.json().catch(() => null)) as { id?: unknown } | null;
   const id = typeof body?.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : null;
