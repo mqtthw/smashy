@@ -8,6 +8,7 @@ import EmbedPlayer from "@/components/highlights/EmbedPlayer";
 import { HighlightTags } from "@/components/highlights/HighlightCard";
 import VoteButton from "@/components/highlights/VoteButton";
 import LiveReportButton from "@/components/play/LiveReportButton";
+import SafeForm from "@/components/ui/SafeForm";
 import ConfirmSubmit from "@/components/ui/ConfirmSubmit";
 import { deleteHighlight } from "@/app/highlights/actions";
 import { toEmbed } from "@/lib/embeds";
@@ -53,9 +54,9 @@ async function HighlightView({ params }: Pick<PageProps<"/h/[id]">, "params">) {
       )}
       <div className="flex items-center gap-4 text-sm">
         {mine ? (
-          <form action={deleteHighlight.bind(null, h.id)}>
+          <SafeForm action={deleteHighlight.bind(null, h.id)}>
             <ConfirmSubmit message={t("feed.h.deleteConfirm")} className="tap-over text-muted underline">{t("feed.h.delete")}</ConfirmSubmit>
-          </form>
+          </SafeForm>
         ) : (
           userId && <LiveReportButton kind="highlight" targetId={h.id} />
         )}

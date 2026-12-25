@@ -120,7 +120,7 @@ async function BracketContent(props: PageProps<"/brackets/[source]/[eventId]">) 
   const notStarted = !bracket.live && !bracket.finished && !bracket.rounds.some((r) => r.sets.some((x) => x.state !== "pending"));
   if (notStarted) await connection(); // compares with the current time
   const now = notStarted ? unixNow() : 0;
-  // This pool's start: its own time, or the event's for the first phase (start.gg); parry.gg gives the event's.
+  // This pool's start: its own time (start.gg), or the event's for the first phase; a bracket with no pools yet, the event's.
   const poolStart = bracket.poolStartAt !== undefined ? bracket.poolStartAt : (e.startAt ?? null);
   // The tournament is past its end time and this pool still has no scores: reported late (The Contract #225).
   const resultsPending = notStarted && !!e.endAt && now > e.endAt;

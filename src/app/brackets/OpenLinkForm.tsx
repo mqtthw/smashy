@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { answerOffline } from "@/lib/answerOffline";
 import { openBracketLink } from "./actions";
 import { useT } from "@/lib/i18n/client";
 
@@ -8,7 +9,8 @@ export default function OpenLinkForm() {
   const t = useT();
   // Kept by hand: a form empties itself after sending, and a mistyped link was gone with the error (round 1625).
   const [link, setLink] = useState("");
-  const [state, action, pending] = useActionState(openBracketLink, {});
+  // Round 1659: with no connection the reason shows under the box; the whole page used to turn into the error page.
+  const [state, action, pending] = useActionState(answerOffline(openBracketLink, () => ({ error: t("common.offline") })), {});
   return (
     <form action={action} className="flex flex-col gap-2">
       <label htmlFor="bracket-link" className="font-semibold">{t("browse.events.openAnyBracket")}</label>

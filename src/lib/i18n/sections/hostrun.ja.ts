@@ -98,7 +98,7 @@ export const hostrunJa: Record<keyof typeof hostrunEn, string> = {
   "hostrun.startgg.noRoom": "上限の{cap}人に入りきらない（{n}人）：{list}",
   "hostrun.startgg.raiseCap": "一緒に移すには「詳細を編集」で上限を上げてください。",
   "hostrun.startgg.blocked": "1つのタグはSmashyで表示できません（空欄、またはリンク・連絡先・差別語のように見えるため）。その選手は別の名前で手動で追加してください。|{n}個のタグはSmashyで表示できません（空欄、またはリンク・連絡先・差別語のように見えるため）。その選手たちは別の名前で手動で追加してください。",
-  "hostrun.startgg.namesOnly": "当日参加者と同じく名前だけで移るので、セットはあなたが記録します。",
+  "hostrun.startgg.namesOnly": "当日参加者と同じく名前だけで移るので、セットはあなたが記録します。Smashyに登録した選手は、大会ページで自分の名前を申請できます。",
   "hostrun.startgg.notCheckedIn": "まだチェックインしていません。到着した人から名前の横の「チェックイン」をタップしてください。",
   "hostrun.startgg.duplicate": "同じ人が自分のアカウントでSmashyにも参加登録したら、名前だけのほうを外してください。",
   "hostrun.startgg.done": "1人を追加しました。順番は「シード」で変更できます。|{n}人を追加しました。順番は「シード」で変更できます。",
@@ -345,4 +345,14 @@ export const hostrunJa: Record<keyof typeof hostrunEn, string> = {
   "hostrun.bot.unlink": "連携を解除",
   "hostrun.bot.privacy": "ボットはログインしなくてもsmashy.ggで見られる内容だけを表示します。10代の名前は出さず、誰にもメンションしません。大会開始・試合の呼び出し・結果の投稿は、大会ページ（Discord）でチャンネルを接続してください。",
   "hostrun.bot.link": "/bracket や /next のために、Smashyボットもサーバーに追加しよう",
+  // Walk-in requests card (ClaimRequests, round 1655)
+  "hostrun.claims.title": "当日参加者からの申請",
+  "hostrun.claims.hint": "メンバーが、リストの当日参加者は自分だと申請しています。承認すると、その参加枠はそのアカウントのものになり、シード・セット・結果が引き継がれ、本人がセットを報告できるようになります。ここでは元に戻せないので、確信がなければ拒否してください。",
+  "hostrun.claims.for": "当日参加「{name}」は自分だと申請",
+  "hostrun.claims.yes": "本人です",
+  "hostrun.claims.no": "違います",
+  "hostrun.claims.confirm": "当日参加「{walkIn}」の参加枠を{player}のものにしますか？セットと結果がそのアカウントに移ります。ここでは元に戻せません。",
+  "hostrun.claims.done": "完了：その参加枠は{player}のものになりました。",
+  "hostrun.claims.declined": "申請を取り下げました。{player}に通知しました。",
+  "hostrun.claims.gone": "その申請はもうありません。",
 };

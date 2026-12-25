@@ -3,7 +3,7 @@ import type { Post } from "@/lib/posts";
 import { messagePush, notificationPush } from "@/lib/pushText";
 import { hideInlineSpoilers } from "@/lib/spoilerText";
 import { bansAllowed, bansFor, pickable, rulesFromRuleset, score, strikeOrder, winsNeeded, type StrikeRules } from "@/lib/striking";
-import { buildReplyTree, hotScore } from "@/lib/threadRank";
+import { buildReplyTree, hotOrder, hotScore } from "@/lib/threadRank";
 
 const NOW = Date.parse("2026-11-08T12:00:00Z");
 const ago = (h: number) => new Date(NOW - h * 3600_000).toISOString();
@@ -25,6 +25,14 @@ describe("thread ranking", () => {
     const busyOld = hotScore({ likeCount: 200, replyCount: 50, createdAt: ago(48) }, NOW);
     expect(fresh).toBeGreaterThan(old);
     expect(busyOld).toBeGreaterThan(fresh);
+  });
+
+  it("orders a board by activity for 30 days, then the older threads newest first (round 1654: from one read)", () => {
+    const thread = (id: string, hours: number, likes = 0) => ({ id, created_at: ago(hours), like_count: likes, reply_count: 0 });
+    // Newest first, as the database hands them over. The month-old one is liked most, but it's past the 30 days.
+    const board = [thread("new", 1), thread("busy", 5, 40), thread("quiet", 600), thread("month-old", 24 * 31, 500), thread("oldest", 24 * 90, 3)];
+    expect(hotOrder(board, NOW)).toEqual(["busy", "new", "quiet", "month-old", "oldest"]);
+    expect(hotOrder([], NOW)).toEqual([]);
   });
 
   it("builds a reply tree; orphans go to the top level", () => {

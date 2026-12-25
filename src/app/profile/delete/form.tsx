@@ -3,12 +3,15 @@
 import { useActionState } from "react";
 import { deleteMyAccount, type DeleteState } from "./actions";
 import { clearDrafts } from "@/lib/chatOutbox";
+import { answerOffline } from "@/lib/answerOffline";
 import { keepValuesOnSubmit } from "@/lib/forms";
 import { useT } from "@/lib/i18n/client";
 
 export default function DeleteAccountForm({ handle }: { handle: string }) {
   const t = useT();
-  const [state, action, pending] = useActionState<DeleteState, FormData>(deleteMyAccount, {});
+  // Round 1659: wrapped, so a sign-in check or a connection that fails comes back as a line to show. Thrown, it replaced
+  // the page with the error page, and what was typed here was gone.
+  const [state, action, pending] = useActionState<DeleteState, FormData>(answerOffline(deleteMyAccount, () => ({ error: t("common.offline") })), {});
   return (
     <form
       action={action}

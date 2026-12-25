@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import GameBadge from "@/components/GameBadge";
 import EventRulesets from "@/components/scenes/EventRulesets";
-import { getExpectedWeekly, getPostedEdition, getWeeklyRegion } from "@/lib/events";
+import { findWeekly } from "@/lib/events";
 import { weeklyTitle } from "@/lib/eventTitles";
 import NearbyEvents from "@/components/events/NearbyEvents";
 import { formatEventDate, formatEventTime } from "@/lib/format";
@@ -35,9 +35,10 @@ function scheduleText(unix: number, tz: string, intervalDays: 7 | 14, t: Tr, lan
 
 export async function generateMetadata({ params }: PageProps<"/events/weekly/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const w = await getExpectedWeekly(id).catch(() => null);
+  const found = await findWeekly(id).catch(() => null);
+  const w = found?.weekly;
   // Not predicted: usually because this week's sign-up page is posted, and the page below goes there.
-  if (!w) return { title: (await getPostedEdition(id).catch(() => null)) ? "Smash weekly" : "Weekly not found" };
+  if (!w) return { title: found?.posted ? "Smash weekly" : "Weekly not found" };
 
   const day = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: w.timezone }).format(new Date(w.startAt * 1000));
   const usual = Math.max(0, ...w.games.map((g) => g.typicalEntrants));
@@ -67,13 +68,13 @@ async function LastWinners({ slug, t }: { slug: string; t: Tr }) {
 
 async function WeeklyDetails({ params }: Pick<PageProps<"/events/weekly/[id]">, "params">) {
   const { id } = await params;
-  const w = await getExpectedWeekly(id);
-  if (!w) {
-    const posted = await getPostedEdition(id); // a failed read shows the error page, not "not found"
-    if (posted) redirect(`/events/${posted}`);
+  const found = await findWeekly(id); // a failed read shows the error page, not "not found"
+  if (!found.weekly) {
+    if (found.posted) redirect(`/events/${found.posted}`);
     notFound();
   }
-  const [userId, t, lang, region] = await Promise.all([getUserId(), getT(), getLang(), getWeeklyRegion(id).catch(() => null)]);
+  const { weekly: w, region } = found;
+  const [userId, t, lang] = await Promise.all([getUserId(), getT(), getLang()]);
   const ref = weeklyRef(w.id, w.startAt);
   const going = await getGoing("weekly", ref, userId);
 

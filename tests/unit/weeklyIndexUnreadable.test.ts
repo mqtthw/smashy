@@ -3,10 +3,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {} }));
+vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, unstable_cache: (read: unknown) => read }));
 vi.mock("@/lib/startgg", () => ({}));
 vi.mock("@/lib/refreshJobs", () => ({ runRefresh: async () => "skipped" }));
-vi.mock("@/lib/weeklies", () => ({ predictWeeklies: () => [], postedEditions: () => ({}), postedFor: () => null }));
+vi.mock("@/lib/weeklies", () => ({ predictWeeklies: () => [], postedEditions: () => ({}), postedFor: () => null, citySlug: (city: string) => city.toLowerCase(), weeklyCity: (id: string) => id.split("--")[1] ?? null }));
 
 // A tiny stand-in for the database: Texas's saved list reads fine (and is fresh, with no weeklies); the index read
 // ("region, data") fails or answers `rows`.

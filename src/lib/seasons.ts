@@ -3,6 +3,7 @@
 // Only the server touches the season tables: everything here checks who's asking. Server-only.
 import "server-only";
 import { cacheLife } from "next/cache";
+import { noneListed, smallList } from "./smallLists";
 import { createAdminClient } from "./supabase/admin";
 import type { createClient } from "./supabase/server";
 import { ADULT_AGE, ageFromBirthdate } from "./age";
@@ -10,7 +11,7 @@ import { gameOfEvent, type GameKey } from "./games";
 import { getHostedEvent } from "./hostedEvents";
 import { startggQuery } from "./startgg";
 import { langsFor, trFor } from "./i18n/recipients";
-import { computeStandings, memberKey, movementSinceLatest, SEASON_LIMITS, startggKey, walkInKey, type Movement, type PlayerOverride, type PointsRow, type SeasonEventData, type SeasonResult, type StandingRow } from "./seasonsMath";
+import { computeStandings, heldOnDay, memberKey, movementSinceLatest, SEASON_LIMITS, startggKey, walkInKey, type Movement, type PlayerOverride, type PointsRow, type SeasonEventData, type SeasonResult, type StandingRow } from "./seasonsMath";
 import { bigs } from "@/lib/supabase/loose";
 
 export type Season = {
@@ -216,13 +217,13 @@ export async function resultsFromSmashy(eventId: string, game: GameKey): Promise
     ...((guests ?? []) as { tag: string; placement: number }[]).map((g) => ({ key: walkInKey(g.tag), name: g.tag.trim(), place: g.placement })),
   ];
   if (!results.length) return "empty";
-  return { source: "smashy", ref: event.id, name: event.name, heldOn: event.startsAt.slice(0, 10), entrants: event.entrantCount || results.length, results };
+  return { source: "smashy", ref: event.id, name: event.name, heldOn: heldOnDay(event.startsAt, event.timezone), entrants: event.entrantCount || results.length, results };
 }
 
 type RawStandings = {
   event: {
     id: number; name: string; state: string | null; startAt: number | null; numEntrants: number | null;
-    videogame: { id: number } | null; tournament: { name: string } | null;
+    videogame: { id: number } | null; tournament: { name: string; timezone: string | null } | null;
     standings: { pageInfo: { totalPages: number | null } | null; nodes: { placement: number | null; entrant: { name: string | null; participants: { gamerTag: string | null; player: { id: number | null } | null }[] | null } | null }[] | null } | null;
   } | null;
 };
@@ -235,7 +236,7 @@ export async function resultsFromStartgg(ref: string | { id: string }, game: Gam
   if (byId && !/^\d{1,15}$/.test(ref.id)) return "notFound";
   const query = `query SeasonStandings(${byId ? "$id: ID!" : "$slug: String!"}, $page: Int!, $perPage: Int!) {
     event(${byId ? "id: $id" : "slug: $slug"}) {
-      id name state startAt numEntrants videogame { id } tournament { name }
+      id name state startAt numEntrants videogame { id } tournament { name timezone }
       standings(query: { page: $page, perPage: $perPage }) {
         pageInfo { totalPages }
         nodes { placement entrant { name participants { gamerTag player { id } } } }
@@ -269,7 +270,7 @@ export async function resultsFromStartgg(ref: string | { id: string }, game: Gam
   }
   if (!first) return "notFound";
   if (!results.length) return "empty";
-  const heldOn = first.startAt ? new Date(first.startAt * 1000).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const heldOn = heldOnDay(first.startAt || Math.floor(Date.now() / 1000), first.tournament?.timezone ?? null);
   const name = first.tournament?.name ? `${first.tournament.name}: ${first.name}` : first.name;
   return { source: "startgg", ref: String(first.id), name: name.slice(0, 160), heldOn, entrants: first.numEntrants ?? results.length, results };
 }
@@ -298,6 +299,7 @@ export async function seasonRanksFor(keys: string[], viewerId: string | null): P
   const db = createAdminClient();
   const wanted = keys.filter(Boolean).slice(0, 4);
   if (!wanted.length) return [];
+  if ((await smallList("seasonEvents"))?.size === 0) return []; // no season has an event yet (round 1657)
   const hits = await Promise.all(wanted.map((key) => db.from("season_events").select("season_id").filter("results", "cs", JSON.stringify([{ key }])).limit(50)));
   const ids = [...new Set(hits.flatMap((h) => ((h.data ?? []) as { season_id: string }[]).map((r) => r.season_id)))];
   if (!ids.length) return [];
@@ -321,6 +323,7 @@ export async function seasonRanksFor(keys: string[], viewerId: string | null): P
 export async function seasonsCounting(source: "smashy" | "startgg", refs: string[]): Promise<{ id: string; name: string }[]> {
   const list = refs.filter(Boolean).slice(0, 50);
   if (!list.length) return [];
+  if (await noneListed("seasonEvents", list.map((ref) => `${source}:${ref}`))) return []; // round 1657
   const db = createAdminClient();
   const { data: rows } = await db.from("season_events").select("season_id").eq("source", source).in("ref", list).limit(50);
   const ids = [...new Set(((rows ?? []) as { season_id: string }[]).map((r) => r.season_id))];
@@ -339,7 +342,7 @@ export async function offerToSeasons(eventId: string): Promise<void> {
   if (!event || event.removed || event.teamSize !== 1 || event.status !== "completed") return;
   const { data: co } = await db.from("hosted_cohosts").select("user_id").eq("event_id", eventId);
   const runners = [event.hostId, ...((co ?? []) as { user_id: string }[]).map((r) => r.user_id)];
-  const day = event.startsAt.slice(0, 10);
+  const day = heldOnDay(event.startsAt, event.timezone);
   const [{ data: owned }, { data: adminOf }] = await Promise.all([
     db.from("seasons").select("id, owner_id").in("owner_id", runners).eq("game", event.game).is("removed_at", null).lte("starts_on", day).gte("ends_on", day).limit(20),
     db.from("season_admins").select("season_id, user_id").in("user_id", runners).not("accepted_at", "is", null).limit(100),
@@ -389,7 +392,8 @@ export async function refreshSeasonResults(eventId: string): Promise<void> {
   if (!event) return;
   const found = await resultsFromSmashy(eventId, event.game);
   if (typeof found === "string") return;
-  await db.from("season_events").update({ results: found.results, entrants: found.entrants }).in("id", held.map((r) => r.id));
+  // The day too: one saved before round 1659 was the UTC day.
+  await db.from("season_events").update({ results: found.results, entrants: found.entrants, held_on: found.heldOn }).in("id", held.map((r) => r.id));
 }
 
 /** Public seasons running now in a region (for the Events page), soonest to end first. */
@@ -422,10 +426,10 @@ async function seasonsRunningIn(region: string, today: string): Promise<{ id: st
  * Seasons this member runs (creator or co-admin) that a finished Smashy bracket could join: same game, the
  * bracket's date inside the season, singles, not taken down, and not holding it yet.
  */
-export async function seasonsToAdd(event: { id: string; game: GameKey; startsAt: string; teamSize: number; status: string }, userId: string | null): Promise<{ id: string; name: string }[]> {
+export async function seasonsToAdd(event: { id: string; game: GameKey; startsAt: string; timezone: string; teamSize: number; status: string }, userId: string | null): Promise<{ id: string; name: string }[]> {
   if (!userId || event.status !== "completed" || event.teamSize !== 1) return [];
   const db = createAdminClient();
-  const day = event.startsAt.slice(0, 10);
+  const day = heldOnDay(event.startsAt, event.timezone);
   const { data: co } = await db.from("season_admins").select("season_id").eq("user_id", userId).not("accepted_at", "is", null).limit(100);
   const coIds = ((co ?? []) as { season_id: string }[]).map((r) => r.season_id);
   let q = db.from("seasons").select("id, name").eq("game", event.game).is("removed_at", null).lte("starts_on", day).gte("ends_on", day).limit(10);

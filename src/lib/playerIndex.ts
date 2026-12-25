@@ -14,8 +14,9 @@ const QUICK = () => AbortSignal.timeout(4_000); // a slow database must not hold
 // What this server saved lately (player id -> tag and sponsor, and when), so the same players
 // aren't written again on every load: a live set page re-reads start.gg every 30 seconds.
 const SAVED_FOR_MS = 6 * 3600_000;
-// How old a saved "last seen" may get before a sighting writes it again: search orders by it, and a day is plenty.
-const RESTAMP_MS = 24 * 3600_000;
+// How old a saved "last seen" may get before a sighting writes it again: search only orders by it, so a week is plenty
+// (a day until round 1657; most of these writes changed nothing else).
+const RESTAMP_MS = 7 * 24 * 3600_000;
 const savedLately = new Map<number, { what: string; at: number }>();
 
 /**
@@ -33,7 +34,7 @@ export async function rememberPlayers(players: SeenPlayer[]): Promise<void> {
   try {
     const db = createAdminClient();
     for (let i = 0; i < rows.length; i += 500) {
-      // Only players who are new, changed their tag or sponsor, or weren't seen for a day are written
+      // Only players who are new, changed their tag or sponsor, or weren't seen for a week are written
       // (round 1452): rewriting every unchanged player on every page load was over half of all the
       // database's disk writes, and Supabase warned that the disk budget was running out.
       const chunk = rows.slice(i, i + 500);

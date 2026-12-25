@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { createRuleset, publishVersion, type FormResult } from "@/app/scenes/actions";
+import { answerOffline } from "@/lib/answerOffline";
 import { keepValuesOnSubmit } from "@/lib/forms";
 import { GAMES, type GameKey } from "@/lib/games";
 import { RULESET_FIELDS, STAGES, type FieldValue, type RuleField } from "@/lib/rulesetFields";
@@ -68,7 +69,9 @@ export default function RulesetEditor(
     | { mode: "publish"; rulesetId: string; game: GameKey; rules: Record<string, FieldValue>; notes: string | null },
 ) {
   const t = useT();
-  const [state, action, pending] = useActionState<FormResult, FormData>(props.mode === "create" ? createRuleset : publishVersion, {});
+  // Round 1659: wrapped, so a sign-in check or a connection that fails comes back as a line to show. Thrown, it replaced
+  // the page with the error page, and what was typed here was gone.
+  const [state, action, pending] = useActionState<FormResult, FormData>(answerOffline(props.mode === "create" ? createRuleset : publishVersion, () => ({ error: t("common.offline") })), {});
   const [game, setGame] = useState<GameKey>(props.mode === "create" ? props.games[0] : props.game);
   const rules = props.mode === "publish" ? props.rules : {};
 

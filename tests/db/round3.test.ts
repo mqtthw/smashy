@@ -1,4 +1,5 @@
 // Round 3: blocked reposts, mains, notification settings, message replies and reactions.
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { admin, cleanup, hasDb, makeUser, type TestUser } from "./helpers";
 
@@ -47,6 +48,11 @@ describe.skipIf(!hasDb)("round 3 rules", () => {
     await c.c.from("profiles").update({ notification_mutes: ["like"] }).eq("id", c.id);
     expect(await likes()).toBe(0);
     expect((await c.c.from("profiles").update({ notification_mutes: ["not-a-type"] }).eq("id", c.id)).error).not.toBeNull();
+    // Every switch in Profile can be saved (play requests couldn't until the 2026-12-23 bug hunt).
+    const switches = [...readFileSync("src/app/profile/NotificationSettings.tsx", "utf8").matchAll(/\{ key: "([a-z_]+)"/g)].map((m) => m[1]);
+    expect(switches).toContain("play_request");
+    expect((await c.c.from("profiles").update({ notification_mutes: switches }).eq("id", c.id)).error).toBeNull();
+    expect((await c.c.from("profiles").select("notification_mutes").eq("id", c.id).single()).data?.notification_mutes).toEqual(switches);
   });
 
   it("replies stay in the same chat; reactions are for chat members only", async () => {

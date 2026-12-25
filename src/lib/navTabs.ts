@@ -68,6 +68,8 @@ export const SIDE_MENU: SideEntry[] = [
     icon: NAV_ICONS.watch,
     children: [
       tab("/reels"),
+      // The week's trending YouTube videos (round 1642).
+      { href: "/videos", label: "media.videos.title", icon: NAV_ICONS.trending },
       { href: "/vods", label: "media.vods.title", icon: NAV_ICONS.vods },
     ],
   },

@@ -165,7 +165,8 @@ async function keptYearSets(slugs: string[], game: GameKey): Promise<{ sets: Gri
     if (got.length < 1000) break;
     after = got[got.length - 1].set_id;
   }
-  cacheLife({ stale: 300, revalidate: 900, expire: 3600 });
+  // Was every 15 minutes, for up to 2,000 sets that hardly ever change (round 1657).
+  cacheLife({ stale: 300, revalidate: 6 * 3600, expire: 24 * 3600 });
   return { sets: out };
 }
 

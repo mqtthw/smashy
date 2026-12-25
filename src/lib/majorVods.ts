@@ -5,6 +5,7 @@ import "server-only";
 import { connection } from "next/server";
 import { isGameKey, type GameKey } from "./games";
 import type { HandProblem } from "./handMajors";
+import { noneListed } from "./smallLists";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 import { readVodLink } from "./vods";
@@ -74,7 +75,7 @@ const toVod = (r: Row): MajorVod => ({ id: r.id, majorSlug: r.major_slug, game: 
 /** Approved VODs of these majors, by major slug. */
 export async function getMajorVods(slugs: string[]): Promise<Map<string, MajorVod[]>> {
   const out = new Map<string, MajorVod[]>();
-  if (!slugs.length) return out;
+  if (!slugs.length || (await noneListed("majorVods", slugs))) return out; // most majors have none (round 1657)
   const { data, error } = await (await createClient())
     .from("major_vods")
     .select("id, major_slug, game, url, label, status")

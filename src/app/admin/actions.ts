@@ -12,8 +12,10 @@ import { closeSuggestion } from "@/lib/communitySuggestions";
 import { addMoment, reviewMoment } from "@/lib/historyMoments";
 import { resolveReport } from "@/lib/historyReports";
 import { reviewMajorVod } from "@/lib/majorVods";
+import { MAJOR_VODS_TAG } from "@/lib/cacheTags";
 import { NAME_LINKS_TAG, linkAllExact, linkName, readPlayerId, unlinkName } from "@/lib/playerLinks";
 import { runRefresh } from "@/lib/refreshJobs";
+import { blockTrendingChannel, refreshTrending, setTrendingHidden } from "@/lib/trendingVideos";
 import { reviewSubmission } from "@/lib/reelSubmissions";
 import { INVITE_ONLY_TAG, createInviteCode, setInviteDisabled, setInviteOnly } from "@/lib/invites";
 import { deletePostImages } from "@/lib/postImages";
@@ -225,6 +227,7 @@ export async function reviewMomentAction(id: string, approve: boolean) {
 export async function reviewMajorVodAction(id: string, approve: boolean) {
   const adminId = await requireModerator();
   await reviewMajorVod(id, approve, adminId);
+  updateTag(MAJOR_VODS_TAG); // the short list of majors with a VOD (smallLists.ts)
   refresh();
 }
 
@@ -393,6 +396,7 @@ export async function approveChannel(login: string) {
 export async function toggleChannelBlocked(login: string, blocked: boolean) {
   await requireModerator();
   await setReelChannelBlocked(login, blocked);
+  updateTag("trending-videos"); // Trending leaves blocked channels out, and keeps its lists until the next collection
   refresh();
 }
 
@@ -407,6 +411,28 @@ export async function toggleReelHidden(clipId: string, hidden: boolean) {
 export async function refreshReelsNow() {
   await requireModerator();
   after(() => runRefresh("reels", 0, syncReels));
+}
+
+/** Hide one video from Trending videos, or bring it back. */
+export async function toggleTrendingHidden(videoId: string, hidden: boolean) {
+  await requireModerator();
+  await setTrendingHidden(videoId, hidden);
+  updateTag("trending-videos");
+  refresh();
+}
+
+/** Keep a YouTube channel out of Trending videos (and Reels) for good. Undo it in the channel list. */
+export async function blockTrendingVideoChannel(channelId: string, name: string) {
+  await requireModerator();
+  await blockTrendingChannel(channelId, name);
+  updateTag("trending-videos");
+  refresh();
+}
+
+/** Collect trending videos now instead of waiting for the next automatic run. */
+export async function refreshTrendingNow() {
+  await requireModerator();
+  after(() => refreshTrending(0));
 }
 
 /** Approve or reject a scene's custom emoji. */

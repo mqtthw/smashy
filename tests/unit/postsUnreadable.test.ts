@@ -58,7 +58,7 @@ describe("posts that couldn't be read", () => {
     await expect(getSavedPosts("me")).rejects.toBe(TIMEOUT);
     db.fails = (r) => r.table === "posts";
     await expect(getMatchupPosts("melee", "fox", "marth", null)).rejects.toBe(TIMEOUT);
-    db.fails = (r) => r.calls.includes("lte:created_at");
+    db.fails = (r) => r.calls.includes("order:created_at");
     await expect(getThreads({ sort: "hot", userId: null })).rejects.toBe(TIMEOUT);
   });
   it("a guest's poll whose votes didn't load isn't kept as a poll with no votes", async () => {

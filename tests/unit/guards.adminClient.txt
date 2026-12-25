@@ -85,6 +85,8 @@ src/lib/sceneSocial.ts
 src/lib/scenes.ts
 src/lib/seasons.ts
 src/lib/setVods.ts
+src/lib/smallLists.ts
 src/lib/startgg.ts
+src/lib/trendingVideos.ts
 src/lib/welcomeMessage.ts
 src/lib/yearHeadToHead.ts

@@ -166,13 +166,18 @@ function SmashySets({ sets, t }: { sets: MyHostedSet[]; t: Tr }) {
 
 async function MySets() {
   const [lang, t] = await Promise.all([getLang(), getT()]);
-  const sets = await getMyActiveHostedSets(await getUserId()).catch(() => []);
+  // null: the database didn't answer (round 1659). That looked like "no sets", and the page stopped asking again.
+  const sets = await getMyActiveHostedSets(await getUserId()).catch((e) => {
+    console.error("My sets: Smashy sets not read", e instanceof Error ? e.message : e);
+    return null;
+  });
+  const refreshing = sets === null || sets.length > 0;
   return (
     <LangProvider lang={lang}>
       {/* A bracket on Smashy keeps this page up to date too; only start.gg events did (round 1625). */}
-      {sets.length > 0 && <AutoRefresh />}
-      <SmashySets sets={sets} t={t} />
-      <StartggSets refreshing={sets.length > 0} />
+      {refreshing && <AutoRefresh />}
+      {sets === null ? <p role="status" className="border-b border-line p-4 text-muted">{t("entering.mysets.smashyDown")}</p> : <SmashySets sets={sets} t={t} />}
+      <StartggSets refreshing={refreshing} />
     </LangProvider>
   );
 }

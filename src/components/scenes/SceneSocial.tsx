@@ -2,6 +2,7 @@
 
 import Icon from "@/components/ui/Icon";
 import { useActionState, useEffect, useRef, useTransition } from "react";
+import { answerOffline } from "@/lib/answerOffline";
 import { keepValuesOnSubmit } from "@/lib/forms";
 import { setSceneMembership, uploadSceneEmoji } from "@/app/scenes/actions";
 import { useT } from "@/lib/i18n/client";
@@ -48,7 +49,9 @@ export function JoinSceneButton({ sceneId, isMember, count, signedIn }: { sceneI
 /** Scene admins: upload a custom emoji (goes to site admins for approval). */
 export function EmojiUploadForm({ sceneId }: { sceneId: string }) {
   const t = useT();
-  const [state, action, pending] = useActionState(uploadSceneEmoji, {});
+  // Round 1659: wrapped, so a sign-in check or a connection that fails comes back as a line to show. Thrown, it replaced
+  // the page with the error page, and what was typed here was gone.
+  const [state, action, pending] = useActionState<{ error?: string; ok?: boolean }, FormData>(answerOffline(uploadSceneEmoji, () => ({ error: t("common.offline") })), {});
   const form = useRef<HTMLFormElement>(null);
   // Emptied only once it's sent: after an error the name and the picture stay.
   const handled = useRef(state); // once per answer: Back to this page runs effects again

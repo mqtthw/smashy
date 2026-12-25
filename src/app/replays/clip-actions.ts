@@ -45,6 +45,7 @@ export async function saveReplayClip(data: string, title: string): Promise<ClipR
   if (error) {
     if (error.hint === "clips_daily") return { error: t("play.clip.tooManyToday") };
     if (error.hint === "clips_kept") return { error: t("play.clip.tooManyKept") };
+    if (error.hint === "clip_contact") return { error: t("play.err.notAllowed") }; // the database's own check of the title
     console.error("saveReplayClip failed", error.code, error.message);
     return { error: t("play.clip.saveFailed") };
   }
@@ -60,7 +61,7 @@ export async function renameReplayClip(id: string, title: string): Promise<ClipR
   if (!name) return { error: t("play.clip.needTitle") };
   if (await teenContact(userId, name)) return { error: t("play.err.notAllowed") };
   const { error } = await (await createClient()).from("replay_clips").update({ title: name }).eq("id", id).eq("user_id", userId);
-  if (error) return { error: t("play.clip.saveFailed") };
+  if (error) return { error: t(error.hint === "clip_contact" ? "play.err.notAllowed" : "play.clip.saveFailed") };
   revalidatePath("/replays/clips");
   revalidatePath(`/clips/${id}`);
   return { id };

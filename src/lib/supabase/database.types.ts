@@ -940,6 +940,50 @@ export type Database = {
           },
         ]
       }
+      hosted_claims: {
+        Row: {
+          created_at: string
+          event_id: string
+          guest_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_id: string
+          guest_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          guest_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hosted_claims_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "hosted_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hosted_claims_guest_id_fkey"
+            columns: ["guest_id"]
+            isOneToOne: false
+            referencedRelation: "hosted_guests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hosted_claims_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hosted_cohosts: {
         Row: {
           created_at: string
@@ -5226,6 +5270,71 @@ export type Database = {
         }
         Relationships: []
       }
+      trending_sync: {
+        Row: {
+          id: number
+          last_run: string
+          running_since: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          last_run?: string
+          running_since?: string | null
+        }
+        Update: {
+          id?: number
+          last_run?: string
+          running_since?: string | null
+        }
+        Relationships: []
+      }
+      trending_videos: {
+        Row: {
+          channel_id: string
+          channel_name: string
+          duration: number | null
+          fetched_at: string
+          game: string
+          hidden: boolean
+          published_at: string
+          source: string
+          thumbnail_url: string | null
+          title: string
+          video_id: string
+          views: number
+        }
+        ComputedFields: never
+        Insert: {
+          channel_id: string
+          channel_name?: string
+          duration?: number | null
+          fetched_at?: string
+          game: string
+          hidden?: boolean
+          published_at: string
+          source: string
+          thumbnail_url?: string | null
+          title?: string
+          video_id: string
+          views?: number
+        }
+        Update: {
+          channel_id?: string
+          channel_name?: string
+          duration?: number | null
+          fetched_at?: string
+          game?: string
+          hidden?: boolean
+          published_at?: string
+          source?: string
+          thumbnail_url?: string | null
+          title?: string
+          video_id?: string
+          views?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       feed_items: {
@@ -5269,9 +5378,14 @@ export type Database = {
         Returns: string
       }
       ask_to_play: { Args: { p_game: string; p_to: string }; Returns: string }
+      cancel_hosted_claim: { Args: { ev: string }; Returns: undefined }
       cancel_play_request: { Args: { p_id: string }; Returns: undefined }
       check_in_hosted_event: { Args: { ev: string }; Returns: undefined }
       check_in_hosted_team: { Args: { ev: string }; Returns: undefined }
+      claim_hosted_walk_in: {
+        Args: { ev: string; guest: string }
+        Returns: boolean
+      }
       claim_major_results: {
         Args: { max_count: number; slugs: string[] }
         Returns: string[]
@@ -5345,6 +5459,14 @@ export type Database = {
       host_check_in: {
         Args: { ev: string; person: string }
         Returns: undefined
+      }
+      host_decline_claim: {
+        Args: { ev: string; person: string }
+        Returns: undefined
+      }
+      host_link_walk_in: {
+        Args: { also?: string[]; by_user: string; ev: string; person: string }
+        Returns: string[]
       }
       host_remove_cohost: {
         Args: { ev: string; person: string }

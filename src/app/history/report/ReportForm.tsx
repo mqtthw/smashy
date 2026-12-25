@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { answerOffline } from "@/lib/answerOffline";
 import { keepValuesOnSubmit } from "@/lib/forms";
 import { useT } from "@/lib/i18n/client";
 import { reportMistakeAction, type SuggestState } from "../actions";
@@ -13,7 +14,9 @@ export type ReportOption = { value: string; label: string; group: "majors" | "mo
  */
 export default function ReportForm({ options, selected, fill = null }: { options: ReportOption[]; selected: string | null; fill?: string | null }) {
   const t = useT();
-  const [state, action, pending] = useActionState<SuggestState, FormData>(reportMistakeAction, {});
+  // Round 1659: wrapped, so a sign-in check or a connection that fails comes back as a line to show. Thrown, it replaced
+  // the page with the error page, and what was typed here was gone.
+  const [state, action, pending] = useActionState<SuggestState, FormData>(answerOffline(reportMistakeAction, () => ({ error: { key: "common.offline" } })), {});
   const majors = options.filter((o) => o.group === "majors");
   const moments = options.filter((o) => o.group === "moments");
   if (state.ok) return <p ref={(el) => el?.focus()} tabIndex={-1} role="status" className="rise card p-4 text-sm text-success">{t("history.report.sent")}</p>;

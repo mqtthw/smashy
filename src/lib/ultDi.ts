@@ -49,6 +49,14 @@ export function dealUltHit(rand: () => number, victim: UltDiWho, level: number):
 }
 
 /**
+ * Whether a hit dealt ahead of time may be played now: it was dealt for this fighter, this many hits into the run.
+ * The game deals a first hit whenever its page is shown, also on coming back to it in the middle of a run.
+ */
+export function ultDiQueuedFits(queued: { victim: UltDiWho; survived: number } | null, victim: UltDiWho, survived: number): boolean {
+  return !!queued && queued.victim === victim && queued.survived === survived;
+}
+
+/**
  * A stick as Ultimate reads it, the calculator's way (ultimateKill.ts ultStick: 128 at the gate, under 24 on an axis is
  * 0, 120 or more is full): a keyboard's direction is a stick held at the gate that way; a touch stick or a controller's
  * (`analog`) is taken where it is, clamped to the gate.

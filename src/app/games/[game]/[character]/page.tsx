@@ -11,6 +11,7 @@ import { unixNow } from "@/lib/format";
 import { logError } from "@/lib/errorLog";
 import { GAMES, GAME_KEYS, type GameKey } from "@/lib/games";
 import { getMatchupCounts, getTopHighlights } from "@/lib/highlights";
+import { characterContent } from "@/lib/matchupPairs";
 import MatchupGrid from "@/components/hub/MatchupGrid";
 import CharacterHistory, { characterHistoryData } from "@/components/history/CharacterHistory";
 import { top8Characters } from "@/lib/historyFirsts";
@@ -88,10 +89,13 @@ async function CharacterHub({ params, searchParams }: Pick<PageProps<"/games/[ga
       void logError("server", `character page: ${e instanceof Error ? e.message : JSON.stringify(e)}`, base);
       return null;
     });
+  // Guests (and crawlers) skip the lists that are known to be empty (round 1657, see matchupPairs.ts). Signed-in
+  // players still read the database, so what they post shows at once.
+  const has = userId ? null : await characterContent(game, character);
   const [highlightsOrNull, posts, matchupCounts, t, lang] = await Promise.all([
-    soft(getTopHighlights({ game, character, type: activeType ?? undefined, userId })),
-    soft(getCharacterPosts(game, character, userId)),
-    soft(getMatchupCounts(game, character)),
+    has && !has.guides ? [] : soft(getTopHighlights({ game, character, type: activeType ?? undefined, userId })),
+    has && !has.posts ? [] : soft(getCharacterPosts(game, character, userId)),
+    has && !has.matchups ? new Map<string, number>() : soft(getMatchupCounts(game, character)),
     getT(),
     getLang(),
   ]);

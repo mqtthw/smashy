@@ -14,6 +14,7 @@ import { CHARACTERS, characterName } from "@/lib/characters";
 import CharacterPicker from "@/components/discuss/CharacterPicker";
 import { FEED_GAMES, FLAIRS, isFlair, type FeedGame } from "@/lib/postConstants";
 import { getFeed, getThreads } from "@/lib/posts";
+import { getGuestHotThreads } from "@/lib/guestFeed";
 import PostCard from "@/components/feed/PostCard";
 import { THREAD_SORTS, TOP_WINDOWS, type ThreadSort, type TopWindow } from "@/lib/threadRank";
 import { getUserId } from "@/lib/supabase/server";
@@ -68,10 +69,14 @@ function href(base: ReturnType<typeof parse>, change: Partial<ReturnType<typeof 
   return s ? `/discuss?${s}` : "/discuss";
 }
 
+/** The whole board, hottest first: guests share one kept copy (round 1654); signed in, it's read as the viewer. */
+const hotThreads = (userId: string | null) => (userId ? getThreads({ sort: "hot", userId }) : getGuestHotThreads());
+
 async function Threads({ searchParams }: { searchParams: PageProps<"/discuss">["searchParams"] }) {
   const f = parse((await searchParams) as Search);
   const userId = await getUserId();
-  const [{ posts, hasMore }, myGames, t, lang] = await Promise.all([getThreads({ ...f, userId }), getMyGames(userId), getT(), getLang()]);
+  const wholeBoard = f.sort === "hot" && !f.game && !f.flair && !f.noReplies && f.page === 0;
+  const [{ posts, hasMore }, myGames, t, lang] = await Promise.all([wholeBoard ? hotThreads(userId) : getThreads({ ...f, userId }), getMyGames(userId), getT(), getLang()]);
   const games = gamesFor(f.game && f.game !== "general" ? [...myGames, f.game] : myGames);
   const tabs = [{ key: "all", label: t("feed.tab.all") }, ...games.map((g) => ({ key: g, label: GAMES[g].short })), { key: "general", label: t("feed.tab.general") }, { key: "smash6", label: t("feed.flair.smash6") }];
   const now = unixNow();
@@ -236,7 +241,7 @@ async function FromTheFeed({ userId, now }: { userId: string | null; now: number
 /** On an empty board: what's being talked about across all games, so the page is never a dead end. */
 async function HotEverywhere({ userId, now }: { userId: string | null; now: number }) {
   // An extra below an empty board, like FromTheFeed: if the database is slow it's left out, not the whole page (round 1611).
-  const { posts } = await getThreads({ sort: "hot", userId }).catch(() => ({ posts: [] as Awaited<ReturnType<typeof getThreads>>["posts"] }));
+  const { posts } = await hotThreads(userId).catch(() => ({ posts: [] as Awaited<ReturnType<typeof getThreads>>["posts"] }));
   if (!posts.length) return null;
   return (
     <section aria-labelledby="hot-everywhere" className="border-t border-line">

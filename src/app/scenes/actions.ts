@@ -1,7 +1,8 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
+import { EVENT_RULESETS_TAG } from "@/lib/cacheTags";
 import { GAME_KEYS, type GameKey } from "@/lib/games";
 import { allFields, sanitizeRules } from "@/lib/rulesetFields";
 import { SCENE_EMOJI_NAME } from "@/lib/reactions";
@@ -207,6 +208,7 @@ export async function attachRuleset(rulesetId: string, targetType: "series" | "t
     .from("event_rulesets")
     .insert({ ruleset_id: rulesetId, game: ruleset.game, target_type: targetType, target_key: targetKey, attached_by: userId });
   if (error) return { error: t(error.code === "23505" ? "media.sc.err.otherScene" : "media.sc.err.onlyAdminsAttach") };
+  updateTag(EVENT_RULESETS_TAG); // this event may be new to the short list of ones with a ruleset (smallLists.ts)
   refresh();
   return {};
 }

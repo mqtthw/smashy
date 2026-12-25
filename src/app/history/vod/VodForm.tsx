@@ -2,16 +2,19 @@
 
 import { useActionState } from "react";
 import { GAMES, type GameKey } from "@/lib/games";
+import { answerOffline } from "@/lib/answerOffline";
 import { keepValuesOnSubmit } from "@/lib/forms";
 import { useT } from "@/lib/i18n/client";
-import { addMajorVodAction } from "../actions";
+import { addMajorVodAction, type SuggestState } from "../actions";
 
 export type VodMajorOption = { slug: string; name: string; games: GameKey[] };
 
 /** Add a top 8 VOD: pick the major and its game, paste the link, and an optional label. */
 export default function VodForm({ majors, selected }: { majors: VodMajorOption[]; selected: string | null }) {
   const t = useT();
-  const [state, action, pending] = useActionState(addMajorVodAction, {});
+  // Round 1659: wrapped, so a sign-in check or a connection that fails comes back as a line to show. Thrown, it replaced
+  // the page with the error page, and what was typed here was gone.
+  const [state, action, pending] = useActionState<SuggestState & { approved?: boolean }, FormData>(answerOffline(addMajorVodAction, () => ({ error: { key: "common.offline" } })), {});
   const games = [...new Set(majors.flatMap((m) => m.games))];
   if (state.ok) return <p ref={(el) => el?.focus()} tabIndex={-1} role="status" className="rise card p-4 text-sm text-success">{t(state.approved ? "history.vod.added" : "history.vod.sent")}</p>;
   return (

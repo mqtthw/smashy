@@ -4,6 +4,7 @@ import Icon from "@/components/ui/Icon";
 import { CHARACTERS, MAX_MAINS, type Main } from "@/lib/characters";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useLeaveGuard } from "./useLeaveGuard";
+import { answerOffline } from "@/lib/answerOffline";
 import { keepValuesOnSubmit } from "@/lib/forms";
 import { GAMES, GAME_KEYS, type GameKey } from "@/lib/games";
 import { updateProfile, type EditState } from "./actions";
@@ -31,7 +32,9 @@ export default function EditProfileForm(props: {
 }) {
   const t = useT();
   const [mains, setMains] = useState<Main[]>(props.mains ?? []);
-  const [state, action, pending] = useActionState<EditState, FormData>(updateProfile, {});
+  // Round 1659: wrapped, so a sign-in check or a connection that fails comes back as a line to show. Thrown, it replaced
+  // the page with the error page, and what was typed here was gone.
+  const [state, action, pending] = useActionState<EditState, FormData>(answerOffline(updateProfile, () => ({ error: t("common.offline") })), {});
   const [handle, setHandle] = useState(props.handle);
   const [bio, setBio] = useState(props.bio ?? "");
   const [games, setGames] = useState<GameKey[]>(props.games);

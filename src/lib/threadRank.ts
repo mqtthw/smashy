@@ -15,6 +15,23 @@ export function hotScore(t: { likeCount: number; replyCount: number; createdAt: 
   return (t.likeCount + 2 * t.replyCount + 1) / Math.pow(hours + 2, 1.2);
 }
 
+/** What the order of a board's threads needs to know about each one. */
+export type ThreadRank = { id: string; created_at: string; like_count: number | null; reply_count: number | null };
+
+/**
+ * A board's "Hot" order, from its threads newest first: the last 30 days' by activity, then the older ones, newest
+ * first, so a quiet board doesn't look empty.
+ */
+export function hotOrder(newestFirst: ThreadRank[], nowMs: number): string[] {
+  const since = nowMs - 30 * 86_400_000;
+  const recent = newestFirst.filter((r) => Date.parse(r.created_at) > since);
+  const older = newestFirst.filter((r) => Date.parse(r.created_at) <= since);
+  const ranked = recent
+    .map((r) => ({ id: r.id, score: hotScore({ likeCount: r.like_count ?? 0, replyCount: r.reply_count ?? 0, createdAt: r.created_at }, nowMs) }))
+    .sort((a, b) => b.score - a.score);
+  return [...ranked, ...older].map((r) => r.id);
+}
+
 export type ReplyNode = { post: Post; children: ReplyNode[]; size: number };
 
 /**

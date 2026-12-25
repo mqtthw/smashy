@@ -17,7 +17,11 @@ export default async function MySetsTeaser({ userId }: { userId: string | null }
   if (!userId) return null;
   const t = await getT();
   // A bracket running on Smashy comes first (it's right here, and cheap to check).
-  const [hosted] = await getMyActiveHostedSets(userId).catch(() => []);
+  // A failed read shows no card (the Feed still loads); My sets itself says so and asks again.
+  const [hosted] = await getMyActiveHostedSets(userId).catch((e) => {
+    console.error("My sets card: Smashy sets not read", e instanceof Error ? e.message : e);
+    return [];
+  });
   if (hosted) {
     const up = hosted.state !== "waiting";
     return (

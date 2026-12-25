@@ -52,47 +52,79 @@ describe("the whole site's start.gg count", () => {
   });
 });
 
-describe("start.gg slots: shared calls and one spare (rounds 562, 580)", () => {
-  it("asks once for requests made together, plus one spare", async () => {
-    const { siteSlots } = await import("@/lib/startgg");
+describe("start.gg slots: shared calls, and a few counted afterwards (rounds 562, 1657)", () => {
+  // A stand-in for the database's count: grants everything, and remembers what was asked for.
+  const counter = () => {
     const asks: number[] = [];
-    const take = siteSlots(async (want) => (asks.push(want), { granted: want, waitMs: 0 }), () => 0);
-    expect(await Promise.all([take(), take(), take(), take()])).toEqual([0, 0, 0, 0]);
-    expect(await take()).toBe(0); // the spare: no database call
-    expect(asks).toEqual([5]);
+    return { asks, ask: async (want: number) => (asks.push(want), { granted: want, waitMs: 0 }) };
+  };
+
+  it("a quiet server's first three requests in a minute don't ask the database", async () => {
+    const { siteSlots } = await import("@/lib/startgg");
+    const { asks, ask } = counter();
+    const take = siteSlots(ask, () => 0);
+    for (let i = 0; i < 3; i++) expect(await take()).toBe(0);
+    expect(asks).toEqual([]);
   });
 
-  it("a loop asking one at a time calls the database every other request", async () => {
+  it("the fourth asks for itself and the three already sent, so every request is counted", async () => {
     const { siteSlots } = await import("@/lib/startgg");
-    let asked = 0;
-    const take = siteSlots(async (want) => (asked++, { granted: want, waitMs: 0 }), () => 0);
-    for (let i = 0; i < 6; i++) expect(await take()).toBe(0);
-    expect(asked).toBe(3);
+    const { asks, ask } = counter();
+    const take = siteSlots(ask, () => 0);
+    for (let i = 0; i < 12; i++) expect(await take()).toBe(0);
+    expect(asks).toEqual([4, 4, 4]);
   });
 
-  it("drops the spare after 3 seconds", async () => {
+  it("asks once for requests made together", async () => {
     const { siteSlots } = await import("@/lib/startgg");
+    const { asks, ask } = counter();
+    const take = siteSlots(ask, () => 0);
+    expect(await Promise.all(Array.from({ length: 7 }, () => take()))).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(asks).toEqual([7]); // three sent without asking, then four together
+  });
+
+  it("forgets a request that's a minute old: start.gg doesn't count it either", async () => {
+    const { siteSlots } = await import("@/lib/startgg");
+    const { asks, ask } = counter();
     let t = 0;
-    let asked = 0;
-    const take = siteSlots(async (want) => (asked++, { granted: want, waitMs: 0 }), () => t);
-    await take();
-    t = 4_000;
-    await take();
-    expect(asked).toBe(2);
+    const take = siteSlots(ask, () => t);
+    for (let i = 0; i < 10; i++) {
+      await take();
+      t += 21_000; // about three a minute
+    }
+    expect(asks).toEqual([]);
   });
 
   it("asks again for the rest when fewer slots are free", async () => {
     const { siteSlots } = await import("@/lib/startgg");
-    const answers = [{ granted: 1, waitMs: 0 }, { granted: 0, waitMs: 3_000 }];
-    const take = siteSlots(async () => answers.shift()!);
-    const [a, b] = await Promise.all([take(), take()]);
-    expect(a).toBe(0);
-    expect(b).toBeGreaterThanOrEqual(3_000);
-    expect(b).toBeLessThan(3_250);
+    const answers = [{ granted: 4, waitMs: 0 }, { granted: 0, waitMs: 3_000 }];
+    const asks: number[] = [];
+    const take = siteSlots(async (want) => (asks.push(want), answers.shift()!), () => 0);
+    for (let i = 0; i < 3; i++) await take();
+    // Seven together: one of them gets the fourth slot, three go unasked again, and the rest wait.
+    const got = await Promise.all(Array.from({ length: 7 }, () => take()));
+    expect(got.filter((w) => w === 0)).toHaveLength(4);
+    for (const w of got.filter((w) => w !== 0)) {
+      expect(w).toBeGreaterThanOrEqual(3_000);
+      expect(w).toBeLessThan(3_250);
+    }
+    expect(asks).toEqual([10, 6]);
+  });
+
+  it("counts what it sent before letting anyone else go when only some of it fits", async () => {
+    const { siteSlots } = await import("@/lib/startgg");
+    const answers = [{ granted: 2, waitMs: 0 }, { granted: 2, waitMs: 0 }];
+    const asks: number[] = [];
+    const take = siteSlots(async (want) => (asks.push(want), answers.shift()!), () => 0);
+    for (let i = 0; i < 3; i++) await take();
+    expect(await take()).toBeGreaterThanOrEqual(250); // two of the three are counted now; this one tries again shortly
+    expect(asks).toEqual([4]);
   });
 
   it("answers null without a shared count", async () => {
     const { siteSlots } = await import("@/lib/startgg");
-    expect(await siteSlots(async () => null)()).toBeNull();
+    const take = siteSlots(async () => null, () => 0);
+    for (let i = 0; i < 3; i++) await take();
+    expect(await take()).toBeNull();
   });
 });

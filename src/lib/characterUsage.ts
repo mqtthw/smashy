@@ -7,9 +7,9 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { characterName } from "./characters";
 import type { GameKey } from "./games";
+import { gameSets } from "./gameSets";
 import { MAJORS_TAG } from "./majors";
-import { startggCharacterKey } from "./majorSets";
-import { createGuestClient } from "./supabase/guest";
+import { allBracketCharacters, startggCharacterKey } from "./majorSets";
 
 export type UsageSet = { p1: string | null; p2: string | null; c1: string | null; c2: string | null; winner: 1 | 2; year: number };
 export type CharacterUsage = { key: string; name: string; sets: number; share: number; players: number; wins: number; decided: number; winRate: number | null; recentShare: number | null };
@@ -65,29 +65,14 @@ export function usageByCharacter(game: GameKey, sets: UsageSet[]): CharacterUsag
     .sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name));
 }
 
-type SetRow = { p1_id: string | null; p2_id: string | null; p1_chars: string[]; p2_chars: string[]; winner: number; completed_at: string | null; major_slug: string; event_id: string };
-
 /** A game's sets with characters, kept for a day (shared by every server; a history change clears it). */
 export async function majorCharacterSets(game: GameKey): Promise<{ sets: UsageSet[]; total: number; from: number | null; to: number | null }> {
   "use cache: remote";
   cacheLife({ stale: 3600, revalidate: 86400, expire: 7 * 86400 });
   cacheTag(MAJORS_TAG);
-  const db = createGuestClient();
-  const rows: SetRow[] = [];
-  // A thousand at a time (the database's most per request), each page after the last set id seen.
-  let after = "";
-  for (let page = 0; page < 60; page++) {
-    const { data, error } = await db.from("major_sets").select("set_id, p1_id, p2_id, p1_chars, p2_chars, winner, completed_at, major_slug, event_id").eq("game", game).gt("set_id", after).order("set_id").limit(1000);
-    if (error) throw error;
-    const got = (data ?? []) as (SetRow & { set_id: string })[];
-    rows.push(...got);
-    if (got.length < 1000) break;
-    after = got[got.length - 1].set_id;
-  }
+  const rows = await gameSets(game);
   // Each bracket's characters per player, for sets start.gg has no picks for.
-  const { data: brackets, error } = await db.from("major_set_progress").select("major_slug, event_id, characters").not("done_at", "is", null).limit(5000);
-  if (error) throw error;
-  const inBracket = new Map((brackets ?? []).map((b) => [`${b.major_slug}|${b.event_id}`, (b.characters ?? {}) as Record<string, string[]>]));
+  const inBracket = new Map(await allBracketCharacters());
   const main = (chars: string[], player: string | null, bracket: Record<string, string[]> | undefined) => {
     const name = chars[0] ?? (player ? bracket?.[player]?.[0] : undefined);
     return name ? startggCharacterKey(name) : null;

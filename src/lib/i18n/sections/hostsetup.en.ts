@@ -171,7 +171,7 @@ export const hostsetupEn = {
   "hostsetup.guide.before.7": "Scene on Discord? On your event page, open Discord to post the start, set calls and results in a channel, and add the Smashy bot (smashy.gg/host/discord) so players can type /bracket and /next.",
   "hostsetup.guide.door": "At the door",
   "hostsetup.guide.door.1": "Players sign up and check in on their phones. If someone forgot to check in, tap Check in next to their name under Seeding.",
-  "hostsetup.guide.door.2": "No phone or no account? Add a walk-in with just their tag. You record their sets.",
+  "hostsetup.guide.door.2": "No phone or no account? Add a walk-in with just their tag. You record their sets, and they can claim the entry later with an account.",
   "hostsetup.guide.door.3": "Set the seeding: move people up and down, or start from Last results (in a weekly series), By record, or Shuffle. Press Save seeding.",
   "hostsetup.guide.door.4": "Have a TV or projector? Open Venue screen on your event page on a laptop plugged into it, and press Full screen. Before the bracket it shows the QR code to sign up; during it, who plays now and on which setup.",
   "hostsetup.guide.door.5": "When everyone is in, press Start bracket. With check-in on, only checked-in players are in it.",

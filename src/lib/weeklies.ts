@@ -116,6 +116,17 @@ export function seriesIdFor(tournamentName: string, city: string | null): string
   return `${slugify(seriesDisplayName(tournamentName))}--${slugify(city)}`;
 }
 
+/** A city as a weekly's address spells it: "San Antonio" -> "san-antonio". */
+export function citySlug(city: string): string {
+  return slugify(city);
+}
+
+/** The city part of a weekly's address: "the-contract--san-antonio" -> "san-antonio". Null when it has none. */
+export function weeklyCity(id: string): string | null {
+  const at = id.lastIndexOf("--");
+  return at > 0 ? id.slice(at + 2) : null;
+}
+
 /** What a posted event and a weekly's address have in common: the series' words and its city. Null when either is missing. */
 function seriesMatch(name: string, city: string | null): string | null {
   const key = seriesKey(name);

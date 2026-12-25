@@ -62,6 +62,8 @@ import { CHANNELS, botReady, channelId, editMessage, messageLink, postMessage, r
 import { gmailReady, labelEscalate, readMail, recentMessageIds, sendMail, threadLink } from "@/lib/personaGmail";
 import { isEmail, replySubject } from "@/lib/personaMail";
 import { BLUESKY_HANDLE, blueskyReady, postToBluesky, replyOnBluesky, searchBluesky } from "@/lib/personaBluesky";
+import { savedEventLists } from "@/lib/events";
+import { HOME_REGION } from "@/lib/regions";
 import { siteUrl } from "@/lib/siteMeta";
 
 type Db = ReturnType<typeof createAdminClient>;
@@ -346,13 +348,11 @@ export async function newInbox(limit = 20, db: Db = createAdminClient()) {
  */
 export async function socialContext(db: Db = createAdminClient()) {
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  // About 9 MB across all regions, so only read on the run that writes social posts (9am Texas, runner.md step 4).
+  // Every region's list, from the copies the event pages keep (round 1657: it was about 9 MB from the database), and
+  // only on the run that writes social posts (9am Texas, runner.md step 4).
   const postingRun = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "numeric", hourCycle: "h23" }).format(new Date())) === 9;
-  const { data: regions } = postingRun ? await db.from("region_events").select("data") : { data: [] };
-  const tournaments: RegionTournament[] = (regions ?? []).flatMap((r) => {
-    const d = (r.data ?? {}) as { recent?: RegionTournament[]; tournaments?: RegionTournament[] };
-    return [...(Array.isArray(d.recent) ? d.recent : []), ...(Array.isArray(d.tournaments) ? d.tournaments : [])];
-  });
+  const regions = postingRun ? (await savedEventLists()).lists.filter((l) => l.region !== HOME_REGION) : []; // Texas's list was never in these numbers
+  const tournaments: RegionTournament[] = regions.flatMap((r) => [...r.recent, ...r.tournaments]);
   const now = new Date();
   const withLinks = (game: string, when: "ended" | "starting") =>
     topTournaments(tournaments, game, when, now).map(({ slug, ...h }) => ({ ...h, smashy: `${siteUrl().origin}/events/${slug}` }));

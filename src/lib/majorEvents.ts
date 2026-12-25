@@ -8,6 +8,7 @@ import { GAME_KEYS, gameOfEvent, type GameKey } from "./games";
 import { isSideEvent, pickMainEvent } from "./mainEvent";
 import { ARCHIVE_FIRST_YEAR, getPastMajors, isParryggMajor } from "./majors";
 import { majorsMissingStandings, saveMajorStandings } from "./majorStandings";
+import { majorPlaces } from "./majorPlaces";
 import { getNameLinks, linkedId, nameKey } from "./playerLinks";
 import { SUPPORTED_GAME_IDS, startggLoad, startggQuery } from "./startgg";
 import { createAdminClient } from "./supabase/admin";
@@ -254,6 +255,40 @@ export async function getPlayerMajors(id: string | number): Promise<PlayerMajor[
   // (Every link is read, so a link for one game wins over this player's every-game link of the same name.)
   const links = await getNameLinks().catch(() => new Map<string, string>());
   const keys = new Set([...links].filter(([, id]) => id === playerId).map(([k]) => k));
+  type Row = { event_id: string; game: GameKey; name: string; entrants: number | null; teams: boolean; top8: Top8Row[]; major: { slug: string; name: string; start_at: string } };
+  const mine = (r: Row) => r.top8.find((x) => x.playerId === playerId) ?? (r.teams ? undefined : r.top8.find((x) => !x.playerId && linkedId(links, r.game, nameKey(x.name)) === playerId));
+  const placing = (r: Row, me: { place: number; characters?: string[] }): PlayerMajor => ({ slug: r.major.slug, majorName: r.major.name, startAt: r.major.start_at, game: r.game, eventName: r.name, entrants: r.entrants, place: me.place, side: r.teams || isSideEvent(r.name), eventId: r.event_id, characters: me.characters });
+  const fromTop8 = (rows: Row[]) => rows.flatMap((r) => {
+    const me = mine(r);
+    return me ? [placing(r, me)] : [];
+  });
+
+  // Which events they placed in comes from the shared index (round 1657), so only those events are read, without their
+  // full standings (about 3 KB each, for one line of it), and nothing at all for the many who never placed.
+  const places = await majorPlaces();
+  if (places) {
+    const placed = new Map(places.of(playerId).map((p) => [`${p.slug}|${p.eventId}`, p.place]));
+    // Link keys are "name" or "game:name"; `mine` checks the game. (Names have no ":".)
+    const linkedNames = [...new Set([...keys].map((k) => k.slice(k.indexOf(":") + 1)))];
+    const mineAt = [...places.of(playerId), ...linkedNames.flatMap((name) => places.ofName(name))];
+    // By major and event: hand-added brackets share event ids ("manual-melee-1" at every one of them). 50 at a time, so
+    // the address stays short enough.
+    const chunks = Array.from({ length: Math.ceil(mineAt.length / 50) }, (_, i) => mineAt.slice(i * 50, (i + 1) * 50));
+    const unique = (list: string[]) => [...new Set(list)];
+    const read = await Promise.all(
+      chunks.map((c) => supabase.from("major_events").select(select).in("major_slug", unique(c.map((p) => p.slug))).in("event_id", unique(c.map((p) => p.eventId))).eq("major.hidden", false).limit(1000)),
+    );
+    for (const r of read) if (r.error) throw r.error;
+    const rows = read.flatMap((r) => (r.data ?? []) as unknown as Row[]);
+    return bestPerMajor([
+      ...fromTop8(rows),
+      ...rows.flatMap((r) => {
+        const place = placed.get(`${r.major.slug}|${r.event_id}`);
+        return place === undefined ? [] : [placing(r, { place })];
+      }),
+    ]);
+  }
+
   const [{ data, error }, linkedRows, standingRows] = await Promise.all([
     supabase
       .from("major_events")
@@ -278,14 +313,7 @@ export async function getPlayerMajors(id: string | number): Promise<PlayerMajor[
     const m = r.event.major;
     return me ? [{ slug: m.slug, majorName: m.name, startAt: m.start_at, game: r.event.game, eventName: r.event.name, entrants: r.event.entrants, place: me.place, side: r.event.teams || isSideEvent(r.event.name), eventId: r.event.event_id }] : [];
   });
-  type Row = { event_id: string; game: GameKey; name: string; entrants: number | null; teams: boolean; top8: Top8Row[]; major: { slug: string; name: string; start_at: string } };
-  const mine = (r: Row) => r.top8.find((x) => x.playerId === playerId) ?? (r.teams ? undefined : r.top8.find((x) => !x.playerId && linkedId(links, r.game, nameKey(x.name)) === playerId));
-  return bestPerMajor(
-    ([...(data ?? []), ...(linkedRows.data ?? [])] as unknown as Row[]).flatMap((r): PlayerMajor[] => {
-      const me = mine(r);
-      return me ? [{ slug: r.major.slug, majorName: r.major.name, startAt: r.major.start_at, game: r.game, eventName: r.name, entrants: r.entrants, place: me.place, side: r.teams || isSideEvent(r.name), eventId: r.event_id, characters: me.characters }] : [];
-    }).concat(fromStandings),
-  );
+  return bestPerMajor([...fromTop8([...(data ?? []), ...(linkedRows.data ?? [])] as unknown as Row[]), ...fromStandings]);
 }
 
 /**

@@ -10,6 +10,8 @@ import { GAME_KEYS, gameOfEvent, gamesFor, type GameKey } from "./games";
 import { getParryggHomeTournaments, getParryggTournament, parseParryggSlug, type ParryggTournament } from "./brackets/parrygg";
 import { SUPPORTED_GAME_IDS, startggQuery } from "./startgg";
 import { runRefresh } from "./refreshJobs";
+import { MAJORS_TAG } from "./cacheTags";
+import { smallList } from "./smallLists";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 
@@ -23,11 +25,7 @@ const PARRYGG_FEATURED_MIN = 32;
 export const PARRYGG_PREFIX = "parrygg/";
 /** True for a major found on parry.gg (its slug starts with "parrygg/"). */
 export const isParryggMajor = (slug: string) => slug.startsWith(PARRYGG_PREFIX);
-/**
- * Tag on shared copies built from the majors list (round 634): an admin hiding, featuring or editing a
- * major calls updateTag(MAJORS_TAG), so every server drops them at once instead of up to hours later.
- */
-export const MAJORS_TAG = "majors";
+export { MAJORS_TAG };
 const SCAN_DAYS_AHEAD = 75;
 const REFRESH_HOURS = 6;
 
@@ -414,12 +412,12 @@ export async function getMajors(): Promise<{ live: Major[]; upcoming: Major[] }>
 }
 
 /**
- * The same list as getMajors, from one copy shared by every visitor for a couple of minutes (the
+ * The same list as getMajors, from one copy shared by every visitor for about ten minutes (the
  * desktop side column, round 500, asks on every page, so it must not query the database each time).
  */
 export async function getMajorsSnapshot(): Promise<Major[]> {
   "use cache: remote"; // shared by every server (round 564)
-  cacheLife({ stale: 60, revalidate: 120, expire: 600 });
+  cacheLife({ stale: 60, revalidate: 600, expire: 1800 }); // was every 2 minutes, for a list that changes a few times a day (round 1657)
   cacheTag(MAJORS_TAG);
   const nowMs = Date.now();
   const { data, error } = await createAdminClient({ forPage: true })
@@ -535,6 +533,9 @@ export async function searchMajors(q: string, limit = 10): Promise<Major[]> {
 /** One major by slug (null if it isn't one, or is hidden). */
 export async function getMajor(slug: string): Promise<Major | null> {
   await connection();
+  // Asked on every tournament page, and hardly any is a major (round 1657).
+  const slugs = await smallList("majors");
+  if (slugs && !slugs.has(slug)) return null;
   const supabase = await createClient();
   const { data, error } = await supabase.from("majors").select(MAJOR_COLUMNS).eq("slug", slug).eq("hidden", false).maybeSingle();
   if (error) throw error;

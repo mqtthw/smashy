@@ -8,6 +8,8 @@ import { gameOfEvent } from "./games";
 import { getLinkedPlayer } from "./playerStats";
 import type { PlayerResult } from "./playerResults";
 import { startggQuery } from "./startgg";
+import { CLAIMS_TAG } from "./cacheTags";
+import { linkedMembers } from "./smallLists";
 import { createAdminClient } from "./supabase/admin";
 import { big } from "@/lib/supabase/loose";
 
@@ -19,6 +21,8 @@ export type Claim = { userId: string; handle: string | null; startggUserId: stri
 /** Who claimed a start.gg player on Smashy (linked it), if anyone. */
 export async function getClaim(playerId: string): Promise<Claim | null> {
   if (!/^\d{1,12}$/.test(playerId)) return null;
+  const linked = await linkedMembers(); // nearly nobody is claimed: one short list answers for all of them (round 1657)
+  if (linked && !linked.has(playerId)) return null;
   return keptClaim(playerId);
 }
 
@@ -27,7 +31,7 @@ export async function getClaim(playerId: string): Promise<Claim | null> {
  * handful of players are claimed). Linking start.gg, unlinking it and turning stats on or off clear it at once
  * (CLAIMS_TAG in profile/actions.ts and the start.gg link callback).
  */
-export const CLAIMS_TAG = "startgg-claims";
+export { CLAIMS_TAG };
 async function keptClaim(playerId: string): Promise<Claim | null> {
   "use cache: remote";
   cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });

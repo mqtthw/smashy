@@ -16,13 +16,13 @@
 // Smash history): 1.5 s between requests, stopping when this server has sent 25 of start.gg's 80 a
 // minute (live brackets and guests come first), one bracket at a time claimed in the database.
 import "server-only";
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { characterKey } from "./characters";
 import { gameOfEvent, type GameKey } from "./games";
 import { isManualEvent } from "./handMajors";
 import type { MajorEvent, Top8Row } from "./majorEvents";
 import { pickMainEvent } from "./mainEvent";
-import { isParryggMajor } from "./majors";
+import { isParryggMajor, MAJORS_TAG } from "./majors";
 import { linkKey, linkedId, nameKey } from "./playerLinks";
 import { errorText, orThrow, unreadable, type Unreadable } from "./savedRead";
 import { isTooComplex, startggLoad, startggQuery } from "./startgg";
@@ -432,9 +432,22 @@ export function bracketCharacters(rows: Pick<SavedSet, "p1_id" | "p1_name" | "p1
   return Object.fromEntries([...games].map(([who, list]) => [who, mostPlayed(list)]));
 }
 
+const READ_DIRECTLY = 2;
+
+/** The characters played in these majors' saved brackets, keyed "major slug|event id". */
 export async function getMajorCharacters(slugs: string[]): Promise<MajorCharacters> {
   const out: MajorCharacters = new Map();
   if (!slugs.length) return out;
+  // A year of Smash history, or a player's whole career: from the copy every history page shares, instead of reading
+  // the same brackets again for each player (round 1657). One or two majors are asked for directly, so a major's own
+  // page has its characters as soon as they're saved.
+  if (slugs.length > READ_DIRECTLY) {
+    const wanted = new Set(slugs);
+    for (const [key, characters] of await allBracketCharacters()) {
+      if (wanted.has(key.slice(0, key.lastIndexOf("|")))) out.set(key, new Map(Object.entries(characters)));
+    }
+    return out;
+  }
   // The guest connection: these summaries are public, and kept answers ("use cache": a name's history page)
   // call this, where the sign-in-aware one isn't allowed. There it failed quietly on every load, so a name's
   // start.gg placings showed no characters and the answer was kept for seconds, not minutes (round 770).
@@ -446,6 +459,23 @@ export async function getMajorCharacters(slugs: string[]): Promise<MajorCharacte
   if (error) throw error;
   for (const r of data ?? []) out.set(`${r.major_slug}|${r.event_id}`, new Map(Object.entries((r.characters ?? {}) as Record<string, string[]>)));
   return out;
+}
+
+/**
+ * Every saved bracket's characters, `${majorSlug}|${eventId}` → player → characters (round 1654): one kept copy for
+ * every game's history pages. Each of them read the whole list (400 KB) for itself, every hour, about 190 times a day.
+ * An admin's history change clears it at once; brackets filled in the background show within a few hours.
+ */
+export async function allBracketCharacters(): Promise<[string, Record<string, string[]>][]> {
+  "use cache: remote";
+  cacheLife({ stale: 300, revalidate: 6 * 3600, expire: 24 * 3600 });
+  cacheTag(MAJORS_TAG);
+  const db = createGuestClient();
+  // Every row: the database gives at most 1,000 at a time, whatever the limit asked for (round 1657).
+  const rows = await allRows<{ major_slug: string; event_id: string; characters: unknown }>((from, to) =>
+    db.from("major_set_progress").select("major_slug, event_id, characters").not("done_at", "is", null).order("major_slug").order("event_id").range(from, to),
+  );
+  return rows.map((r) => [`${r.major_slug}|${r.event_id}`, (r.characters ?? {}) as Record<string, string[]>]);
 }
 
 /** The player a placing is: its start.gg id, or the player an admin linked its tag to (in the placing's game). */

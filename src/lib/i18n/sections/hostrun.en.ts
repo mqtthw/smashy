@@ -96,7 +96,7 @@ export const hostrunEn = {
   "hostrun.startgg.noRoom": "Won't fit under your cap of {cap} ({n}): {list}",
   "hostrun.startgg.raiseCap": "Raise the cap under Edit details to bring them too.",
   "hostrun.startgg.blocked": "1 tag can't be shown on Smashy (blank, or it looks like a link, contact info or a slur). Add that player by hand under another name.|{n} tags can't be shown on Smashy (blank, or it looks like a link, contact info or a slur). Add those players by hand under another name.",
-  "hostrun.startgg.namesOnly": "They come over as names only, like walk-ins: you record their sets.",
+  "hostrun.startgg.namesOnly": "They come over as names only, like walk-ins: you record their sets. A player who joins Smashy can claim their name on the event page.",
   "hostrun.startgg.notCheckedIn": "They aren't checked in yet. Tap \"Check in\" next to each name as people arrive.",
   "hostrun.startgg.duplicate": "If someone also signs up on Smashy with their own account, remove the name-only copy.",
   "hostrun.startgg.done": "1 player added. Change the order under Seeding.|{n} players added. Change the order under Seeding.",
@@ -343,4 +343,14 @@ export const hostrunEn = {
   "hostrun.bot.unlink": "Unlink",
   "hostrun.bot.privacy": "The bot shows what anyone can see on smashy.gg without signing in: teens aren't named, and it never pings anyone. For posts when your bracket starts, set calls and results, connect a channel on your event's page (Discord).",
   "hostrun.bot.link": "Also add the Smashy bot to your server, for /bracket and /next",
+  // Walk-in requests card (ClaimRequests, round 1655)
+  "hostrun.claims.title": "Walk-in requests",
+  "hostrun.claims.hint": "A member says a walk-in on your list is them. Say yes and that entry becomes their account's: seed, sets and result move over, and they can report their own sets. It can't be undone here, so say no if you're not sure.",
+  "hostrun.claims.for": "Says they're the walk-in “{name}”",
+  "hostrun.claims.yes": "That's them",
+  "hostrun.claims.no": "Not them",
+  "hostrun.claims.confirm": "Make the walk-in “{walkIn}” {player}'s entry? Its sets and result move to that account. This can't be undone here.",
+  "hostrun.claims.done": "Done: that entry is {player}'s now.",
+  "hostrun.claims.declined": "Request removed. {player} was told.",
+  "hostrun.claims.gone": "That request is gone.",
 } as const;

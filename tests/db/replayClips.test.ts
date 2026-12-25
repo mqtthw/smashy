@@ -42,6 +42,20 @@ describe.skipIf(!hasDb)("replay clips", () => {
     expect((await adult.c.from("replay_clips").select("id").eq("id", row!.id)).data).toHaveLength(1);
   });
 
+  // Bug hunt 2026-12-23 (dbperm-4): a clip's title is public, so it follows the same rule as a teen's posts.
+  it("a teen can't put contact info in a clip's title, when saving or renaming; an adult can", async () => {
+    const teen = await makeUser("ClipTeen2", { teen: true });
+    const refused = await teen.c.from("replay_clips").insert(clip(teen.id, "add me on snap teo123"));
+    expect(refused.error?.message).toMatch(/contact info/);
+    expect(refused.error?.hint).toBe("clip_contact"); // the site shows its own message for this
+    const { data: row, error } = await teen.c.from("replay_clips").insert(clip(teen.id, "Ken combo off the ledge")).select("id").single();
+    expect(error).toBeNull();
+    expect((await teen.c.from("replay_clips").update({ title: "call me 210 555 0199" }).eq("id", row!.id)).error?.message).toMatch(/contact info/);
+    expect((await teen.c.from("replay_clips").update({ title: "Four stock" }).eq("id", row!.id)).error).toBeNull();
+    const adult = await makeUser("ClipAdult");
+    expect((await adult.c.from("replay_clips").insert(clip(adult.id, "more on twitch.tv/adultplayer"))).error).toBeNull();
+  });
+
   it("refuses a clip that's too long or too big", async () => {
     const u = await makeUser("ClipLimits");
     expect((await u.c.from("replay_clips").insert({ ...clip(u.id), frames: 1801 })).error).not.toBeNull();

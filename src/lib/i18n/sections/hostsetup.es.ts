@@ -173,7 +173,7 @@ export const hostsetupEs: Record<keyof typeof hostsetupEn, string> = {
   "hostsetup.guide.before.7": "¿Tu escena está en Discord? En la página de tu evento, abre Discord para publicar el inicio, los llamados de sets y los resultados en un canal, y agrega el bot de Smashy (smashy.gg/host/discord) para que los jugadores escriban /bracket y /next.",
   "hostsetup.guide.door": "En la entrada",
   "hostsetup.guide.door.1": "Los jugadores se inscriben y hacen check-in desde su celular. Si alguien olvidó hacer check-in, toca Hacer check-in junto a su nombre en Seeding.",
-  "hostsetup.guide.door.2": "¿Sin celular o sin cuenta? Agrega un walk-in solo con su tag. Tú registras sus sets.",
+  "hostsetup.guide.door.2": "¿Sin celular o sin cuenta? Agrega un walk-in solo con su tag. Tú registras sus sets, y más tarde puede reclamar esa inscripción con una cuenta.",
   "hostsetup.guide.door.3": "Define el seeding: mueve a la gente arriba y abajo, o empieza desde Últimos resultados (en una serie semanal), Por récord o Mezclar. Toca Guardar seeding.",
   "hostsetup.guide.door.4": "¿Tienes una tele o un proyector? Abre Pantalla del local en la página de tu evento en una laptop conectada y toca Pantalla completa. Antes del bracket muestra el código QR para inscribirse; durante el bracket, quién juega ahora y en qué setup.",
   "hostsetup.guide.door.5": "Cuando todos estén dentro, toca Empezar bracket. Con check-in activado, solo entran los jugadores que hicieron check-in.",

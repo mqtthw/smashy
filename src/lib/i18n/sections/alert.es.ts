@@ -104,4 +104,8 @@ export const alertEs: Record<keyof typeof alertEn, string> = {
   "alert.bot.h2hNotFound": "No encontré a un único jugador llamado \"{tag}\". Usa su tag tal como aparece en start.gg.",
   "alert.bot.h2hNever": "{a} y {b} no se han enfrentado en un major del historial de Smashy. Compáralos: {url}",
   "alert.bot.h2hRecord": "En los majors: **{a} {aWins}–{bWins} {b}**",
+  // Walk-ins claim their entry (round 1655)
+  "alert.ev.claimAsk": "{name} dice que es el walk-in «{walkIn}» de {event}. Toca para aceptar o rechazar",
+  "alert.ev.claimYes": "{event}: el organizador confirmó que el walk-in «{walkIn}» eres tú. Esa inscripción ya es tuya",
+  "alert.ev.claimNo": "{event}: el organizador no confirmó que el walk-in «{walkIn}» eres tú. Háblalo con el organizador si es un error",
 };

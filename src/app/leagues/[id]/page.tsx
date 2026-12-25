@@ -16,6 +16,7 @@ import { clip } from "@/lib/siteMeta";
 import { getUserId } from "@/lib/supabase/server";
 import { JoinLeagueButton, RemovePlayerButton } from "../parts";
 import { MyLeagueSet } from "../weekly";
+import SafeForm from "@/components/ui/SafeForm";
 import { startDirect } from "@/app/messages/actions";
 import { divisionStandings } from "@/lib/leagueStandings";
 import LiveReportButton from "@/components/play/LiveReportButton";
@@ -98,9 +99,9 @@ async function LeagueContent({ params }: { params: PageProps<"/leagues/[id]">["p
               <span className="text-muted"> · {t("league.closes", { date: formatEventDate(Date.parse(mine.deadline) / 1000, league.timezone, lang) })}</span>
             </p>
             {opp && mine.state === "pending" && (
-              <form action={async () => { "use server"; await startDirect(opp.userId); }}>
+              <SafeForm action={async () => { "use server"; await startDirect(opp.userId); }}>
                 <button className="btn btn-sm btn-outline">{t("league.my.message", { tag: opp.tag })}</button>
-              </form>
+              </SafeForm>
             )}
             <MyLeagueSet leagueId={league.id} setId={mine.id} bestOf={league.bestOf} state={mine.state} reportedByMe={mine.reportedBy === userId} shownScore={shown} oppTag={opp?.tag ?? t("league.hiddenPlayer")} />
           </section>

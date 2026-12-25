@@ -7,11 +7,12 @@
 // posts; the newest posts fall back to nothing). Now the kept part logs one warning and keeps round 1550's marker
 // (`savedRead.ts`) for a few seconds, and the plain function throws the same kind of error outside the kept answer.
 import { cacheLife } from "next/cache";
-import { getFeed, getForYouFeed, type FeedGame } from "./posts";
+import { getFeed, getForYouFeed, getThreads, type FeedGame } from "./posts";
 import { errorText, orThrow, unreadable, type Unreadable } from "./savedRead";
 
 type ForYouPage = Awaited<ReturnType<typeof getForYouFeed>>;
 type NewestPage = Awaited<ReturnType<typeof getFeed>>;
+type ThreadsPage = Awaited<ReturnType<typeof getThreads>>;
 
 // Every 5 minutes, not every minute: each refresh is a paid cache save (round 1454).
 const GUEST_FEED_LIFE = { stale: 60, revalidate: 300, expire: 3600 };
@@ -22,6 +23,28 @@ export async function getGuestForYouFeed(game: FeedGame | undefined, region: str
 
 export async function getGuestNewestFeed(game: FeedGame | undefined): Promise<NewestPage> {
   return orThrow(await keptGuestNewestFeed(game)).feed;
+}
+
+/**
+ * Discussions' whole board, hottest first (its first page), as every guest sees it (round 1654). Every empty board
+ * shows it too ("Hot everywhere"), and crawlers walk thousands of those (each game, character and topic together): it
+ * was about a third of all the site's database requests.
+ */
+export async function getGuestHotThreads(): Promise<ThreadsPage> {
+  return orThrow(await keptGuestHotThreads()).threads;
+}
+
+/** The kept part of `getGuestHotThreads`. */
+async function keptGuestHotThreads(): Promise<{ threads: ThreadsPage } | Unreadable> {
+  "use cache: remote";
+  try {
+    const threads = await getThreads({ sort: "hot", userId: null });
+    cacheLife(GUEST_FEED_LIFE);
+    return { threads };
+  } catch (e) {
+    cacheLife("seconds");
+    return unreadable(`Guest discussions unreadable: ${errorText(e)}`);
+  }
 }
 
 /** The kept part of `getGuestForYouFeed`. Wrapped in `{ feed }` so an answer can't be mistaken for the marker. */

@@ -105,4 +105,8 @@ export const alertEn = {
   "alert.bot.h2hNotFound": "Couldn't find one player called \"{tag}\". Use their tag exactly as on start.gg.",
   "alert.bot.h2hNever": "{a} and {b} haven't played each other at a major in Smashy's history. Compare them: {url}",
   "alert.bot.h2hRecord": "At majors: **{a} {aWins}–{bWins} {b}**",
+  // Walk-ins claim their entry (round 1655)
+  "alert.ev.claimAsk": "{name} says they're the walk-in “{walkIn}” in {event}. Tap to say yes or no",
+  "alert.ev.claimYes": "{event}: the host confirmed the walk-in “{walkIn}” is you. That entry is yours now",
+  "alert.ev.claimNo": "{event}: the host didn't confirm the walk-in “{walkIn}” is you. Check with them if that's wrong",
 } as const;

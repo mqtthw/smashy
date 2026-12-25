@@ -28,7 +28,7 @@ import { FPS, framesAt } from "@/lib/techChase";
 import { ULT_DI_CAST, type UltDiWho } from "@/lib/ultDi.data";
 import { drawFx, drawMoveFx, loadFx, loadMoveFx, type Fx, type MoveFx } from "@/lib/ultEffects";
 import { partsAt, type UltPart } from "@/lib/ultIntangible";
-import { dealUltHit, resolveUltHit, ultFlyPose, ultHeard, ULT_DI_STAGE, ULT_DI_WHO, type UltDiHit, type UltDiSolved } from "@/lib/ultDi";
+import { dealUltHit, resolveUltHit, ultDiQueuedFits, ultFlyPose, ultHeard, ULT_DI_STAGE, ULT_DI_WHO, type UltDiHit, type UltDiSolved } from "@/lib/ultDi";
 import { showToast } from "@/components/ui/Toaster";
 import { useStoredState } from "@/lib/useStoredState";
 import { sharpen } from "@/lib/sharpCanvas";
@@ -268,19 +268,23 @@ export default function UltDi() {
     if (game.current.phase === "idle" || game.current.phase === "over") game.current.victim = victim;
   }, [victim]);
 
-  const queued = useRef<UltDiHit | null>(null);
+  // The next hit is dealt ahead, so its pictures load while the last result is read; kept with the run it was dealt for.
+  const queued = useRef<{ victim: UltDiWho; survived: number; hit: UltDiHit } | null>(null);
   const deal = useCallback((who: UltDiWho, survived: number) => {
     const hit = dealUltHit(Math.random, who, survived);
     need(hit.attacker);
     needFx(hit.attacker, hit.key);
-    queued.current = hit;
+    queued.current = { victim: who, survived, hit };
   }, []);
   useEffect(() => deal(victim, 0), [deal, victim]);
 
   const nextHit = useCallback((now: number) => {
     const g = game.current;
-    if (!queued.current) deal(g.victim, g.survived);
-    const hit = queued.current!;
+    // Round 1659: only a hit dealt for this run, this far in. Coming back to the page mid-game runs the effect above again,
+    // and its first hit of a new run (the easiest) used to be played as the next one. The Melee game checks the same.
+    const q = queued.current;
+    if (!ultDiQueuedFits(q, g.victim, g.survived)) deal(g.victim, g.survived);
+    const { hit } = queued.current!;
     queued.current = null;
     Object.assign(g, { hit, at: now, loadedAt: now, solved: null, phase: "loading" });
     setHud((h) => ({ ...h, phase: "loading", hit, note: null }));

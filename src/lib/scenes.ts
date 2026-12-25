@@ -1,6 +1,7 @@
 // Loading scenes and rulesets (server-side, as the current user so privacy rules apply).
 import type { GameKey } from "./games";
 import type { FieldValue } from "./rulesetFields";
+import { noneListed } from "./smallLists";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 
@@ -197,7 +198,6 @@ export type Attachment = { id: string; game: GameKey; targetType: "series" | "to
 
 /** Rulesets attached to a tournament and/or its weekly series. A tournament-specific one wins over the series one. */
 export async function getAttachedRulesets(targets: { tournamentSlug?: string; seriesId?: string }): Promise<Attachment[]> {
-  const supabase = await createClient();
   const safe = (k?: string) => (k && /^[a-z0-9-]{1,200}$/.test(k) ? k : null); // keys are slugs; keep the filter syntax safe
   const t = safe(targets.tournamentSlug);
   const s = safe(targets.seriesId);
@@ -206,6 +206,9 @@ export async function getAttachedRulesets(targets: { tournamentSlug?: string; se
     s && `and(target_type.eq.series,target_key.eq.${s})`,
   ].filter(Boolean);
   if (!ors.length) return [];
+  // Hardly any event has one, and every event page asks (round 1657).
+  if (await noneListed("rulesets", [`tournament:${t}`, `series:${s}`])) return [];
+  const supabase = await createClient();
   const { data } = await supabase
     .from("event_rulesets")
     .select(`id, game, target_type, target_key, ruleset:rulesets(${RULESET_FIELDS_SQL})`)

@@ -7,6 +7,7 @@ import { getAttachedRulesets, getMyAdminRulesets, isSiteAdmin, type Attachment }
 import { getUserId } from "@/lib/supabase/server";
 import AttachRulesetForm from "./AttachRulesetForm";
 import { getT } from "@/lib/i18n/server";
+import SafeForm from "@/components/ui/SafeForm";
 import ConfirmSubmit from "@/components/ui/ConfirmSubmit";
 
 const HIGHLIGHTS = ["stocks", "timer", "best_of", "starters"];
@@ -73,9 +74,9 @@ export default async function EventRulesets({
               <Link href={`/scenes/${a.ruleset.sceneSlug}`} className="underline">{a.ruleset.sceneName}</Link>{fromAfter}
             </p>
             {(myIds.has(a.ruleset.id) || siteAdmin) && (
-              <form action={detachRuleset.bind(null, a.id)}>
+              <SafeForm action={detachRuleset.bind(null, a.id)}>
                 <ConfirmSubmit message={t("media.rs.removeConfirm")} className="py-1.5 text-xs text-muted underline">{t("media.rs.remove")}</ConfirmSubmit>
-              </form>
+              </SafeForm>
             )}
           </div>
         );

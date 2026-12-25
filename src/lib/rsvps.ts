@@ -2,6 +2,7 @@
 import { dedupeRsvps } from "./rsvpDedupe";
 import "server-only";
 import { avatarUrl } from "./avatarLinks";
+import { noneListed } from "./smallLists";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 import { pageAll } from "./pageAll";
@@ -17,6 +18,8 @@ export const eventHref = (kind: EventKind, ref: string) => (kind === "tournament
 
 /** How many are going and how many are interested, which one you said, and which of your mutuals are going (same age group). */
 export async function getGoing(kind: EventKind, ref: string, userId: string | null): Promise<Going> {
+  // Most events have no answers yet, and every event page asks (round 1657).
+  if (await noneListed("rsvps", [`${kind}:${ref}`])) return { total: 0, interested: 0, mine: null, friends: [] };
   const supabase = await createClient();
   const [{ data }, mine] = await Promise.all([
     supabase.rpc("event_going", { kind, ref }),

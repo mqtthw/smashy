@@ -155,6 +155,25 @@ describe.skipIf(!hasDb)("messages", () => {
     expect(await status(req, b)).toBe("left");
   });
 
+  // Bug hunt 2026-12-23 (privacy-1): "Delete chat" marks the teen as left, and the next message brings them back to read it.
+  it("a teen who deleted a direct chat still can't be sent photos or contact info in it; someone who left a group is gone", async () => {
+    const { data: conv } = await a.c.rpc("start_direct", { other: t1.id });
+    expect((await t1.c.rpc("leave_conversation", { conv })).error).toBeNull();
+    expect(await status(conv, t1)).toBe("left");
+    expect((await a.c.rpc("conversation_allows_photos", { conv })).data).toBe(false);
+    expect((await send(a, conv, "text me 210-555-0142")).error?.message).toMatch(/phone numbers/);
+    const photo = await a.c.from("messages").insert({ conversation_id: conv, sender_id: a.id, image_path: `${conv}/${a.id}/${randomUUID()}.webp`, image_width: 1, image_height: 1 });
+    expect(photo.error?.message).toMatch(/Photos can't be sent/);
+    expect(await status(conv, t1)).toBe("left"); // nothing got through
+    expect((await send(a, conv, "you around this week?")).error).toBeNull(); // plain words still bring it back
+    expect(await status(conv, t1)).toBe("active");
+
+    const { data: group } = await a.c.rpc("create_group", { title: "Was mixed", people: [b.id, t1.id] });
+    expect((await a.c.rpc("conversation_allows_photos", { conv: group })).data).toBe(false);
+    expect((await t1.c.rpc("leave_conversation", { conv: group })).error).toBeNull();
+    expect((await a.c.rpc("conversation_allows_photos", { conv: group })).data).toBe(true);
+  });
+
   it("teen group names can't carry contact info", async () => {
     const t3 = await makeUser("DmTeen3", { teen: true });
     await mutual(t1, t3);

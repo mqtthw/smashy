@@ -104,4 +104,8 @@ export const alertJa: Record<keyof typeof alertEn, string> = {
   "alert.bot.h2hNotFound": "「{tag}」というプレイヤーを1人に特定できませんでした。start.ggの表記どおりのタグを使ってください。",
   "alert.bot.h2hNever": "{a}と{b}はSmashyの記録にあるメジャーで対戦していません。比較：{url}",
   "alert.bot.h2hRecord": "メジャーでの対戦：**{a} {aWins}–{bWins} {b}**",
+  // Walk-ins claim their entry (round 1655)
+  "alert.ev.claimAsk": "{name}が、{event}の当日参加「{walkIn}」は自分だと申請しています。タップして承認または拒否",
+  "alert.ev.claimYes": "{event}：主催者が、当日参加「{walkIn}」はあなただと確認しました。その参加枠はあなたのものになりました",
+  "alert.ev.claimNo": "{event}：主催者は、当日参加「{walkIn}」があなただと確認しませんでした。間違いであれば主催者に確認してください",
 };

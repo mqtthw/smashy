@@ -1,15 +1,15 @@
 // sitemap.xml: the pages search engines should know about. Only what a signed-out guest can see is
-// listed (read as a guest, so teen posts and private profiles never appear). Rebuilt every few hours, once
+// listed (read as a guest, so teen posts and private profiles never appear). Rebuilt twice a day, once
 // for all servers.
 import type { MetadataRoute } from "next";
 import { cacheLife } from "next/cache";
 import { connection } from "next/server";
-import { getExpectedWeeklyIds } from "@/lib/events";
+import { getExpectedWeeklyIds, savedEventLists } from "@/lib/events";
 import { ARCADE_PAGES } from "@/lib/arcadePages";
 import { CHARACTERS } from "@/lib/characters";
 import { GAME_KEYS } from "@/lib/games";
 import { majorHref } from "@/lib/handMajors";
-import { HOME_REGION, isRegion } from "@/lib/regions";
+import { isRegion } from "@/lib/regions";
 import { siteUrl } from "@/lib/siteMeta";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createGuestClient, hasSupabase } from "@/lib/supabase/guest";
@@ -45,6 +45,7 @@ async function entries(): Promise<MetadataRoute.Sitemap> {
     { url: url("/help"), changeFrequency: "monthly", priority: 0.4 },
     { url: url("/faq"), changeFrequency: "monthly", priority: 0.5 }, // round 1540
     { url: url("/donate"), changeFrequency: "yearly", priority: 0.2 },
+    { url: url("/videos"), changeFrequency: "daily", priority: 0.6 },
     { url: url("/vods"), changeFrequency: "daily", priority: 0.6 },
     { url: url("/online"), changeFrequency: "daily", priority: 0.8 },
     { url: url("/ladder"), changeFrequency: "daily", priority: 0.6 },
@@ -120,26 +121,19 @@ async function entries(): Promise<MetadataRoute.Sitemap> {
   // If a lookup failed, this list is missing pages: keep it for minutes (and try again soon), not hours.
   const failed = [majors, threads, highlights, scenes, hosted, matchupGuides, matchupPosts].some((r) => r.error) || !!seasonsError || upcoming.failed || !weeklies || players.failed;
   if (failed) cacheLife("minutes");
-  else cacheLife("hours");
+  // Twice a day (round 1657; hourly before): search engines read it about once a day, and it reads every list there is.
+  else cacheLife({ stale: 300, revalidate: 12 * 3600, expire: 48 * 3600 });
   return out;
 }
 
-type SavedList = { tournaments?: { slug?: string; startAt?: number | string | null; endAt?: number | string | null }[] } | null;
-
 async function upcomingTournamentSlugs(): Promise<{ slugs: string[]; regions: string[]; failed: boolean }> {
-  const db = createAdminClient();
-  // Only each saved list's upcoming tournaments (round 710): the finished ones ("recent") were 87% of the
-  // 7.4 MB read for every region, and the database took about 0.37 s to send it all.
-  const [regions, texas] = await Promise.all([
-    db.from("region_events").select("region, tournaments:data->tournaments"),
-    db.from("events_sync").select("tournaments:data->tournaments").eq("id", 1).maybeSingle(),
-  ]);
-  const lists = [...(regions.data ?? []), texas.data].map((r) => ({ region: r && "region" in r ? r.region : HOME_REGION, tournaments: (r?.tournaments ?? undefined) as NonNullable<SavedList>["tournaments"] }));
+  // From the copies the event pages keep (round 1657), so only lists saved since are read from the database.
+  const { lists, failed } = await savedEventLists();
   const now = Math.floor(Date.now() / 1000);
   const slugs = new Set<string>();
   const withEvents = new Set<string>();
   for (const list of lists) {
-    for (const t of list?.tournaments ?? []) {
+    for (const t of list.tournaments) {
       const end = Number(t.endAt ?? 0) || Number(t.startAt ?? 0) + 12 * 3600;
       if (t.slug && /^[a-z0-9-]+$/i.test(t.slug) && end > now) {
         slugs.add(t.slug);
@@ -147,7 +141,7 @@ async function upcomingTournamentSlugs(): Promise<{ slugs: string[]; regions: st
       }
     }
   }
-  return { slugs: [...slugs].slice(0, 5000), regions: [...withEvents].sort(), failed: !!regions.error || !!texas.error };
+  return { slugs: [...slugs].slice(0, 5000), regions: [...withEvents].sort(), failed };
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

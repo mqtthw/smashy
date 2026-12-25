@@ -540,4 +540,11 @@ export const mediaJa: Record<keyof typeof mediaEn, string> = {
   "media.emoji.err.taken": "このシーンには:{name}:という絵文字がすでにあります。",
   "media.emoji.err.save": "絵文字を保存できませんでした。もう一度お試しください。",
   "media.scene.results": "{name}の今週の結果",
+  "media.videos.title": "急上昇の動画",
+  "media.videos.hint": "今週YouTubeで再生数が最も速く伸びているスマブラ動画です。Smashyがフォローしているチャンネルと、ゲームごとのYouTube検索から集めています。YouTubeのプレーヤーで再生されます。",
+  "media.videos.followed": "フォロー中のチャンネル",
+  "media.videos.found": "YouTubeで見つけた動画",
+  "media.videos.views": "{n}回視聴",
+  "media.videos.empty": "ここにはまだ急上昇の動画がありません。また後で見てください。",
+  "media.videos.all": "すべて見る",
 };

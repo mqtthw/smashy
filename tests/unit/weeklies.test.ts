@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SmashyTournament } from "@/lib/startgg";
-import { onHoliday, postedEditions, postedFor, predictWeeklies, seriesIdFor, seriesKey } from "@/lib/weeklies";
+import { citySlug, onHoliday, postedEditions, postedFor, predictWeeklies, seriesIdFor, seriesKey, weeklyCity } from "@/lib/weeklies";
 
 const DAY = 86400;
 
@@ -48,6 +48,16 @@ describe("onHoliday", () => {
     expect(onHoliday(at("2026-12-23T18:00:00Z"), "America/Chicago")).toBe(false);
     expect(onHoliday(at("2027-01-02T18:00:00Z"), "America/Chicago")).toBe(false);
     expect(onHoliday(at("2026-12-24T18:00:00Z"), null)).toBe(true);
+  });
+});
+
+describe("weeklyCity / citySlug", () => {
+  it("reads the city off a weekly's address, spelled the way the address spells it", () => {
+    expect(weeklyCity(seriesIdFor("The Contract #224", "San Antonio")!)).toBe(citySlug("San Antonio"));
+    expect(citySlug("Carmel Hamlet")).toBe("carmel-hamlet");
+    expect(weeklyCity("eggs--troy")).toBe("troy");
+    expect(weeklyCity("no-city")).toBeNull();
+    expect(weeklyCity("--troy")).toBeNull();
   });
 });
 

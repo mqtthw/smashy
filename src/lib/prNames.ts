@@ -51,3 +51,20 @@ export async function savePrName(hostId: string, who: { userId: string } | { gue
   const { error } = await db.from("pr_names").insert(row);
   if (error) throw error;
 }
+
+/**
+ * A walk-in became a member's own entry (round 1655): the name this host's ranking knows them by goes
+ * with them. That's the PR name saved for the walk-in's tag or, with none saved, the walk-in's tag itself
+ * when it differs from their Smashy tag. A PR name the host already set for the account is kept.
+ */
+export async function carryPrName(hostId: string, walkInTag: string, userId: string, memberTag: string): Promise<void> {
+  const db = createAdminClient();
+  const [{ data: own }, { data: byTag }] = await Promise.all([
+    db.from("pr_names").select("id").eq("host_id", hostId).eq("user_id", userId).limit(1),
+    db.from("pr_names").select("pr_name").eq("host_id", hostId).ilike("guest_tag", likeExact(walkInTag)).limit(1),
+  ]);
+  if (own?.length) return;
+  const name = ((byTag?.[0]?.pr_name as string | undefined) ?? (guestKey(walkInTag) !== guestKey(memberTag) ? walkInTag.trim() : "")).slice(0, 60);
+  if (!name) return;
+  await db.from("pr_names").insert({ host_id: hostId, pr_name: name, user_id: userId, guest_tag: null });
+}

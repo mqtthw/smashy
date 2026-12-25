@@ -538,4 +538,11 @@ export const mediaEn = {
   "media.emoji.err.taken": "This scene already has an emoji called :{name}:.",
   "media.emoji.err.save": "Couldn't save the emoji. Please try again.",
   "media.scene.results": "Results this week in {name}",
+  "media.videos.title": "Trending videos",
+  "media.videos.hint": "The week's Smash videos gaining views fastest on YouTube: from channels Smashy follows, plus a YouTube search for each game. They play in YouTube's own player.",
+  "media.videos.followed": "Followed channel",
+  "media.videos.found": "Found on YouTube",
+  "media.videos.views": "{n} views",
+  "media.videos.empty": "Nothing trending here yet. Check back soon.",
+  "media.videos.all": "See all",
 } as const;

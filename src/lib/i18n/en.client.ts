@@ -1138,6 +1138,8 @@ export const en = {
   "media.emoji.err.upload": "Couldn't upload that image. Please try again.",
   "media.emoji.err.taken": "This scene already has an emoji called :{name}:.",
   "media.emoji.err.save": "Couldn't save the emoji. Please try again.",
+  "media.videos.title": "Trending videos",
+  "media.videos.hint": "The week's Smash videos gaining views fastest on YouTube: from channels Smashy follows, plus a YouTube search for each game. They play in YouTube's own player.",
   "ui.copied": "Copied!",
   "ui.share": "Share",
   "ui.linkCopied": "Link copied",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dealUltHit, resolveUltHit, ultDiBand, ultHeard, ULT_DI_WHO } from "@/lib/ultDi";
+import { dealUltHit, resolveUltHit, ultDiBand, ultDiQueuedFits, ultHeard, ULT_DI_WHO } from "@/lib/ultDi";
 import { ULT_MOVES } from "@/lib/ultimateKill.data";
 
 const seeded = (n: number) => () => ((n = (n * 16807) % 2147483647) - 1) / 2147483646;
@@ -34,5 +34,31 @@ describe("Ultimate DI survival", () => {
     expect(d.x).toBeCloseTo(0.754, 2);
     expect(ultHeard({ x: 0.1, y: 0 }, true)).toEqual({ x: 0, y: 0 });
     expect(ultHeard({ x: 2, y: 0 }, true)).toEqual({ x: 1, y: 0 });
+  });
+});
+
+describe("the hit dealt ahead of time (round 1659)", () => {
+  it("is only played in the run it was dealt for", () => {
+    // The game deals a first hit whenever its page is shown. Coming back to it four hits into a run, that
+    // first hit (the easiest) used to be played next.
+    const first = { victim: "fox" as const, survived: 0 };
+    expect(ultDiQueuedFits(first, "fox", 0)).toBe(true);
+    expect(ultDiQueuedFits(first, "fox", 4)).toBe(false);
+    expect(ultDiQueuedFits({ victim: "fox", survived: 4 }, "fox", 4)).toBe(true);
+    expect(ultDiQueuedFits({ victim: "mario", survived: 0 }, "fox", 0)).toBe(false);
+    expect(ultDiQueuedFits(null, "fox", 0)).toBe(false);
+  });
+
+  it("matters because the same hit comes at a higher percent later in a run", () => {
+    // The same rolls, so the same move: only how far into the run it is changes. Never easier, and mostly harder.
+    let harder = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const early = dealUltHit(seeded(seed * 7919), "fox", 0);
+      const late = dealUltHit(seeded(seed * 7919), "fox", 8);
+      expect([late.attacker, late.key]).toEqual([early.attacker, early.key]);
+      expect(late.percent).toBeGreaterThanOrEqual(early.percent);
+      if (late.percent > early.percent) harder++;
+    }
+    expect(harder).toBeGreaterThan(30);
   });
 });

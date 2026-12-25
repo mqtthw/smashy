@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { GAME_KEYS, GAMES } from "@/lib/games";
 import { hitSpark } from "@/lib/hitSpark";
+import { answerOffline } from "@/lib/answerOffline";
 import { keepValuesOnSubmit } from "@/lib/forms";
 import { useT } from "@/lib/i18n/client";
 import { suggestMajor, type SuggestState } from "../actions";
@@ -13,7 +14,9 @@ const BLOCKS = 3; // HAND_GAME_BLOCKS in src/lib/handMajors.ts (server-only, so 
 export default function SuggestForm({ initialKind = "link" }: { initialKind?: "link" | "manual" | "moment" }) {
   const t = useT();
   const [kind, setKind] = useState<"link" | "manual" | "moment">(initialKind);
-  const [state, action, pending] = useActionState<SuggestState, FormData>(suggestMajor, {});
+  // Round 1659: wrapped, so a sign-in check or a connection that fails comes back as a line to show. Thrown, it replaced
+  // the page with the error page, and what was typed here was gone.
+  const [state, action, pending] = useActionState<SuggestState, FormData>(answerOffline(suggestMajor, () => ({ error: { key: "common.offline" } })), {});
   const [sentKind, setSentKind] = useState(kind); // an answer shows only beside the kind it was about
   // An error keeps everything typed (round 1625: a wrong link used to wipe a whole typed-in top 8); a sent one starts afresh.
   const form = useRef<HTMLFormElement>(null);

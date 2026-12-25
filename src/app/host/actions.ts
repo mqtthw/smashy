@@ -7,13 +7,13 @@ import { redirect } from "next/navigation";
 import { actionError, GENERIC_ACTION_ERROR, GONE_ERROR, type ActionResult } from "@/lib/actionErrors";
 import { GAME_KEYS, GAMES, type GameKey } from "@/lib/games";
 import { challongeConfigured, copyToChallonge } from "@/lib/challonge";
-import { getPrNames, savePrName } from "@/lib/prNames";
+import { carryPrName, getPrNames, savePrName } from "@/lib/prNames";
 import { contactInfoReason } from "@/lib/guardrails";
 import { cleanPublicText } from "@/lib/wordFilter";
 import { createClient, getVerifiedUserId } from "@/lib/supabase/server";
 import { disqualified, fixResult, outSoFar, reportResult, undoResult } from "@/lib/bracketEngine";
 import { BRACKET_NAME_MIN, MAX_EXTRA_BRACKETS, bracketFullName, cleanBracketName, planBringOver } from "@/lib/eventBrackets";
-import { getHostedEntrants, getHostedEvent, runsEvent } from "@/lib/hostedEvents";
+import { getHostedEntrants, getHostedEvent, runBy, runsEvent } from "@/lib/hostedEvents";
 import { startsInAnyLanguage } from "@/lib/hostedAlerts";
 import { copyName } from "@/lib/hostedNames";
 import { eventAccounts } from "@/lib/hostedTeams";
@@ -32,6 +32,8 @@ import { IMPORT_MAX, isEventSlug, planImport, readStartggLink } from "@/lib/star
 import { getStartggEntrantList, getStartggEventChoices } from "@/lib/brackets/startgg";
 import { bracketEntrants, bracketPlayers, createBracket, deleteBracket, loadEngineSets, nextSwissRound, playersWithAccounts, redoSwissRound, saveChanges, startFinalBracket, withBracketLock } from "@/lib/hostedBracket";
 import { orNull } from "@/lib/supabase/loose";
+import { refreshSeasonResults } from "@/lib/seasons";
+import { sameTag } from "@/lib/walkInClaims";
 
 /** `field`: the form field the error is about, so it's shown beside it (round 1625). */
 export type HostFormState = { error?: string; field?: "name" | "bracket_name" | "starts" | "location" | "region" | "description" };
@@ -456,6 +458,139 @@ async function tellNewCohost(ev: string, personId: string) {
 export async function removeCohost(ev: string, person: string): Promise<ActionResult> {
   if (!UUID.test(ev) || !UUID.test(person)) return { error: (await getT())("hostrun.err.removeFailed") };
   return rpc("host_remove_cohost", { ev, person });
+}
+
+// ---------- Walk-ins claim their entry (round 1655) ----------
+// A walk-in is a name the host typed or brought in from start.gg. A member who is that person asks for
+// it ("that's me"), someone running the event says yes, and the entry becomes the member's own: seed,
+// check-in, sets and placement. The rules live in the database (20270126060000_walk_in_claims.sql).
+
+/** "That walk-in is me": ask the people running the event. Asking for another name replaces the first. */
+export async function claimWalkIn(ev: string, guest: string): Promise<ActionResult> {
+  const userId = await requireUser();
+  if (!UUID.test(ev) || !UUID.test(guest)) return { error: (await getT())("entering.err.eventUnavailable") };
+  const supabase = await createClient();
+  const { data: fresh, error } = await supabase.rpc("claim_hosted_walk_in", { ev, guest });
+  if (error) return translated(actionError(error));
+  if (fresh) await tellHostsOfClaim(ev, userId, guest).catch(() => {}); // a nice-to-have: never fails the request
+  refresh();
+  return {};
+}
+
+/** Take my request back. */
+export async function cancelWalkInClaim(ev: string): Promise<ActionResult> {
+  if (!UUID.test(ev)) return { error: (await getT())("entering.err.eventUnavailable") };
+  return rpc("cancel_hosted_claim", { ev });
+}
+
+/**
+ * The host and co-TOs hear about a request: once per member and event every 6 hours, so changing the
+ * name (or asking again after a no) can't be used to pester them. The request itself is always on the
+ * event page.
+ */
+async function tellHostsOfClaim(ev: string, memberId: string, guestId: string) {
+  const db = createAdminClient();
+  const href = `/host/${ev}`;
+  const [{ data: event }, { data: walkIn }, { data: member }, { count }] = await Promise.all([
+    db.from("hosted_events").select("name, host_id, parent_id").eq("id", ev).maybeSingle(),
+    db.from("hosted_guests").select("tag").eq("id", guestId).maybeSingle(),
+    db.from("profiles").select("tag").eq("id", memberId).maybeSingle(),
+    db
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("actor_id", memberId)
+      .eq("type", "event_update")
+      .eq("event_href", href) // the only alert about an event that names a member as its sender
+      .gt("created_at", new Date(Date.now() - 6 * 3_600_000).toISOString()),
+  ]);
+  if (!event || !walkIn || !member || (count ?? 0) > 0) return;
+  const { data: co } = await db.from("hosted_cohosts").select("user_id").in("event_id", runBy({ id: ev, parentId: event.parent_id }));
+  const to = [...new Set([event.host_id, ...(co ?? []).map((c) => c.user_id)])].filter((id) => id !== memberId);
+  const trOf = await translatorsFor(to);
+  const values = { name: member.tag, walkIn: walkIn.tag, event: event.name };
+  // One row at a time: a recipient the database refuses doesn't cost the others theirs.
+  await Promise.all(
+    to.map((user_id) =>
+      db.from("notifications").insert({ user_id, actor_id: memberId, type: "event_update", event_name: trOf(user_id)("alert.ev.claimAsk", values).slice(0, 200), event_href: href }),
+    ),
+  );
+}
+
+/** One sentence to the member who asked, in their language (the decision is already saved either way). */
+async function tellClaimer(eventId: string, eventName: string, personId: string, key: "alert.ev.claimYes" | "alert.ev.claimNo", walkIn: string) {
+  const t = (await translatorsFor([personId]))(personId);
+  const { error } = await createAdminClient()
+    .from("notifications")
+    .insert({ user_id: personId, actor_id: null, type: "event_update", event_name: t(key, { event: eventName, walkIn }).slice(0, 200), event_href: `/host/${eventId}` });
+  if (error) console.error("walk-in claim: couldn't tell the member", error.message);
+}
+
+/** Host or co-TO: no, that walk-in isn't them. The request goes, and the member is told. */
+export async function declineWalkInClaim(ev: string, person: string): Promise<ActionResult> {
+  if (!UUID.test(ev) || !UUID.test(person)) return { error: (await getT())("common.tryAgain") };
+  const event = await hostedEventForHost(ev);
+  if (!event) return { error: (await getT())("hostrun.err.hostOrCohost") };
+  const { data: asked } = await createAdminClient().from("hosted_claims").select("walk_in:hosted_guests ( tag )").eq("event_id", event.id).eq("user_id", person).maybeSingle();
+  const res = await rpc("host_decline_claim", { ev: event.id, person });
+  const walkIn = (asked as unknown as { walk_in: { tag: string } | null } | null)?.walk_in?.tag;
+  if (!res.error && walkIn) await tellClaimer(event.id, event.name, person, "alert.ev.claimNo", walkIn).catch(() => {});
+  return res;
+}
+
+/**
+ * Host or co-TO: yes, that walk-in is them. The walk-in's entry becomes the member's own, here and in
+ * this event's other brackets where a walk-in has the same name (a Redemption bracket, say). It changes
+ * who the bracket's sets belong to, so it runs inside each of those brackets' locks (taken in one fixed
+ * order), and the change itself is one step in the database: all of it or none.
+ */
+export async function approveWalkInClaim(ev: string, person: string): Promise<ActionResult> {
+  const userId = await requireUser();
+  if (!UUID.test(ev) || !UUID.test(person)) return { error: (await getT())("common.tryAgain") };
+  const event = await hostedEventForHost(ev);
+  if (!event) return { error: (await getT())("hostrun.err.hostOrCohost") };
+  const db = createAdminClient();
+  const [{ data: asked }, { data: member }] = await Promise.all([
+    db.from("hosted_claims").select("guest_id, walk_in:hosted_guests ( tag )").eq("event_id", event.id).eq("user_id", person).maybeSingle(),
+    db.from("profiles").select("tag").eq("id", person).maybeSingle(),
+  ]);
+  const claim = asked as unknown as { guest_id: string; walk_in: { tag: string } | null } | null;
+  const walkIn = claim?.walk_in?.tag;
+  if (!claim || !walkIn || !member) return { error: (await getT())("hostrun.claims.gone") };
+  // Anyone else who asked for the same walk-in: their request goes with it, so they're told it wasn't them.
+  const { data: rivals } = await db.from("hosted_claims").select("user_id").eq("guest_id", claim.guest_id).neq("user_id", person).limit(20);
+  const others = ((rivals ?? []) as { user_id: string }[]).map((r) => r.user_id);
+  // The same name in this event's other brackets (singles ones that aren't hidden).
+  const mainId = event.parentId ?? event.id;
+  const { data: family } = await db.from("hosted_events").select("id").or(`id.eq.${mainId},parent_id.eq.${mainId}`).eq("team_size", 1).is("removed_at", null).neq("id", event.id).limit(MAX_EXTRA_BRACKETS + 1);
+  const familyIds = ((family ?? []) as { id: string }[]).map((f) => f.id);
+  const { data: namesakes } = familyIds.length
+    ? await db.from("hosted_guests").select("event_id, tag").in("event_id", familyIds).ilike("tag", `%${walkIn.trim().replace(/[\\%_]/g, (c) => "\\" + c)}%`).limit(50)
+    : { data: [] };
+  const also = [...new Set(((namesakes ?? []) as { event_id: string; tag: string }[]).filter((g) => sameTag(g.tag, walkIn)).map((g) => g.event_id))];
+  let changed: string[] = [];
+  let refused: Parameters<typeof actionError>[0] | null = null;
+  try {
+    const link = async () => {
+      const { data, error } = await db.rpc("host_link_walk_in", { ev: event.id, person, by_user: userId, also });
+      if (error) refused = error;
+      return (data ?? []) as string[];
+    };
+    // Each bracket's lock, always in the same order, so two approvals can't wait on each other.
+    const locked = [event.id, ...also].sort().reduceRight<() => Promise<string[]>>((inner, id) => () => withBracketLock(id, inner), link);
+    changed = await locked();
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : (await getT())("common.tryAgain") };
+  }
+  if (refused) return translated(actionError(refused));
+  // All saved. What follows keeps other places in step; none of it can undo the link.
+  await Promise.all([
+    ...changed.map((id) => refreshSeasonResults(id).catch((e) => console.error("walk-in claim: season results not refreshed", id, e))),
+    carryPrName(event.hostId, walkIn, person, member.tag).catch((e) => console.error("walk-in claim: PR name not carried", e)),
+    tellClaimer(event.id, event.name, person, "alert.ev.claimYes", walkIn).catch(() => {}),
+    ...others.map((id) => tellClaimer(event.id, event.name, id, "alert.ev.claimNo", walkIn).catch(() => {})),
+  ]);
+  refresh();
+  return {};
 }
 
 // ---------- Bring players over from start.gg ----------

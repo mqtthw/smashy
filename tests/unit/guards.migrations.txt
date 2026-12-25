@@ -196,3 +196,6 @@
 20270125960000_signup_sources.sql
 20270125980000_online_series.sql
 20270126000000_link_visits.sql
+20270126020000_trending_videos.sql
+20270126040000_bug_hunt_rules.sql
+20270126060000_walk_in_claims.sql

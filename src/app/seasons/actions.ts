@@ -2,8 +2,9 @@
 // Seasons: creating one and everything its admins change. (Creating, the settings and adding an event answer with an
 // error code instead, so the form keeps what was typed: components/seasons/KeepForm.tsx, round 1625.) Every action checks who's asking (the
 // season tables are server-only), then goes back to the manage page with a note or an error.
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
+import { SEASON_EVENTS_TAG } from "@/lib/cacheTags";
 import { isGameKey } from "@/lib/games";
 import { contactInfoReason } from "@/lib/guardrails";
 import { isRegion } from "@/lib/regions";
@@ -141,6 +142,7 @@ export async function addSeasonEvent(formData: FormData): Promise<{ err: string 
     console.error("addSeasonEvent failed", error.code, error.message);
     return { err: "save" };
   }
+  updateTag(SEASON_EVENTS_TAG); // the short list of events that count toward a season (smallLists.ts)
   await touch(id);
   back(id, { msg: "eventAdded" }, "#events");
 }

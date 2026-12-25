@@ -9,6 +9,7 @@ import { localeFor } from "@/lib/i18n/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getUserId } from "@/lib/supabase/server";
 import { T } from "@/lib/i18n/client";
+import SafeForm from "@/components/ui/SafeForm";
 import { unlinkDiscordServer } from "./actions";
 import DiscordCode from "./DiscordCode";
 import NewTab from "@/components/ui/NewTab";
@@ -65,10 +66,10 @@ async function Content() {
                   {t("hostrun.bot.server", { id: `…${s.guild_id.slice(-6)}` })}
                   <span className="block text-meta text-muted">{new Date(s.linked_at).toLocaleDateString(localeFor(lang), { month: "short", day: "numeric", year: "numeric" })}</span>
                 </span>
-                <form action={unlinkDiscordServer}>
+                <SafeForm action={unlinkDiscordServer}>
                   <input type="hidden" name="guild" value={s.guild_id} />
                   <button className="btn btn-sm btn-outline">{t("hostrun.bot.unlink")}</button>
-                </form>
+                </SafeForm>
               </li>
             ))}
           </ul>

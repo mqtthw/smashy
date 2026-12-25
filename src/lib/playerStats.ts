@@ -9,8 +9,9 @@ import { hiddenPlayers, rememberPlayers } from "./playerIndex";
 import type { SeenPlayer } from "./playerSearch";
 import { isTooComplex, startggQuery } from "./startgg";
 import { orThrow, unreadable, type Unreadable } from "./savedRead";
+import { linkedMembers } from "./smallLists";
 import { createAdminClient } from "./supabase/admin";
-import { big, bigs } from "@/lib/supabase/loose";
+import { bigs } from "@/lib/supabase/loose";
 
 // start.gg returns at most 1000 objects per request, and each set with its games and characters can be
 // ~50 objects, so 25 sets per page went over for players with long sets. 15 x 7 = the last ~105 sets.
@@ -247,6 +248,20 @@ export async function getLinkedPlayer(userId: string): Promise<LinkedPlayer | nu
 }
 
 /**
+ * Which of these start.gg players are linked to a Smashy member. From the short list every server shares (round 1657:
+ * asked on every player, bracket and history page, about 3,500 times a day, for 9 members); linking an
+ * account clears it at once. Whether they show their stats is still read fresh each time. When the list can't say,
+ * the table is asked, and a failure there throws: not knowing must never show a hidden player.
+ */
+async function linksOf(playerIds: string[]): Promise<{ user_id: string; startgg_player_id: string }[]> {
+  const linked = await linkedMembers();
+  if (linked) return playerIds.flatMap((id) => (linked.has(id) ? [{ user_id: linked.get(id)!, startgg_player_id: id }] : []));
+  const { data, error } = await createAdminClient().from("startgg_links").select("user_id, startgg_player_id").in("startgg_player_id", bigs(playerIds));
+  if (error) throw error;
+  return data.map((l) => ({ user_id: l.user_id, startgg_player_id: String(l.startgg_player_id) }));
+}
+
+/**
  * A start.gg player's standing on Smashy: whether their history may be shown, and their Smashy
  * profile if they're a member who shows it. Not shown: players who asked not to be listed
  * (startgg_players.hidden), and members who don't show their stats (the default for teens).
@@ -255,12 +270,12 @@ export async function getLinkedPlayer(userId: string): Promise<LinkedPlayer | nu
 export async function playerOnSmashy(playerId: string): Promise<{ allowed: boolean; handle: string | null }> {
   if (!/^\d+$/.test(playerId)) return { allowed: false, handle: null };
   const db = createAdminClient();
-  const [{ data: link, error }, optedOut] = await Promise.all([db.from("startgg_links").select("user_id").eq("startgg_player_id", big(playerId)).maybeSingle(), hiddenPlayers([playerId])]);
-  if (error) throw error; // not knowing must never show a hidden player
+  const [links, optedOut] = await Promise.all([linksOf([playerId]), hiddenPlayers([playerId])]);
   if (optedOut.has(playerId)) return { allowed: false, handle: null };
-  if (!link) return { allowed: true, handle: null };
-  if (!(await getLinkedPlayer(link.user_id))?.showStats) return { allowed: false, handle: null };
-  const { data: prof } = await db.from("profiles").select("handle").eq("id", link.user_id).maybeSingle();
+  if (!links.length) return { allowed: true, handle: null };
+  const userId = links[0].user_id;
+  if (!(await getLinkedPlayer(userId))?.showStats) return { allowed: false, handle: null };
+  const { data: prof } = await db.from("profiles").select("handle").eq("id", userId).maybeSingle();
   return { allowed: true, handle: prof?.handle ?? null };
 }
 
@@ -272,8 +287,7 @@ export async function playersHidingStats(playerIds: string[]): Promise<Set<strin
   const ids = [...new Set(playerIds.filter((id) => /^\d+$/.test(id)))];
   if (!ids.length) return new Set();
   const db = createAdminClient();
-  const [{ data: links, error }, hidden] = await Promise.all([db.from("startgg_links").select("user_id, startgg_player_id").in("startgg_player_id", bigs(ids)), hiddenPlayers(ids)]);
-  if (error) throw error; // not knowing must never show a hidden player
+  const [links, hidden] = await Promise.all([linksOf(ids), hiddenPlayers(ids)]);
   if (!links.length) return hidden;
   const users = links.map((l) => l.user_id);
   const [profs, privs] = await Promise.all([

@@ -8,6 +8,7 @@ import { useFormStatus } from "react-dom";
 import { signInWithEmail, verifyEmailCode, type CodeState, type FormState } from "@/app/signin/actions";
 import { AppleSignInButton, DiscordMark, GoogleMark, ProviderForm, ResendButton, SignInTabNote, WebOnly } from "@/app/signin/forms";
 import { SIGNIN_SENDER } from "@/lib/contact";
+import { answerOffline } from "@/lib/answerOffline";
 import { keepValuesOnSubmit } from "@/lib/forms";
 import { useT } from "@/lib/i18n/client";
 
@@ -61,8 +62,10 @@ function ProviderButton({ label, className, children }: { label: string; classNa
 /** Email, then the code from the email, in the same spot. */
 function EmailSteps({ next }: { next: string }) {
   const t = useT();
-  const [sent, sendAction, sending] = useActionState<FormState, FormData>(signInWithEmail, {});
-  const [code, codeAction, checking] = useActionState<CodeState, FormData>(verifyEmailCode, {});
+  // Round 1659: with no connection the reason shows under the box, and the email or code typed stays. The whole page
+  // used to turn into the error page.
+  const [sent, sendAction, sending] = useActionState<FormState, FormData>(answerOffline(signInWithEmail, () => ({ error: t("common.offline") })), {});
+  const [code, codeAction, checking] = useActionState<CodeState, FormData>(answerOffline(verifyEmailCode, () => ({ error: t("common.offline") })), {});
   const [email, setEmail] = useState("");
   // "Use a different email" hides this answer (compared by identity, so the next send shows again).
   const [dismissed, setDismissed] = useState<FormState | null>(null);

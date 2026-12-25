@@ -1,12 +1,13 @@
 "use server";
 
 // Smash history: members suggest a missing major (docs/archive-plan.md, step A4).
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { HAND_GAME_BLOCKS, type HandProblem } from "@/lib/handMajors";
 import { suggestMoment } from "@/lib/historyMoments";
 import { reportMistake } from "@/lib/historyReports";
 import { addMajorVod } from "@/lib/majorVods";
+import { MAJOR_VODS_TAG } from "@/lib/cacheTags";
 import { isSiteAdmin } from "@/lib/scenes";
 import { suggestLink, suggestManual } from "@/lib/majorSuggestions";
 import { getVerifiedUserId } from "@/lib/supabase/server";
@@ -55,6 +56,7 @@ export async function addMajorVodAction(_prev: SuggestState & { approved?: boole
   const text = (k: string) => String(formData.get(k) ?? "");
   const admin = await isSiteAdmin(userId).catch(() => false);
   const res = await addMajorVod(userId, admin, { majorSlug: text("major"), game: text("game"), url: text("url"), label: text("label") });
+  if (res.approved) updateTag(MAJOR_VODS_TAG); // the short list of majors with a VOD (smallLists.ts)
   if (res.ok) refresh();
   return res;
 }

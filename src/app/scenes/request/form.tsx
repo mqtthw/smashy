@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { answerOffline } from "@/lib/answerOffline";
 import { keepValuesOnSubmit } from "@/lib/forms";
 import { GAMES, GAME_KEYS, type GameKey } from "@/lib/games";
 import { requestScene, type FormResult } from "../actions";
@@ -10,7 +11,9 @@ const field = "field";
 
 export default function RequestSceneForm() {
   const t = useT();
-  const [state, action, pending] = useActionState<FormResult, FormData>(requestScene, {});
+  // Round 1659: wrapped, so a sign-in check or a connection that fails comes back as a line to show. Thrown, it replaced
+  // the page with the error page, and what was typed here was gone.
+  const [state, action, pending] = useActionState<FormResult, FormData>(answerOffline(requestScene, () => ({ error: t("common.offline") })), {});
   const [name, setName] = useState("");
   const [cities, setCities] = useState("");
   const [description, setDescription] = useState("");

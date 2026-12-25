@@ -106,11 +106,11 @@ describe("rememberPlayers", () => {
     expect(upserts()).toHaveLength(1); // the failed try stopped at reading what was saved
   });
 
-  it("doesn't rewrite players the database already has unchanged and seen today, but does once a day has passed", async () => {
+  it("doesn't rewrite players the database already has unchanged and seen this week, but does once a week has passed", async () => {
     const { rememberPlayers } = await import("@/lib/playerIndex");
-    const hourAgo = new Date(Date.now() - 3600_000).toISOString();
     const twoDaysAgo = new Date(Date.now() - 48 * 3600_000).toISOString();
-    respond = (q) => (op(q, "select") ? { data: [{ player_id: 7, tag: "MkLeo", prefix: "LG", last_seen_at: hourAgo }, { player_id: 8, tag: "Zain", prefix: null, last_seen_at: twoDaysAgo }], error: null } : { data: null, error: null });
+    const eightDaysAgo = new Date(Date.now() - 8 * 24 * 3600_000).toISOString();
+    respond = (q) => (op(q, "select") ? { data: [{ player_id: 7, tag: "MkLeo", prefix: "LG", last_seen_at: twoDaysAgo }, { player_id: 8, tag: "Zain", prefix: null, last_seen_at: eightDaysAgo }], error: null } : { data: null, error: null });
     await rememberPlayers([leo, zain, { playerId: "9", tag: "acola", prefix: null }]);
     expect(upserts()).toHaveLength(1);
     expect(upserts()[0].map((r) => r.player_id)).toEqual([8, 9]);

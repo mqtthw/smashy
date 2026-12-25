@@ -37,6 +37,8 @@ export const NAV_ICONS = {
   glossary: { main: "M1.5 3.5 11.2 5.6v16L1.5 19.5zM4 8v2l4.7 1V9zM4 12v2l4.7 1v-2z", accent: "M22.5 3.5 12.8 5.6v16l6.7-1.4 3-3.6z" },
   /** A screen. */
   watch: { main: "M1.5 3h21v11.5l-3 3h-18zM9.5 6v8.5l6.5-4.25z", accent: "M6.5 19.2h11v2.6h-11z" },
+  /** A chart climbing: this week's trending videos. */
+  trending: { main: "M2 22V13.5h4.5V22zM8.7 22V9.5h4.5V22zM15.4 22V5.5H22V19l-3 3z", accent: "M2 9.2 9.5 3.4l3 2.2 4.3-3.4 1.5 1.9-5.7 4.5-3-2.2-6.1 4.7z" },
   /** A shelf of videos. */
   vods: { main: "M2 8.7h20V19l-3 3H2zM9.5 11v8.5l6.5-4.25z", accent: "M6.5 1.8h11v2h-11zM4.2 5.2h15.6v2H4.2z" },
 } satisfies Record<string, NavIconArt>;

@@ -2,6 +2,7 @@
 
 import Icon from "@/components/ui/Icon";
 import { useState, useTransition, useSyncExternalStore } from "react";
+import { attempt } from "@/components/host/attempt";
 import { showToast } from "@/components/ui/Toaster";
 import { makeMyInvite } from "./actions";
 import InviteQR from "@/components/InviteQR";
@@ -61,7 +62,8 @@ export default function MyInvites({ codes, max }: { codes: Code[]; max: number }
           onClick={() =>
             startTransition(async () => {
               setError(null);
-              const res = await makeMyInvite();
+              // Round 1659: tried, so no connection (or a sign-in check with no answer) is a line here, not the error page.
+              const res = await attempt(() => makeMyInvite(), t("common.offline"));
               if (res.error) setError(res.error);
               else if (res.code) void copy(res.code);
             })

@@ -9,6 +9,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import type { GameKey } from "./games";
+import { gameSets } from "./gameSets";
 import { idle, NEW_PLAYER, update, winChance, type Glicko } from "./glicko2";
 import { sideId, startggCharacterKey, tagOnly } from "./majorSets";
 import { MAJORS_TAG } from "./majors";
@@ -167,8 +168,6 @@ export function tierOf(rank: number, total: number): Tier {
   return rank <= upTo(0.01) ? "s" : rank <= upTo(0.05) ? "a" : rank <= upTo(0.15) ? "b" : rank <= upTo(0.4) ? "c" : "d";
 }
 
-type SetRead = { set_id: string; p1_id: string | null; p2_id: string | null; p1_name: string; p2_name: string; p1_chars: string[] | null; p2_chars: string[] | null; winner: number; completed_at: string | null; round: string | null; major_slug: string };
-
 type Ratings = { players: PlayerRating[]; upsets: Upset[]; characters: CharacterVsRating[] };
 const KEPT_A_DAY = { stale: 3600, revalidate: 86400, expire: 7 * 86400 };
 
@@ -197,26 +196,7 @@ async function keptMajorRatings(game: GameKey): Promise<{ ratings: Ratings } | U
 
 async function readRatings(game: GameKey): Promise<Ratings> {
   const db = createGuestClient();
-  const [links, majors, rows] = await Promise.all([getNameLinks(), allRows<{ slug: string; name: string; start_at: string }>((from, to) => db.from("majors").select("slug, name, start_at").eq("hidden", false).order("slug").range(from, to)), (async () => {
-    const rows: SetRead[] = [];
-    // A thousand at a time (the database's most per request), each page after the last set id seen.
-    let after = "";
-    for (let page = 0; page < 60; page++) {
-      const { data, error } = await db
-        .from("major_sets")
-        .select("set_id, p1_id, p2_id, p1_name, p2_name, p1_chars, p2_chars, winner, completed_at, round, major_slug")
-        .eq("game", game)
-        .gt("set_id", after)
-        .order("set_id")
-        .limit(1000);
-      if (error) throw error;
-      const got = data ?? [];
-      rows.push(...got);
-      if (got.length < 1000) break;
-      after = got[got.length - 1].set_id;
-    }
-    return rows;
-  })()]);
+  const [links, majors, rows] = await Promise.all([getNameLinks(), allRows<{ slug: string; name: string; start_at: string }>((from, to) => db.from("majors").select("slug, name, start_at").eq("hidden", false).order("slug").range(from, to)), gameSets(game)]);
   // (major_sets links to majors through major_events, so the majors are read on their own; hidden ones are left out.)
   const bySlug = new Map(majors.map((m) => [m.slug, m]));
   // The character each player played most in the set (start.gg's game-by-game picks), as Smashy's key.

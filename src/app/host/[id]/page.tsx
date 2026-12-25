@@ -69,7 +69,10 @@ import DiscordCard from "@/components/host/DiscordCard";
 import { getDiscordStatus } from "@/lib/discord";
 import { NoShowDq } from "@/components/host/NoShowButtons";
 import { clockStart, noShowStatus, setStarted } from "@/lib/setups";
-import { getPaidEntries, getWaitlist } from "@/lib/hostedExtras";
+import { getClaimState, getEventClaims, getPaidEntries, getWaitlist } from "@/lib/hostedExtras";
+import WalkInClaim from "@/components/host/WalkInClaim";
+import { claimOffer } from "@/lib/walkInClaims";
+import ClaimRequests from "@/components/host/ClaimRequests";
 import { waitlistNames, waitlistPosition } from "@/lib/waitlist";
 import { entryIdFor } from "@/lib/hostedTeams";
 import BringPlayers from "@/components/host/BringPlayers";
@@ -284,7 +287,9 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
     showCode ? codeOf(await createClient(), userId!).catch(() => null) : Promise.resolve(null),
     showOpponentCode ? connectCodeFor(event.id, opponentId!).catch(() => undefined) : Promise.resolve(undefined),
   ]);
-  const [players, medals, running, records, liveScores, friendIds, rules, eventPosts, hostMessages, latest, stations, myEntries, paid, discord] = await Promise.all([
+  // Walk-ins (names the host added) that a member can ask for as their own entry: singles only.
+  const walkIns = doubles || event.removed || event.status === "canceled" ? [] : entrants.filter((x) => x.guest && !x.members).map((x) => ({ id: x.userId, tag: x.tag }));
+  const [players, medals, running, records, liveScores, friendIds, rules, eventPosts, hostMessages, latest, stations, myEntries, paid, discord, claimState, claims] = await Promise.all([
     finished || pending ? bracketPlayers(event.id) : Promise.resolve(null),
     editions.length > 1 && completedEditions > 0 ? getSeriesMedals(completedIds).catch(() => []) : Promise.resolve([]),
     loadRunning(),
@@ -301,7 +306,13 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
     isHost && !event.removed && !finished && event.status !== "canceled" ? getPaidEntries(event.id).catch(() => [] as string[]) : Promise.resolve(null),
     // Whether a Discord channel is connected (only that: the link itself never reaches a page). Main host, main event.
     isMainHost && !event.parentId && !event.removed && !finished && event.status !== "canceled" ? getDiscordStatus(event.id).catch(() => null) : Promise.resolve(null),
+    // "That walk-in is me": what I already asked for, and my own tag (for someone who isn't in the event).
+    userId && !me && walkIns.length > 0 ? getClaimState(event.id, userId).catch(() => null) : Promise.resolve(null),
+    // The requests waiting on the people running it.
+    isHost && walkIns.length > 0 ? getEventClaims(event.id).catch(() => []) : Promise.resolve([]),
   ]);
+  // "That walk-in is me": shown to anyone who isn't in the event; a walk-in with my own tag is offered first.
+  const claim = claimOffer({ walkIns, inEvent: !!me, runsIt: isHost, myTag: claimState?.tag ?? null, asked: claimState?.asked ?? null });
   // Names on the scene's PR, for the host to check before copying to Challonge (Braacket).
   const prList = isHost && finished && !event.challongeUrl && players ? await prRows(event.hostId, players).catch(() => []) : [];
   // The main host adds brackets from the main event (up to 8), while it isn't canceled or hidden.
@@ -680,6 +691,7 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
           waitlist={waitlist.length}
         />
       )}
+      {claim.show && <WalkInClaim eventId={event.id} signedIn={!!userId} walkIns={walkIns} asked={claim.asked} match={claim.match} />}
       {showCode && (
         <ConnectCodeForm
           eventId={event.id}
@@ -695,6 +707,7 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
         </p>
       )}
 
+      {isHost && !doubles && !event.removed && event.status !== "canceled" && <ClaimRequests eventId={event.id} claims={claims} />}
       {isHost && !social && !event.removed && event.status !== "canceled" && (
         <section className="card flex flex-col gap-2 p-4" aria-labelledby="bracket-tools">
           <h2 id="bracket-tools" className="font-bold">Bracket</h2>

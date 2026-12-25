@@ -74,7 +74,7 @@ type EventRow = { major_slug: string; event_id: string; name: string; entrants: 
  */
 export async function majorResults(game: GameKey): Promise<Result[]> {
   "use cache: remote";
-  cacheLife({ stale: 1800, revalidate: 6 * 3600, expire: 86400 });
+  cacheLife({ stale: 1800, revalidate: 12 * 3600, expire: 86400 });
   cacheTag(MAJORS_TAG);
   const db = createGuestClient();
   const since = new Date(Date.now() - (WINDOW_DAYS + MOVER_DAYS) * 86400_000).toISOString();

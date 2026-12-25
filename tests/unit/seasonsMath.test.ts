@@ -1,6 +1,6 @@
 // Seasons: points per placement, best N events, merges, the minimum to be ranked, ties, and the CSV.
 import { describe, expect, it } from "vitest";
-import { computeStandings, DEFAULT_POINTS, findStandingRow, standingRowId, pointsFor, readPointsTable, movementMark, movementSinceLatest, standingsCsv, standingsText, writePointsTable, type PlayerOverride, type SeasonEventData } from "@/lib/seasonsMath";
+import { computeStandings, DEFAULT_POINTS, findStandingRow, heldOnDay, standingRowId, pointsFor, readPointsTable, movementMark, movementSinceLatest, standingsCsv, standingsText, writePointsTable, type PlayerOverride, type SeasonEventData } from "@/lib/seasonsMath";
 
 const ev = (id: string, heldOn: string, results: [string, string, number][], weight = 1): SeasonEventData => ({
   id, name: `Weekly ${id}`, heldOn, weight, results: results.map(([key, name, place]) => ({ key, name, place })),
@@ -133,6 +133,30 @@ describe("season points", () => {
     expect(head).toBe("rank,player,points,events,best,2026-09-01 Weekly a,2026-09-08 Weekly b,2026-09-15 Weekly c");
     expect(lines.find((l) => l.includes("Ash"))).toMatch(/,1,3,2$/);
     expect(lines.find((l) => l.includes("Cam"))).toMatch(/,2,1,$/);
+  });
+});
+
+describe("heldOnDay (round 1659)", () => {
+  it("is the day at the venue, not the day in UTC", () => {
+    // Friday 8 PM in Texas is already Saturday in UTC: it was saved as Saturday.
+    expect(heldOnDay("2026-12-19T02:00:00+00:00", "America/Chicago")).toBe("2026-12-18");
+    expect(heldOnDay(Date.UTC(2026, 11, 19, 2) / 1000, "America/Chicago")).toBe("2026-12-18");
+    // Sunday 8 AM in Tokyo is still Saturday in UTC.
+    expect(heldOnDay("2026-12-19T23:00:00Z", "Asia/Tokyo")).toBe("2026-12-20");
+    expect(heldOnDay("2026-12-19T15:00:00Z", "Europe/London")).toBe("2026-12-19");
+  });
+
+  it("counts a venue with no time zone, or one nobody knows, as Texas, like the Events calendar", () => {
+    expect(heldOnDay("2026-12-19T02:00:00Z", null)).toBe("2026-12-18");
+    expect(heldOnDay("2026-12-19T02:00:00Z", "Mars/Olympus")).toBe("2026-12-18");
+    expect(heldOnDay("2026-12-19T12:00:00Z", null)).toBe("2026-12-19");
+  });
+
+  it("reads the time as the database writes it, and never fails on one it can't read", () => {
+    expect(heldOnDay("2026-12-19T02:30:00+00:00", "America/Chicago")).toBe("2026-12-18");
+    expect(heldOnDay("2026-12-18T20:30:00-06:00", "America/Chicago")).toBe("2026-12-18");
+    expect(heldOnDay("2026-12-19 soon", "America/Chicago")).toBe("2026-12-19");
+    expect(heldOnDay("", null)).toBe("");
   });
 });
 

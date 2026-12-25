@@ -1,5 +1,6 @@
 // Seasons: the plain maths behind a scene's standings (points per placement, best N events, merged
 // players, the minimum to be ranked), kept apart from the database so it can be tested.
+import { dayKey } from "./eventCalendar";
 
 /** [from place, points], best place first: everyone placing at `from` or worse (until the next row) gets `points`. */
 export type PointsRow = [number, number];
@@ -9,6 +10,18 @@ export const DEFAULT_POINTS: PointsRow[] = [
 ];
 
 export const SEASON_LIMITS = { seasonsPerMember: 10, eventsPerSeason: 200, playersPerEvent: 512 };
+
+/**
+ * The calendar day an event was held on ("2026-12-18"), by its venue's clock; `start` is an ISO time or unix seconds.
+ * Round 1659: it was the day in UTC, so a Friday-night bracket in Texas counted as Saturday, and one on a season's last
+ * evening as a day too late for it. A venue with no time zone counts as Texas, as the Events calendar does.
+ */
+export function heldOnDay(start: string | number, timezone: string | null): string {
+  const seconds = typeof start === "number" ? start : Date.parse(start) / 1000;
+  // A time that can't be read keeps the day as written, as before (not seen: the database only stores real times).
+  if (!Number.isFinite(seconds)) return String(start).slice(0, 10);
+  return dayKey(seconds, timezone);
+}
 
 /** Points for a placement (0 when the table doesn't reach it). */
 export function pointsFor(place: number, table: PointsRow[]): number {

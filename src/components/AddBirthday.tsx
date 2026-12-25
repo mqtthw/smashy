@@ -2,6 +2,7 @@
 // "Add your birthday" on your own profile, for members who skipped it at sign-up.
 import { useActionState } from "react";
 import BirthdateFields from "@/components/BirthdateFields";
+import { answerOffline } from "@/lib/answerOffline";
 import { keepValuesOnSubmit } from "@/lib/forms";
 import { useT } from "@/lib/i18n/client";
 import { addBirthdate, type BirthdayState } from "@/app/profile/birthday-actions";
@@ -12,7 +13,9 @@ import { addBirthdate, type BirthdayState } from "@/app/profile/birthday-actions
  */
 export default function AddBirthday({ currentYear, next, title, body }: { currentYear: number; next?: string; title?: string; body?: string }) {
   const t = useT();
-  const [state, action, pending] = useActionState<BirthdayState, FormData>(addBirthdate, {});
+  // Round 1659: wrapped, so a sign-in check or a connection that fails comes back as a line to show. Thrown, it replaced
+  // the page with the error page, and what was typed here was gone.
+  const [state, action, pending] = useActionState<BirthdayState, FormData>(answerOffline(addBirthdate, () => ({ error: t("common.offline") })), {});
   return (
     <form action={action} onSubmit={keepValuesOnSubmit(action)} className="card flex flex-col gap-3 p-4">
       {next && <input type="hidden" name="next" value={next} />}

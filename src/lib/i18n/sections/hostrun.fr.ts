@@ -98,7 +98,7 @@ export const hostrunFr: Record<keyof typeof hostrunEn, string> = {
   "hostrun.startgg.noRoom": "Dépassent ta limite de {cap} ({n}) : {list}",
   "hostrun.startgg.raiseCap": "Augmente la limite dans Modifier les infos pour les faire venir aussi.",
   "hostrun.startgg.blocked": "1 pseudo ne peut pas s'afficher sur Smashy (vide, ou il ressemble à un lien, à des coordonnées ou à une insulte). Ajoute ce joueur à la main sous un autre nom.|{n} pseudos ne peuvent pas s'afficher sur Smashy (vides, ou ils ressemblent à un lien, à des coordonnées ou à une insulte). Ajoute ces joueurs à la main sous un autre nom.",
-  "hostrun.startgg.namesOnly": "Ils arrivent juste avec leur nom, comme des joueurs sur place : c'est toi qui saisis leurs sets.",
+  "hostrun.startgg.namesOnly": "Ils arrivent juste avec leur nom, comme des joueurs sur place : c'est toi qui saisis leurs sets. Un joueur qui rejoint Smashy peut récupérer son nom sur la page de l'événement.",
   "hostrun.startgg.notCheckedIn": "Ils n'ont pas encore fait leur check-in. Appuie sur « Faire le check-in » à côté de chaque nom quand les gens arrivent.",
   "hostrun.startgg.duplicate": "Si quelqu'un s'inscrit aussi sur Smashy avec son propre compte, retire la copie qui n'a que le nom.",
   "hostrun.startgg.done": "1 joueur ajouté. Change l'ordre dans Seeding.|{n} joueurs ajoutés. Change l'ordre dans Seeding.",
@@ -345,4 +345,14 @@ export const hostrunFr: Record<keyof typeof hostrunEn, string> = {
   "hostrun.bot.unlink": "Délier",
   "hostrun.bot.privacy": "Le bot montre ce que tout le monde voit sur smashy.gg sans se connecter : les mineurs ne sont pas nommés et il ne mentionne jamais personne. Pour les annonces au début du bracket, les appels de sets et les résultats, connecte un salon sur la page de ton tournoi (Discord).",
   "hostrun.bot.link": "Ajoute aussi le bot Smashy à ton serveur, pour /bracket et /next",
+  // Walk-in requests card (ClaimRequests, round 1655)
+  "hostrun.claims.title": "Demandes de joueurs sur place",
+  "hostrun.claims.hint": "Un membre dit qu'un joueur sur place de ta liste, c'est lui. Si tu acceptes, cette inscription passe sur son compte : seed, sets et résultat suivent, et il peut envoyer ses propres résultats. Impossible d'annuler ici : refuse si tu as un doute.",
+  "hostrun.claims.for": "Dit être le joueur sur place « {name} »",
+  "hostrun.claims.yes": "C'est la bonne personne",
+  "hostrun.claims.no": "Ce n'est pas la bonne personne",
+  "hostrun.claims.confirm": "Donner l'inscription du joueur sur place « {walkIn} » à {player} ? Ses sets et son résultat passent sur ce compte. Impossible d'annuler ici.",
+  "hostrun.claims.done": "C'est fait : cette inscription est maintenant à {player}.",
+  "hostrun.claims.declined": "Demande retirée. {player} a été prévenu.",
+  "hostrun.claims.gone": "Cette demande n'existe plus.",
 };

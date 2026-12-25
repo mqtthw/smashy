@@ -478,15 +478,20 @@ export async function getHeadToHead(a: string, b: string): Promise<[number, numb
 
 export type MyHostedSet = { id: string; identifier: string | null; state: "ready" | "live" | "waiting"; opponent: string | null; eventId: string; eventName: string };
 
-/** Your sets in Smashy brackets that are running now: up now, being played, or waiting for an opponent. */
+/**
+ * Your sets in Smashy brackets that are running now: up now, being played, or waiting for an opponent.
+ * Throws when the database doesn't answer (round 1659): as an empty list, a failed read told a player in a bracket
+ * "no set waiting for you", on My sets and from the Discord bot.
+ */
 export async function getMyActiveHostedSets(userId: string | null, db?: SupabaseClient): Promise<MyHostedSet[]> {
   if (!userId || !UUID.test(userId)) return [];
   const supabase = db ?? (await createClient());
   // Doubles: the teams I'm on in brackets that are running (their sets are mine too).
-  const { data: teams } = await supabase.from("hosted_team_members").select("guest_id, event:hosted_events!inner ( status )").eq("user_id", userId).eq("event.status", "in_progress").limit(20);
+  const { data: teams, error: teamsError } = await supabase.from("hosted_team_members").select("guest_id, event:hosted_events!inner ( status )").eq("user_id", userId).eq("event.status", "in_progress").limit(20);
+  if (teamsError) throw new Error(`My sets: teams not read (${teamsError.message})`);
   const mine = [userId, ...((teams ?? []) as { guest_id: string }[]).map((t) => t.guest_id)];
   const list = mine.join(",");
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("hosted_sets")
     .select("id, identifier, state, p1_id, p2_id, event:hosted_events!inner ( id, name, status, removed_at )")
     .or(`p1_id.in.(${list}),p2_id.in.(${list})`)
@@ -494,6 +499,7 @@ export async function getMyActiveHostedSets(userId: string | null, db?: Supabase
     .eq("event.status", "in_progress")
     .is("event.removed_at", null)
     .limit(20);
+  if (error) throw new Error(`My sets: sets not read (${error.message})`);
   const rows = (data ?? []) as unknown as { id: string; identifier: string | null; state: MyHostedSet["state"]; p1_id: string | null; p2_id: string | null; event: { id: string; name: string } }[];
   const otherOf = (r: { p1_id: string | null; p2_id: string | null }) => (r.p1_id && mine.includes(r.p1_id) ? r.p2_id : r.p1_id);
   const others = [...new Set(rows.map(otherOf).filter((x): x is string => !!x))];

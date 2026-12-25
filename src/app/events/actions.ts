@@ -1,9 +1,10 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/actionErrors";
 import { actionProblem } from "@/lib/actionProblem";
+import { EVENT_RSVPS_TAG } from "@/lib/cacheTags";
 import { getExpectedWeekly } from "@/lib/events";
 import { weeklyRef, type EventKind, type RsvpStatus } from "@/lib/rsvps";
 import { getTournament } from "@/lib/startgg";
@@ -63,6 +64,7 @@ export async function setRsvp(kind: EventKind, ref: string, status: RsvpStatus |
     status,
   });
   if (error && error.code !== "23505") return actionProblem(error); // 23505: answered a moment ago, so the page below shows it
+  updateTag(EVENT_RSVPS_TAG); // this event may be new to the short list of ones with answers (smallLists.ts)
   refresh();
   return {};
 }

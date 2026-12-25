@@ -11,6 +11,7 @@ import { fillArchive } from "@/lib/majorEvents";
 import { fillMajorSets } from "@/lib/majorSets";
 import { startHistoryFill } from "@/lib/historyFillStart";
 import { syncReels } from "@/lib/reels";
+import { refreshTrending } from "@/lib/trendingVideos";
 import { cleanupEmptyConversations } from "@/lib/messages";
 import { cleanupPostImages } from "@/lib/postImages";
 import { cleanupPostVideos } from "@/lib/postVideos";
@@ -35,7 +36,7 @@ export async function GET(request: Request) {
   if (!allowed(request)) return new Response("Not allowed", { status: 401 });
   const started = Date.now();
   // Slightly under the visitor-triggered intervals (6h / 3h / 3h), so the schedule does the work.
-  const [majors, reels, events, images, chats, reminders, regionsAndDigest, welcomes] = await Promise.all([
+  const [majors, reels, events, images, chats, reminders, regionsAndDigest, welcomes, trending] = await Promise.all([
     runRefresh("majors", 5 * 60, syncMajors),
     runRefresh("reels", 2 * 60, syncReels),
     runRefresh("events", 2 * 60 + 30, syncTexasEvents),
@@ -56,6 +57,8 @@ export async function GET(request: Request) {
     })(),
     // The hello from @smashyhq for new accounts that stopped partway through joining (round 1628).
     sendMissedWelcomes().catch((e) => (console.error("Missed welcome messages failed", e), "failed")),
+    // The week's trending YouTube videos (round 1642); page views of /videos keep it fresh between these.
+    refreshTrending(5 * 60),
   ]);
   // "MkLeo signed up for …" for people who follow a player (round 799): up to a minute, before the history
   // fill takes what's left of start.gg's room.
@@ -69,5 +72,5 @@ export async function GET(request: Request) {
   const sets = await fillMajorSets({ until: started + 270_000 }).catch((e) => (console.error("Smash history sets failed", e), "failed"));
   // ...and keeps filling in the quiet hours after this, a few minutes per run (round 583), until it's all saved.
   after(() => startHistoryFill(1).catch((e) => console.error(e instanceof Error ? e.message : e)));
-  return Response.json({ majors, reels, events, images, chats, reminders, ...regionsAndDigest, welcomes, clipsPost, follows, archive, sets });
+  return Response.json({ majors, reels, events, images, chats, reminders, ...regionsAndDigest, welcomes, trending, clipsPost, follows, archive, sets });
 }

@@ -24,9 +24,10 @@ const db = vi.hoisted(() => {
   };
 });
 const { forYou, newest } = db;
-vi.mock("@/lib/posts", () => ({ getForYouFeed: db.forYou, getFeed: db.newest }));
+const threads = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/posts", () => ({ getForYouFeed: db.forYou, getFeed: db.newest, getThreads: threads }));
 
-import { getGuestForYouFeed, getGuestNewestFeed } from "@/lib/guestFeed";
+import { getGuestForYouFeed, getGuestHotThreads, getGuestNewestFeed } from "@/lib/guestFeed";
 
 afterEach(() => {
   db.state.fails = false;
@@ -50,6 +51,18 @@ describe("the guest Feed's kept copies", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(getGuestNewestFeed(undefined)).rejects.toThrow("Guest newest feed unreadable: AbortError: TimeoutError");
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("Discussions' whole board (round 1654): read as a guest, and a failure warns once and still fails for the caller", async () => {
+    threads.mockResolvedValueOnce({ posts: [], hasMore: false });
+    await expect(getGuestHotThreads()).resolves.toEqual({ posts: [], hasMore: false });
+    expect(threads).toHaveBeenCalledWith({ sort: "hot", userId: null });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    threads.mockRejectedValueOnce({ message: "AbortError: TimeoutError" });
+    await expect(getGuestHotThreads()).rejects.toThrow("Guest discussions unreadable: AbortError: TimeoutError");
     expect(warn).toHaveBeenCalledTimes(1);
     expect(error).not.toHaveBeenCalled();
   });

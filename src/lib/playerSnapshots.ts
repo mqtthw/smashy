@@ -9,6 +9,7 @@
 // Server-only: the table can't be reached through the public API, because who may be shown is decided by
 // the page (players who asked not to be listed, members who hide their stats).
 import "server-only";
+import { majorPlaces } from "./majorPlaces";
 import type { PlayerResult } from "./playerResults";
 import type { PlayerSet } from "./playerStats";
 import { createAdminClient } from "./supabase/admin";
@@ -64,6 +65,8 @@ export function snapshotDue(playerId: string, now: number): boolean {
 
 /** Whether the player has a top 8 at a major Smash history has saved (singles). A failed read: false. */
 export async function hasMajorTop8(playerId: string): Promise<boolean> {
+  const places = await majorPlaces(); // the shared index (round 1657); without it, the table itself
+  if (places) return places.hasTop8(playerId);
   const { count, error } = await createAdminClient({ forPage: true })
     .from("major_events")
     .select("event_id", { count: "exact", head: true })

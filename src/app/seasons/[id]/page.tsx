@@ -7,6 +7,7 @@ import CopyButton from "@/components/ui/CopyButton";
 import { siteUrl } from "@/lib/siteMeta";
 import { standingRowId, standingsText } from "@/lib/seasonsMath";
 import { isSiteAdmin } from "@/lib/scenes";
+import SafeForm from "@/components/ui/SafeForm";
 import { acceptSeasonInvite, declineSeasonInvite, moderateSeason } from "../actions";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -96,11 +97,11 @@ async function SeasonView({ params }: { params: PageProps<"/seasons/[id]">["para
       {season.removed && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface p-3 text-sm">
           <span>{t("season.mod.hidden")}</span>
-          <form action={moderateSeason}>
+          <SafeForm action={moderateSeason}>
             <input type="hidden" name="id" value={season.id} />
             <input type="hidden" name="restore" value="1" />
             <button className="btn btn-sm btn-outline">{t("season.mod.restore")}</button>
-          </form>
+          </SafeForm>
         </div>
       )}
       {invited && !season.removed && (
@@ -108,14 +109,14 @@ async function SeasonView({ params }: { params: PageProps<"/seasons/[id]">["para
         <div className="card flex flex-col gap-2 p-3 text-sm">
           <p>{t("season.invite.text", { name: `@${admins.find((a) => a.owner)?.handle ?? ""}` })}</p>
           <div className="flex gap-2">
-            <form action={acceptSeasonInvite}>
+            <SafeForm action={acceptSeasonInvite}>
               <input type="hidden" name="id" value={season.id} />
               <button className="btn btn-sm btn-primary">{t("season.invite.accept")}</button>
-            </form>
-            <form action={declineSeasonInvite}>
+            </SafeForm>
+            <SafeForm action={declineSeasonInvite}>
               <input type="hidden" name="id" value={season.id} />
               <button className="btn btn-sm btn-outline">{t("season.invite.decline")}</button>
-            </form>
+            </SafeForm>
           </div>
         </div>
       )}
@@ -212,14 +213,14 @@ async function SeasonView({ params }: { params: PageProps<"/seasons/[id]">["para
       {moderator && !season.removed && (
         <details className="text-sm">
           <summary className="cursor-pointer text-muted">{t("season.mod.takeDown")}</summary>
-          <form action={moderateSeason} className="mt-2 flex flex-col gap-2">
+          <SafeForm action={moderateSeason} className="mt-2 flex flex-col gap-2">
             <input type="hidden" name="id" value={season.id} />
             <label className="flex items-center gap-2">
               <input type="checkbox" name="confirm" value="1" required />
               <span>{t("season.mod.confirm")}</span>
             </label>
             <button className="btn btn-sm btn-outline self-start text-danger">{t("season.mod.takeDown")}</button>
-          </form>
+          </SafeForm>
         </details>
       )}
     </>

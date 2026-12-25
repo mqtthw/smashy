@@ -49,6 +49,7 @@ import Icon from "@/components/ui/Icon";
 import AddBirthday from "@/components/AddBirthday";
 import NewTab from "@/components/ui/NewTab";
 import PageHeader from "@/components/ui/PageHeader";
+import SafeForm from "@/components/ui/SafeForm";
 import ConfirmSubmit from "@/components/ui/ConfirmSubmit";
 import { DISCORD_INVITE } from "@/lib/contact";
 
@@ -141,9 +142,9 @@ async function StartggSection({ userId, searchParams }: { userId: string; search
               {t("people.profile.startggProfile", { tag: link.gamer_tag ?? t("people.profile.startggProfileFallback") })}&nbsp;<Icon name="external" />
             <NewTab /></a>
           )}
-          <form action={unlinkStartgg}>
+          <SafeForm action={unlinkStartgg}>
             <ConfirmSubmit message={t("people.profile.unlinkAsk")} className="py-1.5 text-muted underline">{t("people.profile.unlink")}</ConfirmSubmit>
-          </form>
+          </SafeForm>
         </div>
       </div>
       {linked && <p role="status" className="rounded-[4px] bg-surface p-3 text-sm">{t("people.profile.linked")}</p>}

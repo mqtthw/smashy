@@ -3,6 +3,7 @@ import IntentLink from "@/components/ui/IntentLink";
 // it shows: a guest's home page made about 20 preload requests per visit, each one a billed CDN request.
 import { Suspense } from "react";
 import TopClips from "@/components/feed/TopClips";
+import TrendingRow from "@/components/feed/TrendingRow";
 import GameBadge from "@/components/GameBadge";
 import { MajorCard } from "@/components/majors/MajorParts";
 import { STOCK_ICON_KEYS } from "@/lib/stockIconKeys";
@@ -213,6 +214,10 @@ export default async function GuestWelcome({ majors = [] }: { majors?: Major[] }
 
       <Suspense fallback={null}>
         <TopClips headingId="guest-clips" bleed as="h3" />
+      </Suspense>
+      {/* The week's trending YouTube videos (round 1642). */}
+      <Suspense fallback={null}>
+        <TrendingRow headingId="guest-videos" bleed as="h3" />
       </Suspense>
 
     </section>

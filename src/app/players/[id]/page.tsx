@@ -127,7 +127,9 @@ async function PlayerContent({ params }: { params: PageProps<"/players/[id]">["p
   // built from the copy and start.gg isn't asked at all during the visit, so it costs the same whoever
   // opens it, person or bot. Members keep the live lookup. No copy: the lookup below, as before.
   let copy: PlayerSnapshot | null = userId ? null : await getPlayerSnapshot(id).catch(() => null);
-  const copyPlayer = copy ? await getSavedPlayer(id).catch(() => null) : null;
+  // The saved tag the page's title already read (kept for an hour, round 1657). Whether they may be shown is checked below.
+  const facts = copy ? await playerSearchFacts(id).catch(() => null) : null;
+  const copyPlayer = facts ? { playerId: id, tag: facts.tag, prefix: facts.prefix } : null;
   if (!copyPlayer) copy = null; // nothing to call them by: look them up as before
   if (copy && snapshotStale(copy.savedAt, unixNow() * 1000) && !crawler) {
     // Older than a day: refreshed after the page is sent, and only when this visitor is within the guest

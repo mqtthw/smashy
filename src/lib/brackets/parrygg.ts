@@ -211,6 +211,10 @@ function toEvent(event: PEvent, tournament: PTournament): BracketEvent {
       return { id: b.id, label: many ? `${phaseName} · ${b.name || b.slug || "Pool"}` : phaseName, phase: phaseName };
     }),
   );
+  // Round 1659: when it starts and ends. Without them the page had no "Starts Sat · 2 PM" for a parry.gg bracket, and one
+  // left open kept asking every 30 seconds for as long as no set had finished (lib/brackets/refreshWindow.ts).
+  const tournamentStart = unix(tournament.startDate);
+  const ownStart = unix(event.startDate);
   return {
     source: "parrygg",
     eventId: event.id,
@@ -220,6 +224,10 @@ function toEvent(event: PEvent, tournament: PTournament): BracketEvent {
     tournamentSlug: `parrygg/${slugOf(tournament).toLowerCase()}`, // Smashy's page for it: /events/parrygg/<slug>
     sourceUrl: `https://parry.gg/${slugOf(tournament)}/${event.slug ?? ""}`,
     groups,
+    // The event's own time when it has one, never before its tournament starts (as for start.gg).
+    startAt: ownStart ? Math.max(ownStart, tournamentStart ?? 0) : tournamentStart,
+    timezone: tournament.timeZone || null,
+    endAt: unix(tournament.endDate), // parry.gg often has none
   };
 }
 
@@ -270,7 +278,9 @@ export async function getParryggBracket(eventId: string, groupId?: string | null
   // default link has to move on to the next phase when that starts.
   const settled = poolSettled(finished, !!groupId && gid === groupId, over);
   cacheLife(live ? LIVE_CACHE : settled ? DONE_CACHE : PENDING_CACHE);
-  return { event, groupId: gid, type: BRACKET_TYPES[bracket.type ?? ""] ?? "other", rounds: toRounds(sets), live, finished };
+  // parry.gg times the event, not its pools: the first phase starts with it, a later one (Top 8) when its players are known.
+  const poolStartAt = (loaded.event.phases ?? [])[0]?.brackets?.some((x) => x.id === gid) ? (event.startAt ?? null) : null;
+  return { event, groupId: gid, type: BRACKET_TYPES[bracket.type ?? ""] ?? "other", rounds: toRounds(sets), live, finished, poolStartAt };
 }
 
 /** One parry.gg match with its games (characters and stages, when the TO recorded them). */

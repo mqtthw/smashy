@@ -173,7 +173,7 @@ export const hostsetupFr: Record<keyof typeof hostsetupEn, string> = {
   "hostsetup.guide.before.7": "Ta scène est sur Discord ? Sur la page de ton tournoi, ouvre Discord pour poster le début, les appels de sets et les résultats dans un salon, et ajoute le bot Smashy (smashy.gg/host/discord) pour que les joueurs tapent /bracket et /next.",
   "hostsetup.guide.door": "À l'entrée",
   "hostsetup.guide.door.1": "Les joueurs s'inscrivent et font leur check-in depuis leur téléphone. Si quelqu'un a oublié, appuie sur Faire le check-in à côté de son nom dans Seeding.",
-  "hostsetup.guide.door.2": "Pas de téléphone ou pas de compte ? Ajoute un joueur sur place avec juste son pseudo. C'est toi qui saisis ses sets.",
+  "hostsetup.guide.door.2": "Pas de téléphone ou pas de compte ? Ajoute un joueur sur place avec juste son pseudo. C'est toi qui saisis ses sets, et il pourra récupérer cette inscription plus tard avec un compte.",
   "hostsetup.guide.door.3": "Règle le seeding : monte et descends les joueurs, ou pars de Derniers résultats (dans une série de weeklies), Par bilan ou Mélanger. Appuie sur Enregistrer le seeding.",
   "hostsetup.guide.door.4": "Tu as une TV ou un projecteur ? Ouvre Écran de la salle sur la page de ton tournoi sur un ordi branché dessus, et appuie sur Plein écran. Avant le bracket, il affiche le QR code pour s'inscrire ; pendant, qui joue maintenant et sur quel setup.",
   "hostsetup.guide.door.5": "Quand tout le monde est là, appuie sur Lancer le bracket. Avec le check-in activé, seuls les joueurs qui l'ont fait sont dedans.",

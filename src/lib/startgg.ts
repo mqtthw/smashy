@@ -33,7 +33,9 @@ const BUSY = "start.gg is busy right now (rate limited): too many requests waiti
 // The whole site's count (round 518): each server's own count above can't see the others (servers in
 // more than one region, and dev servers with the same key), so together they went over start.gg's 80
 // and every page got "Rate limit exceeded". The database keeps one count for all of them.
-const SITE_PER_MINUTE = 75;
+// 70, not start.gg's 80: each server may have sent UNREPORTED requests the shared count doesn't know about yet, and
+// the live site runs two or three servers.
+const SITE_PER_MINUTE = 70;
 // When the shared count can't be reached (database slow or down, or not set up yet), the server's own
 // count is used alone for a minute rather than asking again before every request.
 let siteCountOffUntil = 0;
@@ -45,21 +47,22 @@ type SiteAnswer = { granted: number; waitMs: number } | null;
 // the site's allowance). A server asks for exactly as many slots as it has requests waiting.
 const MAX_BATCH = 8;
 
-// One spare slot is taken with each ask and kept for 3 seconds (round 580): Smash history's saves and
-// other loops ask start.gg one request at a time, so each request needed its own database call (605
-// in 40 minutes on 2026-11-19). The next request in a loop uses the spare. At most one slot is wasted
-// when a loop stops.
-const SPARE_MS = 3_000;
+// A server's first few requests in a minute go without asking, and are counted with its next ask (round 1657; it
+// replaces round 580's spare slot). The site sends start.gg about 4 requests a minute, far from the limit, yet each
+// one asked the database first: about 5,000 calls a day. A quiet server now asks nothing, and a busy one asks
+// once per four requests and still counts every request it sent. No slot is taken that isn't used.
+const UNREPORTED = 3;
+const MINUTE_MS = 60_000;
 
 /**
  * This server's share of the site-wide count. Each call waits for one slot; calls made while the
- * database is being asked are answered together by the next ask, and a spare from the last ask is
- * used first. Resolves 0 to go, milliseconds to wait, or null when there's no shared count.
+ * database is being asked are answered together by the next ask. Resolves 0 to go, milliseconds to wait,
+ * or null when there's no shared count.
  * Exported (with stand-ins for the database and the clock) for tests.
  */
 export function siteSlots(ask: (want: number) => Promise<SiteAnswer>, now: () => number = Date.now) {
   const waiting: ((answer: number | null) => void)[] = [];
-  let spareUntil = 0; // a slot this server holds, usable until then
+  let owed: number[] = []; // when this server sent requests it hasn't counted with the site yet, oldest first
   let asking = false;
   async function pump() {
     if (asking) return;
@@ -67,22 +70,28 @@ export function siteSlots(ask: (want: number) => Promise<SiteAnswer>, now: () =>
     try {
       await null; // let requests started at the same moment (Promise.all) join this ask
       while (waiting.length) {
-        if (spareUntil > now()) {
-          spareUntil = 0;
+        const t = now();
+        owed = owed.filter((at) => t - at < MINUTE_MS); // a minute old: start.gg doesn't count it any more either
+        if (owed.length < UNREPORTED) {
+          owed.push(t);
           waiting.shift()!(0);
           continue;
         }
         const want = Math.min(waiting.length, MAX_BATCH);
-        const r = await ask(want + 1);
+        const counted = owed.length;
+        const r = await ask(want + counted);
         if (!r) {
           for (const w of waiting.splice(0)) w(null);
-        } else if (r.granted > 0) {
-          const served = waiting.splice(0, r.granted);
-          for (const w of served) w(0);
-          if (r.granted > served.length) spareUntil = now() + SPARE_MS;
+          continue;
+        }
+        // What was already sent is counted first; the rest of the slots are for the requests waiting.
+        owed = owed.slice(Math.min(r.granted, counted));
+        const free = r.granted - counted;
+        if (free > 0) {
+          for (const w of waiting.splice(0, free)) w(0);
         } else {
           // None free: wait, spread a little so waiting requests don't all ask again at the same moment.
-          for (const w of waiting.splice(0)) w(r.waitMs + Math.floor(Math.random() * 250));
+          for (const w of waiting.splice(0)) w(Math.max(r.waitMs, 250) + Math.floor(Math.random() * 250));
         }
       }
     } finally {

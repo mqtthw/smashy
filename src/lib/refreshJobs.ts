@@ -15,9 +15,9 @@ export type RefreshResult = "ran" | "skipped" | "failed";
  * Pass everyMinutes = 0 to run now unless another run is in progress.
  */
 // Page views ask "is it due?" on every visit, but these jobs run every 30 minutes to several hours: a
-// server that just asked waits 5 minutes before asking about the same job again (round 566). It was
+// server that just asked waits 15 minutes before asking about the same job again (rounds 566, 1657). It was
 // one database call per page view (9,163 since 2026-11-07; 67 in one 7-minute busy stretch).
-const RECHECK_MS = 5 * 60_000;
+const RECHECK_MS = 15 * 60_000;
 const lastAsked = new Map<RefreshJob, number>();
 
 /** Whether this server should ask the database about `job` now. Exported for tests. */
@@ -35,7 +35,7 @@ export async function runRefresh(
   work: () => Promise<unknown>,
   { fromPageView = false }: { fromPageView?: boolean } = {},
 ): Promise<RefreshResult> {
-  // The daily job and admin buttons always ask; page views ask at most every 5 minutes per server.
+  // The daily job and admin buttons always ask; page views ask at most every 15 minutes per server.
   if (fromPageView && !shouldAsk(lastAsked, job, everyMinutes, Date.now())) return "skipped";
   const db = createAdminClient();
   const { data: claimed, error } = await db.rpc("claim_refresh", { job, every_minutes: everyMinutes });

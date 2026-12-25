@@ -107,4 +107,8 @@ export const alertFr: Record<keyof typeof alertEn, string> = {
   "alert.bot.h2hNotFound": "Impossible de trouver un seul joueur appelé « {tag} ». Utilise son pseudo tel qu'il est sur start.gg.",
   "alert.bot.h2hNever": "{a} et {b} ne se sont pas affrontés en major dans l'historique de Smashy. Compare-les : {url}",
   "alert.bot.h2hRecord": "En major : **{a} {aWins}–{bWins} {b}**",
+  // Walk-ins claim their entry (round 1655)
+  "alert.ev.claimAsk": "{name} dit être le joueur sur place « {walkIn} » de {event}. Appuie pour accepter ou refuser",
+  "alert.ev.claimYes": "{event} : le TO a confirmé que le joueur sur place « {walkIn} », c'est toi. Cette inscription est à toi maintenant",
+  "alert.ev.claimNo": "{event} : le TO n'a pas confirmé que le joueur sur place « {walkIn} », c'est toi. Vois avec lui si c'est une erreur",
 };

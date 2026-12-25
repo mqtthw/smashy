@@ -14,7 +14,7 @@ import type { PostMediaItem } from "./postMedia";
 import { avatarUrl } from "./avatarLinks";
 import { regionName } from "./regions";
 import { signupsOpen } from "./onlineSeriesPick";
-import { hotScore, type ThreadSort, type TopWindow } from "./threadRank";
+import { hotOrder, type ThreadRank, type ThreadSort, type TopWindow } from "./threadRank";
 import { CLIPS_OF_WEEK, CLIPS_OF_WEEK_DAYS, TWEET_LOOKUPS, isClipPost, pickClipsOfWeek } from "./clipsOfWeek";
 import { tweetLinks } from "./embeds";
 import { CLIP_CARD_MAX_MS, hashtagPattern, pickClipCards } from "./clipCards";
@@ -1049,7 +1049,7 @@ export async function getThreads(opts: {
 }): Promise<{ posts: Post[]; hasMore: boolean }> {
   const page = Math.max(0, opts.page ?? 0);
   warmMutes(opts.userId);
-  const supabase = await createClient();
+  const supabase = await dbFor(opts.userId); // a guest's first page is kept and shared (guestFeed.ts), where the sign-in-aware connection isn't allowed
   let q = supabase.from("posts").select("id, created_at, like_count, reply_count").not("title", "is", null).is("parent_id", null).is("removed_at", null);
   if (opts.game) q = q.eq("game", opts.game);
   if (opts.flair) q = q.eq("flair", opts.flair);
@@ -1061,23 +1061,11 @@ export async function getThreads(opts: {
   let hasMore: boolean;
   if (opts.sort === "hot") {
     // A quiet board shouldn't look empty: after the last 30 days' threads come older ones, newest first.
-    // Both lists are read at once (round 673; the older ones used to wait for the recent ones).
-    let older = supabase.from("posts").select("id").not("title", "is", null).is("parent_id", null).is("removed_at", null).lte("created_at", since(30));
-    if (opts.game) older = older.eq("game", opts.game);
-    if (opts.flair) older = older.eq("flair", opts.flair);
-    if (opts.character) older = older.eq("character", opts.character);
-    if (opts.noReplies) older = older.eq("reply_count", 0);
-    const [{ data, error }, { data: old, error: oldError }] = await Promise.all([
-      q.gt("created_at", since(30)).order("created_at", { ascending: false }).limit(400),
-      older.order("created_at", { ascending: false }).limit(400),
-    ]);
+    // One read of the newest 400 has both (round 1654; it was two reads, on every visit to every board).
+    const { data, error } = await q.order("created_at", { ascending: false }).limit(400);
     if (error) throw error;
-    if (oldError) throw oldError;
-    const ranked = ((data ?? []) as { id: string; created_at: string; like_count: number | null; reply_count: number | null }[])
-      .map((r) => ({ id: r.id, score: hotScore({ likeCount: r.like_count ?? 0, replyCount: r.reply_count ?? 0, createdAt: r.created_at }, nowMs) }))
-      .sort((a, b) => b.score - a.score);
-    ranked.push(...((old ?? []) as { id: string }[]).slice(0, 400 - ranked.length).map((r) => ({ id: r.id, score: 0 })));
-    ids = ranked.slice(page * THREADS_PAGE_SIZE, (page + 1) * THREADS_PAGE_SIZE).map((r) => r.id);
+    const ranked = hotOrder((data ?? []) as ThreadRank[], nowMs);
+    ids = ranked.slice(page * THREADS_PAGE_SIZE, (page + 1) * THREADS_PAGE_SIZE);
     hasMore = ranked.length > (page + 1) * THREADS_PAGE_SIZE;
   } else {
     if (opts.sort === "top") {

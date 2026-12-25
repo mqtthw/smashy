@@ -139,9 +139,11 @@ export default function ChatView({
         // Someone reacted (or took a reaction back): re-read that message for fresh counts.
         if (p.kind === "reaction" && typeof p.messageId === "string") {
           const id = p.messageId;
-          void loadMessage(id).then((m) => {
-            if (m) setMessages((cur) => (cur.some((x) => x.id === id) ? mergeMessage(cur, m, viewerId) : cur));
-          });
+          void loadMessage(id)
+            .then((m) => {
+              if (m) setMessages((cur) => (cur.some((x) => x.id === id) ? mergeMessage(cur, m, viewerId) : cur));
+            })
+            .catch(() => {}); // not read this time (no connection): the counts catch up with the next reaction or reload
         }
       })
       .subscribe();

@@ -8,6 +8,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SEASON_ERRORS } from "@/components/seasons/errors";
+import SafeForm from "@/components/ui/SafeForm";
 import KeepForm from "@/components/seasons/KeepForm";
 import SubmitButton from "@/components/seasons/SubmitButton";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
@@ -134,7 +135,7 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
                   <span className="block truncate font-semibold">{e.name}</span>
                   <span className="text-meta text-muted">{dayLabel(e.heldOn, lang)} · {t("season.entrants", { n: e.entrants ?? e.results.length })} · {e.source === "smashy" ? "Smashy" : "start.gg"}</span>
                 </span>
-                <form action={updateSeasonEvent} className="flex flex-wrap items-center gap-2">
+                <SafeForm action={updateSeasonEvent} className="flex flex-wrap items-center gap-2">
                   {hidden}
                   <input type="hidden" name="event" value={e.id} />
                   <label className="flex items-center gap-1">
@@ -143,7 +144,7 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
                   </label>
                   <SubmitButton className="btn btn-sm btn-outline">{t("season.save")}</SubmitButton>
                   <SubmitButton name="remove" value="1" className="btn btn-sm btn-outline text-danger" confirm={`${t("season.remove")}: ${e.name}?`}>{t("season.remove")}</SubmitButton>
-                </form>
+                </SafeForm>
               </li>
             ))}
           </ul>
@@ -156,7 +157,7 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
         {note("players")}
         <p className="text-sm text-muted">{t("season.players.help")}</p>
         {rows.length > 1 && (
-          <form action={saveSeasonPlayer} className="card flex flex-col gap-2 p-4 text-sm">
+          <SafeForm action={saveSeasonPlayer} className="card flex flex-col gap-2 p-4 text-sm">
             {hidden}
             <p className="font-semibold">{t("season.players.merge")}</p>
             <select name="key" required defaultValue="" className="field" aria-label={t("season.players.this")}>
@@ -168,7 +169,7 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
               {rows.map((r) => <option key={r.key} value={r.key}>{r.name} ({r.events})</option>)}
             </select>
             <SubmitButton className="btn btn-sm btn-outline self-start">{t("season.players.mergeButton")}</SubmitButton>
-          </form>
+          </SafeForm>
         )}
         {rows.length > 0 && (
           <ul className="card divide-y divide-line text-sm">
@@ -181,7 +182,7 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
                       <span className="min-w-0 truncate font-semibold">{r.name}</span>
                       <span className="shrink-0 text-meta text-muted">{t("season.table.eventsShort", { n: r.events })} · {r.key.startsWith("u:") ? "Smashy" : r.key.startsWith("s:") ? "start.gg" : t("season.players.walkIn")}</span>
                     </summary>
-                    <form action={saveSeasonPlayer} className="flex flex-col gap-2 px-3 pb-3">
+                    <SafeForm action={saveSeasonPlayer} className="flex flex-col gap-2 px-3 pb-3">
                       {hidden}
                       <input type="hidden" name="key" value={r.key} />
                       <label className="flex flex-col gap-1">
@@ -193,7 +194,7 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
                         <span>{t("season.players.leaveOut")}</span>
                       </label>
                       <SubmitButton className="btn btn-sm btn-outline self-start">{t("season.save")}</SubmitButton>
-                    </form>
+                    </SafeForm>
                   </details>
                 </li>
               );
@@ -204,25 +205,25 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
           <ul className="flex flex-col gap-1 text-sm">
             {merged.map((o) => (
               <li key={o.key}>
-                <form action={saveSeasonPlayer} className="flex flex-wrap items-center gap-2">
+                <SafeForm action={saveSeasonPlayer} className="flex flex-wrap items-center gap-2">
                   {hidden}
                   <input type="hidden" name="key" value={o.key} />
                   <input type="hidden" name="display_name" value={o.displayName ?? ""} />
                   {o.leftOut && <input type="hidden" name="left_out" value="1" />}
                   <span>{t("season.players.mergedLine", { a: nameOf.get(o.key) ?? o.key, b: nameOf.get(o.mergedInto!) ?? o.mergedInto! })}</span>
                   <SubmitButton className="link">{t("season.players.undo")}</SubmitButton>
-                </form>
+                </SafeForm>
               </li>
             ))}
             {leftOut.map((o) => (
               <li key={o.key}>
-                <form action={saveSeasonPlayer} className="flex flex-wrap items-center gap-2">
+                <SafeForm action={saveSeasonPlayer} className="flex flex-wrap items-center gap-2">
                   {hidden}
                   <input type="hidden" name="key" value={o.key} />
                   <input type="hidden" name="display_name" value={o.displayName ?? ""} />
                   <span>{t("season.players.leftOutLine", { a: nameOf.get(o.key) ?? o.key })}</span>
                   <SubmitButton className="link">{t("season.players.putBack")}</SubmitButton>
-                </form>
+                </SafeForm>
               </li>
             ))}
           </ul>
@@ -281,34 +282,34 @@ async function Manage({ params, searchParams }: { params: PageProps<"/seasons/[i
             <li key={a.userId} className="flex items-center justify-between gap-3 px-3 py-2">
               <span>{a.tag} <span className="text-muted">@{a.handle}</span>{a.owner ? <span className="text-meta text-muted"> · {t("season.admins.creator")}</span> : null}{a.invited ? <span className="text-meta text-muted"> · {t("season.admins.invited")}</span> : null}</span>
               {!a.owner && (isOwner || a.userId === userId) && (
-                <form action={removeSeasonAdmin}>
+                <SafeForm action={removeSeasonAdmin}>
                   {hidden}
                   <input type="hidden" name="user" value={a.userId} />
                   <SubmitButton className="btn btn-sm btn-outline" confirm={`${a.userId === userId ? t("season.admins.leave") : a.invited ? t("season.admins.cancelInvite") : t("season.remove")}: ${a.tag}?`}>{a.userId === userId ? t("season.admins.leave") : a.invited ? t("season.admins.cancelInvite") : t("season.remove")}</SubmitButton>
-                </form>
+                </SafeForm>
               )}
             </li>
           ))}
         </ul>
-        <form action={addSeasonAdmin} className="flex gap-2">
+        <SafeForm action={addSeasonAdmin} className="flex gap-2">
           {hidden}
           <input name="handle" required maxLength={40} placeholder={t("season.admins.handle")} aria-label={t("season.admins.handle")} autoComplete="off" className="field min-w-0 flex-1" />
           <SubmitButton className="btn btn-md btn-outline">{t("season.admins.invite")}</SubmitButton>
-        </form>
+        </SafeForm>
       </section>
 
       {isOwner && (
         <section id="danger" aria-labelledby="danger-h" className="flex flex-col gap-2">
           <h2 id="danger-h" className={h2}>{t("season.delete.title")}</h2>
           {note("danger")}
-          <form action={deleteSeason} className="flex flex-col gap-2 text-sm">
+          <SafeForm action={deleteSeason} className="flex flex-col gap-2 text-sm">
             {hidden}
             <label className="flex items-center gap-2">
               <input type="checkbox" name="confirm" value="1" required />
               <span>{t("season.delete.confirm")}</span>
             </label>
             <SubmitButton className="btn btn-sm btn-outline self-start text-danger">{t("season.delete.button")}</SubmitButton>
-          </form>
+          </SafeForm>
         </section>
       )}
     </>

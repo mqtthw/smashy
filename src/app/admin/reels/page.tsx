@@ -12,7 +12,8 @@ import LocalTime from "@/components/ui/LocalTime";
 import { isSiteAdmin } from "@/lib/scenes";
 import { getUserId } from "@/lib/supabase/server";
 import { hasYouTubeKey } from "@/lib/youtube";
-import { approveChannel, refreshReelsNow, setChannelGame, toggleChannelBlocked, toggleReelHidden } from "../actions";
+import { getTrendingForAdmin } from "@/lib/trendingVideos";
+import { blockTrendingVideoChannel, refreshTrendingNow, toggleTrendingHidden, approveChannel, refreshReelsNow, setChannelGame, toggleChannelBlocked, toggleReelHidden } from "../actions";
 import AddChannelForm from "./AddChannelForm";
 import AddYouTubeForm from "./AddYouTubeForm";
 import { CardListSkeleton } from "@/components/ui/Skeleton";
@@ -21,7 +22,9 @@ export const metadata: Metadata = { title: "Reels admin", robots: { index: false
 
 async function ReelsAdmin() {
   if (!(await isSiteAdmin(await getUserId()))) notFound();
-  const [channels, reels, freshness] = await Promise.all([getReelChannels(), getReelsForAdmin(), getReelsFreshness()]);
+  const [channels, reels, freshness, trending] = await Promise.all([getReelChannels(), getReelsForAdmin(), getReelsFreshness(), getTrendingForAdmin()]);
+  const followedIds = new Set(channels.filter((c) => c.platform === "youtube" && c.approved && !c.blocked).map((c) => c.login));
+  const blockedIds = new Set(channels.filter((c) => c.blocked).map((c) => c.login));
   const suggested = channels.filter((c) => !c.approved && !c.blocked);
   const listed = channels.filter((c) => c.approved || c.blocked);
 
@@ -105,6 +108,45 @@ async function ReelsAdmin() {
               </form>
             </li>
           ))}
+        </ul>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="font-bold">Trending videos ({trending.videos.length})</h2>
+        <p className="text-sm text-muted">
+          The week&apos;s full-length videos on <Link href="/videos" className="link">Trending videos</Link>, fastest-growing first. They come from the YouTube channels above
+          and from a YouTube search for each game, so a search find can be from anyone: hide a video, or block its channel for good (unblock it in the channel list).
+          Collected about every six hours.
+          {trending.lastRun && <> Last collected <LocalTime iso={trending.lastRun} style="dateTime" />.</>}
+        </p>
+        <form action={refreshTrendingNow}>
+          <button className="btn btn-sm btn-ghost">Collect videos now</button>
+        </form>
+        <ul className="flex flex-col gap-2">
+          {trending.videos.map((v) => {
+            const off = v.hidden || blockedIds.has(v.channelId);
+            return (
+              <li key={v.videoId} className={`card flex items-center gap-3 p-2 text-sm ${off ? "opacity-60" : ""}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`https://i.ytimg.com/vi/${v.videoId}/mqdefault.jpg`} alt="" className="h-12 w-20 shrink-0 rounded-md object-cover" loading="lazy" />
+                <div className="min-w-0 flex-1">
+                  <a href={`https://www.youtube.com/watch?v=${v.videoId}`} target="_blank" rel="noopener noreferrer" className="block truncate font-semibold hover:underline">{v.title}</a>
+                  <p className="flex items-center gap-1.5 text-meta text-muted">
+                    <GameBadge game={v.game} /> {v.channelName} · {v.views.toLocaleString("en-US")} views · {followedIds.has(v.channelId) ? "Followed channel" : "Found by search"}
+                    {v.hidden ? " · Hidden" : ""}{blockedIds.has(v.channelId) ? " · Channel blocked" : ""}
+                  </p>
+                </div>
+                <form action={toggleTrendingHidden.bind(null, v.videoId, !v.hidden)}>
+                  <button className={`btn btn-sm ${v.hidden ? "btn-outline" : "btn-danger"}`}>{v.hidden ? "Show" : "Hide"}</button>
+                </form>
+                {!followedIds.has(v.channelId) && !blockedIds.has(v.channelId) && (
+                  <form action={blockTrendingVideoChannel.bind(null, v.channelId, v.channelName)}>
+                    <button className="btn btn-sm btn-ghost">Block channel</button>
+                  </form>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </section>
 

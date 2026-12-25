@@ -98,7 +98,7 @@ export const hostrunEs: Record<keyof typeof hostrunEn, string> = {
   "hostrun.startgg.noRoom": "No caben en tu límite de {cap} ({n}): {list}",
   "hostrun.startgg.raiseCap": "Sube el límite en Editar detalles para traerlos también.",
   "hostrun.startgg.blocked": "1 tag no se puede mostrar en Smashy (está vacío, o parece un enlace, datos de contacto o un insulto). Agrega a ese jugador a mano con otro nombre.|{n} tags no se pueden mostrar en Smashy (están vacíos, o parecen un enlace, datos de contacto o un insulto). Agrega a esos jugadores a mano con otros nombres.",
-  "hostrun.startgg.namesOnly": "Llegan solo como nombres, igual que los walk-ins: tú registras sus sets.",
+  "hostrun.startgg.namesOnly": "Llegan solo como nombres, igual que los walk-ins: tú registras sus sets. Quien se una a Smashy puede reclamar su nombre en la página del evento.",
   "hostrun.startgg.notCheckedIn": "Aún no tienen check-in. Toca \"Hacer check-in\" junto a cada nombre conforme llegue la gente.",
   "hostrun.startgg.duplicate": "Si alguien también se inscribe en Smashy con su propia cuenta, quita la copia que es solo nombre.",
   "hostrun.startgg.done": "1 jugador agregado. Cambia el orden en Seeding.|{n} jugadores agregados. Cambia el orden en Seeding.",
@@ -345,4 +345,14 @@ export const hostrunEs: Record<keyof typeof hostrunEn, string> = {
   "hostrun.bot.unlink": "Desvincular",
   "hostrun.bot.privacy": "El bot muestra lo que cualquiera ve en smashy.gg sin iniciar sesión: no nombra a menores y nunca menciona a nadie. Para avisos cuando empieza tu bracket, llamados de sets y resultados, conecta un canal en la página de tu evento (Discord).",
   "hostrun.bot.link": "Agrega también el bot de Smashy a tu servidor, para /bracket y /next",
+  // Walk-in requests card (ClaimRequests, round 1655)
+  "hostrun.claims.title": "Solicitudes de walk-ins",
+  "hostrun.claims.hint": "Un miembro dice que un walk-in de tu lista es esa persona. Si aceptas, la inscripción pasa a su cuenta: el seed, los sets y el resultado se mueven, y podrá reportar sus propios sets. Aquí no se puede deshacer, así que di que no si tienes dudas.",
+  "hostrun.claims.for": "Dice que es el walk-in «{name}»",
+  "hostrun.claims.yes": "Sí, es esa persona",
+  "hostrun.claims.no": "No es esa persona",
+  "hostrun.claims.confirm": "¿Pasar la inscripción del walk-in «{walkIn}» a {player}? Sus sets y su resultado pasan a esa cuenta. Aquí no se puede deshacer.",
+  "hostrun.claims.done": "Listo: esa inscripción ahora es de {player}.",
+  "hostrun.claims.declined": "Solicitud eliminada. Avisamos a {player}.",
+  "hostrun.claims.gone": "Esa solicitud ya no existe.",
 };

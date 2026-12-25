@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {} }));
+vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, unstable_cache: (read: unknown) => read }));
 vi.mock("@/lib/playerLinks", () => ({ getNameLinks: async () => new Map() }));
 
 const TIMEOUT = { message: "AbortError: TimeoutError: the database took longer than 8 s", details: "", hint: "", code: "" };

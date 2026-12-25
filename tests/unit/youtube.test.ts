@@ -50,6 +50,36 @@ describe("guessGame", () => {
     expect(guessGame(v("Ultimately a clean set"), null)).toBeNull();
     expect(guessGame(v("A brawler's dream"), null)).toBeNull();
   });
+
+  // Round 1658, from the live Trending list of 2026-12-25.
+  it("goes by the players a title names before the channel's tags", () => {
+    const blitzbox = "🔴 BLITZBOX 2026 FT. ZAIN, PLUP, HBOX, WIZZROBE, MOKY, MAGI, AXE, AKLO, KRUDO, AND MORE!!!";
+    const tags = ["super smash bros", "super smash bros ultimate", "smash bros", "hungrybox smash", "hungrybox ultimate", "switch 2"];
+    expect(guessGame(v(blitzbox, tags), null)).toBe("melee");
+    expect(guessGame(v(blitzbox, tags), "ultimate")).toBe("melee");
+    // One player isn't enough: the tags decide, as before.
+    expect(guessGame(v("Hbox reacts to the new trailer", tags), null)).toBe("ultimate");
+    // A game in the title still comes first.
+    expect(guessGame(v("🔴 THE CASHBOX #52: PROJECT+ FT. PLUP, RAPMONSTER, MANG0, M2K, THE DOCTOR, SALT, MORSECODE", tags), null)).toBe("pplus");
+  });
+
+  it("files Project M under Project+, also when the title says it's Brawl", () => {
+    expect(guessGame(v("Project M Greg Edition Gameplay", ["super smash bros brawl"]), null)).toBe("pplus");
+    expect(guessGame(v("Super Smash Bros Brawl Project M Remix | 4 Jugadores | #1"), null)).toBe("pplus");
+    expect(guessGame(v("Project+ is the best Brawl mod"), null)).toBe("pplus");
+    expect(guessGame(v("Brawl is Now Online!"), null)).toBe("brawl");
+    expect(guessGame(v("Project Melee was its first name"), null)).toBe("melee");
+    expect(guessGame(v("Project Mayhem"), null)).toBeNull();
+  });
+
+  it("reads the games' full Japanese names", () => {
+    expect(guessGame(v("大乱闘スマッシュブラザーズ DX_アドベンチャー_VERY HARD_ノーミスクリア"), null)).toBe("melee");
+    expect(guessGame(v("大乱闘スマッシュブラザーズ SPECIAL 対戦"), null)).toBe("ultimate");
+    expect(guessGame(v("スマブラＳＰ 最強決定戦"), null)).toBe("ultimate"); // full-width letters
+    expect(guessGame(v("スマブラX 亜空の使者"), null)).toBe("brawl");
+    expect(guessGame(v("スマブラ64 対戦"), null)).toBe("smash64");
+    expect(guessGame(v("スマブラ x ポケモン コラボ"), null)).toBeNull(); // a crossover, not Brawl
+  });
 });
 
 describe("parseClipLink", () => {

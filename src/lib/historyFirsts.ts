@@ -7,10 +7,10 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import type { GameKey } from "./games";
 import type { PlayerMajor, Top8Row } from "./majorEvents";
-import { startggCharacterKey, tagOnly } from "./majorSets";
+import { allBracketCharacters, startggCharacterKey, tagOnly } from "./majorSets";
 import { isSideEvent, pickMainEvent } from "./mainEvent";
 import { MAJOR_THRESHOLDS, MAJORS_TAG } from "./majors";
-import { linksForGame, nameKey } from "./playerLinks";
+import { getNameLinks, linksForGame, nameKey } from "./playerLinks";
 import { createAdminClient } from "./supabase/admin";
 
 /** One major's main bracket of a game, with its date. */
@@ -181,7 +181,7 @@ export function majorReturns(brackets: WinBracket[], game: GameKey, links: Map<s
 /** Every saved main bracket of a game (all years), shared by every server and refreshed every few hours. */
 export async function winBrackets(game: GameKey): Promise<WinBracket[]> {
   "use cache: remote";
-  cacheLife("hours");
+  cacheLife({ stale: 300, revalidate: 12 * 3600, expire: 48 * 3600 }); // was hourly: about 250 KB a game each time (rounds 1654, 1657)
   cacheTag(MAJORS_TAG); // round 634
   const db = createAdminClient();
   const [{ data: events, error }, { data: majors, error: majorsError }] = await Promise.all([
@@ -398,18 +398,15 @@ function rowCharacters(b: WinBracket, row: Top8Row, playerId: string | null, set
   return row.characters ?? (playerId ? fromSets?.[playerId] : undefined) ?? fromSets?.[`name:${nameKey(tagOnly(row.name))}`] ?? [];
 }
 
-/** A game's brackets, its name links and the characters saved from start.gg's sets (admin client: cached callers). */
+/** A game's brackets, its name links and the characters saved from start.gg's sets. All kept, so cached callers can use it. */
 async function characterSources(game: GameKey) {
-  const db = createAdminClient();
-  const [brackets, progress, linkRows] = await Promise.all([
+  const [brackets, progress, allLinks] = await Promise.all([
     winBrackets(game),
-    db.from("major_set_progress").select("major_slug, event_id, characters").not("done_at", "is", null).limit(5000),
-    db.from("player_name_links").select("name_key, player_id, game").limit(5000),
+    allBracketCharacters(),
+    getNameLinks().catch(() => new Map<string, string>()), // the kept list (round 1657); unreadable: no links, as before
   ]);
-  if (progress.error) throw progress.error;
-  const links = linksForGame(new Map((linkRows.data ?? []).map((r) => [r.game ? `${r.game}:${r.name_key}` : (r.name_key as string), r.player_id as string])), game);
-  const sets = new Map((progress.data ?? []).map((r) => [`${r.major_slug}|${r.event_id}`, (r.characters ?? {}) as Record<string, string[]>]));
-  return { brackets, links, sets };
+  const links = linksForGame(allLinks, game);
+  return { brackets, links, sets: new Map(progress) };
 }
 
 /** A major's main bracket with each top 8 placing's characters ([] where unknown). */

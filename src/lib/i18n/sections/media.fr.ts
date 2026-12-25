@@ -540,4 +540,11 @@ export const mediaFr: Record<keyof typeof mediaEn, string> = {
   "media.emoji.err.taken": "Cette scène a déjà un emoji :{name}:.",
   "media.emoji.err.save": "Impossible d'enregistrer l'emoji. Réessaie.",
   "media.scene.results": "Résultats de la semaine à {name}",
+  "media.videos.title": "Vidéos tendance",
+  "media.videos.hint": "Les vidéos Smash qui gagnent le plus vite des vues sur YouTube cette semaine : des chaînes que Smashy suit, plus une recherche YouTube par jeu. Elles se lisent dans le lecteur de YouTube.",
+  "media.videos.followed": "Chaîne suivie",
+  "media.videos.found": "Trouvée sur YouTube",
+  "media.videos.views": "{n} vues",
+  "media.videos.empty": "Rien en tendance ici pour l’instant. Revenez bientôt.",
+  "media.videos.all": "Tout voir",
 };

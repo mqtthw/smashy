@@ -77,7 +77,7 @@ describe.skipIf(!hasDb)("doubles events", () => {
     expect((await host.c.from("hosted_events").update({ team_size: 2 }).eq("id", singles!.id).select("id")).error).not.toBeNull();
   });
 
-  it("shows a team with a teen only to signed-in people, and respects blocks", async () => {
+  it("shows a team with a teen only to players with a profile, and respects blocks", async () => {
     const [host, adult, teen, blocker] = await Promise.all([makeUser("DbHost3"), makeUser("DbFay"), makeUser("DbTeen", { teen: true }), makeUser("DbGus")]);
     const { data: ev } = await host.c.from("hosted_events").insert({ host_id: host.id, name: "Doubles privacy", game: "melee", starts_at: inHours(48), team_size: 2 }).select("id").single();
 
@@ -87,6 +87,15 @@ describe.skipIf(!hasDb)("doubles events", () => {
     expect((await guest().from("hosted_team_members").select("slot").eq("event_id", ev!.id)).data).toEqual([]);
     expect((await host.c.from("hosted_guests").select("id").eq("event_id", ev!.id)).data).toHaveLength(1); // signed in: listed
     expect((await host.c.from("hosted_team_members").select("slot").eq("event_id", ev!.id)).data).toHaveLength(2);
+
+    // A login that never finished joining sees what a signed-out visitor sees (bug hunt 2026-12-23, privacy-4).
+    const unfinished = await makeUser("DbNoProfile");
+    expect((await admin.from("profiles").delete().eq("id", unfinished.id)).error).toBeNull();
+    const nothing = await unfinished.c.from("hosted_guests").select("id").eq("event_id", ev!.id);
+    expect(nothing.error).toBeNull();
+    expect(nothing.data).toEqual([]);
+    expect((await unfinished.c.from("hosted_team_members").select("slot").eq("event_id", ev!.id)).data).toEqual([]);
+    expect((await teen.c.from("hosted_team_members").select("slot").eq("event_id", ev!.id)).data).toHaveLength(2); // on the team
 
     // Someone who blocked you can't be made your partner.
     await blocker.c.from("blocks").insert({ blocker_id: blocker.id, blocked_id: host.id });

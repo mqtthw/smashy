@@ -162,8 +162,8 @@ async function isMinor(userId: string): Promise<boolean | null> {
 
 /**
  * Is the other person in this direct chat a teen who deleted it from their inbox? The next message brings the chat
- * back for them, but the database's "no photos or contact info with someone under 18" rule only counts people who
- * are still in it, so the app checks this one case itself. Null: couldn't be checked.
+ * back for them, so "no photos or contact info with someone under 18" still holds. The database refuses it too
+ * (migration 20270126040000); asking here first gives the sender a clear message. Null: couldn't be checked.
  */
 export async function teenLeftDirectChat(conversationId: string, viewerId: string): Promise<boolean | null> {
   const supabase = await createClient();
