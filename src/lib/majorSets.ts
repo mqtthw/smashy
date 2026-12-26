@@ -465,17 +465,31 @@ export async function getMajorCharacters(slugs: string[]): Promise<MajorCharacte
  * Every saved bracket's characters, `${majorSlug}|${eventId}` → player → characters (round 1654): one kept copy for
  * every game's history pages. Each of them read the whole list (400 KB) for itself, every hour, about 190 times a day.
  * An admin's history change clears it at once; brackets filled in the background show within a few hours.
+ * A failed read throws here, outside the kept answer (round 1661, as in rounds 1550, 1603 and 1660, lib/savedRead.ts).
  */
 export async function allBracketCharacters(): Promise<[string, Record<string, string[]>][]> {
+  return orThrow(await keptBracketCharacters()).rows;
+}
+
+/** The kept part of `allBracketCharacters`. A failed read isn't thrown in here: Next.js logs an error thrown inside a
+ *  kept answer as a page error even when the caller catches it (every page reading these does). Wrapped in `{ rows }`
+ *  so the answer can't look like the failure marker. */
+async function keptBracketCharacters(): Promise<{ rows: [string, Record<string, string[]>][] } | Unreadable> {
   "use cache: remote";
-  cacheLife({ stale: 300, revalidate: 6 * 3600, expire: 24 * 3600 });
   cacheTag(MAJORS_TAG);
   const db = createGuestClient();
-  // Every row: the database gives at most 1,000 at a time, whatever the limit asked for (round 1657).
-  const rows = await allRows<{ major_slug: string; event_id: string; characters: unknown }>((from, to) =>
-    db.from("major_set_progress").select("major_slug, event_id, characters").not("done_at", "is", null).order("major_slug").order("event_id").range(from, to),
-  );
-  return rows.map((r) => [`${r.major_slug}|${r.event_id}`, (r.characters ?? {}) as Record<string, string[]>]);
+  try {
+    // Every row: the database gives at most 1,000 at a time, whatever the limit asked for (round 1657).
+    const rows = await allRows<{ major_slug: string; event_id: string; characters: unknown }>((from, to) =>
+      db.from("major_set_progress").select("major_slug, event_id, characters").not("done_at", "is", null).order("major_slug").order("event_id").range(from, to),
+    );
+    // Exactly one cacheLife call may run per call, so each path sets its own.
+    cacheLife({ stale: 300, revalidate: 6 * 3600, expire: 24 * 3600 });
+    return { rows: rows.map((r) => [`${r.major_slug}|${r.event_id}`, (r.characters ?? {}) as Record<string, string[]>]) };
+  } catch (e) {
+    cacheLife("seconds"); // kept only briefly: the next visit asks again
+    return unreadable(`Bracket characters unreadable: ${errorText(e)}`);
+  }
 }
 
 /** The player a placing is: its start.gg id, or the player an admin linked its tag to (in the placing's game). */
