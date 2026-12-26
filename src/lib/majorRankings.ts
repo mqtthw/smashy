@@ -9,6 +9,7 @@ import type { GameKey } from "./games";
 import { isSideEvent, pickMainEvent } from "./mainEvent";
 import type { Top8Row } from "./majorEvents";
 import { MAJORS_TAG } from "./majors";
+import { errorText, orThrow, unreadable, type Unreadable } from "./savedRead";
 import { createGuestClient } from "./supabase/guest";
 import { allRows } from "./supabase/allRows";
 
@@ -71,11 +72,30 @@ type EventRow = { major_slug: string; event_id: string; name: string; entrants: 
 /**
  * Every main-bracket placing with a start.gg player id at a game's majors in the last WINDOW_DAYS + MOVER_DAYS days
  * (enough to rank now and 30 days ago). Kept for a few hours and shared; a history change clears it.
+ * A failed read throws here, outside the kept answer (round 1660, as in rounds 1550 and 1603, lib/savedRead.ts).
  */
 export async function majorResults(game: GameKey): Promise<Result[]> {
+  return orThrow(await keptMajorResults(game)).results;
+}
+
+/** The kept answer. A failed read isn't thrown in here: Next.js logs an error thrown inside a kept answer as a page
+ *  error even when the caller catches it (the Rankings page does). Wrapped in `{ results }` so the answer can't
+ *  look like the failure marker. */
+async function keptMajorResults(game: GameKey): Promise<{ results: Result[] } | Unreadable> {
   "use cache: remote";
-  cacheLife({ stale: 1800, revalidate: 12 * 3600, expire: 86400 });
   cacheTag(MAJORS_TAG);
+  try {
+    const results = await readMajorResults(game);
+    // Exactly one cacheLife call may run per call, so each path sets its own.
+    cacheLife({ stale: 1800, revalidate: 12 * 3600, expire: 86400 });
+    return { results };
+  } catch (e) {
+    cacheLife("seconds"); // kept only briefly: the next visit asks again
+    return unreadable(`Major results unreadable: ${errorText(e)}`);
+  }
+}
+
+async function readMajorResults(game: GameKey): Promise<Result[]> {
   const db = createGuestClient();
   const since = new Date(Date.now() - (WINDOW_DAYS + MOVER_DAYS) * 86400_000).toISOString();
   const events = await allRows<EventRow>((from, to) =>
