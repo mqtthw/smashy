@@ -97,16 +97,18 @@ const CLIPS = {
         const tick = setInterval(() => {
           const start = Number(document.querySelector("canvas[data-start]")?.dataset.start);
           if (!start) return;
-          if (i >= 55) return clearInterval(tick);
+          if (i >= 110) return clearInterval(tick);
           if (performance.now() < start + (4 + i) * 300 + 8) return;
           i++;
           window.dispatchEvent(new KeyboardEvent("keydown", { key: "j" }));
         }, 2);
       });
-      await click(page.locator(".arcade-stage-toggle").first(), 20000);
+      await click(page.locator(".arcade-stage-toggle").first(), 0);
+      await page.locator(".text-5xl.font-black.leading-none").waitFor({ timeout: 60000 }); // the end card
+      await wait(1800);
     },
   },
-  // Rounds 1663 and 1664: Falco and Fox fire four times, the third pressed too early. The game writes when each shot arrives.
+  // Rounds 1663 to 1666: Falco's low, mid and two high lasers, the third pressed too early. The game writes when each shot arrives.
   powershield: {
     path: "/arcade/powershield",
     settle: 2500,
@@ -122,7 +124,7 @@ const CLIPS = {
     },
     async play({ click, wait, page }) {
       await wait(500);
-      for (const [i, [r, before]] of [[0.3, 14], [0.7, 14], [0.2, 110], [0.6, 12]].entries()) {
+      for (const [i, [r, before]] of [[0.1, 14], [0.5, 14], [0.9, 110], [0.7, 14]].entries()) {
         await page.evaluate(([r, before]) => {
           Math.random = () => r;
           window.__before = before;

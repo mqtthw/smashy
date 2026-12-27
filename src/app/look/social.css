@@ -1016,6 +1016,47 @@
       padding-left: 1rem;
     }
   }
+  /* An open lobby, or a time to play: a taller seat (round 1668). */
+  & .lobby-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    border-radius: 3px;
+    background: var(--plane-2);
+    &[data-on] {
+      box-shadow: inset 3px 0 0 var(--lit);
+    }
+  }
+  & .pick-time[aria-pressed="true"],
+  & .pick-time[aria-pressed="true"]:hover {
+    background: var(--select);
+    color: var(--on-select);
+  }
+  /* What you need now and then: one line until it's pressed. */
+  & .play-more > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+    &::-webkit-details-marker {
+      display: none;
+    }
+    & > svg:last-child {
+      margin-left: auto;
+      color: var(--muted);
+      transition: transform 0.14s ease;
+    }
+  }
+  & .play-more[open] > summary > svg:last-child {
+    transform: rotate(180deg);
+  }
+  & .play-chat > summary {
+    padding: 0.5rem 1rem;
+  }
   /* A code to type into the game. */
   & .code-plate {
     padding: 0.1875rem 0.5rem;

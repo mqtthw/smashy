@@ -10,6 +10,8 @@
 //   rolls, dodges, getups, ledge getups.
 // - 10: on the respawn platform (ft_0D4D.c, the Rebirth state's start), in the second slot.
 // - 120: a tech (ftCo_Passive.c, ftCo_PassiveWall.c, ftCo_PassiveCeil.c), in the second slot.
+// - 4 and 12: struck, by an ordinary hit or a fiery one (ftCo_Damage.c ftCo_8008DA4C); 71: a fiery move's flicker, asked for
+//   by the move's own script; 118: an attack power shielded (ftcoll.c). Round 1666, for the power shield trainer and Wobble.
 // This runs each script as the game does and writes the colour it leaves on every frame (red, green, blue, strength
 // 0-255, or null for none) for one turn of its loop, and the spells' lengths (PlCo.dat's common numbers), to
 // src/lib/colourAnims.data.ts: numbers only, so it stays in the public copy.
@@ -37,9 +39,14 @@ function run(id) {
   const out = [];
   let ptr = start;
   let timer = 0;
+  const loops = [];
+  const calls = [];
   let on = false;
   let col = [0, 0, 0, 0];
   let step = [0, 0, 0, 0];
+  // A colored light shone on them as well (round 1666: a fiery move's wind-up): its color, strength and fade.
+  let [lit, light, lightStep] = [false, [0, 0, 0, 0], [0, 0, 0, 0]];
+  const lights = [];
   const rgba = (p) => [d.data[p], d.data[p + 1], d.data[p + 2], d.data[p + 3]];
   for (let frame = 0; frame < 400; frame++) {
     if (ptr !== null && timer !== 0) timer--;
@@ -54,13 +61,33 @@ function run(id) {
       } else if (op === 1 || op === 11) {
         timer += val;
         ptr += 4;
+      } else if (op === 3) {
+        loops.push({ at: ptr + 4, left: val }); // round 1666: run what follows this many times
+        ptr += 4;
+      } else if (op === 4) {
+        const loop = loops.at(-1);
+        if (--loop.left > 0) ptr = loop.at;
+        else {
+          loops.pop();
+          ptr += 4;
+        }
+      } else if (op === 5) {
+        calls.push(ptr + 8);
+        ptr = d.u32(ptr + 4);
+      } else if (op === 6) {
+        ptr = calls.pop();
+      } else if (op === 21) {
+        ptr += 20; // an effect on the fighter (sparks, puffs): not a colour
+      } else if (op === 22) {
+        ptr += 12; // a sound
       } else if (op === 7) {
         const to = d.u32(ptr + 4);
         if (to === start) looped = true;
         ptr = to;
         if (looped) break;
       } else if (op === 12 || op === 20) {
-        on = false; // 12 also stops the light, which these never switch on
+        on = false;
+        if (op === 12) lit = false;
         ptr += 4;
       } else if (op === 18) {
         on = true;
@@ -73,21 +100,30 @@ function run(id) {
         step = to.map((v, i) => (0.5 + v - col[i]) / n);
         ptr += 8;
       } else if (op === 16 || op === 17) {
-        ptr += 4; // the light's direction, or the light off: not used by these
-      } else if (op === 13 || op === 14 || op === 15) {
-        ptr += 8; // a light colour (the light is never switched on by these)
+        if (op === 17) lit = false; // (16: only where the light comes from)
+        ptr += 4;
+      } else if (op === 13 || op === 14) {
+        if (op === 13) lit = true;
+        light = rgba(ptr + 4);
+        lightStep = [0, 0, 0, 0];
+        ptr += 8;
+      } else if (op === 15) {
+        lightStep = rgba(ptr + 4).map((v, i) => (0.5 + v - light[i]) / val);
+        ptr += 8;
       } else throw new Error(`colour animation ${id}: command ${op} isn't read here`);
     }
-    if (looped) return { frames: out, loop: true };
-    if (ptr === null) return { frames: out, loop: false };
+    if (looped) return { frames: out, loop: true, ...(lights.some(Boolean) ? { lights } : {}) };
+    if (ptr === null) return { frames: out, loop: false, ...(lights.some(Boolean) ? { lights } : {}) };
     if (on) col = col.map((v, i) => v + step[i]);
     // The game keeps the colour as bytes (x2C_hex: each channel truncated) and draws that.
+    if (lit) light = light.map((v, i) => v + lightStep[i]);
+    lights.push(lit ? light.map((v) => Math.max(0, Math.min(255, Math.trunc(v)))) : null);
     out.push(on ? col.map((v) => Math.max(0, Math.min(255, Math.trunc(v)))) : null);
   }
   throw new Error(`colour animation ${id} ran on past 400 frames without looping`);
 }
 
-const IDS = [2, 3, 9, 10, 120];
+const IDS = [2, 3, 4, 9, 10, 12, 71, 118, 120];
 const anims = Object.fromEntries(IDS.map((id) => [id, { priority: d.data[table + id * 8 + 4], second: d.data[table + id * 8 + 5] === 1, ...run(id) }]));
 const spell = (o) => d.s32(common + o);
 // ftCommonData offsets (decomp ft/ftcommon.h users): x5D8 respawn (ft_0D4D.c), x49C ledge (ftCo_CliffWait.c),
@@ -98,8 +134,9 @@ const file = `// Made by tools/melee-disc/build-colour-anims.mjs from Matthew's 
 // over a fighter who can't be hit, and how long its timed spells last. Numbers only. Don't edit by hand.
 
 /** A colour animation: the colour on each frame of one turn ([r, g, b, strength 0-255], or null for none), whether
- *  it loops, its priority (a higher or equal one replaces it) and whether it plays in the fighter's second slot. */
-export type ColourAnim = { frames: ([number, number, number, number] | null)[]; loop: boolean; priority: number; second: boolean };
+ *  it loops, its priority (a higher or equal one replaces it) and whether it plays in the fighter's second slot.
+ *  lights: a colored light shone on them too, each frame ([r, g, b, strength 0-255]): added to them, not laid over. */
+export type ColourAnim = { frames: ([number, number, number, number] | null)[]; loop: boolean; priority: number; second: boolean; lights?: ([number, number, number, number] | null)[] };
 
 export const COLOUR_ANIMS: Record<number, ColourAnim> = ${JSON.stringify(anims)};
 

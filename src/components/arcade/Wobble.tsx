@@ -1,7 +1,8 @@
 "use client";
 // Wobble (round 1663; the rules and what is and isn't the game's are in lib/wobble.ts): one button, 200 presses a minute.
-// Four clicks count in, then each press is a hit, Popo and Nana in turn (wobbleScene.ts, round 1664: from the game's files). The click stops after a while, then the
-// notes do, and the player keeps the rhythm alone. A gap too long, or a press too soon to do anything, and the
+// Four clicks count in, then each press is both climbers' button, as in the game: whoever is free moves, so Popo and Nana hit in turn
+// (wobbleScene.ts, round 1664: from the game's files). The hold is played frame by frame by the game's own rules, checked against
+// recordings of the running game (round 1666). The click stops after a while, then the notes do, and the player keeps the rhythm alone. A gap too long, or a press too soon to do anything, and the
 // opponent is out. The presses' own times are what's judged, so a screen's or speaker's delay doesn't matter.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
@@ -19,7 +20,7 @@ import { figuresReady } from "@/lib/outlines";
 import { sharpen } from "@/lib/sharpCanvas";
 import { figures, loadFigures } from "@/lib/timingArt";
 import { useStoredState } from "@/lib/useStoredState";
-import { BEAT_FRAMES, BEAT_MS, CLICK_UNTIL, FRAME, GOAL_PERCENT, HOLD, NOTES_UNTIL, holdPercent, isOut, newHold, outAt, pressHold, rhythm, whyOver, type Hold } from "@/lib/wobble";
+import { BEAT_FRAMES, BEAT_MS, CLICK_UNTIL, FRAME, GOAL_PERCENT, HOLDS, NOTES_UNTIL, playHold, pressBy, rhythm, shownPercent, whyOver, type Hold } from "@/lib/wobble";
 
 const W = 640;
 const H = 300;
@@ -31,12 +32,14 @@ const COUNT_IN = 4;
 /** Where Fox is held, and pixels a game unit. */
 const FOX_X = 312;
 const S = 10.5;
-/** How long past the limit before the opponent is called out: a press made in time can arrive a little later (ms). */
-const GRACE = 70;
 /** From the end of the hold to the result (ms). */
 const AFTER = 1300;
 
-type Live = { start: number; hold: Hold; over: number | null; why: ReturnType<typeof whyOver> | null; clicked: number };
+/** `presses` and `over` are times (ms); `hold` is the hold on the frame last shown; `heard`, how many hits have sounded. */
+type Live = { start: number; presses: number[]; hold: Hold; over: number | null; why: ReturnType<typeof whyOver> | null; clicked: number; heard: number };
+/** The presses as the game's frames, from the first. */
+const framesOf = (s: Live) => s.presses.map((p) => Math.round((p - s.presses[0]) / FRAME));
+const frameAt = (s: Live, now: number) => (s.presses.length ? Math.max(0, Math.floor((now - s.presses[0]) / FRAME)) : Math.floor((now - (Number.isFinite(s.start) ? s.start : 0)) / FRAME) - 1e8);
 
 /** The click and the hits' two drums, made here from plain tones. Silent where the browser has no sound or won't start it. */
 class Drums {
@@ -84,14 +87,14 @@ class Drums {
 function draw(ctx: CanvasRenderingContext2D, s: Live, now: number, color: string) {
   sharpen(ctx, W, H);
   ctx.clearRect(0, 0, W, H);
-  const { hits } = s.hold;
-  const last = hits.at(-1);
-  const since = last ? now - last.at : Infinity;
-  drawWobble(ctx, W, H, FLOOR, { hits, now, over: s.over, won: s.why === "goal" }, { x: FOX_X, s: S });
+  const { presses } = s;
+  const since = presses.length ? now - presses.at(-1)! : Infinity;
+  const f = frameAt(s, now);
+  drawWobble(ctx, W, H, FLOOR, { f, hold: s.hold }, { x: FOX_X, s: S });
   // The hold: a ring that closes as the time for the next press runs out.
-  const limit = outAt(s.hold);
-  if (limit !== null && s.over === null) {
-    const left = Math.max(0, Math.min(1, (limit - now) / (HOLD * FRAME)));
+  const limit = presses.length && s.over === null ? pressBy(framesOf(s), f) : null;
+  if (limit !== null) {
+    const left = Math.max(0, Math.min(1, (limit - f) / HOLDS[1]));
     ctx.lineWidth = 6;
     ctx.lineCap = "round";
     ctx.strokeStyle = "rgba(8,5,32,0.6)";
@@ -107,8 +110,8 @@ function draw(ctx: CanvasRenderingContext2D, s: Live, now: number, color: string
   ctx.fillStyle = "rgba(8,5,32,0.55)";
   ctx.fillRect(0, LANE - 21, W, 42);
   const beat = (now - s.start) / BEAT_MS;
-  const first = hits.length ? Math.round((hits[0].at - s.start) / BEAT_MS) : COUNT_IN;
-  const fade = hits.length <= NOTES_UNTIL ? 1 : Math.max(0, 1 - (hits.length - NOTES_UNTIL) / 4);
+  const first = presses.length ? Math.round((presses[0] - s.start) / BEAT_MS) : COUNT_IN;
+  const fade = presses.length <= NOTES_UNTIL ? 1 : Math.max(0, 1 - (presses.length - NOTES_UNTIL) / 4);
   for (let i = Math.floor(beat) - 1; i < beat + 6; i++) {
     const x = RING + (i - beat) * STEP;
     if (i < 0 || x < RING - 60) continue;
@@ -138,10 +141,9 @@ function draw(ctx: CanvasRenderingContext2D, s: Live, now: number, color: string
   ctx.fillStyle = "rgba(255,255,255,0.16)";
   ctx.fillRect(x0, y, x1 - x0, 9);
   ctx.fillStyle = color;
-  ctx.fillRect(xOf(16.5), y, xOf(HOLD) - xOf(16.5), 9);
+  ctx.fillRect(xOf(HOLDS[0] - 0.5), y, xOf(HOLDS[1] + 0.5) - xOf(HOLDS[0] - 0.5), 9);
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(xOf(BEAT_FRAMES) - 1.5, y - 5, 3, 19);
-  const presses = [...hits.map((x) => x.at), ...s.hold.wasted].sort((a, b) => a - b);
   for (let i = Math.max(1, presses.length - 5); i < presses.length; i++) {
     const x = xOf((presses[i] - presses[i - 1]) / FRAME);
     ctx.globalAlpha = 1 - (presses.length - 1 - i) * 0.2;
@@ -180,23 +182,11 @@ export default function Wobble() {
     drums.current = null;
   }, []);
 
-  const finish = useCallback((s: Live, at: number) => {
-    if (s.over !== null) return;
-    s.over = at;
-    s.why = whyOver(s.hold);
-    if (s.why !== "goal" && kept.current.sound) drums.current?.out();
-  }, []);
-
   const press = useCallback((at: number) => {
     const s = live.current;
     if (!s || s.over !== null || at < s.start + (COUNT_IN - 0.5) * BEAT_MS) return;
-    const by = pressHold(s.hold, at);
-    if (by) {
-      if (kept.current.sound) drums.current?.hit(by);
-      setPercent(holdPercent(s.hold));
-      if (whyOver(s.hold) === "goal") finish(s, performance.now());
-    } else if (isOut(s.hold, at)) finish(s, performance.now());
-  }, [finish]);
+    s.presses.push(at);
+  }, []);
 
   // `run` counts the tries: each one is a new hold. A page kept hidden and shown again starts its try over.
   useEffect(() => {
@@ -204,7 +194,7 @@ export default function Wobble() {
     loadFigures(WOBBLE_FIGURES);
     const asked = performance.now();
     let ready = false;
-    const s: Live = { start: Infinity, hold: newHold(), over: null, why: null, clicked: -1 };
+    const s: Live = { start: Infinity, presses: [], hold: playHold([], -1), over: null, why: null, clicked: -1, heard: 0 };
     live.current = s;
     let raf = 0;
     const tick = (now: number) => {
@@ -219,14 +209,25 @@ export default function Wobble() {
       const at = s.start + next * BEAT_MS;
       if (at - now < 120) {
         s.clicked = next;
-        if (s.over === null && s.hold.hits.length < CLICK_UNTIL && kept.current.sound && at >= now - 30) drums.current?.click((at - now) / 1000, next < COUNT_IN);
+        if (s.over === null && s.presses.length < CLICK_UNTIL && kept.current.sound && at >= now - 30) drums.current?.click((at - now) / 1000, next < COUNT_IN);
       }
-      if (s.over === null && isOut(s.hold, now - GRACE)) finish(s, now);
+      if (s.presses.length) {
+        s.hold = playHold(framesOf(s), frameAt(s, now));
+        // A hit sounds as it lands, as in the game: a pummel 12 frames after its press, a tilt 11.
+        for (const hit of s.hold.hits.slice(s.heard)) if (kept.current.sound) drums.current?.hit(hit.by);
+        if (s.hold.hits.length !== s.heard) setPercent(shownPercent(s.hold));
+        s.heard = s.hold.hits.length;
+        if (s.over === null && (s.hold.out !== null || shownPercent(s.hold) >= GOAL_PERCENT)) {
+          s.over = now;
+          s.why = whyOver(s.hold);
+          if (s.why !== "goal" && kept.current.sound) drums.current?.out();
+        }
+      }
       const ctx = canvas.current?.getContext("2d");
       if (ctx) draw(ctx, s, now, look.color);
       if (s.over !== null && now - s.over > AFTER) {
-        const got = holdPercent(s.hold);
-        setResult({ percent: got, why: s.why ?? "slow", beat: rhythm(s.hold) });
+        const got = shownPercent(s.hold);
+        setResult({ percent: got, why: s.why ?? "slow", beat: rhythm(s.presses) });
         if (got > kept.current.best) setBest(String(got));
         setScreen("over");
         return;
@@ -235,7 +236,7 @@ export default function Wobble() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [screen, run, finish, look.color, setBest]);
+  }, [screen, run, look.color, setBest]);
 
   useEffect(() => {
     if (screen !== "play") return;

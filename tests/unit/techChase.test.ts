@@ -103,21 +103,23 @@ describe("the tech-chase trainer, in Melee's frames", () => {
       for (const w of [d.techRoll, d.up.forward, d.up.back, d.down.forward, d.down.back]) {
         expect(w.path).toHaveLength(w.frames);
         expect(w.path!.at(-1)).toBe(1);
+        // None goes back on itself once under way (misread animations did, until round 1667).
+        expect(w.path!.every((x, i, p) => i === 0 || x >= p[i - 1] || x <= 0.25 || x >= 0.9)).toBe(true);
       }
       expect(d.techRoll.pathBack).toHaveLength(d.techRoll.frames);
     }
-    // Fox's forward tech roll (read from the disc): moving by frame 6, halfway on frame 18, there by frame 29.
+    // Fox's forward tech roll (read from the disc, correctly since round 1667): moving by frame 7, halfway on frame 15, there by frame 29.
     const roll = TECH_DATA.fox.techRoll.path!;
-    expect(roll.findIndex((x) => x >= 0.5) + 1).toBe(18);
+    expect(roll.findIndex((x) => x >= 0.5) + 1).toBe(15);
     expect(roll.indexOf(1) + 1).toBe(29);
     // A script's roll counts as arriving the frame it is halfway.
     let s: Script | null = null;
     for (let i = 0; i < 50 && s?.option !== "right"; i++) s = newScript(Math.random, "fox");
     const phase = s!.phases[0];
     expect(phase.path).toBe(roll);
-    expect(phase.arrives).toBe(18);
-    expect(foxAt(s!, 17).spot).toBe(0);
-    expect(foxAt(s!, 18).spot).toBe(1);
+    expect(phase.arrives).toBe(15);
+    expect(foxAt(s!, 14).spot).toBe(0);
+    expect(foxAt(s!, 15).spot).toBe(1);
   });
 
   it("plays as six characters, each with their own grab and hit read from the game (round 974)", () => {

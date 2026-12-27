@@ -2,7 +2,7 @@
 // start.gg requests, and slows down one signed-out address that opens start.gg-backed pages faster
 // than a person would (see lib/guestPages.ts).
 import { NextResponse, type NextRequest } from "next/server";
-import { GUEST_PAGES_RETRY_S, countsAsCrawlerPage, countsAsGuestPage, crawlerName, crawlerOffLimits, isPlayerPage, isSearchEngine, isAiTrainingCrawler, isCrawler, notABrowser, takeCrawlerPage, takeGuestPage } from "@/lib/guestPages";
+import { GUEST_PAGES_RETRY_S, countsAsCrawlerPage, countsAsGuestPage, crawlerName, crawlerOffLimits, isPlayerPage, isSearchEngine, isAiTrainingCrawler, isCrawler, isLinkToolCrawler, notABrowser, takeCrawlerPage, takeGuestPage } from "@/lib/guestPages";
 import { updateSession } from "@/lib/supabase/proxy";
 import { apiBucket, takeApiCall } from "@/lib/apiLimit";
 import { canonicalLinkHeader, oldAddressRedirect } from "@/lib/siteMeta";
@@ -18,6 +18,13 @@ export async function proxy(request: NextRequest) {
   // cheap refusal here, before any page is built. robots.txt itself stays readable.
   if (isAiTrainingCrawler(ua) && request.nextUrl.pathname !== "/robots.txt") {
     return new NextResponse("Smashy isn't open to AI training crawlers. See /robots.txt.\n", {
+      status: 403,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "public, max-age=86400" },
+    });
+  }
+  // Link-research tools' crawlers (round 1669): the same cheap refusal, everywhere.
+  if (isLinkToolCrawler(ua) && request.nextUrl.pathname !== "/robots.txt") {
+    return new NextResponse("Smashy isn't open to link-research crawlers. See /robots.txt.\n", {
       status: 403,
       headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "public, max-age=86400" },
     });
@@ -90,7 +97,7 @@ export async function proxy(request: NextRequest) {
  * Round 1012: and only the requests it has a job for. A guest opening an ordinary page (the Feed, Discuss,
  * a character page…) needs nothing from it, and those were most of what was left. It still runs for:
  * anyone with a sign-in cookie (keeping the login fresh), the pages with crawler and guest limits
- * (players, tournaments, brackets, sets), AI training crawlers (turned away everywhere), Vercel's own
+ * (players, tournaments, brackets, sets), AI training and link-tool crawlers (turned away everywhere), Vercel's own
  * addresses (the old address's redirect, the "real page is on smashy.gg" header), and the public API.
  * Each entry below is one of those; Next's config must be written out, so the page pattern repeats.
  */
@@ -111,10 +118,10 @@ export const config = {
         { type: "header", key: "purpose", value: "prefetch" },
       ],
     },
-    // Same names as AI_TRAINING_CRAWLERS in lib/guestPages.ts (a test keeps the two lists together).
+    // Same names as AI_TRAINING_CRAWLERS and LINK_TOOL_CRAWLERS in lib/guestPages.ts (a test keeps the two lists together).
     {
       source: "/((?!(?:_next/static|_next/image|favicon\\.ico|icon|apple-icon|sw\\.js|manifest\\.webmanifest|robots\\.txt|v)(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
-      has: [{ type: "header", key: "user-agent", value: ".*(?:GPTBot|ClaudeBot|anthropic-ai|meta-externalagent|Amazonbot|CCBot|Bytespider|Applebot-Extended|cohere-training-data-crawler|Diffbot|Timpibot|ImagesiftBot|omgili).*" }],
+      has: [{ type: "header", key: "user-agent", value: ".*(?:GPTBot|ClaudeBot|anthropic-ai|meta-externalagent|Amazonbot|CCBot|Bytespider|Applebot-Extended|cohere-training-data-crawler|Diffbot|Timpibot|ImagesiftBot|omgili|SERankingBacklinksBot|AhrefsBot|SemrushBot|MJ12bot|DotBot|DataForSeoBot|BLEXBot|serpstatbot|Barkrowler).*" }],
     },
     {
       source: "/((?!(?:_next/static|_next/image|favicon\\.ico|icon|apple-icon|sw\\.js|manifest\\.webmanifest|robots\\.txt|v)(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",

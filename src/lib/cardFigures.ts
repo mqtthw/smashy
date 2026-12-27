@@ -14,7 +14,7 @@ export const cardsFile = (who: string) => `${who}.cards`;
 
 /** A full outlines file cut down to `states` (every frame of each; anything not listed per state is kept whole). */
 export function cardSubset(full: Record<string, unknown>, states: string[]): Record<string, unknown> {
-  const want = new Set(states.flatMap((s) => [s, `${s}#partner`]));
+  const want = new Set(states.flatMap((s) => [s, `${s}#partner`, `${s}<`]));
   const only = (rec: unknown) => Object.fromEntries(Object.entries((rec ?? {}) as Record<string, unknown>).filter(([k]) => want.has(k)));
   const out: Record<string, unknown> = { ...full };
   for (const key of ["states", "lines", "swords"]) if (full[key]) out[key] = only(full[key]);

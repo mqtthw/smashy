@@ -94,6 +94,19 @@ export function isAiTrainingCrawler(userAgent: string | null): boolean {
   return AI_TRAINING.test(userAgent ?? "");
 }
 
+/**
+ * Crawlers of link-research tools sold to marketers (round 1669). They list who links to whom for their paying
+ * customers and send Smashy nobody. On 2026-12-27 SERankingBacklinksBot was opening about 1,100 player pages an hour,
+ * a different player each time: 417 of the 444 player pages opened in 24 minutes, and over three quarters of
+ * everything the site asked its database. Turned away everywhere, like the AI training crawlers above.
+ */
+export const LINK_TOOL_CRAWLERS = ["SERankingBacklinksBot", "AhrefsBot", "SemrushBot", "MJ12bot", "DotBot", "DataForSeoBot", "BLEXBot", "serpstatbot", "Barkrowler"];
+const LINK_TOOL = new RegExp(LINK_TOOL_CRAWLERS.join("|"), "i");
+
+export function isLinkToolCrawler(userAgent: string | null): boolean {
+  return LINK_TOOL.test(userAgent ?? "");
+}
+
 /** A crawler or scraper going by the name it gives itself (link-preview fetchers aren't counted as one). */
 export function isCrawler(userAgent: string | null): boolean {
   const ua = userAgent ?? "";

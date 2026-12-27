@@ -69,7 +69,7 @@ export function pageMeta(title: string, description: string, extra: Metadata = {
  */
 // Round 1170: the Arcade games that show the game (their cards painted from it, tools/melee-disc/build-arcade-cards.mjs).
 export type CardPicture = "di" | "kill" | "tech-chase" | "replay" | "major" | "punish" | "exchange" | "name" | "react" | "stage" | "frames" | "move" | "shield" | "higher-lower" | "sets" | "player" | "gauntlet" | "arcade" | "l-cancel" | "short-hop" | "powershield" | "wobble" | "parry" | "tech" | "tech-read" | "ledge" | "getup" | "dodge";
-export const CARD_PICTURES_VERSION = 4; // 2: round 1135, the replay player's new picture; 3: round 1171; 4: round 1366, every Arcade page has one
+export const CARD_PICTURES_VERSION = 5; // 2: round 1135, the replay player's new picture; 3: round 1171; 4: round 1366, every Arcade page has one; 5: round 1667
 export function cardPicture(name: CardPicture, alt: string): { url: string; width: number; height: number; alt: string } {
   return process.env.ARCADE_CARD_PICTURES ? { url: `/outlines/melee/cards/${name}.jpg?v=${CARD_PICTURES_VERSION}`, width: 1200, height: 630, alt } : SITE_IMAGE;
 }

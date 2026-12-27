@@ -12,7 +12,6 @@ import type { ChatMessage } from "@/lib/play";
 import { subscribeAsUser } from "@/lib/supabase/realtime";
 import LiveReportButton from "./LiveReportButton";
 import PlayerName from "./PlayerName";
-import PingToggle from "./PingToggle";
 import { tryAction } from "./tryAction";
 import Hint from "@/components/ui/Hint";
 import { isPlayGame } from "@/lib/playGames";
@@ -25,7 +24,7 @@ const time = (iso: string, timeZone: string, locale: string) =>
   new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone }).format(new Date(iso));
 
 /** Live chat for one room. New messages arrive instantly via Supabase Realtime. */
-export default function ChatRoom({ room, initial: fresh, viewerId, pingOn = false }: { room: Room; initial: ChatMessage[] | null; viewerId: string; pingOn?: boolean }) {
+export default function ChatRoom({ room, initial: fresh, viewerId }: { room: Room; initial: ChatMessage[] | null; viewerId: string }) {
   const game = isPlayGame(room) ? room : null;
   const [note, setNote] = useState<string | null>(null);
   const router = useRouter();
@@ -148,12 +147,6 @@ export default function ChatRoom({ room, initial: fresh, viewerId, pingOn = fals
 
   return (
     <div className="flex flex-col">
-      {game && (
-        <div className="flex items-center gap-2 px-4 pt-2">
-          <PingToggle game={game} on={pingOn} />
-          <Hint>{t("playnow.ping.hint")}</Hint>
-        </div>
-      )}
       <div className="relative">
       <div
         ref={listRef}
@@ -243,9 +236,12 @@ export default function ChatRoom({ room, initial: fresh, viewerId, pingOn = fals
             {t("play.chat.send")}
           </button>
         </div>
-        <p role="status" className="text-xs text-muted">
-          {error ? <span className="text-danger">{error}</span> : note ?? t("play.chat.note")}
-        </p>
+        <div className="flex items-center gap-2">
+          <p role="status" className="text-xs text-muted">
+            {error ? <span className="text-danger">{error}</span> : note ?? t("play.chat.note")}
+          </p>
+          {game && <Hint>{t("playnow.ping.hint")}</Hint>}
+        </div>
       </form>
     </div>
   );

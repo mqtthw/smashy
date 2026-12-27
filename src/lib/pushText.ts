@@ -71,6 +71,11 @@ export function notificationPush(n: PushNotificationInput, t: Tr = english): Pus
     case "play_ping_main": return { title: t("playnow.alert.pingMain", { who, character: pingCharacter(n.eventName, n.eventHref) }), body: t("playnow.alert.pingBody"), url: n.eventHref ?? "/play", tag: `play-ping-${n.eventName ?? ""}` };
     case "play_request": return { title: t("playnow.alert.request", { who, game: gameShort(n.eventName) }), body: t("playnow.alert.requestBody"), url: n.eventHref ?? "/play", tag: `play-request-${n.actor?.handle ?? ""}` };
     case "play_accepted": return { title: t("playnow.alert.accepted", { who, game: gameShort(n.eventName) }), body: t("playnow.alert.acceptedBody"), url: n.eventHref ?? "/play", tag: `play-request-${n.actor?.handle ?? ""}` };
+    // Game times (round 1668).
+    case "play_time_new": return { title: t("playnow.notif.timeNew", { who, game: gameShort(n.eventName) }), body: t("playnow.alert.timeNewBody"), url: n.eventHref ?? "/play", tag: `play-time-new-${n.eventName ?? ""}` };
+    case "play_time_join": return { title: t("playnow.notif.timeJoin", { who, game: gameShort(n.eventName) }), body: t("playnow.alert.timeJoinBody"), url: n.eventHref ?? "/play" };
+    case "play_time_soon": return { title: t("playnow.notif.timeSoon", { game: gameShort(n.eventName) }), body: t("playnow.alert.timeSoonBody"), url: n.eventHref ?? "/play", tag: `play-time-soon-${n.eventName ?? ""}` };
+    case "play_time_off": return { title: t("playnow.notif.timeOff", { who, game: gameShort(n.eventName) }), body: "", url: n.eventHref ?? "/play" };
     case "set_ready": return { title: t("alert.youreUp"), body: eventName ? t("alert.youreUpBody", { event: eventName }) : t("alert.setReady"), url: n.eventHref ?? "/notifications" };
     case "event_reminder": return { title: eventName ? t("alert.comingUp", { event: eventName }) : t("alert.comingUpSomething"), body: t("alert.goodLuck"), url: n.eventHref ?? "/events" };
     default: return null;

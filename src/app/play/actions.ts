@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { GAME_KEYS, type GameKey } from "@/lib/games";
 import { CHAT_MAX_LENGTH, CHAT_ROOMS, chatContactInfoReason, contactInfoReason, type ChatRoom } from "@/lib/guardrails";
 import type { ChatMessage } from "@/lib/play";
-import { isPlayGame, LOOKING_MINUTES, slowModeKey, tagsMatchmaking } from "@/lib/playGames";
+import { isPlayGame, isPlaySkill, LOOKING_MINUTES, slowModeKey, tagsMatchmaking } from "@/lib/playGames";
 import { taggedCharacters } from "@/lib/characterTags";
 import { characterName } from "@/lib/characters";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -345,4 +345,56 @@ export async function savePlayCode(game: string, code: string): Promise<{ ok?: b
   if (error) return { error: t("playnow.err.failed") };
   refresh();
   return { ok: true };
+}
+
+// ---------- Game times (round 1668) ----------
+
+const isId = (id: unknown): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id);
+
+/** "Ultimate, Thursday 8pm": sets a time others can join. `at` is an ISO time worked out in the player's browser. */
+export async function planPlayTime(game: string, at: string, skill: string): Promise<{ error?: string }> {
+  await requireUser();
+  const t = await getT();
+  if (!isPlayGame(game)) return { error: t("play.err.pickGame") };
+  const when = typeof at === "string" ? Date.parse(at) : NaN;
+  if (!isPlaySkill(skill) || !Number.isFinite(when)) return { error: t("play.err.fillAll") };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("plan_play_time", { p_game: game, p_starts_at: new Date(when).toISOString(), p_skill: skill });
+  if (error) {
+    if (isBirthdayNeeded(error)) return { error: t("people.err.needBirthday") };
+    if (error.code === "22023") return { error: t("playnow.err.timeRange") };
+    if (error.code === "P0409") return { error: t("playnow.err.timeMax") };
+    if (error.code === "P0429") return { error: t("playnow.err.timeDaily") }; // 10 a day, not the play requests' short limit
+    return { error: t("playnow.err.failed") };
+  }
+  refresh();
+  return {};
+}
+
+export async function joinPlayTime(id: string): Promise<{ error?: string }> {
+  await requireUser();
+  const t = await getT();
+  if (!isId(id)) return { error: t("playnow.err.timeOver") };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("join_play_time", { p_id: id });
+  if (error) {
+    if (isBirthdayNeeded(error)) return { error: t("people.err.needBirthday") };
+    if (error.code !== "P0409" && error.code !== "P0002") return { error: t("playnow.err.failed") };
+    refresh(); // full, or called off: show the list as it is now
+    return { error: t(error.code === "P0409" ? "playnow.err.timeFull" : "playnow.err.timeOver") };
+  }
+  refresh();
+  return {};
+}
+
+/** Leave a time; for whoever set it, call it off (the others hear). */
+export async function leavePlayTime(id: string): Promise<{ error?: string }> {
+  await requireUser();
+  const t = await getT();
+  if (!isId(id)) return { error: t("playnow.err.timeOver") };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("leave_play_time", { p_id: id });
+  if (error) return { error: t("playnow.err.failed") };
+  refresh();
+  return {};
 }

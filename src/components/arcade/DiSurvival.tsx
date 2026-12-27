@@ -108,11 +108,14 @@ const setWith = (who: string, state: string) => [figs[who], killFigs[who]].find(
  * red block where the attacker should be: the file only started downloading as the hit began, so the wind-up, the
  * cue this trainer teaches, was missed the first time each attacker came up).
  */
-const ready = (who: string, state: string) => {
+const ready = (who: string, state: string, mirrored: boolean) => {
   const o = setWith(who, state);
   // No file has the move: ready once both have answered (the open-source copy has no pictures at all).
-  return o ? picturesReady(o, state) : settled.has(who);
+  return o ? picturesReady(o, state, mirrored) : settled.has(who);
 };
+/** ...and everything a hit shows: the attacker facing its way, you facing them. */
+const hitReady = (scene: { attacker: string; state: string; pose: string }, victim: string, facing: number) =>
+  ready(scene.attacker, scene.state, facing < 0) && ready(scene.attacker, "Wait", facing < 0) && ready(victim, "Wait", facing > 0) && ready(victim, scene.pose, facing > 0);
 /** How long a hit waits for its pictures before starting anyway (a file that never arrives shows the plain shapes). */
 const LOAD_WAIT_MS = 8000;
 const FLIGHT_ZOOM_FRAMES = 24; // the camera pulling back as the flight starts
@@ -181,7 +184,7 @@ function draw(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   // The attacker: their move up to the frame it hits, held through the freeze, then the rest of it.
   const face = hit.facing;
   // Still loading: standing once their standing pictures are here (not a flat shape that pops into the picture).
-  if (scene && (g.phase !== "loading" || ready(scene.attacker, "Wait"))) {
+  if (scene && (g.phase !== "loading" || ready(scene.attacker, "Wait", face < 0))) {
     // Frames into the move (the wind-up starts with the attacker standing, LEAD_FRAMES; still loading: standing too).
     const into = g.phase === "loading" ? -1 : g.phase === "windup" ? f - LEAD_FRAMES : 0;
     const frame = g.phase === "windup" ? Math.min(scene.hit, into + 1) : g.phase === "freeze" ? scene.hit : scene.hit + f;
@@ -342,7 +345,7 @@ export default function DiSurvival() {
     queued.current = null;
     Object.assign(g, { hit, scene, at: now, solved: null });
     // Both fighters' pictures first: the attacker's move, and you standing and in the pose the hit puts you in.
-    if (!scene || (ready(scene.attacker, scene.state) && ready(scene.attacker, "Wait") && ready(g.victim, "Wait") && ready(g.victim, scene.pose))) begin(now);
+    if (!scene || hitReady(scene, g.victim, hit.facing)) begin(now);
     else {
       g.phase = "loading";
       setHud((h) => ({ ...h, phase: "loading", hit, note: null }));
@@ -370,7 +373,7 @@ export default function DiSurvival() {
     let id = requestAnimationFrame(function frame(now) {
       const g = game.current;
       const f = framesAt(now - g.at);
-      if (g.phase === "loading" && g.scene && ((ready(g.scene.attacker, g.scene.state) && ready(g.scene.attacker, "Wait") && ready(g.victim, "Wait") && ready(g.victim, g.scene.pose)) || now - g.at > LOAD_WAIT_MS)) {
+      if (g.phase === "loading" && g.scene && (hitReady(g.scene, g.victim, g.hit?.facing ?? 1) || now - g.at > LOAD_WAIT_MS)) {
         begin(now);
       } else if (g.phase === "windup" && g.scene && f >= LEAD_FRAMES + g.scene.windup) {
         // The move lands: the freeze starts.

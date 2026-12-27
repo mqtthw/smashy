@@ -63,11 +63,11 @@ export default function HostLobbyForm({ defaultGame, defaultRegion, slippiCode =
   const hint = CONNECT[game].placeholder;
   if (hosting && Date.parse(hosting.closesAt) > now) {
     if (!showing || hosting.game === showing) return null;
-    return <Link href={`/play?room=${hosting.game}`} className="btn btn-md btn-outline">{t("play.host.yours", { game: GAMES[hosting.game].short })}</Link>;
+    return <Link href={`/play?room=${hosting.game}`} className="btn btn-md btn-outline self-start">{t("play.host.yours", { game: GAMES[hosting.game].short })}</Link>;
   }
   if (!open) {
     return (
-      <button ref={opener} type="button" onClick={() => setOpen(true)} className="btn btn-md btn-outline">
+      <button ref={opener} type="button" onClick={() => setOpen(true)} className="btn btn-md btn-outline self-start">
         {t("play.host.button")}
       </button>
     );

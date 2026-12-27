@@ -3,7 +3,7 @@
 // (lib/replayFigures.ts, lib/outlines.ts paintFigure), on the stage's real shape (lib/stageDraw.ts), with shields,
 // items, port tags and the clock; and the review layers: trails, what each character is doing, their controllers,
 // and the damage and stocks along the bottom.
-import { paintFigure, sheetsIn, spriteReady } from "./outlines";
+import { mirrorState, paintFigure, sheetsIn, spriteReady } from "./outlines";
 import { colourOf } from "./replayClip";
 import { REPLAY_CHARACTERS, figureFrame, figureMiddle, figurePick, shieldAlpha, shieldPress, shieldRadius, shieldShift, shieldTilt, type ReplayFigures } from "./replayFigures";
 import { inCostume } from "./costume";
@@ -81,10 +81,12 @@ export function actionLabel(anim: string | null | undefined): string | null {
  * Whether the painted pictures frames `from` to `to` show are ready, in each player's costume (round 1140: the player
  * starts once the first seconds' are, and waits, as a video does, when it catches up with ones still loading, so no
  * character is drawn from the outline part way through). In-between frames aren't waited for: the whole frame
- * next to one is drawn until it's in.
+ * next to one is drawn until it's in. Every picture missing is asked for (and recoloured) at once: stopping at the first
+ * one started them a quarter second apart (round 1667).
  */
 export function replayPicturesIn(w: Watch, figures: Record<number, ReplayFigures | null>, from: number, to: number): boolean {
   const seen = new Set<string>();
+  let all = true;
   for (const tr of w.tracks) {
     for (let i = Math.max(0, from); i <= Math.min(to, w.frames - 1); i++) {
       if (!tr.present[i]) continue;
@@ -92,15 +94,15 @@ export function replayPicturesIn(w: Watch, figures: Record<number, ReplayFigures
       const base = figures[kind];
       if (!base?.sprites) continue;
       const pick = figurePick(base, w.tracks, tr, i);
-      const at = pick && base.sprites.frames[pick.anim]?.[pick.frame - 1];
+      const at = pick && base.sprites.frames[mirrorState(base, pick.anim, tr.facing[i] < 0)]?.[pick.frame - 1];
       if (!at) continue;
       const key = `${tr.port}|${kind}|${at[0]}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      if (!sheetsIn(inCostume(base, kind === 11 ? "nana" : (REPLAY_CHARACTERS[kind] ?? ""), tr.costume), [at[0]])) return false;
+      if (!sheetsIn(inCostume(base, kind === 11 ? "nana" : (REPLAY_CHARACTERS[kind] ?? ""), tr.costume), [at[0]])) all = false;
     }
   }
-  return true;
+  return all;
 }
 
 /** Draws frame `frame` of `w` filling a W×H canvas area. `cam` is the eased camera; the new one is returned. */
@@ -236,7 +238,7 @@ export function drawReplay(
       // laid over them, as it tints the fighter.
       const tint = fighterColour(tr, frame);
       // The pose half way to the next frame (round 1140) once its picture is in, else the whole frame.
-      const half = pick.half !== undefined && spriteReady(f, `${pick.anim}~`, pick.half + 1);
+      const half = pick.half !== undefined && spriteReady(f, mirrorState(f, `${pick.anim}~`, tr.facing[frame] < 0), pick.half + 1);
       paintFigure(ctx, f, `r:${who}`, half ? `${pick.anim}~` : pick.anim, half ? pick.half! + 1 : pick.frame, 1, PORT_INK[col], PORT_FILL[col], tint);
       ctx.restore();
       // The move's effect from the disc (round 1094: Fox's up-B fire and reflector), at its joint.
@@ -710,7 +712,8 @@ function drawDiscHitSpark(ctx: CanvasRenderingContext2D, tr: Track, shown: Track
   // The element's own spark (ftcoll.c hit_effect_ids): fire 1002, electric 1001, slash 1004; others the normal one.
   const kindOf = element === 1 ? "fire" : element === 2 ? "electric" : element === 3 ? "slash" : strong ? "strong" : "normal";
   if (kindOf !== "normal" && kindOf !== "strong" && drawHitEffect(ctx, kindOf, frame - h, { x: sx(at[0]), y: sy(at[1]), s, scale: 1 })) return true;
-  return drawHitEffect(ctx, strong ? "strong" : "normal", frame - h, { x: sx(at[0]), y: sy(at[1]), s, scale: strong ? 1 : Math.max(0.3, Math.min(1.5, 0.04 * dealt + 0.3)) });
+  // (Which hits get the rare spark isn't in a replay: one in 8, the same ones every time it's watched.)
+  return drawHitEffect(ctx, strong ? "strong" : (h * 5 + tr.port) % 8 === 0 ? "rare" : "normal", frame - h, { x: sx(at[0]), y: sy(at[1]), s, scale: strong ? 1 : Math.max(0.3, Math.min(1.5, 0.04 * dealt + 0.3)) });
 }
 
 function drawHitSpark(ctx: CanvasRenderingContext2D, tr: Track, frame: number, sx: (x: number) => number, sy: (y: number) => number, s: number) {

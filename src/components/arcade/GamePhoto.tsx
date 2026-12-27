@@ -8,7 +8,7 @@
 import { useState } from "react";
 
 /** Raise when the pictures are painted again, so browsers fetch the new ones. */
-const VERSION = 2;
+const VERSION = 3;
 
 /** `eager`: the picture is the first thing on the page (the guests' front page), so it loads at once and first. */
 export default function GamePhoto({ name, fallback, eager = false }: { name: string; fallback: React.ReactNode; eager?: boolean }) {

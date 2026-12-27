@@ -16,6 +16,7 @@ import { refreshTrending } from "@/lib/trendingVideos";
 import { cleanupEmptyConversations } from "@/lib/messages";
 import { cleanupPostImages } from "@/lib/postImages";
 import { cleanupPostVideos } from "@/lib/postVideos";
+import { moveOldVideos } from "@/lib/videoHome";
 import { runRefresh } from "@/lib/refreshJobs";
 import { sendEventReminders } from "@/lib/rsvps";
 import { sendWeeklyDigests } from "@/lib/digest";
@@ -73,6 +74,9 @@ export async function GET(request: Request) {
   // Mondays: the week's most liked clips as a post from @smashyhq (round 843).
   const clipsPost = await postClipsOfWeek().catch((e) => (console.error("Clips of the week post failed", e), "failed"));
   const follows = await sendFollowedSignups({ until: Date.now() + 60_000 }).catch((e) => (console.error("Followed player alerts failed", e), "failed"));
+  // Older members' videos to Cloudflare R2, once the database plan's new month starts (round 1670).
+  const oldVideos = await moveOldVideos().catch((e) => (console.error("Moving older videos failed", e), "failed"));
+  if (oldVideos !== "waiting") console.log("Older videos on R2:", oldVideos);
   // Smash history: winners and top 8s of past majors nobody has opened yet, a few dozen a day. Last, so
   // it only uses the start.gg room the jobs above leave (it stops when start.gg is busy).
   // "Busy" is this server having sent more than a few requests in the last minute, and the jobs above send that many
@@ -88,5 +92,5 @@ export async function GET(request: Request) {
   // Not before the database plan's new month, though (round 1662, historyFillChain.ts).
   if (chainWaits(Date.now())) console.log("Smash history fill chain: waiting for the database plan's new month");
   else after(() => startHistoryFill(1).catch((e) => console.error(e instanceof Error ? e.message : e)));
-  return Response.json({ majors, reels, events, images, chats, reminders, ...regionsAndDigest, welcomes, trending, clipsPost, follows, archive, sets });
+  return Response.json({ majors, reels, events, images, chats, reminders, ...regionsAndDigest, welcomes, trending, clipsPost, follows, oldVideos, archive, sets });
 }

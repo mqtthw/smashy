@@ -199,3 +199,4 @@
 20270126020000_trending_videos.sql
 20270126040000_bug_hunt_rules.sql
 20270126060000_walk_in_claims.sql
+20270126080000_play_times.sql

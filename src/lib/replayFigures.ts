@@ -3,7 +3,7 @@
 // open-source copy, where loading gives null and the player draws plain markers). A replay records, each frame, the
 // action state a character is in (Slippi's actionStateId) and how far into it they are; `map` turns the state into
 // an animation, whose frames are outlines stored like the trainers' (lib/outlines.ts), so the same drawing code works.
-import type { Outlines, Sprites } from "./outlines";
+import { mirrorState, type Outlines, type Sprites } from "./outlines";
 
 /**
  * The figures file for each internal character number, as Slippi records it in each frame. Nana (11) plays Popo's
@@ -203,9 +203,10 @@ export function replaySheets(tracks: readonly PickTrack[], f: ReplayFigures, kin
         if (!tr.present[i] || tr.kind[i] !== kind) continue;
         const pick = figurePick(f, tracks, tr, i);
         if (!pick) continue;
-        const at = frames[pick.anim]?.[pick.frame - 1];
+        const left = tr.facing[i] < 0;
+        const at = frames[mirrorState(f, pick.anim, left)]?.[pick.frame - 1];
         if (at) need.add(at[0]);
-        const half = pick.half !== undefined ? frames[`${pick.anim}~`]?.[pick.half] : 0;
+        const half = pick.half !== undefined ? frames[mirrorState(f, `${pick.anim}~`, left)]?.[pick.half] : 0;
         if (half) need.add(half[0]);
       }
     }

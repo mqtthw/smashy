@@ -5,7 +5,7 @@
 // every mix of filters is the same threads again, and crawlers walked thousands of them.
 // A player's own page is open (round 791): guests and crawlers get Smashy's saved copy or keep to a site-wide pace.
 import type { MetadataRoute } from "next";
-import { AI_TRAINING_CRAWLERS } from "@/lib/guestPages";
+import { AI_TRAINING_CRAWLERS, LINK_TOOL_CRAWLERS } from "@/lib/guestPages";
 import { siteUrl } from "@/lib/siteMeta";
 
 export default function robots(): MetadataRoute.Robots {
@@ -14,6 +14,8 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       // AI training crawlers: the whole site is off limits (round 655, see AI_TRAINING_CRAWLERS).
       { userAgent: AI_TRAINING_CRAWLERS, disallow: "/" },
+      // And link-research tools' crawlers (round 1669).
+      { userAgent: LINK_TOOL_CRAWLERS, disallow: "/" },
       {
         userAgent: "*",
         allow: "/",

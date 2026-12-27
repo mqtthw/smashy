@@ -88,5 +88,6 @@ src/lib/setVods.ts
 src/lib/smallLists.ts
 src/lib/startgg.ts
 src/lib/trendingVideos.ts
+src/lib/videoHome.ts
 src/lib/welcomeMessage.ts
 src/lib/yearHeadToHead.ts

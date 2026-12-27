@@ -84,11 +84,14 @@ export function surface(mat, uv) {
  * picture's top-left corner is, in pixels, from the character's feet (x right as it faces, y down). Null when nothing
  * shows.
  */
-export function paintFrame(model, mats, tracks, f, hide, scale, hang, cells = 8, turn = 0, tilt = 0, behind = null) {
+export function paintFrame(model, mats, tracks, f, hide, scale, hang, cells = 8, turn = 0, tilt = 0, behind = null, far = false) {
   const world = poseWorld(model, tracks, f, hang);
   // Turned `turn` radians about the up axis first (round 1132: -90 degrees faces the camera, for Sheik's select tile).
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-  const turned = turn ? (q) => (q ? [q[0] * cos + q[2] * sin, q[1], q[2] * cos - q[0] * sin] : q) : (q) => q;
+  // "far" (round 1666): seen from the other side and flipped, so that a picture drawn mirrored shows a fighter facing left as
+  // the game does: it turns them round, it doesn't mirror them.
+  const side = far ? (q) => (q ? [-q[0], q[1], q[2]] : q) : (q) => q;
+  const turned = turn ? (p) => { const q = side(p); return q ? [q[0] * cos + q[2] * sin, q[1], q[2] * cos - q[0] * sin] : q; } : side;
   // Then `tilt` radians about the picture's across axis (round 1135, the replay card): positive looks up from below.
   const [ct, st] = [Math.cos(tilt), Math.sin(tilt)];
   const spin = tilt ? (q) => { const r = turned(q); return r ? [r[0] * ct - r[1] * st, r[1] * ct + r[0] * st, r[2]] : r; } : turned;
@@ -172,7 +175,7 @@ export function paintFrame(model, mats, tracks, f, hide, scale, hang, cells = 8,
     let light = 1;
     if (ns[0] && ns[1] && ns[2]) {
       const n = norm([ns[0][0] * w0 + ns[1][0] * w1 + ns[2][0] * w2, ns[0][1] * w0 + ns[1][1] * w1 + ns[2][1] * w2, ns[0][2] * w0 + ns[1][2] * w1 + ns[2][2] * w2]);
-      light = AMBIENT + DIFFUSE * Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+      light = AMBIENT + DIFFUSE * Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * (far ? -LIGHT[2] : LIGHT[2]));
     }
     const a = col[3] / 255;
     big[i * 4] = Math.min(255, col[0] * light) * a;
@@ -201,7 +204,7 @@ export function paintFrame(model, mats, tracks, f, hide, scale, hang, cells = 8,
       }
     }
   }
-  return { w, h, rgba, left, top };
+  return { w, h, rgba, left, top, depth };
 }
 
 export { apply };
@@ -224,8 +227,21 @@ export class SpriteSheet {
     this.frames = {};
   }
   add(state, i, tracks, f, hide, scale, hang) {
-    const im = paintFrame(this.model, this.mats, tracks, f, hide, scale, hang, this.cells, 0, 0, this.opts.behind ?? null);
+    const paint = (far) => paintFrame(this.model, this.mats, tracks, f, hide, scale, hang, this.cells, 0, 0, this.opts.behind ?? null, far);
+    const im = paint(Boolean(this.opts.far));
+    if (im && this.opts.depth) {
+      // How near the camera most of them is (smaller is nearer), for who's drawn in front (round 1666).
+      const seen = im.depth.filter((d) => d < 1e4).sort();
+      im.near = seen.length ? seen[seen.length >> 1] : 0;
+    } else if (im) im.depth = null; // big: kept only where it's written
     (this.frames[state] ??= [])[i] = im;
+    // `both` (round 1667): also as they look facing left ("<state><", for drawing mirrored: lib/outlines.ts mirrorState).
+    if (this.opts.both) {
+      const left = paint(true);
+      if (left) left.depth = null;
+      (this.frames[`${state}<`] ??= [])[i] = left;
+    }
+    return im;
   }
   async write(dir, who) {
     const { createRequire } = await import("node:module");
@@ -233,12 +249,23 @@ export class SpriteSheet {
     const pages = [[]];
     let [x, y, row] = [0, 0, 0];
     const out = {};
-    for (const [state, list] of Object.entries(this.frames)) {
+    // Facing left in sheets of their own, after the rest (`far`: the first of them), so a game that never shows it doesn't
+    // download it.
+    const left = (state) => Number(state.endsWith("<"));
+    const rank = (state) => this.opts.rank?.(state.replace("<", "")) ?? 0; // most used first, when given (stable otherwise)
+    let far = null;
+    for (const [state, list] of Object.entries(this.frames).sort(([a], [b]) => left(a) - left(b) || rank(b) - rank(a))) {
+      if (left(state) && far === null) {
+        far = pages.length;
+        pages.push([]);
+        [x, y, row] = [0, 0, 0];
+      }
       // A frame not painted (round 1042: the replay paints every second one) shows the one before it.
       let last = 0;
       out[state] = Array.from(list, (im) => {
         if (im === undefined) return last;
         if (!im) return (last = 0);
+        if (im.w > this.opts.width || im.h > this.opts.height) throw new Error(`${who} ${state}: ${im.w} x ${im.h} doesn't fit a sheet.`);
         if (x + im.w > this.opts.width) {
           x = 0;
           y += row + 1;
@@ -270,6 +297,29 @@ export class SpriteSheet {
       // gets a new address, so nobody draws frames from an old one (tests/unit/sheetHashes.test.ts checks them).
       sheets.push(`${name}?h=${(await import("node:crypto")).createHash("sha256").update(img).digest("hex").slice(0, 10)}`);
     }
-    return { sprites: { cells: this.cells, sheets, frames: out }, bytes };
+    // `depth` (round 1666): a second picture laid out as the first sheet, at half its size, grey by how near the camera each
+    // spot is, in steps of a fifth of a unit (0 is 8 units nearer than the fighter's middle), for fighters who stand inside
+    // each other.
+    let depth = null;
+    if (this.opts.depth) {
+      if (pages.length > 1) throw new Error("Depth is only kept for one sheet.");
+      const [width, height] = [this.opts.width >> 1, (Math.max(1, ...pages[0].map((p) => p.y + p.im.h)) >> 1) + 1];
+      const grey = Buffer.alloc(width * height, 255);
+      for (const { im, x: px, y: py } of pages[0]) {
+        for (let j = 0; j < im.h * 2; j++) {
+          for (let i = 0; i < im.w * 2; i++) {
+            const d = im.depth[j * im.w * 2 + i];
+            if (d >= 1e4) continue;
+            const k = ((py + (j >> 1)) >> 1) * width + ((px + (i >> 1)) >> 1);
+            grey[k] = Math.min(grey[k], Math.max(0, Math.min(254, Math.round((d + 8) * 5) * 3)));
+          }
+        }
+      }
+      const img = await sharp(grey, { raw: { width, height, channels: 1 } }).webp({ lossless: true, effort: 6 }).toBuffer();
+      (await import("node:fs")).writeFileSync(`${dir}/${who}.depth.webp`, img);
+      bytes += img.length;
+      depth = `${who}.depth.webp?h=${(await import("node:crypto")).createHash("sha256").update(img).digest("hex").slice(0, 10)}`;
+    }
+    return { sprites: { cells: this.cells, sheets, ...(far === null ? {} : { far }), ...(this.opts.rank ? { size: this.opts.width } : {}), frames: out }, bytes, depth };
   }
 }

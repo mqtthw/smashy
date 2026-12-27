@@ -9,6 +9,7 @@
 //
 //   npx tsx tools/melee-disc/build-replay-card.mjs "<path to the Melee v1.02 disc image>"
 // TURN and TILT (degrees) try other angles; OUT=<file> writes somewhere else.
+import fs from "node:fs";
 import sharp from "sharp";
 import { actions, openDisc } from "./disc.mjs";
 import { allTracks } from "./figatree.mjs";
@@ -24,7 +25,7 @@ const TURN = (Number(process.env.TURN ?? -50) * Math.PI) / 180;
 const TILT = (Number(process.env.TILT ?? 30) * Math.PI) / 180;
 const CELLS = 15; // pixels a game unit: a close-up, about three times the stage behind
 
-/** One character on one frame of one move, painted (and mirrored, to face left toward the stage). */
+/** One character on one frame of one move, painted (as they look facing left, toward the stage: round 1667). */
 async function paint(code, who, act, frame) {
   const model = readModel(disc.bytes(`Pl${code}Nr.dat`));
   const mats = readMaterials(model.dat, model.dobjs);
@@ -34,7 +35,7 @@ async function paint(code, who, act, frame) {
   const standing = worldMatrices(model.joints);
   const hang = new Map(clothChains(pl).map(([b]) => [b, standing[b]]));
   const tracks = allTracks(actions(disc, code).get(act).anim);
-  const p = paintFrame(model, mats, tracks, frame, hiddenMeshes(parts, picked), parts.scale, hang, CELLS, TURN, TILT);
+  const p = paintFrame(model, mats, tracks, frame, hiddenMeshes(parts, picked), parts.scale, hang, CELLS, TURN, TILT, null, true);
   const png = await sharp(Buffer.from(p.rgba.buffer), { raw: { width: p.w, height: p.h, channels: 4 } }).flop().png().toBuffer();
   return { png, w: p.w, h: p.h, rgba: p.rgba };
 }
@@ -82,11 +83,11 @@ for (const [k, a] of [[2, 0.14], [1, 0.26]]) {
   trail.push({ input: faded, left: ox + k * 6, top: oy - k * 22 });
 }
 
-// The game's hit spark (the normal hit's big slash), twice its size, turned down the way Fox is sent, added on top.
-const hits = "public/outlines/melee/replay/effects/hits.webp";
-const spark = await sharp(hits).extract({ left: 2, top: 0, width: 238, height: 135 }).resize(476, 270).rotate(Number(process.env.SPARK ?? 40), { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+// The game's hit spark (the normal hit's third frame, a blue burst), added on top.
+const hits = "public/outlines/melee/replay/effects/hits";
+const [left, top, width, height] = JSON.parse(fs.readFileSync(`${hits}.json`, "utf8")).states.normal.frames[2];
+const spark = await sharp(`${hits}.webp`).extract({ left, top, width, height }).resize(Math.round(width * 1.7), Math.round(height * 1.7)).png().toBuffer();
 const sm = await sharp(spark).metadata();
-const glow = await sharp(hits).extract({ left: 804, top: 0, width: 93, height: 88 }).resize(260, 246).png().toBuffer();
 
 // A dark fall-off round the edges and the site's indigo over the stage (under the two in front).
 const vignette = Buffer.from(
@@ -114,7 +115,6 @@ await sharp(stage)
   .composite([
     { input: vignette, left: 0, top: 0 },
     { input: fighters, left: 0, top: 0 },
-    { input: glow, left: Math.round(hx - 130), top: Math.round(hy - 123), blend: "screen" },
     { input: spark, left: Math.round(hx - sm.width / 2), top: Math.round(hy - sm.height / 2), blend: "screen" },
   ])
   .webp({ quality: 86 })

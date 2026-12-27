@@ -1,7 +1,9 @@
 // "I want to play now" (round 398): the @matchmaking rule and what the phone alerts say.
 import { describe, expect, it } from "vitest";
 import { translate, type Lang, type MessageKey, type Values } from "@/lib/i18n/core";
-import { isPlayGame, slowModeKey, tagsMatchmaking } from "@/lib/playGames";
+import { isPlayGame, localInputValue, quickTimes, slowModeKey, tagsMatchmaking } from "@/lib/playGames";
+import type { EventRow } from "@/lib/eventRows";
+import { playPicks } from "@/lib/nearbyPicks";
 import { notificationPush, type PushNotificationInput } from "@/lib/pushText";
 
 const tr = (lang: Lang) => (key: MessageKey, values?: Values) => translate(lang, key, values);
@@ -57,5 +59,48 @@ describe("chat contact-info rule", () => {
     expect(chatContactInfoReason("@matchmaking_bob")).not.toBeNull();
     expect(chatContactInfoReason("add @someone")).not.toBeNull();
     expect(chatContactInfoReason("@matchmaking.com")).not.toBeNull();
+  });
+});
+
+describe("times to offer first (round 1668)", () => {
+  const offered = (now: Date) => quickTimes(now).map(localInputValue);
+  it("are tonight, tomorrow night and Saturday afternoon, soonest first", () => {
+    expect(offered(new Date(2026, 11, 28, 12))).toEqual(["2026-12-28T20:00", "2026-12-29T20:00", "2027-01-02T15:00"]); // a Monday
+  });
+  it("skip tonight once it's too late for it", () => {
+    expect(offered(new Date(2026, 11, 28, 19, 45))).toEqual(["2026-12-29T20:00", "2027-01-02T15:00"]);
+  });
+  it("on a Saturday evening, offer next Saturday", () => {
+    expect(offered(new Date(2027, 0, 2, 18))).toEqual(["2027-01-02T20:00", "2027-01-03T20:00", "2027-01-09T15:00"]);
+  });
+});
+
+describe("Play's events near you", () => {
+  const soon = Math.floor(Date.now() / 1000) + 3600;
+  const row = (key: string, game: "melee" | "ultimate", more: Partial<EventRow> = {}): EventRow => ({ key, href: `/events/${key}`, name: key, city: null, venueName: null, startAt: soon, timezone: null, games: [{ game, entrants: null }], events: [], expected: false, live: false, ...more });
+  it("are for the room's game, still to come or on now, and never a weekly a holiday may skip", () => {
+    const rows = [row("over", "ultimate", { startAt: soon - 90_000 }), row("on", "ultimate", { startAt: soon - 7200, live: true }), row("melee", "melee"), row("skipped", "ultimate", { holiday: true }), row("next", "ultimate")];
+    expect(playPicks(rows, "ultimate").map((r) => r.key)).toEqual(["on", "next"]);
+    expect(playPicks(rows, null).map((r) => r.key)).toEqual(["on", "melee", "next"]);
+  });
+});
+
+describe("alerts about game times", () => {
+  it("say who, the game, and open the times", () => {
+    const time = { ...base, eventHref: "/play?room=melee#times" };
+    expect(notificationPush({ ...time, type: "play_time_new" })).toMatchObject({ title: "Ada set a time to play Melee", url: "/play?room=melee#times" });
+    expect(notificationPush({ ...time, type: "play_time_join" })?.title).toBe("Ada is in for your Melee games");
+    expect(notificationPush({ ...time, type: "play_time_soon", actor: null })?.title).toBe("Your Melee games start soon");
+    expect(notificationPush({ ...time, type: "play_time_off" }, tr("fr"))?.title).toBe("Ada a annulé les parties de Melee");
+  });
+});
+
+describe("setting a game time, refused for the day", () => {
+  it("says it's the 10-a-day limit, not the play requests' short one, in every language", () => {
+    for (const lang of ["en", "es", "fr", "ja"] as const) {
+      const text = translate(lang, "playnow.err.timeDaily");
+      expect(text).toContain("10");
+      expect(text).not.toBe(translate(lang, "playnow.err.tooMany"));
+    }
   });
 });

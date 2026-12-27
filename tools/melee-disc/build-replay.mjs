@@ -30,6 +30,13 @@ import { readMaterials } from "./texture.mjs";
 // Round 1093 (Matthew: "Instead of every second frame we should have every frame"): every frame, 60 a second.
 const PAINT_CELLS = 4;
 const PAINT_EVERY = 1;
+// Round 1667: each pose is painted as it looks facing left too (the game turns a fighter round, it doesn't mirror them),
+// twice the pictures. A replay shows about a sixth of them, so they're packed in small sheets, the animations most replays
+// show first: it then downloads and holds about what it did with one side in 1024 x 1024 sheets in animation order
+// (Fox, 8 replays: 105 MB unpacked, from 104). anim-use.json: in how many of 1,000 games each fighter's animation shows,
+// counted over 2,891 replays (totals only).
+const SHEET = 512;
+const USE = JSON.parse(fs.readFileSync(new URL("./anim-use.json", import.meta.url), "utf8"));
 
 // Internal character number (as Slippi records it), file code, and the name the site uses. Not Nana (11): her own
 // table only lists a few states of her own; she plays Popo's, and the player draws her with his file.
@@ -263,7 +270,7 @@ for (const [kind, code, name] of REPLAY_CHARS) {
   const out = new Out();
   fs.rmSync(`${outDir}/${name}`, { recursive: true, force: true });
   fs.mkdirSync(`${outDir}/${name}`, { recursive: true });
-  const sheet = new SpriteSheet(model, readMaterials(model.dat, model.dobjs), PAINT_CELLS, { width: 1024, height: 1024, quality: 75, name: (n) => `${name}/${n}.webp`, behind: new Set(parts.outline.flat(2)) });
+  const sheet = new SpriteSheet(model, readMaterials(model.dat, model.dobjs), PAINT_CELLS, { width: SHEET, height: SHEET, quality: 75, rank: (state) => USE[name]?.[state] ?? 0.2 * (USE["*"][state] ?? 0), name: (n) => `${name}/${n}.webp`, behind: new Set(parts.outline.flat(2)), both: true });
   const counts = jobs.map((j) => j.frames);
   const hangOf = (tracks) => new Map(chains.filter(([b, k]) => Array.from({ length: k }, (_, i) => tracks.joints[b + i]).every((t) => !t || !Object.keys(t).length)).map(([b]) => [b, standing[b]]));
   const hideAt = (j, i) => {
@@ -289,7 +296,7 @@ for (const [kind, code, name] of REPLAY_CHARS) {
         }
       }
       shapes.set(j.name, list);
-      if (sheet.frames[j.name]) sheet.frames[j.name].length = j.frames; // the unpainted last frame shows the one before
+      for (const n of [j.name, `${j.name}<`]) if (sheet.frames[n]) sheet.frames[n].length = j.frames; // the unpainted last frame shows the one before
     }
     // In-between frames (round 1140, Matthew: "it feels like some frames are skipped"): where the game plays an
     // animation slower or faster than a frame a frame (a landing cut short, a throw by weight, walking by the stick),
@@ -302,7 +309,7 @@ for (const [kind, code, name] of REPLAY_CHARS) {
         try {
           sheet.add(`${j.name}~`, i, j.tracks, Math.min(i + 1.5, j.tracks.frames), hideAt(j, i), parts.scale, hang);
         } catch {
-          (sheet.frames[`${j.name}~`] ??= [])[i] = null;
+          for (const n of [`${j.name}~`, `${j.name}~<`]) (sheet.frames[n] ??= [])[i] = null;
         }
       }
     }

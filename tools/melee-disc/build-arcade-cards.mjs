@@ -55,7 +55,7 @@ async function paintFighter({ who, act, frame, dir = 1, turn = 0, tilt = 0 }, pp
   const f = fighter(who);
   const a = f.acts.get(act);
   if (!a) throw new Error(`${who} has no ${act}`);
-  const p = paintFrame(f.model, f.mats, allTracks(a.anim), frame, f.hide, f.parts.scale, f.hang, ppu, rad(turn), rad(tilt));
+  const p = paintFrame(f.model, f.mats, allTracks(a.anim), frame, f.hide, f.parts.scale, f.hang, ppu, rad(turn), rad(tilt), null, dir < 0);
   let img = sharp(Buffer.from(p.rgba.buffer), { raw: { width: p.w, height: p.h, channels: 4 } });
   if (dir < 0) img = img.flop();
   return { png: await img.png().toBuffer(), left: dir < 0 ? -(p.left + p.w) : p.left, top: p.top, w: p.w, h: p.h };
@@ -89,16 +89,13 @@ async function stageBehind(key, { cx, cy, ppu }, { blur = 1.2, brightness = 0.6,
 }
 
 const HITS = "public/outlines/melee/replay/effects/hits.webp";
-/** The game's hit spark (the normal hit's big slash and its glow), `size` times, turned `angle` degrees, centred on (x, y). */
+const SPARKS = JSON.parse(fs.readFileSync(HITS.replace(".webp", ".json"), "utf8")).states;
+/** The game's hit spark (the normal hit's third frame, a blue burst), `size` times, turned `angle` degrees, centered on (x, y). */
 async function spark(x, y, size = 1, angle = 0) {
-  const slash = await sharp(HITS).extract({ left: 2, top: 0, width: 238, height: 135 }).resize(Math.round(238 * size), Math.round(135 * size)).rotate(angle, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
-  const sm = await sharp(slash).metadata();
-  const glow = await sharp(HITS).extract({ left: 804, top: 0, width: 93, height: 88 }).resize(Math.round(130 * size), Math.round(123 * size)).png().toBuffer();
-  const gm = await sharp(glow).metadata();
-  return [
-    { input: glow, left: Math.round(x - gm.width / 2), top: Math.round(y - gm.height / 2), blend: "screen" },
-    { input: slash, left: Math.round(x - sm.width / 2), top: Math.round(y - sm.height / 2), blend: "screen" },
-  ];
+  const [left, top, width, height] = SPARKS.normal.frames[2];
+  const burst = await sharp(HITS).extract({ left, top, width, height }).resize(Math.round(width * size), Math.round(height * size)).rotate(angle, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+  const m = await sharp(burst).metadata();
+  return [{ input: burst, left: Math.round(x - m.width / 2), top: Math.round(y - m.height / 2), blend: "screen" }];
 }
 
 /**
@@ -196,7 +193,7 @@ const SCENES = {
     fighters: [
       ["peach", "Wait1"], ["fox", "Wait1"], ["marth", "Wait1"], ["captain-falcon", "Wait1"],
       ["sheik", "Wait"], ["falco", "Wait1"], ["jigglypuff", "Wait"], ["yoshi", "Wait"],
-    ].map(([who, act], i) => ({ who, act, frame: 20 + i * 7, x: -43 + i * 12.3, y: 0, dir: i < 4 ? 1 : -1, turn: -45, tilt: 6, ...(who === "yoshi" ? { shadow: [12, 10, 34, 245] } : {}) })),
+    ].map(([who, act], i) => ({ who, act, frame: 20 + i * 7, x: -43 + i * 12.3, y: 0, dir: i < 4 ? 1 : -1, turn: i < 4 ? -45 : -95, tilt: 6, ...(who === "yoshi" ? { shadow: [12, 10, 34, 245] } : {}) })),
     // A gold light behind Yoshi's shadow, so its shape shows against the dark.
     under: (px, py) => [svg(`<defs><radialGradient id="l"><stop offset="0" stop-color="#ffd447" stop-opacity="0.55"/><stop offset="1" stop-color="#ffd447" stop-opacity="0"/></radialGradient></defs><ellipse cx="${px(43.1)}" cy="${py(6)}" rx="95" ry="120" fill="url(#l)"/>`)],
     extras: (px, py, p) => {

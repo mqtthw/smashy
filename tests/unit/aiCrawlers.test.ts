@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAiTrainingCrawler } from "@/lib/guestPages";
+import { isAiTrainingCrawler, isLinkToolCrawler } from "@/lib/guestPages";
 import { hasAuthCookie } from "@/lib/supabase/proxy";
 
 describe("AI training crawlers (round 655)", () => {
@@ -23,6 +23,30 @@ describe("AI training crawlers (round 655)", () => {
       "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
       null,
     ]) expect(isAiTrainingCrawler(ua), String(ua)).toBe(false);
+  });
+});
+
+describe("link-research crawlers (round 1669)", () => {
+  it("recognizes them, and nobody else", () => {
+    for (const ua of [
+      "Mozilla/5.0 (compatible; SERankingBacklinksBot/1.0; +https://seranking.com/backlinks-crawler)",
+      "Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)",
+      "Mozilla/5.0 (compatible; SemrushBot/7~bl; +http://www.semrush.com/bot.html)",
+    ]) expect(isLinkToolCrawler(ua), ua).toBe(true);
+    for (const ua of [
+      "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)",
+      "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      null,
+    ]) expect(isLinkToolCrawler(ua), String(ua)).toBe(false);
+  });
+  it("are refused by the proxy on a player page, but can read robots.txt", async () => {
+    const { proxy } = await import("@/proxy");
+    const { NextRequest } = await import("next/server");
+    const headers = { "user-agent": "Mozilla/5.0 (compatible; SERankingBacklinksBot/1.0)", host: "smashy.gg" };
+    expect((await proxy(new NextRequest("https://smashy.gg/players/1000", { headers }))).status).toBe(403);
+    expect((await proxy(new NextRequest("https://smashy.gg/robots.txt", { headers }))).status).not.toBe(403);
   });
 });
 

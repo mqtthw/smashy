@@ -650,8 +650,84 @@ for (const [who, [file, table]] of timing ? [] : Object.entries(FILES)) {
   console.log(who, "sheet", `${SHEET}x${H}`, cells.length, "frames", Math.round(fs.statSync(`${OUT}/${who}.webp`).size / 1024), "KB");
 }
 
+const TURNED = [[0, 0, 1, 0], [0, 1, 0, 0], [-1, 0, 0, 0]]; // a quarter turn about Y: the model's Z runs the way it faces
+const STILL = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]];
+/** What a joint's animation starts (jobj.c, track type 40): [frame, bank (the low 6 bits), generator (the rest)] each. */
+const starts = (d, animRoot) => {
+  const out = [];
+  let at = 0;
+  const walk = (p) => {
+    for (; p; p = d.u32(p + 4)) {
+      const mine = at++;
+      const aobj = d.u32(p + 8);
+      for (let f = aobj ? d.u32(aobj + 8) : 0; f; f = d.u32(f)) {
+        if (d.data[f + 0xc] !== 40) continue;
+        const [to, end] = [d.u32(f + 0x10), d.u32(f + 0x10) + d.u32(f + 4)];
+        // Its keys as jobj.c reads them: a kind and a count (6: a jump), the value's two bytes, the wait to the next.
+        let when = d.f32(f + 8);
+        for (let q = to; q < end && (d.data[q] & 15) === 6; ) {
+          const many = ((d.data[q] >> 4) & 7) + 1;
+          q++;
+          for (let k = 0; k < many && q + 1 < end; k++) {
+            const v = d.data.readUInt16LE(q);
+            q += 2;
+            if (v) out.push([when, mine, v & 0x3f, v >> 6]);
+            let [wait, shift] = [0, 0];
+            for (;;) {
+              const c = d.data[q++];
+              wait |= (c & 0x7f) << shift;
+              shift += 7;
+              if (!(c & 0x80)) break;
+            }
+            when += wait;
+          }
+        }
+      }
+      if (d.u32(p)) walk(d.u32(p));
+    }
+  };
+  if (animRoot) walk(animRoot);
+  return out;
+};
+/** Particles from generators, frame by frame: `gens` [[from frame, bank, id, how it's placed on a frame], ...]. */
+const particlesOf = (banks, gens, n) => {
+  const sys = createSystem({ banks, seed: 1 });
+  const live = [];
+  const out = [];
+  for (let g = 0; g < n; g++) {
+    for (const [from, bank, id, place] of gens) if (Math.round(from) === g) live.push([sys.spawnGenerator(bank, id, { transform: place(g) }), place]);
+    for (const [gen, place] of live) if (gen?.jobj) gen.jobj.mtx = place(g);
+    sys.step();
+    out.push(sys.particles().filter((p) => p.visible).map((p) => {
+      const q = billboardQuad(p, { right: [1, 0, 0], up: [0, 1, 0] });
+      const tg = banks[p.bank]?.texGroups[p.texGroup];
+      const rgba = p.textured && tg ? tg.texture(p.poseNum, p.palNum, p.kind) : null;
+      return { corners: q.corners.map(([x, y]) => [x, y]), uv: q.uv, alpha: q.alpha, wrap: q.wrap, tex: rgba ? { w: tg.w, h: tg.h, rgba } : null, prim: p.primCol, env: p.envCol, primEnv: !!(p.kind & KIND.PrimEnv), blend: p.blend };
+    }));
+  }
+  while (out.length > 1 && !out.at(-1).length) out.pop();
+  return out;
+};
+/** The particles a table's model `index` starts, as particlesOf takes them: each on its joint as the model moves it. */
+function startsOf(d, t, index, base, size = 1) {
+  const e = t + 8 + index * 0x14;
+  const fx = readModelAt(d, d.u32(e + 4));
+  const tracks = d.u32(e + 8) ? animJointTracks(d, d.u32(e + 8)) : [];
+  const place = (j) => (g) => {
+    const w = worldMatrices(fx.joints, (k) => {
+      const q = tracks[k];
+      if (!q) return null;
+      const jt = fx.joints[k];
+      const v = (type, def) => (q[type] ? valueAt(q[type], g) : def);
+      return { rot: [v(1, jt.rot[0]), v(2, jt.rot[1]), v(3, jt.rot[2])], pos: [v(5, jt.pos[0]), v(6, jt.pos[1]), v(7, jt.pos[2])], scale: [v(8, jt.scale[0]), v(9, jt.scale[1]), v(10, jt.scale[2])] };
+    })[j];
+    return base.map((r) => [0, 1, 2, 3].map((c) => size * (r[0] * w[c] + r[1] * w[4 + c] + r[2] * w[8 + c])));
+  };
+  return starts(d, d.u32(e + 8)).map(([when, j, bank, id]) => [when, bank, id, place(j)]);
+}
+
 // Hit sparks (round 1112; ft/ftcoll.c spawnHitEffect and ftColl_80078538, ef/efasync.c): a normal hit (element 0)
-// shows the common table's model effect 9 (10 one time in 8), placed where the hit met and sized 0.04 x damage + 0.3
+// shows the common table's effect 10 (9 one time in 8), placed where the hit met and sized 0.04 x damage + 0.3
 // (0.3 to 1.5) by the player; a hit whose knockback reaches ftCommonData +0x3F0 (180) starts generator 0xB there
 // instead. Each is painted at the origin, the game's way up (no facing), into the "hits" sheet.
 if (!timing) {
@@ -659,13 +735,17 @@ if (!timing) {
   const t = d.roots.effCommonDataTable;
   const toWorld = (q) => [-q[2], q[1], q[0]]; // world X across, as raster lays the fighter's Z
   const sparks = {};
+  // Entry 10 is bursts its joints start, with no model of its own; until round 1667 only entry 9's model was painted, and
+  // every hit showed it.
   for (const [name, i] of [
-    ["normal", 9],
-    ["normalAlt", 10],
+    ["normal", 10],
+    ["rare", 9],
   ]) {
     const frames = readEffect(d, t, i);
-    if (!frames || frames === "end") continue;
-    sparks[name] = { tris: frames.map((tr) => tr.map((x) => ({ ...x, p: x.p.map(toWorld) }))), quads: frames.map(() => []) };
+    const quads = particlesOf({ 0: COMMON_BANK }, startsOf(d, t, i, STILL), 60);
+    const model = Array.isArray(frames) ? frames : [];
+    const n = Math.max(quads.length, model.length);
+    sparks[name] = { tris: Array.from({ length: n }, (_, g) => (model[g] ?? []).map((x) => ({ ...x, p: x.p.map(toWorld) }))), quads: Array.from({ length: n }, (_, g) => quads[g] ?? []) };
   }
   // The elements' own (round 1122; efasync.c): slash 1004 is model effect 8 (turned at random in the game; drawn
   // unturned here); fire 1002 starts generator 0x14 (0x3EA), electric 1001 generator 0xC (0x3E9).
@@ -757,47 +837,87 @@ if (timing) {
     states[name] = { unit: px, box: box.map((x) => Math.round(x * 1000) / 1000), frames: pics.map((p) => cells.push(p) - 1) };
     console.log("timing", name, "frames", pics.length, "box", box.map((x) => x.toFixed(2)).join(","));
   };
-  // The game colours the first mesh of the bubble and of the flash, and all seven of the ripple's (efasync.c).
-  for (const [name, i] of [["shield", 0xc], ["block", 0xd], ["reflect", 0xe]]) {
+  // The game colours the first mesh of the bubble and of the flash, and all seven of the ripple's (efasync.c); of the
+  // coming shield's two textures, the second (0x417: efLib_SetTevKonstColor's 1).
+  for (const [name, i] of [["rise", 0xb], ["shield", 0xc], ["block", 0xd], ["reflect", 0xe]]) {
     PX = 48;
     const frames = readEffect(co, co.roots.effCommonDataTable, i);
+    const mine = i === 0xb ? 1 : 0;
     const tris = frames.map((tr) => tr.map((x) => ({
       ...x,
       p: x.p.map(across),
-      mat: { ...x.mat, textures: x.mat.textures.map((q, n) => (n || !q.tev || !(name === "block" || x.t.dobj === 0) ? q : { ...q, tev: { ...q.tev, tev0: [...you, 255], konst: [255, 255, 255, 255] } })) },
+      mat: { ...x.mat, textures: x.mat.textures.map((q, n) => (n !== mine || !q.tev || !(name === "block" || x.t.dobj === 0) ? q : { ...q, tev: { ...q.tev, tev0: [...you, 255], konst: [255, 255, 255, 255] } })) },
     })));
     const box = [-1.7, 1.7, -1.7, 1.7];
     keep(name, box, tris.map((tr) => trim(raster(tr, box, [], false))), PX);
   }
-  {
-    PX = 8;
-    const d = disc.dat("EfFxData.dat");
-    const frames = readEffect(d, d.roots.effFoxDataTable, 5);
-    const sys = createSystem({ banks: { 0: COMMON_BANK, 3: readParticleBank(d, d.roots.effFoxDataTable) }, seed: 1 });
-    // The first joint's particle track on frame 0 (jobj.c type 40: bank the low 6 bits, generator the rest): 0x4080.
-    // The joint is turned a quarter about Y (efalt.c 0x48E), so its Z runs the way the barrel points.
-    sys.spawnGenerator(0x4080 & 0x3f, 0x4080 >> 6, { transform: [[0, 0, 1, 0], [0, 1, 0, 0], [-1, 0, 0, 0]] });
-    const quads = [];
-    const tris = [];
-    for (let g = 0; g < 24; g++) {
-      sys.step();
-      quads.push(sys.particles().filter((p) => p.visible).map((p) => {
-        const q = billboardQuad(p, { right: [1, 0, 0], up: [0, 1, 0] });
-        const tg = COMMON_BANK.texGroups[p.texGroup];
-        const rgba = p.textured && tg ? tg.texture(p.poseNum, p.palNum, p.kind) : null;
-        return { corners: q.corners.map(([x, y]) => [x, y]), uv: q.uv, alpha: q.alpha, wrap: q.wrap, tex: rgba ? { w: tg.w, h: tg.h, rgba } : null, prim: p.primCol, env: p.envCol, primEnv: !!(p.kind & KIND.PrimEnv), blend: p.blend };
-      }));
-      // Turned a quarter about Y, the model's Z runs across the picture.
-      tris.push(g < frames.length ? frames[g].map((x) => ({ ...x, p: x.p.map((q) => [q[0], q[1], q[2]]) })) : []);
+  /**
+   * A whole effect: a table's model `index` (turned the way it faces, `size` times its own size) with every particle its
+   * joints start, or bare generators. `light`: added to the picture as light, else laid over it.
+   */
+  const whole = (name, { file = "EfCoData.dat", table = "effCommonDataTable", index, gens = [], turned = true, size = 1, px = 8, light = false, model = true, most = 60, near = Infinity, grows = false }) => {
+    PX = px;
+    const d = disc.dat(file);
+    const t = d.roots[table];
+    const banks = { 0: COMMON_BANK, ...(file === "EfCoData.dat" ? {} : { [BANK_OF[file]]: readParticleBank(d, t) }) };
+    const base = turned ? TURNED : STILL;
+    let frames = [];
+    let from = gens.map((id) => [0, 0, id, () => base.map((r) => [...r])]);
+    if (index !== undefined) {
+      frames = readEffect(d, t, index) ?? [];
+      if (frames === "end") throw new Error(`${table} has no ${index}`);
+      from = startsOf(d, t, index, base, size);
+      console.log("timing", name, "model frames", frames.length, "starts", from.map(([w, b, i]) => `${w}: ${b}/${i.toString(16)}`).join(" "));
     }
-    const shown = tris.map((tr) => tr.filter((x) => (x.mat.alpha ?? 1) > 0.01));
-    const pts = [...shown.flat().flatMap((x) => x.p), ...quads.flat().flatMap((q) => q.corners.map(([x, y]) => [0, y, x]))];
-    console.log("muzzle: model frames", frames.length, "shown", shown.map((x) => x.length).join(" "), "alphas", frames.slice(0, 24).map((fr) => (fr[0]?.mat.alpha ?? -1).toFixed(2)).join(" "), "particles", quads.map((q) => q.length).join(" "));
-    const box = [Math.min(...pts.map((q) => q[2])) - 1, Math.max(...pts.map((q) => q[2])) + 1, Math.min(...pts.map((q) => q[1])) - 1, Math.max(...pts.map((q) => q[1])) + 1];
-    keep("muzzle", box, shown.map((tr, g) => trim(raster(tr, box, quads[g]))), PX);
-  }
+    let quads = from.length ? particlesOf(banks, from, most) : [];
+    // These follow their joint's size as well as its place (seen in the running game, round 1666).
+    if (grows) {
+      const big = quads.map((_, g) => Math.hypot(...from[0][3](g).map((r) => r[0])));
+      console.log("timing", name, "sizes", big.map((x) => x.toFixed(2)).join(" "));
+      quads = quads.map((list, g) => list.map((q) => ({ ...q, corners: q.corners.map(([x, y]) => [x * big[g], y * big[g]]) })));
+    }
+    const n = Math.max(quads.length, model ? frames.length : 0);
+    const tris = Array.from({ length: n }, (_, g) => (model && g < frames.length ? frames[g].map((x) => ({ ...x, p: x.p.map((q) => (turned ? q : across(q)).map((c) => c * size)) })) : []));
+    const pts = [...tris.flat().flatMap((x) => x.p), ...quads.flat().flatMap((q) => q.corners.map(([x, y]) => [0, y, x]))];
+    const hold = (v) => Math.max(-near, Math.min(near, v));
+    const box = [Math.min(...pts.map((q) => q[2])) - 1, Math.max(...pts.map((q) => q[2])) + 1, Math.min(...pts.map((q) => q[1])) - 1, Math.max(...pts.map((q) => q[1])) + 1].map(hold);
+    const pics = tris.map((tr, g) => trim(raster(tr, box, quads[g] ?? [], light)));
+    while (pics.length > 1 && pics.at(-1).W <= 1 && pics.at(-1).H <= 1) pics.pop();
+    keep(name, box, pics, PX);
+  };
+  // The rays and rings that come with a shield (its first frames) and with a reflected shot, started by the same models
+  // on the shield's joint: in game units, for Marth's shield (0.575 x 11.75 x his size 1.15; lib/timingArt.ts).
+  const SHIELD = (0.85 * 0.5 + 0.15) * 11.75 * 1.15;
+  whole("riseGlow", { index: 0xb, turned: false, size: SHIELD, light: true, model: false, px: 5, grows: true });
+  whole("burst", { index: 0xe, turned: false, size: SHIELD, light: true, model: false, px: 5, grows: true });
+  whole("muzzle", { file: "EfFxData.dat", table: "effFoxDataTable", index: 5, light: true, most: 24 });
+  // Dust: the Blaster's shot (0x3F7), Ganondorf's and Bowser's smashes (0x3FD), Donkey Kong's (0x3F9), the Falcon Punch (0x3FF).
+  whole("dustShot", { index: 0x12, px: 5 });
+  whole("dustSmash", { index: 3, px: 5 });
+  whole("dustPunch", { index: 0x14, px: 5 });
+  whole("dustFalcon", { index: 5, px: 5 });
+  // The splash at the feet when an attack is power shielded: 0x404, started by its color animation, 118 (round 1666).
+  whole("dustPower", { index: 0x18, px: 5 });
+  // Where a hit meets the shield (ftcoll.c): an ordinary block 0x41C, a power shield 0x1B; and a smash's glint (0x3F3).
+  whole("sparkBlock", { gens: [0x5d], turned: false, light: true, px: 5 });
+  whole("sparkPower", { gens: [0x1b], turned: false, light: true, px: 5 });
+  // An ordinary hit (0x3E8, ftColl_80078538): 7 times in 8 entry 10, bursts its joints start and no model of its own; at
+  // size 1 here, the game draws it at 0.04 x damage + 0.3.
+  whole("hit", { index: 10, turned: false, light: true, px: 6 });
+  whole("glint", { gens: [0xb], turned: false, light: true });
   const SHEET = 1024;
   let [x, y, row] = [0, 0, 0];
+  if (process.env.EFFECT_PREVIEW_DIR) {
+    for (const [name, e] of Object.entries(states)) {
+      const [W, H] = [Math.ceil((e.box[1] - e.box[0]) * e.unit), Math.ceil((e.box[3] - e.box[2]) * e.unit)];
+      const list = e.frames.slice(0, 24);
+      const cols = Math.min(6, list.length);
+      await sharp({ create: { width: W * cols, height: H * Math.ceil(list.length / cols), channels: 4, background: { r: 24, g: 20, b: 60, alpha: 1 } } })
+        .composite(list.map((q, k) => ({ input: cells[q].rgba, raw: { width: cells[q].W, height: cells[q].H, channels: 4 }, left: (k % cols) * W + cells[q].dx, top: Math.floor(k / cols) * H + cells[q].dy })))
+        .png()
+        .toFile(`${process.env.EFFECT_PREVIEW_DIR}/timing-${name}.png`);
+    }
+  }
   const put = cells.map((p) => {
     if (x + p.W > SHEET) [x, y, row] = [0, y + row + 1, 0];
     const to = [x, y, p.W, p.H];

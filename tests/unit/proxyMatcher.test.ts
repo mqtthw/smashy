@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
 import { config } from "@/proxy";
-import { AI_TRAINING_CRAWLERS } from "@/lib/guestPages";
+import { AI_TRAINING_CRAWLERS, LINK_TOOL_CRAWLERS } from "@/lib/guestPages";
 
 type Cond = { type: string; key?: string; value?: string };
 type Matcher = { regexp: string; has?: Cond[]; missing?: Cond[] };
@@ -45,8 +45,8 @@ describe("proxy matcher", () => {
       expect(runs(p, { "user-agent": "Googlebot/2.1" }), p).toBe(true);
     }
   });
-  it("runs for AI training crawlers everywhere", () => {
-    for (const name of AI_TRAINING_CRAWLERS) expect(runs("/discuss", { "user-agent": `Mozilla/5.0 (compatible; ${name}/1.0)` }), name).toBe(true);
+  it("runs for AI training and link-tool crawlers everywhere", () => {
+    for (const name of [...AI_TRAINING_CRAWLERS, ...LINK_TOOL_CRAWLERS]) expect(runs("/discuss", { "user-agent": `Mozilla/5.0 (compatible; ${name}/1.0)` }), name).toBe(true);
     expect(runs("/discuss", { "user-agent": "Mozilla/5.0 (compatible; Claude-SearchBot/1.0)" })).toBe(false);
   });
   it("runs on Vercel's own addresses (redirect, canonical header)", () => {

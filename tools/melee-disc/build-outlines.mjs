@@ -72,7 +72,7 @@ let bytes = 0;
 for (const [who, code] of Object.entries(CHARS)) {
   const model = readModel(disc.bytes(`Pl${code}Nr.dat`));
   // Round 1041: the coloured figures, painted from the same pose as each outline (paint.mjs).
-  const sheet = new SpriteSheet(model, readMaterials(model.dat, model.dobjs));
+  const sheet = new SpriteSheet(model, readMaterials(model.dat, model.dobjs), 8, { both: !HOP });
   const acts = actions(disc, code);
   const pl = disc.dat(`Pl${code}.dat`);
   const parts = partTables(pl);

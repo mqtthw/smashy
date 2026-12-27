@@ -1,8 +1,11 @@
 // "I want to play now": play requests, @matchmaking pings, saved codes and the "Looking to play"
 // switch (round 398). Read as the signed-in player, so the database's own rules decide what shows.
 import "server-only";
-import { isPlayGame, type MyPlaySettings, type PlayFriend, type PlayGame, type PlayRequest } from "./playGames";
+import { cacheLife } from "next/cache";
+import { isPlayGame, isPlaySkill, type MyPlaySettings, type PlayBoard, type PlayFriend, type PlayGame, type PlayRequest, type PublicPlayBoard } from "./playGames";
 import { avatarUrl } from "./avatarLinks";
+import { regionName } from "./regions";
+import { createGuestClient } from "./supabase/guest";
 import { createClient } from "./supabase/server";
 
 type Row = {
@@ -68,4 +71,40 @@ export async function getMyPlaySettings(userId: string): Promise<MyPlaySettings>
     lookingUntil: on ? s!.looking_until : null,
     codes: Object.fromEntries((codes ?? []).filter((c) => isPlayGame(c.game)).map((c) => [c.game, c.code])),
   };
+}
+
+type PersonRow = { id: string; tag: string; handle: string; avatar: string | null };
+type BoardRow = {
+  looking: (PersonRow & { region: string | null; game: string; until: string })[];
+  times: { id: string; game: string; skill: string; at: string; host: string; region: string | null; in: boolean; people: (PersonRow & { code: string | null })[] | null }[];
+};
+const person = (p: PersonRow) => ({ id: p.id, tag: p.tag, handle: p.handle, avatarUrl: avatarUrl(p.avatar) });
+
+/** Who wants to play now and the times people set, in one read (round 1668). `game` null: every game. null back: couldn't be read. */
+export async function getPlayBoard(game: PlayGame | null): Promise<PlayBoard | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("play_board", game ? { p_game: game } : {});
+  if (error || !data) return null;
+  const board = data as unknown as BoardRow;
+  return {
+    looking: board.looking.flatMap((l) => (isPlayGame(l.game) ? [{ ...person(l), region: l.region ? regionName(l.region) : null, game: l.game, until: l.until }] : [])),
+    times: board.times.flatMap((x) =>
+      isPlayGame(x.game) && isPlaySkill(x.skill)
+        ? [{ id: x.id, game: x.game, skill: x.skill, at: x.at, hostId: x.host, region: x.region ? regionName(x.region) : null, joined: x.in, people: (x.people ?? []).map((p) => ({ ...person(p), code: p.code })) }]
+        : [],
+    ),
+  };
+}
+
+/** The same for guests: counts and times only. One saved copy a minute for everyone, so visits don't each ask the database. */
+export async function getPublicPlayBoard(game: PlayGame | null): Promise<PublicPlayBoard | null> {
+  "use cache";
+  const { data, error } = await createGuestClient().rpc("play_board_public", game ? { p_game: game } : {});
+  if (error || !data) {
+    cacheLife("seconds");
+    return null;
+  }
+  cacheLife({ stale: 60, revalidate: 60, expire: 600 });
+  const board = data as unknown as { looking: number; times: { id: string; game: string; skill: string; at: string; players: number }[] };
+  return { looking: board.looking, times: board.times.flatMap((x) => (isPlayGame(x.game) && isPlaySkill(x.skill) ? [{ ...x, game: x.game, skill: x.skill }] : [])) };
 }

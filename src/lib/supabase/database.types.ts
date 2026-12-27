@@ -3246,6 +3246,82 @@ export type Database = {
           },
         ]
       }
+      play_time_players: {
+        Row: {
+          joined_at: string
+          time_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          joined_at?: string
+          time_id: string
+          user_id: string
+        }
+        Update: {
+          joined_at?: string
+          time_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "play_time_players_time_id_fkey"
+            columns: ["time_id"]
+            isOneToOne: false
+            referencedRelation: "play_times"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "play_time_players_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      play_times: {
+        Row: {
+          canceled_at: string | null
+          created_at: string
+          game: string
+          host_id: string
+          id: string
+          reminded_at: string | null
+          skill: string
+          starts_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          canceled_at?: string | null
+          created_at?: string
+          game: string
+          host_id: string
+          id?: string
+          reminded_at?: string | null
+          skill?: string
+          starts_at: string
+        }
+        Update: {
+          canceled_at?: string | null
+          created_at?: string
+          game?: string
+          host_id?: string
+          id?: string
+          reminded_at?: string | null
+          skill?: string
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "play_times_host_id_fkey"
+            columns: ["host_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       player_follows: {
         Row: {
           created_at: string
@@ -5487,6 +5563,7 @@ export type Database = {
       }
       join_hosted_waitlist: { Args: { ev: string }; Returns: undefined }
       join_league: { Args: { lg: string }; Returns: undefined }
+      join_play_time: { Args: { p_id: string }; Returns: undefined }
       ladder_answer: {
         Args: { p_agree: boolean; p_match: string }
         Returns: undefined
@@ -5513,6 +5590,7 @@ export type Database = {
       leave_hosted_team: { Args: { ev: string }; Returns: undefined }
       leave_hosted_waitlist: { Args: { ev: string }; Returns: undefined }
       leave_league: { Args: { lg: string }; Returns: undefined }
+      leave_play_time: { Args: { p_id: string }; Returns: undefined }
       limit_action: { Args: { action: string }; Returns: undefined }
       limit_message_photo: {
         Args: Record<PropertyKey, never>
@@ -5572,6 +5650,12 @@ export type Database = {
         }[]
       }
       needs_invite: { Args: Record<PropertyKey, never>; Returns: boolean }
+      plan_play_time: {
+        Args: { p_game: string; p_skill?: string; p_starts_at: string }
+        Returns: string
+      }
+      play_board: { Args: { p_game?: string }; Returns: Json }
+      play_board_public: { Args: { p_game?: string }; Returns: Json }
       play_friends: {
         Args: Record<PropertyKey, never>
         Returns: {

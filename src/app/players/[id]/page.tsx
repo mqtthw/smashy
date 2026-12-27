@@ -38,7 +38,7 @@ import { computeStats, getLinkedPlayer, getRecentSets, getVisibleRecentSets, hea
 import { getPlayerResults, getStartggPlayer } from "@/lib/startggPlayers";
 import { getSavedPlayer } from "@/lib/playerIndex";
 import StartggDown from "../StartggDown";
-import { getPlayerSnapshot, lookupToKeep, savePlayerSnapshot, snapshotStale, type PlayerSnapshot } from "@/lib/playerSnapshots";
+import { getPlayerSnapshot, hasMajorTop8, lookupToKeep, savePlayerSnapshot, snapshotStale, type PlayerSnapshot } from "@/lib/playerSnapshots";
 import { isCrawler } from "@/lib/guestPages";
 import { playerSearchFacts } from "@/lib/playerSearchable";
 import { CONTACT_EMAIL } from "@/lib/contact";
@@ -60,6 +60,12 @@ const recentSets = cache((playerId: string): Promise<PlayerSet[] | null> => getV
 /** Who may be shown, asked once per page view (the title and the page both need it). */
 const onSmashyOnce = cache((playerId: string) => playerOnSmashy(playerId));
 
+/** A top 8 at a major, asked once per page view (from the index the server keeps, so it's normally free). */
+const top8Once = cache((playerId: string) => hasMajorTop8(playerId).catch(() => false));
+
+/** A crawler on a player search engines aren't told about (see PlayerContent): nothing about them is read (round 1669). */
+const crawlerOnUnlisted = async (id: string) => isCrawler((await headers()).get("user-agent")) && !(await top8Once(id));
+
 /**
  * The page's title and whether search engines may list it: only a player Smashy may show who has a top 8 at
  * a major. Read from Smashy's own tables; start.gg isn't asked. Anyone else: a plain title and "don't index".
@@ -69,6 +75,7 @@ export async function generateMetadata(props: PageProps<"/players/[id]">): Promi
   const { id } = await props.params;
   if (!/^\d{1,12}$/.test(id)) return plain;
   await connection(); // who may be shown is checked on every visit
+  if (await crawlerOnUnlisted(id)) return plain;
   const [facts, onSmashy, t] = await Promise.all([playerSearchFacts(id).catch(() => null), onSmashyOnce(id).catch(() => null), getT()]);
   if (!facts || !onSmashy?.allowed) return plain;
   return {
@@ -106,19 +113,14 @@ async function PlayerContent({ params }: { params: PageProps<"/players/[id]">["p
   const userId = await getUserId();
   const [lang, t] = await Promise.all([getLang(), getT()]);
   // A crawler on a player search engines aren't told to list (no top 8 at a major, so the page says
-  // "don't index"): just the name, from Smashy's own saved facts (round 1011). Search crawlers opened
+  // "don't index"): a plain page with no name (round 1669; it had the saved name since round 1011, and reading that was
+  // most of what the site asked its database). Search crawlers opened
   // ~8,000 player pages a day in late November, most of them these, each a full lookup and the site's
   // single biggest use of server time; the page they'd get can't appear in search results anyway.
   // Round 1159: a crawler's page never asks start.gg at all (see `crawler` below), so the proxy no longer
   // paces crawlers here: its "slow down" answers were what Google counted as a failing site.
   const crawler = !userId && isCrawler((await headers()).get("user-agent"));
-  if (crawler) {
-    const [facts, onSmashy] = await Promise.all([playerSearchFacts(id).catch(() => null), onSmashyOnce(id).catch(() => null)]);
-    if (!facts?.top8) {
-      if (!onSmashy?.allowed) return <p className="p-6 text-muted">{t("people.player.hidden")}</p>;
-      return facts ? <h1 className="title-plain px-4 pt-4 text-center text-3xl">{facts.tag}</h1> : <p className="p-6 text-muted">{t("people.player.hidden")}</p>;
-    }
-  }
+  if (crawler && !(await top8Once(id))) return <p className="p-6 text-muted">{t("people.player.hidden")}</p>;
   // A guest while start.gg is in heavy use (round 781): start.gg isn't asked, and the page shows what
   // Smashy has saved (the tag and their top 8s at majors) with a note, instead of a wall that says
   // "busy, sign in". On a busy day that wall was all most visitors would have seen of player lookup.

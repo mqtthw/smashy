@@ -8,7 +8,8 @@ import { spreadAuthors } from "./feedRank";
 import type { ReactionSummary } from "./reactions";
 import { FEED_PAGE_SIZE, type FeedGame, type Flair } from "./postConstants";
 import { postImageUrl, type PostImage } from "./postImageLinks";
-import { MAX_VIDEO_SECONDS, postVideoUrl, type PostVideo } from "./postVideoLinks";
+import { MAX_VIDEO_SECONDS, postVideoUrl, R2_PREFIX, type PostVideo } from "./postVideoLinks";
+import { reelVideoWindow } from "./oldVideos";
 
 import type { PostMediaItem } from "./postMedia";
 import { avatarUrl } from "./avatarLinks";
@@ -722,8 +723,8 @@ async function reelPostVideoIds(games: string[]): Promise<string[]> {
   "use cache: remote";
   cacheLife({ stale: 60, revalidate: 300, expire: 3600 }); // every 5 minutes, not every minute: each refresh is a paid cache save (round 1454)
   const { createAdminClient } = await import("./supabase/admin");
-  const since = new Date(Date.now() - 30 * 86400e3).toISOString();
-  const { data, error } = await createAdminClient({ forPage: true })
+  const { since, holdOld } = reelVideoWindow(Date.now()); // older videos wait for January 8 (round 1670)
+  let query = createAdminClient({ forPage: true })
     .from("posts")
     .select("id, videos:post_videos!inner ( duration_ms )")
     .is("parent_id", null)
@@ -731,9 +732,9 @@ async function reelPostVideoIds(games: string[]): Promise<string[]> {
     .eq("spoiler", false)
     .in("game", games)
     .lte("videos.duration_ms", REEL_MAX_MS)
-    .gt("created_at", since)
-    .order("created_at", { ascending: false })
-    .limit(60);
+    .gt("created_at", new Date(since).toISOString());
+  if (holdOld) query = query.like("videos.path", `${R2_PREFIX}%`);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(60);
   if (error) throw error;
   return (data ?? []).map((r) => r.id as string);
 }

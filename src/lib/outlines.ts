@@ -13,7 +13,18 @@ import { drawPart, imageStore, type Decoded } from "./decodedImage";
 export type Outlines = { unit: number; states: Record<string, number[][][]>; lines?: Record<string, number[][][]>; marks?: { shine?: [number, number, number] }; trail?: SwordTrail; swords?: Record<string, (number[] | 0)[]>; sprites?: Sprites; base?: string; lut?: Uint8Array; lutKey?: string };
 /** Painted frames (round 1041): per state, per frame [sheet, x, y, w, h, left, top] in pixels at `cells` a game unit
  *  (left and top: the picture's corner from the feet), or 0 when nothing shows. */
-export type Sprites = { cells: number; sheets: string[]; frames: Record<string, (number[] | 0)[]> };
+// `far` (round 1667): the first of the sheets that hold each pose as it looks facing left ("<state><": mirrorState); `size`:
+// a sheet's width and height where it isn't 1024 (the replay player's).
+export type Sprites = { cells: number; sheets: string[]; far?: number; size?: number; frames: Record<string, (number[] | 0)[]> };
+
+/**
+ * The painted frames to draw a state from when it's drawn mirrored (round 1667): a fighter facing left is turned round in
+ * Melee, not mirrored (Marth's sword stays in his right hand), so the disc tools paint those poses from the other side,
+ * already flipped. The state itself where a file has none.
+ */
+export function mirrorState(o: Outlines | null | undefined, state: string, mirrored: boolean): string {
+  return mirrored && o?.sprites?.frames[`${state}<`] ? `${state}<` : state;
+}
 /**
  * Marth's sword trail as the game draws it (round 1032; ftafterimage.c, his attributes in PlMs.dat): the ribbon runs
  * along the blade from `from` to `to` (game units from the sword joint) on the newest frame, and on the oldest from
@@ -87,7 +98,8 @@ export function fetchOutlines(url: string, failed?: () => void): Promise<Outline
       const base = url.slice(0, url.lastIndexOf("/") + 1);
       // Start the pictures downloading now, so they're there by the time the game draws them.
       // (Not in the plain look, round 1154: nothing is downloaded until the details are switched on.)
-      if (fighterDetail()) for (const s of o.sprites?.sheets ?? []) sheets.load(base + s);
+      // The facing-left ones wait to be asked for (preloadMirrored), as most games never show them.
+      if (fighterDetail()) for (const s of o.sprites?.sheets.slice(0, o.sprites.far) ?? []) sheets.load(base + s);
       return { ...o, base };
     })
     .catch(() => {
@@ -107,11 +119,12 @@ function sheetImage(url: string): Decoded | null {
 /**
  * Whether a state's painted frames can be drawn now: its sheets are downloaded and unpacked (round 1106: the DI trainer
  * waits for this before a move starts, so the attacker's wind-up is never missed). True for a file with no pictures.
+ * `mirrored`: it will be drawn facing left.
  */
-export function picturesReady(o: Outlines | null | undefined, state: string): boolean {
+export function picturesReady(o: Outlines | null | undefined, state: string, mirrored = false): boolean {
   if (!fighterDetail() || !o?.sprites || !o.base) return true; // the plain look needs none
   const used = new Set<number>();
-  for (const f of [...(o.sprites.frames[state] ?? []), ...(o.sprites.frames[`${state}#partner`] ?? [])]) if (f) used.add(f[0]);
+  for (const f of [...(o.sprites.frames[mirrorState(o, state, mirrored)] ?? []), ...(o.sprites.frames[`${state}#partner`] ?? [])]) if (f) used.add(f[0]);
   for (const n of used) if (o.sprites.sheets[n] && !sheets.get(o.base + o.sprites.sheets[n])) return false;
   return true;
 }
@@ -159,10 +172,17 @@ export function figuresReady(files: (Outlines | null | undefined)[], waitedMs: n
   });
 }
 
-/** Keeps room for `count` sheets of 1024 x 1024 unpacked at once (round 1140: the replay player's every sheet, so none is
- *  freed and unpacked again part way through; at most 160, about 640 MB, which a doubles replay can come near). */
-export function holdSheets(count: number) {
-  sheets.holdAtLeast(Math.min(160, count) * 1024 * 1024 * 1.05);
+/** Keeps room for `pixels` of sheets unpacked at once (round 1140: the replay player's every sheet, so none is freed and
+ *  unpacked again part way through; at most about 640 MB, which a doubles replay can come near). */
+export function holdSheets(pixels: number) {
+  sheets.holdAtLeast(Math.min(160 * 1024 * 1024, pixels) * 1.05);
+}
+
+/** Starts the sheets for states drawn facing left downloading (round 1667), with the rest of a file's. */
+export function preloadMirrored(o: Outlines | null | undefined, states: readonly string[]) {
+  const which = new Set<number>();
+  for (const state of states) for (const f of o?.sprites?.frames[`${state}<`] ?? []) if (f) which.add(f[0]);
+  preloadSprites(o, which);
 }
 
 /** Starts sheets `which` (by number) of a file's painted frames downloading (round 1042: the replay player asks for
@@ -180,9 +200,9 @@ export function preloadSprites(o: Outlines | null | undefined, which: Iterable<n
  * inner lines, as before (`fill`, round 1042: a different fill colour for the outline). A colour with an alpha below 1
  * fades the whole figure. False when there's nothing to draw.
  */
-export function paintFigure(ctx: CanvasRenderingContext2D, o: Outlines | null | undefined, who: string, state: string, frame: number, scale: number, color: string, fill = color, tint: Tint | null = null, partnerTint: Tint | null = tint): boolean {
+export function paintFigure(ctx: CanvasRenderingContext2D, o: Outlines | null | undefined, who: string, state: string, frame: number, scale: number, color: string, fill = color, tint: Tint | null = null, partnerTint: Tint | null = tint, light: Tint | null = null): boolean {
   const path = outlinePath(o, who, state, frame, scale);
-  const list = o?.sprites?.frames[state];
+  const list = fighterDetail() && o?.sprites ? o.sprites.frames[mirrorState(o, state, isMirrored(ctx))] : undefined;
   const at = list?.length ? list[Math.max(0, Math.min(list.length, Math.round(frame)) - 1)] : 0;
   const sheet = fighterDetail() && at && o?.sprites && o.base ? o.base + o.sprites.sheets[at[0]] : null; // the plain look: the outline
   const plain = sheet ? sheetImage(sheet) : null;
@@ -220,7 +240,7 @@ export function paintFigure(ctx: CanvasRenderingContext2D, o: Outlines | null | 
       else drawPart(ctx, pImg, px, py, pw, ph, pl * k, pt * k, pw * k, ph * k);
     }
     const rimmed = !fade && rimFromPicture(ctx, img, x, y, w, h, left * k, top * k, w * k, h * k, rim, plain ? 1 : 1.3);
-    if (tint && tint[3] > 0) drawTinted(ctx, img, x, y, w, h, left * k, top * k, w * k, h * k, tint);
+    if ((tint && tint[3] > 0) || light) drawTinted(ctx, img, x, y, w, h, left * k, top * k, w * k, h * k, tint, light);
     else drawPart(ctx, img, x, y, w, h, left * k, top * k, w * k, h * k); // round 1069: from the strip that holds it
     if (!rimmed && path) strokeIn(ctx, path, plain ? 1 : 1.4, rim);
     drawTrail(ctx, o, state, frame, scale);
@@ -237,12 +257,18 @@ export function paintFigure(ctx: CanvasRenderingContext2D, o: Outlines | null | 
   return true;
 }
 
+/** Whether what's drawn now comes out mirrored: how every game here turns a fighter to face left. */
+function isMirrored(ctx: CanvasRenderingContext2D): boolean {
+  const m = ctx.getTransform();
+  return m.a * m.d - m.b * m.c < 0;
+}
+
 /** A colour laid over a figure as the game lays one over a fighter (round 1195, lib/replayColour.ts): red, green,
  *  blue, and how strongly (0-255) it replaces the figure's own colour. */
 export type Tint = readonly [number, number, number, number];
 let tintCanvas: HTMLCanvasElement | null = null;
-/** drawPart with the picture's colour moved toward `tint` by its strength, keeping the picture's own see-through. */
-function drawTinted(ctx: CanvasRenderingContext2D, img: Decoded | HTMLCanvasElement, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number, tint: Tint) {
+/** drawPart with `light` added to the picture (round 1666) and its colour moved toward `tint`, each by its strength, keeping the picture's own see-through. */
+function drawTinted(ctx: CanvasRenderingContext2D, img: Decoded | HTMLCanvasElement, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number, tint: Tint | null, light: Tint | null = null) {
   const w = Math.max(1, Math.ceil(sw));
   const h = Math.max(1, Math.ceil(sh));
   tintCanvas ??= document.createElement("canvas");
@@ -253,9 +279,18 @@ function drawTinted(ctx: CanvasRenderingContext2D, img: Decoded | HTMLCanvasElem
   t.globalCompositeOperation = "source-over";
   t.clearRect(0, 0, w, h);
   drawPart(t, img, sx, sy, sw, sh, 0, 0, sw, sh);
-  t.globalCompositeOperation = "source-atop";
-  t.fillStyle = `rgba(${tint[0]},${tint[1]},${tint[2]},${tint[3] / 255})`;
-  t.fillRect(0, 0, w, h);
+  if (light) {
+    t.globalCompositeOperation = "lighter";
+    t.fillStyle = `rgba(${light[0]},${light[1]},${light[2]},${light[3] / 255})`;
+    t.fillRect(0, 0, w, h);
+    t.globalCompositeOperation = "destination-in"; // only on the figure
+    drawPart(t, img, sx, sy, sw, sh, 0, 0, sw, sh);
+  }
+  if (tint) {
+    t.globalCompositeOperation = "source-atop";
+    t.fillStyle = `rgba(${tint[0]},${tint[1]},${tint[2]},${tint[3] / 255})`;
+    t.fillRect(0, 0, w, h);
+  }
   ctx.drawImage(tintCanvas, 0, 0, sw, sh, dx, dy, dw, dh);
 }
 

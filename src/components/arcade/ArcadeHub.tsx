@@ -73,7 +73,7 @@ function ReplayArt({ fallback }: { fallback: React.ReactNode }) {
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture; the image optimizer would add a server call */}
-      <img src="/outlines/melee/cards/replay.webp" alt="" loading="lazy" onError={() => setMissing(true)} className="ah-photo" />
+      <img src="/outlines/melee/cards/replay.webp?v=2" alt="" loading="lazy" onError={() => setMissing(true)} className="ah-photo" />
       <svg viewBox="0 0 200 110" aria-hidden="true" className="ah-over">
         <circle cx={100} cy={55} r={22} fill="rgba(10,8,32,0.6)" stroke="#fff" strokeWidth={3} />
         <path d="M93 43v24l20-12z" fill="#fff" />
@@ -267,8 +267,9 @@ export default function ArcadeHub({ day, finals = {} }: { day: number; finals?: 
   const [lcancelBest] = useStoredState("arcade.lcancel.best", "0");
   const [shorthopBest] = useStoredState("arcade.shorthop.best", "0");
   const [psLaserBest] = useStoredState("arcade.ps.laser.best", "0");
+  const [psFoxBest] = useStoredState("arcade.ps.fox.best", "0");
   const [psSwingBest] = useStoredState("arcade.ps.swing.best", "0");
-  const psBest = Math.max(Number(psLaserBest), Number(psSwingBest));
+  const psBest = Math.max(Number(psLaserBest), Number(psFoxBest), Number(psSwingBest));
   const [wobbleBest] = useStoredState("arcade.wobble.best", "0");
   const [parryBest] = useStoredState("arcade.parry.best", "0");
   const [utechBest] = useStoredState("arcade.utech.best", "0");

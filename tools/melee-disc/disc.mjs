@@ -210,6 +210,14 @@ export function actions(disc, code) {
       // "54": the script's flag for the fighter's own code (ftaction.c ftAction_80071908 sets throw_flags_b1), which
       // Captain Falcon's and Ganondorf's punch read to spawn its effect (round 1096).
       else if (cmd === 0x15) events.push({ frame, what: "flag" });
+      // "28": an effect (round 1666; ftaction.c ftAction_80071028, lb/types.h spawn_gfx): its number, the bone it starts
+      // on (`common`: a common bone number), its offset from it and how far it may land from there at random, in x, y, z.
+      else if (cmd === 0x0a) {
+        const h = (o) => d.data.readInt16BE(p + o) / 256;
+        events.push({ frame, what: "gfx", id: d.u32(p + 4) >>> 16, bone: (w >>> 18) & 0xff, common: (w >>> 17) & 1, stays: !((w >>> 16) & 1), offset: [h(12), h(10), h(8)], range: [h(18), h(16), h(14)] });
+      }
+      // "B8": a color animation laid over the fighter (ftAction_80072CB0: replayColour.ts has what they are).
+      else if (cmd === 0x2e) events.push({ frame, what: "color", id: (w << 6) >>> 24 });
       p += cmd === 0x0a || cmd === 0x0b ? 20 : cmd === 0x11 ? 12 : 4;
     }
     // The animation's own bytes, for figatree.mjs to read movement from (round 973); kept in memory only.

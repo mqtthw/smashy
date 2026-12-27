@@ -20,6 +20,7 @@ import { getLang, getT } from "@/lib/i18n/server";
 import { signInPath } from "@/lib/returnTo";
 import { getClipPreview, twitchClipIdIn, withoutLinks } from "@/lib/postPreview";
 import { postVideoUrl } from "@/lib/postVideoLinks";
+import { siteUrl } from "@/lib/siteMeta";
 
 // Read as a guest (like the link preview), so a teen's post never puts their words in a page title
 // that a crawler or a shared link could pick up.
@@ -47,7 +48,7 @@ export async function generateMetadata({ params }: PageProps<"/post/[id]">): Pro
         ? ownPictureMeta(hideInlineSpoilers(row.title), clip(hideInlineSpoilers(row.body), 200))
         : ownPictureMeta(`${row.author.tag}: “${clip(words || hideInlineSpoilers(row.body), 60)}”`, clip(hideInlineSpoilers(row.body), 200));
     if (video) {
-      const url = postVideoUrl(video.path);
+      const url = new URL(postVideoUrl(video.path), siteUrl()).toString();
       meta.openGraph = { ...meta.openGraph, type: "video.other", videos: [{ url, secureUrl: url, type: "video/mp4", width: video.width, height: video.height }] };
     }
     return { ...meta, alternates: { canonical: `/post/${id}` } };

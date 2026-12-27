@@ -22,6 +22,37 @@ export type PlayRequest = {
 
 export type PlayFriend = { id: string; tag: string; handle: string; avatarUrl: string | null; lookingGame: PlayGame | null; lookingUntil: string | null };
 
+export type PlayPerson = { id: string; tag: string; handle: string; avatarUrl: string | null };
+/** Someone who pressed "I want to play" (every member sees them, round 1668). */
+export type Looker = PlayPerson & { region: string | null; game: PlayGame; until: string };
+
+export const PLAY_SKILLS = ["any", "beginner", "intermediate", "advanced"] as const;
+export type PlaySkill = (typeof PLAY_SKILLS)[number];
+export const isPlaySkill = (s: unknown): s is PlaySkill => typeof s === "string" && (PLAY_SKILLS as readonly string[]).includes(s);
+export const MAX_IN_A_TIME = 8;
+
+/** Games set for a time (round 1668). `people`: everyone in, whoever set it first; codes only when you're in and it's near. */
+export type PlayTime = { id: string; game: PlayGame; skill: PlaySkill; at: string; hostId: string; region: string | null; joined: boolean; people: (PlayPerson & { code: string | null })[] };
+export type PlayBoard = { looking: Looker[]; times: PlayTime[] };
+/** What a guest sees: counts and times, never who. */
+export type PublicPlayBoard = { looking: number; times: { id: string; game: PlayGame; skill: PlaySkill; at: string; players: number }[] };
+
+/** Times to offer first, on the reader's own clock: 8pm today and tomorrow and Saturday at 3pm, whichever are still to come. */
+export function quickTimes(now: Date): Date[] {
+  const at = (days: number, hour: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, hour);
+  const soonest = now.getTime() + 30 * 60_000;
+  const saturday = (6 - now.getDay() + 7) % 7;
+  return [at(0, 20), at(1, 20), [at(saturday, 15), at(saturday + 7, 15)].find((d) => d.getTime() >= soonest)!]
+    .filter((d) => d.getTime() >= soonest)
+    .sort((a, b) => a.getTime() - b.getTime());
+}
+
+/** A date as <input type="datetime-local"> wants it, on the reader's own clock. */
+export function localInputValue(d: Date): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
 export type MyPlaySettings = { pingGames: PlayGame[]; lookingGame: PlayGame | null; lookingUntil: string | null; codes: Partial<Record<PlayGame, string>> };
 
 /** The phrase for the database's slow-mode refusal (its own text is English), or null for any other error. */

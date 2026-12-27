@@ -10,7 +10,10 @@
 // - `travel`: how far the animation itself moves the fighter forward by each frame (its root joint, in game units), for
 //   states where it does (Bowser's and Donkey Kong's forward smashes);
 // - `hits`: the move's hitboxes on the first frame it hits: [frame, [[x, y, radius], ...]] from the fighter's position,
-//   x the way they face, y up, and `move`, that hit's damage, angle, growth, base and element;
+//   x the way they face, y up, and `move`, that hit's damage, angle, growth, base and element (`reach`: they're posed that
+//   many frames later, when the hit first gets to anyone);
+// - `marks`: the effects and color animations the move's own script starts (round 1666): [frame, effect number, x, y], or
+//   [frame, -color animation];
 // - `muzzle`: where the Blaster's shot leaves on each frame ([x, y, angle]), ftfoxspecialn.c: the right thumb's joint
 //   and (0, 1.2325, 4.2636) in its own axes; the angle from there back along the barrel (z 0.2636);
 // - `grip`: where a holder's hand joint is on each frame, `body` where a held fighter's XRotN joint is: the game puts
@@ -30,18 +33,22 @@ import { SpriteSheet, poseWorld } from "./paint.mjs";
 import { readMaterials } from "./texture.mjs";
 
 const OUT = "public/outlines/melee/timing";
+const cloth = JSON.parse(fs.readFileSync(new URL("./cloth.json", import.meta.url), "utf8"));
 const CELLS = 10;
 const GUN = ["SpecialNStart", "SpecialNLoop", "SpecialNEnd"];
-/** Who (and at how many pixels a unit, if not CELLS: Wobble shows its three bigger), whose model (`model`: another file; Nana plays Popo's animations), what they play. A wait is painted every 2nd frame. */
+/** Falco in the air (round 1666): his short hop (its crouch is the landing's own first frames), the shot from it (on the loop's
+ *  8th frame) and the landing. */
+const HOP = ["JumpF", "SpecialAirNStart", "SpecialAirNLoop", "Landing"];
+/** Who (and at how many pixels a unit, if not CELLS: Wobble shows its three bigger), whose model (`model`: another file; Nana plays Popo's animations), what they play. A wait is painted every 2nd frame. `far`: they face left in these games (paint.mjs). */
 const FIGHTERS = {
   fox: { code: "Fx", kind: 1, states: ["Wait1", ...GUN], gun: { fires: 5, away: 20 } },
-  "fox-held": { code: "Fx", kind: 1, cells: 14, states: ["CaptureWaitLw", "CaptureDamageLw", "CaptureCut"] },
-  falco: { code: "Fc", kind: 22, states: ["Wait1", ...GUN, "DamageN1"], gun: { fires: 16, away: 22 } },
-  marth: { code: "Ms", kind: 18, states: ["Wait1", "GuardOn", "GuardOff", "GuardDamage", "DamageN1", "DamageFlyN"] },
-  popo: { code: "Pp", kind: 10, cells: 14, states: ["CatchWait", "CatchAttack", "CatchCut"] },
+  "fox-held": { code: "Fx", kind: 1, cells: 14, states: ["CaptureWaitLw", "CaptureDamageLw", "CaptureCut", "Wait1"], most: 50, far: true },
+  falco: { code: "Fc", kind: 22, states: ["Wait1", ...GUN, "DamageN1", "DamageHi1", ...HOP], gun: { fires: 16, away: 22, airFires: 8 }, most: 60 },
+  marth: { code: "Ms", kind: 18, states: ["Wait1", "GuardOn", "GuardOff", "GuardDamage", "DamageN1", "DamageHi1", "DamageLw1", "DamageFlyN"], far: true },
+  popo: { code: "Pp", kind: 10, cells: 14, states: ["CatchWait", "CatchAttack", "CatchCut", "Wait"], most: 50 },
   nana: { code: "Pp", kind: 10, cells: 14, model: "PlNnNr.dat", states: ["Wait", "AttackS3S"] },
-  "captain-falcon": { code: "Ca", kind: 2, states: ["Wait1", "SpecialN"] },
-  ganondorf: { code: "Gn", kind: 25, states: ["Wait1", "AttackS4S"], hidden: [1], simplify: 1.8 },
+  "captain-falcon": { code: "Ca", kind: 2, states: ["Wait1", "SpecialN"], reach: 1 },
+  ganondorf: { code: "Gn", kind: 25, states: ["Wait1", "AttackS4S"], hidden: [1], simplify: 1.8, reach: 1 },
   bowser: { code: "Kp", kind: 5, states: ["Wait1", "AttackS4"], simplify: 2.4, gap: 1.6 },
   "donkey-kong": { code: "Dk", kind: 3, states: ["Wait", "AttackS4S"], simplify: 2.2, gap: 1.6 },
 };
@@ -104,30 +111,42 @@ for (const [who, f] of Object.entries(FIGHTERS)) {
   const gun = f.gun ? withGun(body, bodyMats, pl, root, thumb, parts.scale) : null;
   const model = gun?.model ?? body;
   const hand = pl.data[pl.u32(root + 8) + 0x11];
-  const sheet = new SpriteSheet(model, gun?.mats ?? bodyMats, f.cells ?? CELLS, { width: 2048, height: 4096, quality: 78, behind: new Set(parts.outline?.flat(2) ?? []) });
-  const file = { unit: STORE, states: {}, lines: {}, timing: { travel: {}, hits: {}, muzzle: {}, grip: {}, body: {} } };
+  const sheet = new SpriteSheet(model, gun?.mats ?? bodyMats, f.cells ?? CELLS, { width: 2048, height: 4096, quality: 78, far: f.far, depth: Boolean(f.cells), behind: new Set(parts.outline?.flat(2) ?? []) });
+  const file = { unit: STORE, states: {}, lines: {}, timing: { travel: {}, hits: {}, marks: {}, muzzle: {}, grip: {}, body: {}, near: {} } };
   const trail = who === "marth" ? swordTrail(pl, who) : null;
   if (trail) file.trail = trail;
+  // Capes: the game swings them by its own rules, so they're hung as they were in the running game (round 1666). cloth.json:
+  // by fighter and state, each frame's turn of each cape joint, in the chains' order (quaternions x 1000, against the fighter).
+  const swings = (state, frame, still) => {
+    const list = cloth[who]?.[state];
+    if (!list) return still;
+    const row = list[Math.min(list.length, Math.max(1, Math.round(frame))) - 1];
+    return new Map(chains.flatMap(([b, k]) => Array.from({ length: k }, (_, i) => b + i)).map((j, i) => {
+      const [w, x, y, z] = row.slice(i * 4, i * 4 + 4).map((v) => v / 1000);
+      return [j, [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), 0, 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), 0, 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y), 0]];
+    }));
+  };
   for (const state of f.states) {
     const a = acts.get(state);
     if (!a?.anim) throw new Error(`${who} has no ${state}`);
     const tracks = allTracks(a.anim);
     const waiting = /^Wait/.test(state);
-    const n = Math.min(waiting ? WAIT_MOST : 1000, Math.max(1, Math.round(tracks.frames)));
-    const hang = new Map(chains.filter(([b, k]) => Array.from({ length: k }, (_, i) => tracks.joints[b + i]).every((t) => !t || !Object.keys(t).length)).map(([b]) => [b, standing[b]]));
+    const n = Math.min(waiting ? (f.most ?? WAIT_MOST) : state === "JumpF" ? 20 : 1000, Math.max(1, Math.round(tracks.frames)));
+    const still = new Map(chains.filter(([b, k]) => Array.from({ length: k }, (_, i) => tracks.joints[b + i]).every((t) => !t || !Object.keys(t).length)).map(([b]) => [b, standing[b]]));
     const picks = a.events.filter((e) => e.what === "part");
-    const [loops, lines, travel, muzzle, grip, middle] = [[], [], [], [], [], []];
+    const [loops, lines, travel, muzzle, grip, middle, near] = [[], [], [], [], [], [], []];
     const z = tracks.joints[1]?.[7];
     for (let i = 0; i < n; i++) {
       const t = Math.min(i + 1, tracks.frames);
+      const hang = swings(state, t, still);
       const picked = { ...defaults };
       for (const e of picks) if (e.frame <= i + 1) picked[e.part] = e.variant;
       const hide = hiddenMeshes(parts, picked);
       const at = { ...tracks, joints: [...tracks.joints] };
       if (gun) {
-        const out = GUN.includes(state) && !(state === "SpecialNEnd" && i + 1 >= f.gun.away);
+        const out = /^Special(Air)?N/.test(state) && !(state === "SpecialNEnd" && i + 1 >= f.gun.away);
         // The shot leaves on frame `fires` of the loop; the end follows the loop's last frame.
-        const since = state === "SpecialNLoop" ? i + 1 - f.gun.fires : state === "SpecialNEnd" ? Math.round(acts.get("SpecialNLoop").frames) - f.gun.fires + i + 1 : -1;
+        const since = state === "SpecialAirNLoop" ? i + 1 - f.gun.airFires : state === "SpecialNLoop" ? i + 1 - f.gun.fires : state === "SpecialNEnd" ? Math.round(acts.get("SpecialNLoop").frames) - f.gun.fires + i + 1 : -1;
         const step = since >= 0 && since < 13 ? since + 1 : 0;
         if (!out) for (const m of gun.meshes) hide.add(m);
         if (!step) for (const m of gun.glow) hide.add(m);
@@ -135,17 +154,18 @@ for (const [who, f] of Object.entries(FIGHTERS)) {
         at.joints[gun.shine] = { 9: held(GLOW[step]), 10: held(GLOW[step]) };
         at.joints[gun.hammer] = { 1: held(HAMMER[step]) };
       }
-      const shape = frameShapes(model, at, t, new Set([...hide, ...(gun?.glow ?? [])]), parts.scale, hang, -1, f.simplify ?? 1.1, (f.simplify ?? 1.1) * 0.73, f.gap);
+      const shape = frameShapes(model, at, t, new Set([...hide, ...(gun?.glow ?? [])]), parts.scale, hang, -1, f.simplify ?? 1.1, (f.simplify ?? 1.1) * 0.73, f.gap, f.far);
       loops.push(shape.loops.map(deltas));
       lines.push(shape.lines.map(deltas));
-      if (!waiting || i % 2 === 0) sheet.add(state, i, at, t, hide, parts.scale, hang);
+      if (!waiting || i % 2 === 0) near.push(r2(sheet.add(state, i, at, t, hide, parts.scale, hang)?.near ?? 0));
+      else near.push(near.at(-1));
       const world = poseWorld(model, at, t, hang);
       const side = (j, off = [0, 0, 0]) => {
         const p = apply(world[j], off);
         return [p[2] * parts.scale, p[1] * parts.scale];
       };
       travel.push(z ? r2((valueAt(z, t) - valueAt(z, 0)) * parts.scale) : 0);
-      if (gun && GUN.includes(state)) {
+      if (gun && /^(Special(Air)?N|Landing)/.test(state)) { // (his hand, as he lands: a shot fired then flashes there)
         const [m, back] = [side(thumb, [0, 1.2325, 4.2636]), side(thumb, [0, 1.2325, 0.2636])];
         muzzle.push([r2(m[0]), r2(m[1]), r2(Math.atan2(m[1] - back[1], m[0] - back[0]))]);
       }
@@ -157,11 +177,19 @@ for (const [who, f] of Object.entries(FIGHTERS)) {
     if (travel.some((v) => Math.abs(v) > 0.05)) file.timing.travel[state] = travel;
     if (muzzle.length) file.timing.muzzle[state] = muzzle;
     if (grip.length) file.timing.grip[state] = grip;
+    if (f.cells) file.timing.near[state] = near;
     if (middle.length) file.timing.body[state] = middle;
+    const marks = a.events.filter((e) => e.what === "gfx" || e.what === "color").map((e) => {
+      if (e.what === "color") return [e.frame, -e.id];
+      if (!e.bone) return [e.frame, e.id, r2(e.offset[0]), r2(e.offset[1])];
+      const p = apply(poseWorld(model, tracks, Math.max(1, e.frame), still)[e.bone], [0, 0, 0]);
+      return [e.frame, e.id, r2(p[2] * parts.scale + e.offset[0]), r2(p[1] * parts.scale + e.offset[1])];
+    });
+    if (marks.length) file.timing.marks[state] = marks;
     const boxes = a.events.filter((e) => e.what === "hitbox" && !e.thrownOnly);
     if (boxes.length) {
       const first = boxes[0].frame;
-      const world = poseWorld(model, tracks, first, hang);
+      const world = poseWorld(model, tracks, first + (f.reach ?? 0), still);
       const mine = boxes.filter((e) => e.frame === first);
       const m = mine[0];
       file.timing.hits[state] = {
@@ -176,6 +204,7 @@ for (const [who, f] of Object.entries(FIGHTERS)) {
   }
   const painted = await sheet.write(OUT, who);
   file.sprites = painted.sprites;
+  if (painted.depth) file.depth = painted.depth;
   for (const k of Object.keys(file.timing)) if (!Object.keys(file.timing[k]).length) delete file.timing[k];
   const text = JSON.stringify(file);
   fs.writeFileSync(`${OUT}/${who}.json`, text);

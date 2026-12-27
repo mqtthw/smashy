@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { answerPlayRequest, cancelPlayRequest, playRequestCodes, savePlayCode, setLooking } from "@/app/play/actions";
 import EmptyNote from "@/components/social/EmptyNote";
 import Avatar from "@/components/ui/Avatar";
@@ -10,39 +10,53 @@ import CopyButton from "@/components/ui/CopyButton";
 import LocalTime from "@/components/ui/LocalTime";
 import { GAMES } from "@/lib/games";
 import { liveRefresh } from "@/lib/liveRefresh";
-import { LOOKING_MINUTES, type MyPlaySettings, type PlayFriend, type PlayGame, type PlayRequest } from "@/lib/playGames";
+import { LOOKING_MINUTES, type Looker, type MyPlaySettings, type PlayFriend, type PlayGame, type PlayRequest } from "@/lib/playGames";
 import { subscribeAsUser } from "@/lib/supabase/realtime";
 import { useT } from "@/lib/i18n/client";
 import { hitSpark } from "@/lib/hitSpark";
 import AskToPlayButton from "./AskToPlayButton";
+import PushToggle from "@/components/push/PushToggle";
+import Icon from "@/components/ui/Icon";
 import OpenSlippi from "./OpenSlippi";
+import PingToggle from "./PingToggle";
 import { rememberCode } from "./savedCode";
 import { tryAction } from "./tryAction";
 import { useNow } from "./useNow";
 import Hint from "@/components/ui/Hint";
 
 /**
- * The top of the Play tab for "I want to play now": play requests (live), your "Looking to play"
- * switch, your saved code for this game, and friends (people you follow who follow you back).
+ * "Right now", the top of the Play tab: play requests (live), the "I want to play" button, everyone else who
+ * pressed theirs, and the open lobbies (`children`). Round 1668: it used to show you to friends only, and new
+ * members have none, so it did nothing for them. With nobody on, it offers an alert for when somebody is.
+ * `looking` null: couldn't be read.
  */
 export default function PlayNow({
-  game, myGames, requests, friends, settings, viewerId, serverNow,
+  game, myGames, requests, friends, looking: board, lobbiesOpen, settings, viewerId, serverNow, children,
 }: {
   game: PlayGame | null; // null in General
   myGames: PlayGame[];
   requests: PlayRequest[];
   friends: PlayFriend[];
+  looking: Looker[] | null;
+  lobbiesOpen: boolean;
   settings: MyPlaySettings;
   viewerId: string;
   serverNow: number;
+  children?: ReactNode;
 }) {
   const t = useT();
   const router = useRouter();
   const now = useNow(serverNow, 15000);
 
+  const looking = (board ?? []).filter((l) => Date.parse(l.until) > now);
+  const iAmOn = !!settings.lookingUntil && Date.parse(settings.lookingUntil) > now;
+  const anyone = looking.length > 0 || iAmOn;
+
   // A request to you, or an answer to yours, shows up without reloading (in a background tab, once it's looked at).
+  // Who wants to play isn't sent live, so while you or anyone else does, look again every minute.
   useEffect(() => {
-    const live = liveRefresh({ refresh: () => router.refresh(), settleMs: 400, jitterMs: 0, minGapMs: 3_000, catchUpAfterMs: Infinity });
+    const every = anyone ? 60_000 : 0;
+    const live = liveRefresh({ refresh: () => router.refresh(), settleMs: 400, jitterMs: 0, minGapMs: 3_000, connectedEveryMs: every, offlineEveryMs: every, catchUpAfterMs: every || Infinity });
     const stop = subscribeAsUser((supabase) =>
       // The random part: coming back quickly, the old channel of the same name may still be closing.
       supabase.channel(`play-requests-${viewerId}-${Math.random().toString(36).slice(2)}`).on("postgres_changes", { event: "*", schema: "public", table: "play_requests" }, live.onChange),
@@ -53,7 +67,7 @@ export default function PlayNow({
       document.removeEventListener("visibilitychange", live.onVisible);
       stop();
     };
-  }, [router, viewerId]);
+  }, [router, viewerId, anyone]);
 
   // Coming back to Play (Back, or a link soon after leaving) shows the page as it was, and nothing was listening
   // meanwhile: load it again once. That brings the requests, the lobbies and the chat.
@@ -74,13 +88,12 @@ export default function PlayNow({
   const news = live
     .filter((r) => r.status === "accepted" || r.incoming)
     .map((r) => t(r.status === "accepted" ? "playnow.req.ready" : "playnow.req.incoming", { who: r.other.tag, game: GAMES[r.game].short }));
-  const looking = friends.filter((f) => f.lookingGame && f.lookingUntil && Date.parse(f.lookingUntil) > now);
-  const others = friends.filter((f) => !looking.includes(f));
-  const askGames = (f: PlayFriend): PlayGame[] => {
-    const first = f.lookingGame ?? game;
-    const rest = myGames.filter((g) => g !== first);
-    return first ? [first, ...rest] : rest;
-  };
+  const friendIds = new Set(friends.map((f) => f.id));
+  const lookers = [...looking].sort((a, b) => Number(friendIds.has(b.id)) - Number(friendIds.has(a.id)));
+  const others = friends.filter((f) => !looking.some((l) => l.id === f.id));
+  const friendGames = game ? [game, ...myGames.filter((g) => g !== game)] : myGames;
+  const alertGame = game ?? myGames[0] ?? null;
+  const alertsOn = !!alertGame && settings.pingGames.includes(alertGame);
 
   return (
     <section id="requests" className="lobby scroll-mt-16">
@@ -94,39 +107,66 @@ export default function PlayNow({
         </ul>
       )}
 
-      <LookingSwitch game={game ?? myGames[0] ?? "melee"} settings={settings} now={now} />
-      <div className="flex flex-col gap-2">
-        <h3 className="text-sm font-semibold">{t("playnow.friends.title")}</h3>
-        {friends.length === 0 ? (
-          <EmptyNote icon="users">
-            {t("playnow.friends.none")}
-            <span className="mt-3 block"><Link href="/search?tab=players" className="btn btn-sm btn-outline">{t("playnow.friends.find")}</Link></span>
-          </EmptyNote>
-        ) : (
+      <LookingSwitch game={game ?? myGames[0] ?? "ultimate"} settings={settings} now={now} />
+
+      {board === null ? (
+        <p className="text-sm text-muted">{t("common.offline")}</p>
+      ) : lookers.length > 0 ? (
+        <ul className="seats">
+          {lookers.map((l) => (
+            <li key={l.id} className="seat" data-on>
+              <Link href={`/u/${l.handle}`} className="flex min-w-0 flex-1 items-center gap-2">
+                <Avatar name={l.tag} src={l.avatarUrl} />
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{l.tag}</span>
+                  <span className="block text-xs text-muted">
+                    <span className="text-success">{t("playnow.friends.looking", { game: GAMES[l.game].short })}</span>
+                    {friendIds.has(l.id) && <> · {t("playnow.friends.friend")}</>}
+                    {l.region && <> · {l.region}</>}
+                  </span>
+                </span>
+              </Link>
+              {/* While your question is open they can't be asked again; the row above has the time left and Cancel. */}
+              {asked.has(l.id) ? <span className="text-sm text-muted">{t("playnow.ask.sent")}</span> : <AskToPlayButton to={l.id} games={[l.game]} className="btn btn-sm btn-inverse" />}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        !iAmOn && !lobbiesOpen && <EmptyNote icon="gamepad">{t("playnow.now.none")}</EmptyNote>
+      )}
+      {children}
+
+      {alertGame && (
+        <div className="flex flex-col items-start gap-2">
+          <PingToggle game={alertGame} on={alertsOn} />
+          {/* On, but this device can't show them yet: offer that too (it hides itself once it's on). */}
+          {alertsOn && <div className="w-full"><PushToggle compact /></div>}
+        </div>
+      )}
+
+      {others.length > 0 && (
+        <details className="play-more">
+          <summary>{t("playnow.friends.title")} ({others.length}) <Icon name="chevronDown" /></summary>
           <ul className="seats">
-            {[...looking, ...others].slice(0, 30).map((f) => (
-              <li key={f.id} className="seat" data-on={looking.includes(f) || undefined}>
+            {others.slice(0, 30).map((f) => (
+              <li key={f.id} className="seat">
                 <Link href={`/u/${f.handle}`} className="flex min-w-0 flex-1 items-center gap-2">
                   <Avatar name={f.tag} src={f.avatarUrl} />
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold">{f.tag}</span>
-                    {looking.includes(f) && f.lookingGame && (
-                      <span className="flex items-center gap-1 text-xs text-success">
-                        <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-success" />
-                        {t("playnow.friends.looking", { game: GAMES[f.lookingGame].short })}
-                      </span>
-                    )}
-                  </span>
+                  <span className="min-w-0 truncate font-semibold">{f.tag}</span>
                 </Link>
-                {/* While your question is open they can't be asked again; the row above has the time left and Cancel. */}
-                {asked.has(f.id) ? <span className="text-sm text-muted">{t("playnow.ask.sent")}</span> : askGames(f).length > 0 && <AskToPlayButton to={f.id} games={askGames(f)} className={looking.includes(f) ? "btn btn-sm btn-inverse" : "btn btn-sm btn-outline"} />}
+                {asked.has(f.id) ? <span className="text-sm text-muted">{t("playnow.ask.sent")}</span> : friendGames.length > 0 && <AskToPlayButton to={f.id} games={friendGames} className="btn btn-sm btn-outline" />}
               </li>
             ))}
           </ul>
-        )}
-      </div>
+        </details>
+      )}
       {/* key: the code box belongs to its game (it kept showing Melee's code after moving to the Ultimate tab, round 1625). */}
-      {game && <MyCode key={game} game={game} saved={settings.codes[game] ?? ""} />}
+      {game && (
+        <details className="play-more">
+          <summary>{t(`play.code.${game}`)}{settings.codes[game] && <code className="code-plate">{settings.codes[game]}</code>} <Icon name="chevronDown" /></summary>
+          <MyCode key={game} game={game} saved={settings.codes[game] ?? ""} />
+        </details>
+      )}
     </section>
   );
 }
@@ -300,7 +340,8 @@ function MyCode({ game, saved }: { game: PlayGame; saved: string }) {
       className="flex flex-col gap-1"
     >
       <span className="flex items-center gap-2">
-        <label className="text-sm font-semibold" htmlFor={`play-code-${game}`}>{t(`play.code.${game}`)}</label>
+        <label className="sr-only" htmlFor={`play-code-${game}`}>{t(`play.code.${game}`)}</label>
+        {game !== "melee" && <span className="text-meta text-muted">{t("playnow.code.fresh")}</span>}
         <Hint>{t("playnow.code.note")}</Hint>
       </span>
       <span className="flex gap-2">

@@ -159,7 +159,7 @@ for (const [who, names] of Object.entries(need)) {
   const code = CODES[who];
   const model = readModel(disc.bytes(`Pl${code}Nr.dat`));
   // Round 1041: the coloured figures, painted from the same pose as each outline (paint.mjs).
-  const sheet = new SpriteSheet(model, readMaterials(model.dat, model.dobjs));
+  const sheet = new SpriteSheet(model, readMaterials(model.dat, model.dobjs), 8, { both: true });
   const acts = actions(disc, code);
   const pl = disc.dat(`Pl${code}.dat`);
   const parts = partTables(pl);

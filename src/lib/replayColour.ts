@@ -127,3 +127,9 @@ export function colourAt(id: number, age: number): readonly [number, number, num
   const c = a.frames[age % a.frames.length];
   return c && c[3] > 0 ? c : null;
 }
+
+/** The light a color animation shines on them `age` frames after it started, or null for none. */
+export function lightAt(id: number, age: number): readonly [number, number, number, number] | null {
+  const c = COLOUR_ANIMS[id]?.lights?.[age];
+  return c && c[3] > 0 ? c : null;
+}

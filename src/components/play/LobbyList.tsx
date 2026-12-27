@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useTransition } from "react";
-import EmptyNote from "@/components/social/EmptyNote";
 import CopyButton from "@/components/ui/CopyButton";
 import { closeLobby } from "@/app/play/actions";
 import GameBadge from "@/components/GameBadge";
@@ -43,15 +42,15 @@ export default function LobbyList({ lobbies, viewerId, serverNow }: { lobbies: L
 
   if (!lobbies) return <p className="px-4 py-3 text-sm text-muted">{t("common.offline")}</p>;
   const open = lobbies.filter((l) => Date.parse(l.closesAt) > now);
-  if (open.length === 0) return <EmptyNote icon="gamepad">{t("play.lobbies.none")}</EmptyNote>;
+  if (open.length === 0) return null; // the panel around it says when nobody's on (round 1668)
 
   return (
-    <ul className="divide-y divide-line border-t border-line">
+    <ul className="seats">
       {open.map((l) => {
         const minsLeft = Math.max(1, Math.round((Date.parse(l.closesAt) - now) / 60000));
         const mine = l.hostId === viewerId;
         return (
-          <li key={l.id} className={`flex flex-col gap-1.5 px-4 py-3 ${mine ? "rise" : ""}`}>
+          <li key={l.id} className={`lobby-row ${mine ? "rise" : ""}`}>
             <div className="flex items-center gap-2">
               <GameBadge game={l.game} />
               <p className="min-w-0 flex-1 font-semibold break-words">{l.title}</p>

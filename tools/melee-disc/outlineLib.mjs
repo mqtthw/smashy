@@ -96,7 +96,7 @@ export function frameOutline(model, tracks, f, hide, scale, hang) {
  */
 export const ROOT = { still: false };
 
-export function frameShapes(model, tracks, f, hide, scale, hang, swordJoint = -1, tolerance = 1.1, lineTolerance = LINE_TOL, lineGap = LINE_GAP) {
+export function frameShapes(model, tracks, f, hide, scale, hang, swordJoint = -1, tolerance = 1.1, lineTolerance = LINE_TOL, lineGap = LINE_GAP, far = false) {
   const world = worldMatrices(model.joints, (j) => {
     const t = tracks.joints[j];
     if (hang.has(j)) return { hang: hang.get(j) };
@@ -116,7 +116,7 @@ export function frameShapes(model, tracks, f, hide, scale, hang, swordJoint = -1
   const maxY = Math.ceil(Math.max(...flat.map((p) => p[1])) * CELLS) + 2;
   const w = maxX - minX;
   const h = maxY - minY;
-  const depth = fillDepth(w, h, pts.map((t) => t.map((p) => [p[2] * CELLS - minX, maxY - p[1] * CELLS, p[0]])));
+  const depth = fillDepth(w, h, pts.map((t) => t.map((p) => [p[2] * CELLS - minX, maxY - p[1] * CELLS, far ? -p[0] : p[0]])));
   const grid = depth.map((d) => (d === Infinity ? 0 : 1));
   // Back to units (y up), then to stored quarter units: x across, y down from the floor (for the canvas).
   const stored = (run) => run.flatMap(([gx, gy]) => [Math.round(((gx + minX) / CELLS) * STORE), Math.round(((gy - maxY) / CELLS) * STORE)]);

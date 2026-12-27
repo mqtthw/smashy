@@ -37,7 +37,7 @@ import {
   VIDEO_TYPES,
   type PostVideo,
 } from "./postVideoLinks";
-import { r2Delete, r2Get, r2Link, r2On, r2Put } from "./r2";
+import { R2_KEY, r2Delete, r2Get, r2Link, r2On, r2Put } from "./r2";
 import { createAdminClient } from "./supabase/admin";
 
 const run = promisify(execFile);
@@ -260,6 +260,9 @@ async function removeVideoFiles(paths: string[]) {
   if (rest.length) {
     const { error } = await createAdminClient().storage.from(BUCKET).remove(rest);
     if (error) throw error;
+    // An older video may have a copy on R2 from being watched (round 1669, videoHome.ts).
+    const copies = r2On() ? rest.filter((p) => R2_KEY.test(p)) : [];
+    if (copies.length) await r2Delete(copies);
   }
 }
 

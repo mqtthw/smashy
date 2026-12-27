@@ -16,7 +16,7 @@ import { hitlag } from "@/lib/diSurvival";
 import { KILL_LOOKS, STAGE_SHAPES } from "@/lib/killVisuals.data";
 import { drawStage, drawStageArt, movingPlatforms } from "@/lib/stageDraw";
 import DetailSwitch from "@/components/arcade/DetailSwitch";
-import { loadOutlines, outlinePath, paintFigure, type Outlines, loopFrame } from "@/lib/outlines";
+import { loadOutlines, outlinePath, paintFigure, preloadMirrored, type Outlines, loopFrame } from "@/lib/outlines";
 import type { KillView } from "@/lib/ultimateKill";
 import { MELEE_MOVES, type MoveChar, type MoveKey } from "@/lib/meleeMoves.data";
 import { playFrames } from "@/lib/frameLoop";
@@ -36,7 +36,10 @@ export default function KillScene({ q, answered, dialLabel }: { q: KillView; ans
   const [figs, setFigs] = useState<{ a: Outlines | null; v: Outlines | null } | null>(null);
   useEffect(() => {
     let live = true;
-    Promise.all([loadOutlines(q.attacker, "kill"), loadOutlines(q.victim, "kill")]).then(([a, v]) => live && setFigs({ a, v }));
+    Promise.all([loadOutlines(q.attacker, "kill"), loadOutlines(q.victim, "kill")]).then(([a, v]) => {
+      preloadMirrored(v, Object.keys(v?.states ?? {})); // the one hit always faces left
+      if (live) setFigs({ a, v });
+    });
     return () => {
       live = false;
     };

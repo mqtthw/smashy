@@ -15,8 +15,9 @@ afterEach(() => {
 });
 
 describe("postVideoUrl", () => {
-  it("points R2 videos at Smashy's own forward, and older ones at Supabase", () => {
+  it("points R2 videos at Smashy's own forward, older ones too, and still pictures at Supabase", () => {
     expect(postVideoUrl(`r2:${U}/${V}.mp4`)).toBe(`/v/${U}/${V}.mp4`);
+    expect(postVideoUrl(`${U}/${V}.mp4`)).toBe(`/v/${U}/${V}.mp4`); // round 1669
     expect(postVideoUrl(`${U}/${V}.webp`)).toMatch(/\/storage\/v1\/object\/public\/post-videos\/.+\.webp$/);
   });
 });
@@ -47,17 +48,72 @@ describe("GET /v/...", () => {
     return GET(new Request("https://smashy.gg/v/x"), { params: Promise.resolve({ key }) } as never);
   };
 
+  /** Stands in for R2, Supabase's storage and the list of videos; answers what was asked for. */
+  const world = (o: { onR2?: boolean; listed?: boolean; onSupabase?: boolean; putFails?: boolean }) => {
+    const asked: string[] = [];
+    let onR2 = !!o.onR2;
+    vi.doMock("@/lib/supabase/admin", () => ({
+      createAdminClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ limit: async () => ({ data: o.listed === false ? [] : [{ id: 1 }], error: null }) }) }) }) }) }),
+    }));
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const r = input instanceof Request ? input : null;
+      const method = r?.method ?? init?.method ?? "GET";
+      const host = new URL(r?.url ?? String(input)).host;
+      asked.push(`${method} ${host.includes("r2.cloudflarestorage") ? "r2" : "supabase"}`);
+      if (!host.includes("r2.cloudflarestorage")) return o.onSupabase === false ? new Response(null, { status: 400 }) : new Response("video");
+      if (method === "PUT") {
+        if (o.putFails) return new Response(null, { status: 403 });
+        onR2 = true;
+        return new Response(null);
+      }
+      return new Response(null, { status: onR2 ? 200 : 404 });
+    });
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||= "https://example.supabase.co";
+    return asked;
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.doUnmock("@/lib/supabase/admin");
+  });
+
+  it("copies an older video to R2 the first time only", async () => {
+    const asked = world({});
+    const [a, b] = await Promise.all([call([U, `${V}.mp4`]), call([U, `${V}.mp4`])]); // two people at once share one copy
+    for (const res of [a, b, await call([U, `${V}.mp4`])]) expect(res.headers.get("location")).toContain("r2.cloudflarestorage.com");
+    expect(asked.filter((x) => x === "GET supabase")).toHaveLength(1);
+    expect(asked.filter((x) => x === "PUT r2")).toHaveLength(1);
+  });
+
+  it("a video that's gone is a 404, even while Supabase's network still has it", async () => {
+    let asked = world({ listed: false });
+    expect((await call([U, `${V}.mp4`])).status).toBe(404);
+    expect(asked).not.toContain("PUT r2");
+    vi.resetModules();
+    asked = world({ onSupabase: false });
+    expect((await call([U, `${V}.mp4`])).status).toBe(404);
+  });
+
+  it("falls back to Supabase when the copy fails, and doesn't download it again for the next person", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const asked = world({ putFails: true });
+    for (let i = 0; i < 3; i++) expect((await call([U, `${V}.mp4`])).headers.get("location")).toContain("/storage/v1/object/public/post-videos/");
+    expect(asked.filter((x) => x === "GET supabase")).toHaveLength(1);
+    warn.mockRestore();
+  });
+
   it("forwards a video to a signed R2 link, kept half an hour", async () => {
+    world({ onR2: true });
     const res = await call([U, `${V}.mp4`]);
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toContain(`/videos/${U}/${V}.mp4?`);
     expect(res.headers.get("cache-control")).toContain("s-maxage=1800");
   });
 
-  it("refuses anything else, and everything while R2 is off", async () => {
+  it("refuses anything else, and uses Supabase while R2 is off", async () => {
+    world({});
     expect((await call([U, `${V}.mov`])).status).toBe(404); // raw uploads are never shown
     expect((await call(["..", `${V}.mp4`])).status).toBe(404);
     delete process.env.R2_ACCOUNT_ID;
-    expect((await call([U, `${V}.mp4`])).status).toBe(404);
+    expect((await call([U, `${V}.mp4`])).headers.get("location")).toContain("/storage/v1/object/public/post-videos/");
   });
 });

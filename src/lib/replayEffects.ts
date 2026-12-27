@@ -127,11 +127,11 @@ export function drawMoveEffect(ctx: CanvasRenderingContext2D, who: string, state
 
 /**
  * A hit spark from the disc (round 1112; ft/ftcoll.c spawnHitEffect, ef/efasync.c 0x3E8 and 0x3F3): "normal" is the
- * common table's model effect 9, drawn at `scale` (0.04 x damage + 0.3, kept 0.3 to 1.5, as the game sizes it);
+ * common table's effect 10 ("rare", one hit in 8, its 9), drawn at `scale` (0.04 x damage + 0.3, kept 0.3 to 1.5, as the game sizes it);
  * "strong" is generator 0xB's particles (a hit with knockback 180 or more). `age` frames after the hit, centred at
  * (x, y), added as light. False until the pictures are here (or once the spark is over), so the caller can do without.
  */
-export function drawHitEffect(ctx: CanvasRenderingContext2D, name: "normal" | "strong" | "fire" | "electric" | "slash", age: number, at: { x: number; y: number; s: number; scale: number }): boolean {
+export function drawHitEffect(ctx: CanvasRenderingContext2D, name: "normal" | "rare" | "strong" | "fire" | "electric" | "slash", age: number, at: { x: number; y: number; s: number; scale: number }): boolean {
   const got = effectsFor("hits");
   if (!got?.img) {
     if (effectsLoading("hits")) missed();

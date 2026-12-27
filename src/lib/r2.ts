@@ -56,6 +56,14 @@ export async function r2Get(key: string, maxBytes: number): Promise<Buffer | "bi
   return Buffer.from(await res.arrayBuffer());
 }
 
+/** Whether a file is there. Fails when R2 can't be asked. */
+export async function r2Has(key: string): Promise<boolean> {
+  const res = await r2().aws.fetch(url(key), { method: "HEAD" });
+  if (res.status === 404) return false;
+  if (!res.ok) throw new Error(`R2 look ${res.status}`);
+  return true;
+}
+
 export async function r2Put(key: string, body: Buffer, contentType: string): Promise<void> {
   // Signed first, then sent as plain bytes (round 1526): aws4fetch's own fetch passes the body on as a stream, which
   // goes out without a Content-Length, and R2 turns that down with "411 Length Required" (the first live video, Dec 12).

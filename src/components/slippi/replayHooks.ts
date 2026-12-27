@@ -37,13 +37,13 @@ export function useFigures(watch: Watch | null): { figures: Record<number, Repla
   // The painted sheets this replay will show (round 1042), each character's, downloading as soon as their figures are in.
   useEffect(() => {
     if (!watch) return;
-    let count = 0;
+    let pixels = 0;
     for (const [k, f] of Object.entries(figures)) {
       if (!f?.sprites) continue;
       // Round 1140: as the player draws them (thrown poses, held poses, in-between frames), all kept unpacked.
       const need = replaySheets(watch.tracks, f, Number(k));
-      count += need.size;
-      holdSheets(count);
+      pixels += need.size * (f.sprites.size ?? 1024) ** 2;
+      holdSheets(pixels);
       preloadSprites(f, need);
     }
     // Leaving the replay lets them go again (round 1144): the hold used to stay for the rest of the visit, so a phone
