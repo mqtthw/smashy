@@ -85,6 +85,55 @@ const CLIPS = {
       await click(page.getByRole("button", { name: "Sign-ups and seeding" }).first(), 3200);
     },
   },
+  // Rounds 1663 and 1664: a full hold, pressed on the beat by the script; the game writes when its first click comes.
+  wobble: {
+    path: "/arcade/wobble",
+    settle: 2500,
+    async play({ click, wait, page }) {
+      await wait(500);
+      await click(page.locator(".arcade-start-play").first(), 0);
+      await page.evaluate(() => {
+        let i = 0;
+        const tick = setInterval(() => {
+          const start = Number(document.querySelector("canvas[data-start]")?.dataset.start);
+          if (!start) return;
+          if (i >= 55) return clearInterval(tick);
+          if (performance.now() < start + (4 + i) * 300 + 8) return;
+          i++;
+          window.dispatchEvent(new KeyboardEvent("keydown", { key: "j" }));
+        }, 2);
+      });
+      await click(page.locator(".arcade-stage-toggle").first(), 20000);
+    },
+  },
+  // Rounds 1663 and 1664: Falco and Fox fire four times, the third pressed too early. The game writes when each shot arrives.
+  powershield: {
+    path: "/arcade/powershield",
+    settle: 2500,
+    init: () => {
+      localStorage.setItem("arcade.delay", "0");
+      const seen = new Set();
+      setInterval(() => {
+        const hit = document.querySelector("canvas[data-hit]")?.dataset.hit;
+        if (!hit || seen.has(hit) || performance.now() < Number(hit) - window.__before) return;
+        seen.add(hit);
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "j" }));
+      }, 1);
+    },
+    async play({ click, wait, page }) {
+      await wait(500);
+      for (const [i, [r, before]] of [[0.3, 14], [0.7, 14], [0.2, 110], [0.6, 12]].entries()) {
+        await page.evaluate(([r, before]) => {
+          Math.random = () => r;
+          window.__before = before;
+        }, [r, before]);
+        await click(i ? page.getByRole("button", { name: /^next/i }).first() : page.locator(".arcade-start-play").first(), 0);
+        if (!i) await click(page.locator(".arcade-stage-toggle").first(), 0);
+        await page.getByRole("button", { name: /^next/i }).first().waitFor();
+        await wait(1700);
+      }
+    },
+  },
 };
 
 const name = process.argv[2];
@@ -112,6 +161,7 @@ try {
     };
     new MutationObserver(tidy).observe(document, { subtree: true, childList: true });
   });
+  if (clip.init) await ctx.addInitScript(clip.init);
   const page = await ctx.newPage();
   const wait = (ms) => page.waitForTimeout(ms);
   for (const path of clip.warm ?? []) {
@@ -145,7 +195,8 @@ try {
   const nav = page.locator("nav[data-section]").first();
   const link = (href) => nav.locator(`a[href="${href}"]:visible`).first();
 
-  // Chrome's own screen feed: real frames with their times, about 60 a second.
+  // Chrome's own screen feed: real frames with their times, about 60 a second. Twice the size only for a
+  // clip that zooms in.
   const cdp = await ctx.newCDPSession(page);
   const frames = [];
   cdp.on("Page.screencastFrame", (f) => {
@@ -154,7 +205,20 @@ try {
     frames.push([file, f.metadata.timestamp]);
     cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
   });
-  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: 3600, maxHeight: 2200, everyNthFrame: 1 });
+  // Something changing over the whole page on every frame, too faint to see: when the part that moves changes size,
+  // the feed otherwise waits a quarter of a second (round 1664: it skipped the reflected lasers).
+  await page.evaluate(() => {
+    const d = document.createElement("div");
+    d.style.cssText = "position:fixed;inset:0;z-index:99998;pointer-events:none";
+    document.documentElement.appendChild(d);
+    let odd = false;
+    const flip = () => {
+      d.style.background = (odd = !odd) ? "rgba(0,0,0,.002)" : "rgba(0,0,0,.001)";
+      requestAnimationFrame(flip);
+    };
+    flip();
+  });
+  await cdp.send("Page.startScreencast", { format: "jpeg", quality: clip.close ? 92 : 96, maxWidth: clip.close ? 3600 : 1920, maxHeight: clip.close ? 2200 : 1080, everyNthFrame: 1 });
   await clip.play({ page, nav, link, click, wait });
   await cdp.send("Page.stopScreencast");
   await wait(300);

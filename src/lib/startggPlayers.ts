@@ -6,6 +6,7 @@
 // is what lets the next tag search find them without start.gg.
 import "server-only";
 import { cacheLife } from "next/cache";
+import { errorText, orThrow, unreadable, type Unreadable } from "./savedRead";
 import { rememberPlayers } from "./playerIndex";
 import { rankPlayerHits, type PlayerHit, type PlayerMatch } from "./playerSearch";
 import { regionFromGeo, startggRegionFilter } from "./regions";
@@ -157,10 +158,33 @@ export type UpcomingTournament = {
  * player). start.gg lists the ones the account signed up for and also ones it helps run, and can't tell the
  * two apart, so the page says so. Only tournaments with a bracket in Smashy's games. A player whose start.gg
  * player has no account (added by an organizer) has none. One request, kept in the shared cache for hours.
+ * Fails when start.gg doesn't answer (every page that shows these catches that and carries on without them).
  */
 export async function getPlayerUpcoming(playerId: string): Promise<UpcomingTournament[]> {
+  return orThrow(await keptPlayerUpcoming(playerId));
+}
+
+// The kept part. start.gg not answering isn't thrown in here (round 1662, as lib/savedRead.ts): Next.js logs an error
+// thrown inside a kept answer as a page error and hides its message, though the pages catch it. A list is never the
+// failure marker (an object with `unreadable`).
+async function keptPlayerUpcoming(playerId: string): Promise<UpcomingTournament[] | Unreadable> {
   "use cache: remote";
-  cacheLife("hours");
+  try {
+    const upcoming = await fetchPlayerUpcoming(playerId);
+    cacheLife("hours"); // exactly one cacheLife call may run per call, so each path sets its own
+    return upcoming;
+  } catch (e) {
+    cacheLife("seconds"); // not kept: the next visitor tries again
+    return unreadable(`start.gg upcoming tournaments unreadable (player ${playerId}): ${errorText(e)}`);
+  }
+}
+
+/**
+ * The request behind getPlayerUpcoming, asked now and not kept. The daily followed-player check uses this one (round
+ * 1660): it wants today's answer, a second try has to really ask again, and a failure has to say why (start.gg had
+ * no room, or something else), which a kept answer's hidden message can't.
+ */
+export async function fetchPlayerUpcoming(playerId: string): Promise<UpcomingTournament[]> {
   if (!/^\d{1,12}$/.test(playerId)) return [];
   type Raw = {
     slug: string; name: string; startAt: number; timezone: string | null; city: string | null; addrState: string | null; countryCode: string | null; isOnline: boolean | null;

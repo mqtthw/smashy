@@ -136,7 +136,7 @@ export function StartCard({ how, best, total, onPlay, style, children }: { how: 
 }
 
 /** "New best!", with sparks. */
-function NewBest() {
+export function NewBest() {
   const t = useT();
   const ref = useRef<HTMLParagraphElement>(null);
   useEffect(() => hitSpark(ref.current, { big: true }), []);

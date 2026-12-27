@@ -1,6 +1,6 @@
 // Round 515: start.gg pacing gives up after a short wait instead of queueing requests for minutes.
-import { describe, expect, it } from "vitest";
-import { MAX_SLOT_WAIT_MS, slotWait } from "@/lib/startgg";
+import { describe, expect, it, vi } from "vitest";
+import { MAX_SLOT_WAIT_MS, slotWait, startggQuietBy, startggWait } from "@/lib/startgg";
 
 describe("start.gg pacing", () => {
   it("sends straight away while under the per-minute allowance", () => {
@@ -126,5 +126,21 @@ describe("start.gg slots: shared calls, and a few counted afterwards (rounds 562
     const take = siteSlots(async () => null, () => 0);
     for (let i = 0; i < 3; i++) await take();
     expect(await take()).toBeNull();
+  });
+});
+
+// Round 1662: work that comes after a busy job waits for this server's minute to clear.
+describe("waiting for start.gg to be quiet", () => {
+  it("says no wait when nothing was sent", () => expect(startggWait()).toBe(0));
+  it("waits until the count has dropped", async () => {
+    const counts = [60, 30, 5];
+    const pause = vi.fn(async () => {});
+    expect(await startggQuietBy(Date.now() + 60_000, 5, () => counts.shift() ?? 0, pause)).toBe(true);
+    expect(pause).toHaveBeenCalledTimes(2);
+  });
+  it("gives up at the time limit", async () => {
+    const pause = vi.fn(async () => {});
+    expect(await startggQuietBy(Date.now() + 500, 5, () => 60, pause)).toBe(false);
+    expect(pause).not.toHaveBeenCalled();
   });
 });

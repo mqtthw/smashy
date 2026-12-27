@@ -82,8 +82,8 @@ type SavedEvent = { event_id: string; game: GameKey; entrants: number | null; te
  * (newest first). Call inside after() or the daily job: it pauses between start.gg requests and stops when
  * start.gg is busy. A major left halfway is claimed again 10 minutes later and skips brackets already saved.
  */
-export async function saveMajorStandings(slugs: string[], maxRequests = VISIT_REQUESTS): Promise<number> {
-  if (!slugs.length || maxRequests <= 0) return 0;
+export async function saveMajorStandings(slugs: string[], maxRequests = VISIT_REQUESTS, until = Infinity): Promise<number> {
+  if (!slugs.length || maxRequests <= 0 || Date.now() > until) return 0;
   const db = createAdminClient();
   const { data: claimed, error } = await db.rpc("claim_major_standings", { slugs, max_count: Math.ceil(maxRequests / 2) });
   if (error) {
@@ -92,9 +92,9 @@ export async function saveMajorStandings(slugs: string[], maxRequests = VISIT_RE
   }
   let requests = 0;
   let saved = 0;
-  // Paced, and stops (false) when the budget is spent or start.gg is busy.
+  // Paced, and stops (false) when the budget is spent, time is up (`until`, round 1662) or start.gg is busy.
   const nextRequest = async () => {
-    if (requests >= maxRequests) return false;
+    if (requests >= maxRequests || Date.now() > until) return false;
     if (requests > 0) await new Promise((r) => setTimeout(r, PAUSE_MS));
     if (startggLoad() > BUSY_LOAD) return false;
     requests++;

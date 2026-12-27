@@ -4,6 +4,9 @@
 // isn't asked.
 import "server-only";
 import { cacheLife } from "next/cache";
+import { acrossReleases } from "./acrossReleases";
+import { MAJORS_TAG } from "./cacheTags";
+import { top8sVersion } from "./majorPlaces";
 import { getSavedPlayer } from "./playerIndex";
 import { hasMajorTop8 } from "./playerSnapshots";
 import { errorText, orThrow, unreadable, type Unreadable } from "./savedRead";
@@ -58,11 +61,8 @@ export function top8PlayerIds(rows: { top8: unknown }[]): string[] {
   return [...ids];
 }
 
-/**
- * Every player the site map lists: a top 8 (singles) at a major that isn't hidden, and allowed to be shown.
- * `failed`: a read failed. If who is hidden can't be read, nobody is listed.
- */
-export async function searchablePlayerIds(): Promise<{ ids: string[]; failed: boolean }> {
+/** Everyone in a top 8 (singles) at a major that isn't hidden, read from the table. `failed`: a page couldn't be read. */
+async function readTop8Ids(): Promise<{ ids: string[]; failed: boolean }> {
   const db = createAdminClient();
   const ids = new Set<string>();
   let failed = false;
@@ -81,6 +81,51 @@ export async function searchablePlayerIds(): Promise<{ ids: string[]; failed: bo
     for (const id of top8PlayerIds(data ?? [])) ids.add(id);
     if ((data ?? []).length < 1000) break;
   }
+  return { ids: [...ids], failed };
+}
+
+/**
+ * The same list, from a kept copy when there is one (round 1662). Making it means reading every top 8 there is (about
+ * 1.5 MB), and it was read whole for every site map and, in the fill chain, for every run. The copy is filed under
+ * how many top 8s are saved and when the last one was, and an admin's change to a major (hiding one) clears it, so it's
+ * read again only when it could have changed. Only public placings are kept; who is hidden is asked fresh every time.
+ * Exported (with stand-ins) for tests.
+ */
+export async function top8Ids(
+  version: () => Promise<string | null> = top8sVersion,
+  read: () => Promise<{ ids: string[]; failed: boolean }> = readTop8Ids,
+  keep: typeof acrossReleases = acrossReleases,
+): Promise<{ ids: string[]; failed: boolean }> {
+  const filedUnder = await version().catch(() => null);
+  if (!filedUnder) return read(); // can't tell what's saved right now: read it, as before
+  // Part of the list is never kept, but the caller still gets it (marked failed), as before.
+  const seen: { partial?: { ids: string[]; failed: boolean } } = {};
+  try {
+    const ids = await keep(
+      `top8-player-ids:v1:${filedUnder}`,
+      async () => {
+        const got = await read();
+        if (!got.failed) return got.ids;
+        seen.partial = got;
+        throw new Error("the saved top 8s couldn't all be read");
+      },
+      { days: 7, tags: [MAJORS_TAG] },
+    );
+    return { ids, failed: false };
+  } catch {
+    return seen.partial ?? read(); // the copies themselves couldn't be reached: read it, as before
+  }
+}
+
+/**
+ * Every player the site map lists: a top 8 (singles) at a major that isn't hidden, and allowed to be shown.
+ * `failed`: a read failed. If who is hidden can't be read, nobody is listed.
+ */
+export async function searchablePlayerIds(): Promise<{ ids: string[]; failed: boolean }> {
+  const db = createAdminClient();
+  const listed = await top8Ids();
+  const ids = new Set(listed.ids);
+  const failed = listed.failed;
   try {
     const [{ data: hidden, error: hiddenError }, { data: links, error: linksError }] = await Promise.all([
       db.from("startgg_players").select("player_id").eq("hidden", true).limit(10_000),

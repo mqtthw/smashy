@@ -9,15 +9,18 @@ import type { MajorEvent } from "@/lib/majorEvents";
 import {
   asMeeting,
   bracketCharacters,
+  bracketsToSave,
   charactersFor,
   finalPhases,
   mainBrackets,
   mostPlayed,
+  openManualBrackets,
   startggCharacterKey,
   tagOnly,
   toSavedSet,
   winnerCharacters,
   winnerIds,
+  type BracketRow,
   type MajorCharacters,
   type MajorSetRow,
   type RawMajorSet,
@@ -185,5 +188,31 @@ describe("charactersFor with hand-added characters", () => {
   });
   it("shows nothing when hidden players couldn't be checked", () => {
     expect(charactersFor(new Map(), "m", "e", row, undefined, null)).toEqual([]);
+  });
+});
+
+// Round 1662: top 8s are read only for hand-added brackets still to do, so the choice works without the others.
+describe("bracketsToSave", () => {
+  const row = (major_slug: string, event_id: string, entrants: number, startgg_tournament: string | null = null): BracketRow => ({ major_slug, event_id, game: "melee", entrants, startgg_tournament });
+  const none = new Set<string>();
+  const top = (playerId?: string) => [{ place: 1, name: "A", ...(playerId ? { playerId } : {}) }] as never;
+  const ids = (rows: BracketRow[], busy = none, top8s = new Map()) => bracketsToSave(rows, busy, top8s, new Map()).map((c) => c.eventId);
+
+  it("takes each major's biggest bracket, biggest major first, and no parry.gg ones", () => {
+    expect(ids([row("a", "1", 100), row("a", "2", 30), row("b", "3", 500), row("parrygg/x", "4", 900)])).toEqual(["3", "1"]);
+  });
+  it("drops a done major whole: its side bracket doesn't step up", () => {
+    expect(ids([row("a", "1", 100), row("a", "2", 30)], new Set(["a|1"]))).toEqual([]);
+  });
+  it("counts a hand-added bracket only when it can be found on start.gg", () => {
+    const rows = [row("manual/m", "manual-1", 100, "tournament/m"), row("manual/m", "manual-2", 40, "tournament/m"), row("manual/n", "manual-3", 90)];
+    const top8s = new Map([["manual/m|manual-1", top()], ["manual/m|manual-2", top("1000")]]);
+    expect(ids(rows, none, top8s)).toEqual(["manual-2"]);
+  });
+  it("a done hand-added bracket still counts, though its top 8 isn't read", () => {
+    const rows = [row("manual/m", "manual-1", 100, "tournament/m"), row("manual/m", "manual-2", 40, "tournament/m")];
+    const busy = new Set(["manual/m|manual-1"]);
+    expect(openManualBrackets(rows, busy).map((r) => r.event_id)).toEqual(["manual-2"]);
+    expect(ids(rows, busy, new Map([["manual/m|manual-2", top("1000")]]))).toEqual([]);
   });
 });

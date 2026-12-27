@@ -6,7 +6,7 @@
 import "server-only";
 import { GAME_KEYS, gameOfEvent, type GameKey } from "./games";
 import { isSideEvent, pickMainEvent } from "./mainEvent";
-import { ARCHIVE_FIRST_YEAR, getPastMajors, isParryggMajor } from "./majors";
+import { ARCHIVE_FIRST_YEAR, isParryggMajor, refreshPastMajors } from "./majors";
 import { majorsMissingStandings, saveMajorStandings } from "./majorStandings";
 import { majorPlaces } from "./majorPlaces";
 import { getNameLinks, linkedId, nameKey } from "./playerLinks";
@@ -102,8 +102,8 @@ async function fetchEvents(slug: string): Promise<RawMajorEvent[] | null> {
  * start.gg is still entering results for (ended in the last week, an event not finished) is tried
  * again later.
  */
-export async function saveMajorResults(slugs: string[], max = PER_VISIT): Promise<number> {
-  if (!slugs.length) return 0;
+export async function saveMajorResults(slugs: string[], max = PER_VISIT, until = Infinity): Promise<number> {
+  if (!slugs.length || Date.now() > until) return 0;
   const db = createAdminClient();
   const { data: claimed, error } = await db.rpc("claim_major_results", { slugs, max_count: max });
   if (error) {
@@ -124,7 +124,8 @@ export async function saveMajorResults(slugs: string[], max = PER_VISIT): Promis
       continue;
     }
     if (i > 0) await new Promise((r) => setTimeout(r, 1500));
-    if (startggLoad() > BUSY_LOAD) return saved;
+    // Busy, or out of time (`until`, round 1662): the claims run out in 10 minutes and the rest are tried again.
+    if (startggLoad() > BUSY_LOAD || Date.now() > until) return saved;
     try {
       const raw = await fetchEvents(slug);
       const rows = toMajorEvents(slug, raw ?? []);
@@ -166,13 +167,17 @@ const DAILY_STANDINGS = 60; // start.gg requests for full standings (step H3) af
  * The daily job (api/cron/refresh): makes sure every year since start.gg (2017) has its majors read in,
  * then saves results for up to 40 majors that still lack them, newest first, then full standings. Years nobody has opened
  * on Smash history get their winners and top 8s this way. Same pacing and limits as page visits.
+ * `until` (ms): no new start.gg request after this, so the job it's part of ends in time (round 1662; without it
+ * a slow start.gg could carry this past Vercel's five minutes).
  */
-export async function fillArchive(nowMs = Date.now()): Promise<{ years: number; saved: number; standings: number }> {
+export async function fillArchive(opts: { nowMs?: number; until?: number } = {}): Promise<{ years: number; saved: number; standings: number }> {
+  const nowMs = opts.nowMs ?? Date.now();
+  const until = opts.until ?? Infinity;
   const thisYear = new Date(nowMs).getUTCFullYear();
   let years = 0;
   for (let y = ARCHIVE_FIRST_YEAR; y <= thisYear; y++) {
     if (startggLoad() > BUSY_LOAD) break;
-    await getPastMajors(y).catch(() => []); // reads the year from start.gg if it isn't cached (weekly)
+    refreshPastMajors(y, nowMs); // reads the year from start.gg, after the response, if it isn't cached (weekly)
     years++;
   }
   const { data, error } = await createAdminClient()
@@ -186,9 +191,9 @@ export async function fillArchive(nowMs = Date.now()): Promise<{ years: number; 
     .order("start_at", { ascending: false })
     .limit(500);
   if (error) throw error;
-  const saved = await saveMajorResults((data ?? []).map((r) => r.slug as string), DAILY_MAX);
+  const saved = await saveMajorResults((data ?? []).map((r) => r.slug as string), DAILY_MAX, until);
   // Then full standings (top 64) of majors whose top 8s are saved, hand-added ones matched on start.gg included.
-  const standings = startggLoad() > BUSY_LOAD ? 0 : await saveMajorStandings(await majorsMissingStandings(), DAILY_STANDINGS);
+  const standings = startggLoad() > BUSY_LOAD || Date.now() > until ? 0 : await saveMajorStandings(await majorsMissingStandings(), DAILY_STANDINGS, until);
   return { years, saved, standings };
 }
 

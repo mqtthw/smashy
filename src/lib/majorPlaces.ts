@@ -55,6 +55,16 @@ async function keptVersions(): Promise<Record<Source, string> | Unreadable> {
   return { top8: `${top8.count}:${top8.data?.[0]?.saved_at}`, standings: `${standings.count}:${standings.data?.[0]?.saved_at}` };
 }
 
+/**
+ * What kept copies of the saved top 8s are filed under: how many there are and when the last was saved, so a copy is
+ * read again only after a major's results are saved. Null when that can't be read right now. For other lists made
+ * from every top 8 (playerSearchable.ts, round 1662).
+ */
+export async function top8sVersion(): Promise<string | null> {
+  const versions = await keptVersions();
+  return isUnreadable(versions) ? null : versions.top8;
+}
+
 /** One page of a table's events, packed. An admin's change to the majors reads them again. */
 function keptPage(source: Source, version: string, page: number): Promise<{ rows: PlacedEvent[]; last: boolean }> {
   return acrossReleases(`major-places:v1:${source}:${version}:${page}`, async () => {

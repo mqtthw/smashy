@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 const lookup = vi.fn<(id: string) => Promise<{ slug: string; name: string }[]>>();
-vi.mock("@/lib/startggPlayers", () => ({ getPlayerUpcoming: (id: string) => lookup(id) }));
+vi.mock("@/lib/startggPlayers", () => ({ fetchPlayerUpcoming: (id: string) => lookup(id) }));
+vi.mock("@/lib/startgg", () => ({ startggWait: () => 0 }));
 vi.mock("@/lib/playerStats", () => ({ playersHidingStats: async () => new Set<string>() }));
 vi.mock("@/lib/i18n/recipients", () => ({ translatorsFor: async () => () => () => "alert" }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
@@ -28,12 +29,13 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-const { sendFollowedSignups, FAILURES_TO_STOP, FAILURE_PAUSE_MS } = await import("@/lib/playerFollows");
+const { sendFollowedSignups, lookupWasBusy, FAILURES_TO_STOP, OTHER_FAILURES_TO_STOP, FAILURE_PAUSE_MS } = await import("@/lib/playerFollows");
 
 beforeEach(() => {
   lookup.mockReset();
   upserts.length = 0;
   vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
 const run = () => sendFollowedSignups({ until: Date.now() + 60_000, pauseMs: 0 });
@@ -83,7 +85,9 @@ describe("the daily followed-player check", () => {
     const started = Date.now();
     const result = await sendFollowedSignups({ until: Date.now() + 60_000, pauseMs: 50 });
     expect(Date.now() - started).toBeGreaterThanOrEqual(45);
-    expect(result.players).toBe(2);
+    // round 1662: the player start.gg had no room for is asked about again, not skipped.
+    expect(lookup.mock.calls.map((c) => c[0])).toEqual(["1", "1", "2", "3"]);
+    expect(result.players).toBe(3);
   });
 
   it("stops instead of pausing past the run's end", async () => {
@@ -94,5 +98,56 @@ describe("the daily followed-player check", () => {
     expect(Date.now() - started).toBeLessThan(FAILURE_PAUSE_MS);
     expect(lookup).toHaveBeenCalledTimes(1);
     expect(result.players).toBe(0);
+  });
+
+  // round 1662: "no room" kept skipping the first player in line, every day for a week.
+  it("keeps asking about the same player while start.gg has no room, then stops", async () => {
+    follows = ["1", "2", "3"].map((id) => ({ user_id: "u", player_id: id, tag: `P${id}` }));
+    lookup.mockRejectedValue(new Error("start.gg is busy right now (rate limited): too many requests waiting"));
+    await run();
+    expect(lookup.mock.calls.map((c) => c[0])).toEqual(Array(FAILURES_TO_STOP).fill("1"));
+  });
+
+  it("waits for start.gg to have room before asking", async () => {
+    follows = [{ user_id: "u", player_id: "1", tag: "P1" }];
+    lookup.mockResolvedValue([]);
+    const waits = [40, 0];
+    const started = Date.now();
+    const result = await sendFollowedSignups({ until: Date.now() + 60_000, pauseMs: 0, roomIn: () => waits.shift() ?? 0 });
+    expect(Date.now() - started).toBeGreaterThanOrEqual(35);
+    expect(result.players).toBe(1);
+  });
+
+  it("stops when the wait for room would pass the run's end", async () => {
+    follows = [{ user_id: "u", player_id: "1", tag: "P1" }];
+    lookup.mockResolvedValue([]);
+    const result = await sendFollowedSignups({ until: Date.now() + 1_000, roomIn: () => 5_000 });
+    expect(lookup).not.toHaveBeenCalled();
+    expect(result.players).toBe(0);
+  });
+
+  it("players start.gg can't answer for don't end the run for the others", async () => {
+    follows = ["1", "2", "3", "4", "5"].map((id) => ({ user_id: "u", player_id: id, tag: `P${id}` }));
+    lookup.mockImplementation(async (id) => {
+      if (Number(id) <= 3) throw new Error("start.gg request failed: no data in the reply");
+      return [];
+    });
+    const result = await run();
+    expect(result.players).toBe(2);
+    expect(upserts.sort()).toEqual(["4", "5"]);
+  });
+
+  it("gives up when lookup after lookup fails for another reason", async () => {
+    follows = Array.from({ length: 12 }, (_, i) => ({ user_id: "u", player_id: String(i + 1), tag: `P${i + 1}` }));
+    lookup.mockRejectedValue(new Error("start.gg didn't answer within 15 seconds"));
+    await run();
+    expect(lookup).toHaveBeenCalledTimes(OTHER_FAILURES_TO_STOP);
+    expect(new Set(lookup.mock.calls.map((c) => c[0])).size).toBe(OTHER_FAILURES_TO_STOP);
+  });
+
+  it("tells 'no room' from other failures", () => {
+    expect(lookupWasBusy(new Error("start.gg is busy right now (rate limited): too many requests waiting"))).toBe(true);
+    expect(lookupWasBusy(new Error("start.gg request failed: no data in the reply"))).toBe(false);
+    expect(lookupWasBusy(new Error("start.gg didn't answer within 15 seconds"))).toBe(false);
   });
 });

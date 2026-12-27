@@ -155,6 +155,30 @@ export function startggLoad(): number {
   return recent.length;
 }
 
+/**
+ * How long until this server may send start.gg another request (0: now). For background jobs, which can wait their
+ * turn. A page gives up with "busy" once the wait would pass MAX_SLOT_WAIT_MS, and a job that asked into a full
+ * minute got that same answer (round 1662: the daily followed-player check, every day, for the first player in line).
+ */
+export function startggWait(now = Date.now()): number {
+  while (recent.length && recent[0] <= now - 60_000) recent.shift();
+  return slotWait(recent, now) ?? 0;
+}
+
+/**
+ * Waits until this server has sent start.gg at most `load` requests in the last minute, or until `until` (ms):
+ * true when it's that quiet. For work that gives way while start.gg is busy and comes after work of the same job
+ * that made it busy (round 1662: the daily job's history fill stopped before it started, every day).
+ * `count` and `pause` are stand-ins for tests.
+ */
+export async function startggQuietBy(until: number, load: number, count: () => number = startggLoad, pause: (ms: number) => Promise<unknown> = sleep): Promise<boolean> {
+  for (;;) {
+    if (count() <= load) return true;
+    if (Date.now() + 1000 > until) return false;
+    await pause(1000);
+  }
+}
+
 class RateLimited extends Error {}
 
 /** Where a field sits in a start.gg reply, e.g. ["event", "phases", 0, "phaseGroups", "nodes", 3, "startAt"]. */

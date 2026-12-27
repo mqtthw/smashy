@@ -270,6 +270,8 @@ export const SHOWCASE_VIDEOS = [
   { slug: "new-year", shows: "Smashy's home page in its New Year look: a party hat on the logo and confetti.", page: "smashy.gg", game: null, width: 1920, height: 1080 },
   { slug: "glossary", shows: "Looking up edgeguard and neutral in Smashy's glossary, in plain words.", page: "smashy.gg/glossary", game: null, width: 1920, height: 1080 },
   { slug: "host-demo", shows: "Smashy's practice bracket: striking a stage, then the organizer's screen.", page: "smashy.gg/host/demo", game: "melee", width: 1920, height: 1080 },
+  { slug: "wobble", shows: "Wobble, a rhythm game in Smashy's Arcade: Popo and Nana keep hitting a held Fox on the beat, up to 300%.", page: "smashy.gg/arcade/wobble", game: "melee", width: 1920, height: 1080 },
+  { slug: "powershield", shows: "The power shield trainer in Smashy's Arcade: Falco and Fox fire at Marth, three lasers reflected and one shielded too early.", page: "smashy.gg/arcade/powershield", game: "melee", width: 1920, height: 1080 },
 ] as const;
 export type ShowcaseVideo = (typeof SHOWCASE_VIDEOS)[number];
 export const showcaseVideo = (slug: unknown) => SHOWCASE_VIDEOS.find((v) => v.slug === slug) ?? null;
@@ -290,6 +292,8 @@ const PAGE_CARDS: readonly (readonly [path: string, title: string, line: string,
   ["/arcade/name", "Who's playing?", "Top players' real Melee games, names hidden.", "name"],
   ["/arcade/di", "DI survival", "Hold the right way. Live at percents that kill.", "di"],
   ["/arcade/l-cancel", "L-cancel trainer", "An aerial falls. Press just before it lands.", "l-cancel"],
+  ["/arcade/powershield", "Power shield trainer", "Shield just before it hits. Matched to your screen.", "powershield"],
+  ["/arcade/wobble", "Wobble", "One button, 200 presses a minute, up to 300%.", "wobble"],
   ["/arcade/parry", "Parry trainer", "Let go of shield just before the hit.", "parry"],
   ["/arcade/kill", "Does it kill?", "Call it before the launch plays.", "kill"],
   ["/arcade", "Smashy Arcade", "Free Smash games and trainers in your browser.", "arcade"],

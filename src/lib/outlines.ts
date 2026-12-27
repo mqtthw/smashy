@@ -62,7 +62,7 @@ const files = new Map<string, Promise<Outlines | null>>();
  *  files (round 1001: each character's kill moves, standing, and hit poses; tools/melee-disc/build-kill.mjs).
  *  "ultimate/parry" (round 1381): Ultimate's fighters for the parry trainer (tools/ultimate-files); "ultimate/tech"
  *  (round 1385) for the tech trainers; "ultimate/ledge" (round 1386) for the ledge trainer; "ultimate/floor" (round 1387) for the getup and dodge trainers; "ultimate/di" (round 1394) for Ultimate DI survival; "ultimate/kill" (round 1401) for Does it kill?. */
-export function loadOutlines(who: string, set: "trainers" | "kill" | "hop" | "ultimate/parry" | "ultimate/tech" | "ultimate/ledge" | "ultimate/floor" | "ultimate/di" | "ultimate/kill" = "trainers"): Promise<Outlines | null> {
+export function loadOutlines(who: string, set: "trainers" | "kill" | "hop" | "timing" | "ultimate/parry" | "ultimate/tech" | "ultimate/ledge" | "ultimate/floor" | "ultimate/di" | "ultimate/kill" = "trainers"): Promise<Outlines | null> {
   const path = set === "trainers" ? `${who}.json` : `${set}/${who}.json`;
   // A character with no file (round 1161: Pikachu has no trainer outlines) isn't asked for: each ask brought back a
   // 14 KB "not found" page.

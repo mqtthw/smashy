@@ -41,6 +41,8 @@ const NAME: Game = { href: "/arcade/name", ...GAME_LOOK.name };
 const REACT: Game = { href: "/arcade/react", ...GAME_LOOK.react };
 const LCANCEL: Game = { href: "/arcade/l-cancel", ...GAME_LOOK.lcancel };
 const SHORTHOP: Game = { href: "/arcade/short-hop", ...GAME_LOOK.shorthop };
+const POWERSHIELD: Game = { href: "/arcade/powershield", ...GAME_LOOK.powershield };
+const WOBBLE: Game = { href: "/arcade/wobble", ...GAME_LOOK.wobble };
 const PARRY: Game = { href: "/arcade/parry", ...GAME_LOOK.parry };
 const UTECH: Game = { href: "/arcade/tech", ...GAME_LOOK.utech };
 const TECHREAD: Game = { href: "/arcade/tech-read", ...GAME_LOOK.techread };
@@ -109,7 +111,7 @@ function QuizCard({ quiz, i }: { quiz: (typeof QUIZZES)[number]; i: number }) {
 // round 1364: how much game knowledge a game asks for, as one to three bars on its card (1 anyone, 2 some, 3 a lot).
 const LEVEL: Record<string, 1 | 2 | 3> = {
   "/arcade/sets": 1, "/arcade/higher-lower": 1, "/arcade/stage": 1,
-  "/arcade/major": 2, "/arcade/player": 2, "/arcade/gauntlet": 2, "/arcade/kill": 2, "/arcade/frames": 2, "/arcade/di": 2, "/arcade/exchange": 2, "/arcade/react": 2, "/arcade/l-cancel": 2, "/arcade/short-hop": 3, "/arcade/parry": 3, "/arcade/tech": 2, "/arcade/tech-read": 2, "/arcade/ledge": 2, "/arcade/getup": 2, "/arcade/dodge": 1,
+  "/arcade/major": 2, "/arcade/player": 2, "/arcade/gauntlet": 2, "/arcade/kill": 2, "/arcade/frames": 2, "/arcade/di": 2, "/arcade/exchange": 2, "/arcade/react": 2, "/arcade/l-cancel": 2, "/arcade/short-hop": 3, "/arcade/powershield": 3, "/arcade/wobble": 2, "/arcade/parry": 3, "/arcade/tech": 2, "/arcade/tech-read": 2, "/arcade/ledge": 2, "/arcade/getup": 2, "/arcade/dodge": 1,
   "/arcade/move": 3, "/arcade/shield": 3, "/arcade/tech-chase": 3, "/arcade/punish": 3, "/arcade/name": 3,
 };
 const LEVEL_NAME: MessageKey[] = ["history.arcade.level.1", "history.arcade.level.2", "history.arcade.level.3"];
@@ -264,6 +266,10 @@ export default function ArcadeHub({ day, finals = {} }: { day: number; finals?: 
   const [stageBest] = useStoredState("arcade.stage.best", "0");
   const [lcancelBest] = useStoredState("arcade.lcancel.best", "0");
   const [shorthopBest] = useStoredState("arcade.shorthop.best", "0");
+  const [psLaserBest] = useStoredState("arcade.ps.laser.best", "0");
+  const [psSwingBest] = useStoredState("arcade.ps.swing.best", "0");
+  const psBest = Math.max(Number(psLaserBest), Number(psSwingBest));
+  const [wobbleBest] = useStoredState("arcade.wobble.best", "0");
   const [parryBest] = useStoredState("arcade.parry.best", "0");
   const [utechBest] = useStoredState("arcade.utech.best", "0");
   const [techreadBest] = useStoredState("arcade.techread.best", "0");
@@ -376,15 +382,17 @@ export default function ArcadeHub({ day, finals = {} }: { day: number; finals?: 
         ))}
       </Shelf>
 
-      <Shelf id="arcade-melee" title="history.arcade.sec.trainers" count={8}>
+      <Shelf id="arcade-melee" title="history.arcade.sec.trainers" count={10}>
         <GameCard game={DI} i={0} chip={bestChip(Number(diBest), t("history.arcade.hl.best", { n: Number(diBest) }))} />
         <GameCard game={TECH} i={1} chip={bestChip(Number(techBest), t("history.arcade.hl.best", { n: Number(techBest) }))} />
         <GameCard game={LCANCEL} i={2} chip={bestChip(Number(lcancelBest), t("history.arcade.sets.best", { n: Number(lcancelBest), total: 10 }))} />
         <GameCard game={SHORTHOP} i={3} chip={bestChip(Number(shorthopBest), t("history.arcade.sets.best", { n: Number(shorthopBest), total: 10 }))} />
-        <GameCard game={REACT} i={4} chip={bestChip(Number(reactBest), t("history.arcade.sets.best", { n: Number(reactBest), total: 10 }))} />
-        <GameCard game={PUNISH} i={5} chip={bestChip(Number(punishBest), t("history.arcade.sets.best", { n: Number(punishBest), total: 10 }))} />
-        <GameCard game={EXCHANGE} i={6} chip={bestChip(Number(exchangeBest), t("history.arcade.sets.best", { n: Number(exchangeBest), total: 10 }))} />
-        <GameCard game={REPLAY} i={7} chip={null} />
+        <GameCard game={POWERSHIELD} i={4} chip={bestChip(psBest, t("history.arcade.sets.best", { n: psBest, total: 10 }))} />
+        <GameCard game={WOBBLE} i={5} chip={bestChip(Number(wobbleBest), t("history.arcade.wob.best", { n: Number(wobbleBest) }))} />
+        <GameCard game={REACT} i={6} chip={bestChip(Number(reactBest), t("history.arcade.sets.best", { n: Number(reactBest), total: 10 }))} />
+        <GameCard game={PUNISH} i={7} chip={bestChip(Number(punishBest), t("history.arcade.sets.best", { n: Number(punishBest), total: 10 }))} />
+        <GameCard game={EXCHANGE} i={8} chip={bestChip(Number(exchangeBest), t("history.arcade.sets.best", { n: Number(exchangeBest), total: 10 }))} />
+        <GameCard game={REPLAY} i={9} chip={null} />
       </Shelf>
 
       <Shelf id="arcade-ult" title="history.arcade.sec.ult" count={7}>

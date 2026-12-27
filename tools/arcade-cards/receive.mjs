@@ -25,7 +25,7 @@ import sharp from "sharp";
 
 // The games whose cards are painted from the disc (round 1170, tools/melee-disc/build-arcade-cards.mjs, which makes
 // their <name>.webp first).
-const PAINTED = ["major", "punish", "exchange", "name", "react", "stage", "l-cancel", "short-hop", "parry", "tech", "tech-read", "ledge", "getup", "dodge"];
+const PAINTED = ["major", "punish", "exchange", "name", "react", "stage", "l-cancel", "short-hop", "parry", "tech", "tech-read", "ledge", "getup", "dodge", "powershield", "wobble"];
 
 const OUT = "public/outlines/melee/cards";
 // round 1366: the games drawn in plain shapes, and the Arcade itself (six painted cards side by side).

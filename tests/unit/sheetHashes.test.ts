@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 // Ultimate's played effects (round 1416, tools/ultimate-files/sparks.py) too, and moves' own (round 1423, movefx.py).
-const DIRS = ["public/outlines/melee", "public/outlines/melee/kill", "public/outlines/melee/moves", "public/outlines/melee/hop", "public/outlines/ultimate/fx", "public/outlines/ultimate/fx/moves"];
+const DIRS = ["public/outlines/melee", "public/outlines/melee/kill", "public/outlines/melee/moves", "public/outlines/melee/hop", "public/outlines/melee/timing", "public/outlines/ultimate/fx", "public/outlines/ultimate/fx/moves"];
 
 const files = DIRS.filter((d) => existsSync(d)).flatMap((d) =>
   readdirSync(d)
@@ -68,7 +68,7 @@ const pick = (dir: string, ends: string[]) => (existsSync(ROOT + dir) ? readdirS
 describe("game data file fingerprints (round 1146)", () => {
   it("lib/gameFiles.data.ts", () => {
     if (!existsSync(ROOT)) return; // the public copy has none of the files
-    const paths = [...pick("", [".json"]), ...pick("kill", [".json"]), ...pick("moves", [".json"]), ...pick("hop", [".json"]), ...pick("css", [".png"]), ...pick("hud", [".png"]), ...pick("stages/live", [".json", ".bin"])].sort();
+    const paths = [...pick("", [".json"]), ...pick("kill", [".json"]), ...pick("moves", [".json"]), ...pick("hop", [".json"]), ...pick("timing", [".json"]), ...pick("css", [".png"]), ...pick("hud", [".png"]), ...pick("stages/live", [".json", ".bin"])].sort();
     // Project+'s move pictures (round 1194) sit beside Melee's folder, under "pplus/".
     const PPLUS = "public/outlines/pplus/moves";
     const pplus = existsSync(PPLUS) ? readdirSync(PPLUS).filter((f) => f.endsWith(".json")).map((f) => `pplus/moves/${f}`).sort() : [];

@@ -2,7 +2,7 @@
 // docs/searchable-player-pages-plan.md). A copy used to be made only when someone opened the player's page,
 // so on the day the pages opened to search 9 of 2,774 players had one, and a searcher's or crawler's first
 // visit still waited on start.gg. This fills the rest in the background, as part of the Smash history fill
-// chain (api/history-fill): a few players per run, only while the whole site is quiet on start.gg.
+// chain (api/cron/history-fill): a few players per run, only while the whole site is quiet on start.gg.
 import "server-only";
 import { searchablePlayerIds } from "./playerSearchable";
 import { savePlayerSnapshot } from "./playerSnapshots";

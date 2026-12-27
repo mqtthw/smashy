@@ -13,16 +13,30 @@ import { FIGHTER_DETAIL_KEY, setFighterDetail } from "@/lib/outlines";
 import { STAGE_DETAIL_KEY, setStageDetail } from "@/lib/stageDraw";
 import { useStoredState } from "@/lib/useStoredState";
 
-export default function DetailSwitch({ disabled = false, className = "" }: { disabled?: boolean; className?: string }) {
+/**
+ * `painted` (round 1664, the power shield trainer and Wobble): Detailed until this browser has picked a side. Their
+ * pictures are a few hundred KB, not the megabytes that made Plain the start everywhere else.
+ */
+export default function DetailSwitch({ disabled = false, className = "", painted = false }: { disabled?: boolean; className?: string; painted?: boolean }) {
   const t = useT();
   const [stage, setStage] = useStoredState(STAGE_DETAIL_KEY, "");
   const [fighter, setFighter] = useStoredState(FIGHTER_DETAIL_KEY, "");
   const fresh = stage === "" && fighter === ""; // never picked here
-  useEffect(() => setStageDetail(stage === "1"), [stage]);
-  useEffect(() => setFighterDetail(fighter === "1"), [fighter]);
-  const pick = (on: boolean) => {
-    setStage(on ? "1" : "0");
-    setFighter(on ? "1" : "0");
+  const full = painted && fresh;
+  const on = full || (stage === "1" && fighter === "1");
+  useEffect(() => setStageDetail(full || stage === "1"), [stage, full]);
+  useEffect(() => setFighterDetail(full || fighter === "1"), [fighter, full]);
+  // Leaving such a game for one that starts Plain.
+  useEffect(() => {
+    if (!full) return;
+    return () => {
+      setStageDetail(false);
+      setFighterDetail(false);
+    };
+  }, [full]);
+  const pick = (detailed: boolean) => {
+    setStage(detailed ? "1" : "0");
+    setFighter(detailed ? "1" : "0");
   };
   return (
     <div className={`detail-bar self-start ${className}`} title={t("play.watch.graphicsHow")}>
@@ -30,14 +44,14 @@ export default function DetailSwitch({ disabled = false, className = "" }: { dis
         {t("play.watch.graphics")}
       </span>
       <div className="arcade-seg detail-seg" role="group" aria-label={t("play.watch.graphics")}>
-        <button type="button" disabled={disabled} aria-pressed={stage !== "1" && fighter !== "1"} onClick={() => pick(false)}>
+        <button type="button" disabled={disabled} aria-pressed={!full && stage !== "1" && fighter !== "1"} onClick={() => pick(false)}>
           {t("play.watch.graphicsPlain")}
         </button>
-        <button type="button" disabled={disabled} aria-pressed={stage === "1" && fighter === "1"} onClick={() => pick(true)}>
+        <button type="button" disabled={disabled} aria-pressed={on} onClick={() => pick(true)}>
           {t("play.watch.graphicsFull")}
         </button>
       </div>
-      {fresh && <span className="detail-try">{t("play.watch.graphicsTry")}</span>}
+      {fresh && !painted && <span className="detail-try">{t("play.watch.graphicsTry")}</span>}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { GAME_KEYS, gameOfEvent, gamesFor, type GameKey } from "./games";
 import { getParryggHomeTournaments, getParryggTournament, parseParryggSlug, type ParryggTournament } from "./brackets/parrygg";
 import { SUPPORTED_GAME_IDS, startggQuery } from "./startgg";
 import { runRefresh } from "./refreshJobs";
+import { errorText, orThrow, unreadable, type Unreadable } from "./savedRead";
 import { MAJORS_TAG } from "./cacheTags";
 import { smallList } from "./smallLists";
 import { createAdminClient } from "./supabase/admin";
@@ -414,21 +415,35 @@ export async function getMajors(): Promise<{ live: Major[]; upcoming: Major[] }>
 /**
  * The same list as getMajors, from one copy shared by every visitor for about ten minutes (the
  * desktop side column, round 500, asks on every page, so it must not query the database each time).
+ * A failed read throws here, outside the kept answer (round 1665, as in rounds 1550, 1660 and 1661, lib/savedRead.ts).
  */
 export async function getMajorsSnapshot(): Promise<Major[]> {
+  return orThrow(await keptMajorsSnapshot()).majors;
+}
+
+/** The kept part of `getMajorsSnapshot`. A failed read isn't thrown in here: Next.js logs an error thrown inside a
+ *  kept answer as a page error even when the caller catches it (every caller does). Wrapped in `{ majors }` so the
+ *  answer can't look like the failure marker. */
+async function keptMajorsSnapshot(): Promise<{ majors: Major[] } | Unreadable> {
   "use cache: remote"; // shared by every server (round 564)
-  cacheLife({ stale: 60, revalidate: 600, expire: 1800 }); // was every 2 minutes, for a list that changes a few times a day (round 1657)
   cacheTag(MAJORS_TAG);
   const nowMs = Date.now();
-  const { data, error } = await createAdminClient({ forPage: true })
-    .from("majors")
-    .select(MAJOR_COLUMNS)
-    .eq("hidden", false)
-    .gt("end_at", new Date(nowMs).toISOString())
-    .order("start_at")
-    .limit(60); // getMajors' list too (it asked for 60)
-  if (error) throw error;
-  return ((data ?? []) as DbMajor[]).map((r) => toMajor(r, nowMs));
+  try {
+    const { data, error } = await createAdminClient({ forPage: true })
+      .from("majors")
+      .select(MAJOR_COLUMNS)
+      .eq("hidden", false)
+      .gt("end_at", new Date(nowMs).toISOString())
+      .order("start_at")
+      .limit(60); // getMajors' list too (it asked for 60)
+    if (error) throw error;
+    // Exactly one cacheLife call may run per call, so each path sets its own.
+    cacheLife({ stale: 60, revalidate: 600, expire: 1800 }); // was every 2 minutes, for a list that changes a few times a day (round 1657)
+    return { majors: ((data ?? []) as DbMajor[]).map((r) => toMajor(r, nowMs)) };
+  } catch (e) {
+    cacheLife("seconds"); // kept only briefly: the next visit asks again
+    return unreadable(`Majors list unreadable: ${errorText(e)}`);
+  }
 }
 
 /** Admin list: everything current, including hidden ones. */
@@ -490,6 +505,20 @@ export async function getPastMajors(year: number): Promise<Major[]> {
   }
   await scan();
   return read();
+}
+
+/**
+ * Brings a year's majors up to date from start.gg when that's due (a past year weekly, this year daily), once the
+ * response is out. What getPastMajors does for a page, without reading the year's list: the history fill only needs
+ * it done. It used to call getPastMajors for every year since 2017 on every run and throw the ten lists away (round 1662).
+ */
+export function refreshPastMajors(year: number, nowMs = Date.now()): void {
+  if (year < ARCHIVE_FIRST_YEAR) return; // years before start.gg only have majors added by hand
+  after(() =>
+    archiveYearFromStartgg(year, year === new Date(nowMs).getUTCFullYear()).catch((e) =>
+      console.error(`Couldn't read ${year}'s majors from start.gg:`, e instanceof Error ? e.message : e),
+    ),
+  );
 }
 
 /**

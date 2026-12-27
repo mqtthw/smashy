@@ -37,6 +37,7 @@ const FINAL_PHASE_MAX = 64; // phases this small (or smaller) at the end of a br
 const FIRST_PAGE_SIZE = 32; // sets per request; halved when start.gg says a page is too big
 const MAX_PAGES = 40;
 const SETTLED_DAYS = 3; // a major that ended this recently may still be fixing its bracket
+const MANUAL_SLUGS_PER_READ = 60; // hand-added majors asked about in one request (their names go in its address)
 
 // ---------- start.gg shapes and turning them into rows (pure, tested) ----------
 
@@ -159,7 +160,7 @@ export const startggCharacterKey = (name: string) => {
 
 // startggTournament: a hand-added major's start.gg tournament (round 526, saved in round 533);
 // startggEventId: its bracket, when full standings (step H3) already found it there.
-type Candidate = { majorSlug: string; eventId: string; game: GameKey; entrants: number; top8: Top8Row[]; startggTournament?: string | null; startggEventId?: string | null };
+export type Candidate = { majorSlug: string; eventId: string; game: GameKey; entrants: number; top8: Top8Row[]; startggTournament?: string | null; startggEventId?: string | null };
 
 /** Each major's main singles bracket per game: its biggest in-person singles event. Biggest first. */
 export function mainBrackets(rows: Candidate[]): Candidate[] {
@@ -170,6 +171,43 @@ export function mainBrackets(rows: Candidate[]): Candidate[] {
     if (!had || r.entrants > had.entrants) best.set(key, r);
   }
   return [...best.values()].sort((a, b) => b.entrants - a.entrants);
+}
+
+/** A bracket as the fill reads it: everything the choice needs except its top 8 (round 1662). */
+export type BracketRow = { major_slug: string; event_id: string; game: GameKey; entrants: number | null; startgg_tournament: string | null };
+const rowKey = (r: { major_slug: string; event_id: string }) => `${r.major_slug}|${r.event_id}`;
+
+/**
+ * The hand-added brackets start.gg may hold that aren't done or being saved (`busy`): the only ones whose top 8 is
+ * needed (it's how the bracket is found on start.gg), so the only ones it's read for. Exported for tests.
+ */
+export function openManualBrackets(rows: BracketRow[], busy: ReadonlySet<string>): BracketRow[] {
+  return rows.filter((r) => isManualEvent(r.major_slug, r.event_id) && !!r.startgg_tournament && !busy.has(rowKey(r)));
+}
+
+/**
+ * The brackets to save, biggest first: each major's main bracket per game, unless it's done or being saved (`busy`).
+ * A hand-added bracket counts only when start.gg may hold it and its top 8 has players to find it by (`top8s`, read
+ * for the open ones only); one that's done was found that way once, so it still counts and isn't asked about again.
+ * Exported for tests.
+ */
+export function bracketsToSave(rows: BracketRow[], busy: ReadonlySet<string>, top8s: ReadonlyMap<string, Top8Row[]>, startggIds: ReadonlyMap<string, string>): Candidate[] {
+  const all = rows
+    .filter((r) => {
+      if (isParryggMajor(r.major_slug)) return false;
+      if (!isManualEvent(r.major_slug, r.event_id)) return true;
+      return !!r.startgg_tournament && (busy.has(rowKey(r)) || (top8s.get(rowKey(r)) ?? []).some((x) => x.playerId));
+    })
+    .map((r): Candidate => ({
+      majorSlug: r.major_slug,
+      eventId: r.event_id,
+      game: r.game,
+      entrants: r.entrants ?? 0,
+      top8: top8s.get(rowKey(r)) ?? [],
+      startggTournament: r.startgg_tournament,
+      startggEventId: startggIds.get(rowKey(r)) ?? null,
+    }));
+  return mainBrackets(all).filter((c) => !busy.has(`${c.majorSlug}|${c.eventId}`));
 }
 
 // ---------- filling ----------
@@ -276,45 +314,52 @@ export async function fillMajorSets(opts: { slugs?: string[]; maxRequests?: numb
   const budget: Budget = { requests: opts.maxRequests ?? 200, until: opts.until ?? Date.now() + 120_000 };
   const db = createAdminClient();
   if (opts.slugs && !opts.slugs.length) return { brackets: 0, sets: 0 };
+  // This runs in the daily job and in every run of the fill chain, so it reads as little as it can (round 1662). It
+  // used to fetch every bracket's whole top 8 each time (about 1.5 MB, 150 KB on the wire) though only a hand-added
+  // bracket still to do needs one, every hand-added major's standings ids, and the finished brackets in one request,
+  // which the database cuts at 1,000 rows: past that, a finished bracket looked unsaved and was asked for (and
+  // refused) again on every run.
   // Every bracket, a thousand at a time (round 1068: one read stopped at 1,000 of 1,187, so 187 brackets never had
   // their sets saved).
+  const settledBefore = new Date(Date.now() - SETTLED_DAYS * 86400_000).toISOString();
   const candidates = (from: number, to: number) => {
     let query = db
       .from("major_events")
-      .select("major_slug, event_id, game, entrants, top8, startgg_tournament, major:majors!inner ( end_at, hidden )")
+      .select("major_slug, event_id, game, entrants, startgg_tournament, major:majors!inner ( hidden )")
       .eq("teams", false)
       .eq("online", false)
       .eq("major.hidden", false)
-      .lt("major.end_at", new Date(Date.now() - SETTLED_DAYS * 86400_000).toISOString());
+      .lt("major.end_at", settledBefore);
     if (opts.slugs) query = query.in("major_slug", opts.slugs);
     return query.order("major_slug").order("event_id").range(from, to);
   };
-  const [data, { data: progress, error: progressError }, { data: standings }] = await Promise.all([
-    allRows(candidates),
-    (opts.slugs ? db.from("major_set_progress").select("major_slug, event_id, done_at, claimed_at").in("major_slug", opts.slugs) : db.from("major_set_progress").select("major_slug, event_id, done_at, claimed_at").limit(10000)),
-    // Hand-added brackets that full standings already found on start.gg (saves looking them up again).
-    db.from("major_standings").select("major_slug, event_id, startgg_event_id").like("major_slug", "manual/%").limit(5000),
-  ]);
-  if (progressError) throw progressError;
-  const startggIds = new Map((standings ?? []).map((r) => [`${r.major_slug}|${r.event_id}`, r.startgg_event_id as string]));
-  const busy = new Set(
-    (progress ?? [])
-      .filter((p) => p.done_at || (p.claimed_at && Date.parse(p.claimed_at) > Date.now() - 15 * 60_000))
-      .map((p) => `${p.major_slug}|${p.event_id}`),
-  );
-  type Row = { major_slug: string; event_id: string; game: GameKey; entrants: number | null; top8: Top8Row[]; startgg_tournament: string | null };
-  const all = ((data ?? []) as unknown as Row[])
-    .filter((r) => !isParryggMajor(r.major_slug) && (!isManualEvent(r.major_slug, r.event_id) || (r.startgg_tournament && r.top8.some((x) => x.playerId))))
-    .map((r): Candidate => ({
-      majorSlug: r.major_slug,
-      eventId: r.event_id,
-      game: r.game,
-      entrants: r.entrants ?? 0,
-      top8: r.top8,
-      startggTournament: r.startgg_tournament,
-      startggEventId: startggIds.get(`${r.major_slug}|${r.event_id}`) ?? null,
-    }));
-  const todo = mainBrackets(all).filter((c) => !busy.has(`${c.majorSlug}|${c.eventId}`));
+  // Done, or being saved by another server right now (a claim older than 15 minutes counts as dead): only which ones.
+  const claimedSince = new Date(Date.now() - 15 * 60_000).toISOString();
+  const taken = (from: number, to: number) => {
+    let query = db.from("major_set_progress").select("major_slug, event_id").or(`done_at.not.is.null,claimed_at.gt."${claimedSince}"`);
+    if (opts.slugs) query = query.in("major_slug", opts.slugs);
+    return query.order("major_slug").order("event_id").range(from, to);
+  };
+  const [data, progress] = await Promise.all([allRows(candidates), allRows(taken)]);
+  const rows = data as unknown as BracketRow[];
+  const busy = new Set(progress.map(rowKey));
+  // Hand-added brackets still to do: their top 8s (who to look for on start.gg), and the bracket full standings
+  // already found there (saves looking it up again). None once they're all saved, so then nothing is asked.
+  const top8s = new Map<string, Top8Row[]>();
+  const startggIds = new Map<string, string>();
+  const open = openManualBrackets(rows, busy);
+  const openSlugs = [...new Set(open.map((r) => r.major_slug))];
+  for (let i = 0; i < openSlugs.length; i += MANUAL_SLUGS_PER_READ) {
+    const slugs = openSlugs.slice(i, i + MANUAL_SLUGS_PER_READ);
+    const [{ data: lists, error: listsError }, { data: standings }] = await Promise.all([
+      db.from("major_events").select("major_slug, event_id, top8").in("major_slug", slugs).not("startgg_tournament", "is", null).limit(1000),
+      db.from("major_standings").select("major_slug, event_id, startgg_event_id").like("major_slug", "manual/%").in("major_slug", slugs).not("startgg_event_id", "is", null).limit(1000),
+    ]);
+    if (listsError) throw listsError;
+    for (const r of lists ?? []) top8s.set(rowKey(r), r.top8 as Top8Row[]);
+    for (const r of standings ?? []) startggIds.set(rowKey(r), r.startgg_event_id as string);
+  }
+  const todo = bracketsToSave(rows, busy, top8s, startggIds);
 
   let brackets = 0;
   let sets = 0;

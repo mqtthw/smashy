@@ -50,6 +50,8 @@ const SHOTS: Shot[] = [
     ["getup", GAME_LOOK.getup],
     ["dodge", GAME_LOOK.dodge],
     ["stage", GAME_LOOK.stage],
+    ["powershield", GAME_LOOK.powershield],
+    ["wobble", GAME_LOOK.wobble],
   ] as const).map(([key, look]): Shot => ({
     key,
     title: look.title,

@@ -25,14 +25,15 @@ const only = new Set(process.argv.slice(3));
 const W = 800;
 const H = 440;
 const OUT = "public/outlines/melee/cards";
-const CODES = { fox: "Fx", falco: "Fc", marth: "Ms", sheik: "Sk", "captain-falcon": "Ca", peach: "Pe", jigglypuff: "Pr", pikachu: "Pk", samus: "Ss", ganondorf: "Gn", luigi: "Lg", "dr-mario": "Dr", yoshi: "Ys" };
+const CODES = { fox: "Fx", falco: "Fc", marth: "Ms", sheik: "Sk", "captain-falcon": "Ca", peach: "Pe", jigglypuff: "Pr", pikachu: "Pk", samus: "Ss", ganondorf: "Gn", luigi: "Lg", "dr-mario": "Dr", yoshi: "Ys", popo: "Pp", nana: "Pp" };
+const MODELS = { nana: "PlNnNr.dat" }; // plays Popo's animations
 const rad = (d) => (d * Math.PI) / 180;
 
 const loaded = new Map();
 function fighter(who) {
   if (!loaded.has(who)) {
     const code = CODES[who];
-    const model = readModel(disc.bytes(`Pl${code}Nr.dat`));
+    const model = readModel(disc.bytes(MODELS[who] ?? `Pl${code}Nr.dat`));
     const pl = disc.dat(`Pl${code}.dat`);
     const parts = partTables(pl);
     const picked = DEFAULT_PARTS[who] ?? Object.fromEntries(parts.full.map((_, i) => [i, 0]));
@@ -116,6 +117,36 @@ async function moveEffect(who, state, frame, [fx0, fy], dir, ppu, ahead = 0) {
   const [left, , , top] = st.box;
   const ox = (left * j.unit + dx) * s;
   return [{ input: await img.png().toBuffer(), left: Math.round(dir > 0 ? fx + ox : fx - ox - w * s), top: Math.round(fy + (-top * j.unit + dy) * s), blend: "add" }];
+}
+
+/** A picture from the power shield trainer's own small files (build-timing.mjs, build-replay-effects.mjs --timing): a fighter's
+ *  frame with the Blaster in hand, or the shield's flash; `size`: units across for one of its own. */
+const TIMING = "public/outlines/melee/timing/";
+async function timingFighter(who, state, frame, [x, y], ppu) {
+  const o = JSON.parse(fs.readFileSync(`${TIMING}${who}.json`, "utf8")).sprites;
+  const [n, sx, sy, w, h, left, top] = o.frames[state][frame - 1];
+  const k = ppu / o.cells;
+  const input = await sharp(TIMING + o.sheets[n].split("?")[0]).extract({ left: sx, top: sy, width: w, height: h }).resize(Math.round(w * k), Math.round(h * k), { kernel: "lanczos3" }).png().toBuffer();
+  return { input, left: Math.round(x + left * k), top: Math.round(y + top * k) };
+}
+async function timingEffect(name, frame, [x, y], ppu, size = 1) {
+  const e = JSON.parse(fs.readFileSync(`${TIMING}effects.json`, "utf8")).states[name];
+  const [sx, sy, w, h, dx, dy] = e.frames[frame];
+  const k = (ppu * size) / e.unit;
+  const input = await sharp(`${TIMING}effects.webp`).extract({ left: sx, top: sy, width: w, height: h }).resize(Math.round(w * k), Math.round(h * k), { kernel: "lanczos3" }).png().toBuffer();
+  return { input, left: Math.round(x + e.box[0] * ppu * size + dx * k), top: Math.round(y - e.box[3] * ppu * size + dy * k) };
+}
+/** Falco's laser `age` frames out, its front at (x, y), flying left or right (lib/replayItems.ts). */
+async function laser([x, y], dir, age, ppu) {
+  const j = JSON.parse(fs.readFileSync("public/outlines/melee/replay/items/items.json", "utf8"));
+  const it = j.items[55];
+  const [sx, sy, w, h] = it.at;
+  const k = ppu / j.unit;
+  const along = Math.min(it.ray.limit, (age * 5) / it.ray.divisor);
+  let img = sharp(`public${j.sheet.split("?")[0]}`).extract({ left: sx, top: sy, width: w, height: h }).resize(Math.round(w * k * along), Math.round(h * k), { fit: "fill" });
+  if (dir < 0) img = img.flop();
+  const left = it.from[0] * k * along;
+  return { input: await img.png().toBuffer(), left: Math.round(dir > 0 ? x + left : x - left - w * k * along), top: Math.round(y + it.from[1] * k) };
 }
 
 const svg = (body) => ({ input: Buffer.from(`<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`), left: 0, top: 0 });
@@ -220,6 +251,33 @@ const SCENES = {
     view: { cx: 0, cy: 20, ppu: 10 },
     fighters: [{ who: "captain-falcon", act: "JumpF", frame: 9, x: 0, y: 13.9, dir: 1, turn: -25, tilt: 4 }],
     extras: (px, py) => [svg(`<path d="M${px(-26)} ${py(37)}H${px(26)}" stroke="#ffffff" stroke-opacity="0.75" stroke-width="5" stroke-dasharray="18 12"/><path d="M${px(-26)} ${py(13.9)}H${px(-9)}M${px(9)} ${py(13.9)}H${px(26)}" stroke="#6fe3c1" stroke-width="5" stroke-dasharray="6 9"/>`)],
+  },
+  // The power shield trainer (round 1664): Marth's shield flashes as it sends Falco's laser back at him.
+  powershield: {
+    stage: "fd",
+    view: { cx: -1.5, cy: 8.5, ppu: 13.5 },
+    look: { brightness: 0.5 },
+    fighters: [{ who: "marth", act: "GuardOn", frame: 8, x: 16, y: 0, dir: -1 }],
+    extras: async (px, py) => [
+      await timingFighter("falco", "SpecialNLoop", 16, [px(-22), py(0)], 13.5),
+      await laser([px(-12.6), py(8.1)], -1, 4, 13.5) /* 4 frames at 5 units from the shield */,
+      await timingEffect("reflect", 4, [px(15), py(8.35)], 13.5, 7.77),
+    ],
+  },
+  // Wobble (round 1664): Popo holds Fox, Nana's hammer lands; above them the game's notes in the climbers' colours.
+  wobble: {
+    stage: "fd",
+    view: { cx: 0.5, cy: 8.5, ppu: 17 },
+    look: { brightness: 0.45 },
+    fighters: [
+      { who: "nana", act: "AttackS3S", frame: 9, x: 11, y: 0, dir: -1 },
+      { who: "fox", act: "CaptureDamageLw", frame: 1, x: 0, y: 0, dir: -1 },
+      { who: "popo", act: "CatchWait", frame: 1, x: -7.3, y: 0, dir: 1 },
+    ],
+    extras: async (px, py) => [
+      ...(await spark(px(4), py(6), 0.9, 0)),
+      svg(`<rect y="26" width="${W}" height="70" fill="#080520" fill-opacity="0.6"/>${Array.from({ length: 4 }, (_, i) => `<circle cx="${130 + i * 118}" cy="61" r="20" fill="${i % 2 ? "#8f86ff" : "#ff9ecb"}"/>`).join("")}<circle cx="130" cy="61" r="30" fill="none" stroke="#fff" stroke-width="7"/>`),
+    ],
   },
   // The L-cancel trainer (round 1371): Marth's forward air a moment above the floor, and under it the trainer's own
   // strip of frames, the seven before the landing lit.

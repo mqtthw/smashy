@@ -242,7 +242,7 @@ export const GAUNTLET_LOOK: QuizLook = {
   ),
 };
 
-export const GAME_LOOK: Record<"getup" | "dodge" | "ledge" | "utech" | "techread" | "parry" | "shorthop" | "lcancel" | "hl" | "sets" | "tech" | "di" | "punish" | "exchange" | "name" | "react" | "stage" | "ultdi", QuizLook> = {
+export const GAME_LOOK: Record<"getup" | "dodge" | "ledge" | "utech" | "techread" | "parry" | "shorthop" | "lcancel" | "powershield" | "wobble" | "hl" | "sets" | "tech" | "di" | "punish" | "exchange" | "name" | "react" | "stage" | "ultdi", QuizLook> = {
   // Read the getup and Read the dodge (round 1387): Captain Falcon lying on the floor with his two getup rolls faint
   // either side, and Fox shielding with his two rolls faint either side (tools/ultimate-files/build-floor-card.py, from
   // the trainers' outlines); the plain figures show where those pictures aren't there.
@@ -409,6 +409,9 @@ export const GAME_LOOK: Record<"getup" | "dodge" | "ledge" | "utech" | "techread
       />
     ),
   },
+  // The power shield trainer and Wobble (round 1663), with our own training bots.
+  powershield: { title: "history.arcade.ps.title", line: "history.arcade.ps.line", color: "#7fe7ff", art: <GamePhoto name="powershield" fallback={<svg viewBox="0 0 200 110" aria-hidden="true"><rect x={16} y={88} width={168} height={6} fill={ink} /><circle cx={138} cy={56} r={32} fill="#fff" opacity={0.45} /><circle cx={138} cy={56} r={32} fill="none" stroke={ink} strokeWidth={5} /><path d="M30 56H100" stroke={ink} strokeWidth={7} strokeLinecap="round" /></svg>} /> },
+  wobble: { title: "history.arcade.wob.title", line: "history.arcade.wob.line", color: "#ffc93d", art: <GamePhoto name="wobble" fallback={<svg viewBox="0 0 200 110" aria-hidden="true"><path d="M14 55H186" stroke={ink} strokeWidth={5} />{[0, 1, 2, 3, 4].map((i) => <circle key={i} cx={34 + i * 33} cy={55} r={11} fill={i % 2 ? "#fff" : ink} />)}<circle cx={34} cy={55} r={19} fill="none" stroke={ink} strokeWidth={5} /></svg>} /> },
   hl: { title: "history.arcade.hl.title", line: "history.arcade.hl.line", color: "#5ad1ff", art: ART.hl },
   sets: { title: "history.arcade.sets.title", line: "history.arcade.sets.line", color: "#7dff9a", art: ART.sets },
   tech: { title: "history.arcade.tech.title", line: "history.arcade.tech.line", color: "#ffa040", art: ART.tech },

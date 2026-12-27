@@ -9,6 +9,7 @@ import { syncActiveRegions, syncTexasEvents } from "@/lib/events";
 import { syncMajors } from "@/lib/majors";
 import { fillArchive } from "@/lib/majorEvents";
 import { fillMajorSets } from "@/lib/majorSets";
+import { chainWaits } from "@/lib/historyFillChain";
 import { startHistoryFill } from "@/lib/historyFillStart";
 import { syncReels } from "@/lib/reels";
 import { refreshTrending } from "@/lib/trendingVideos";
@@ -20,10 +21,17 @@ import { sendEventReminders } from "@/lib/rsvps";
 import { sendWeeklyDigests } from "@/lib/digest";
 import { sendHostedReminders } from "@/lib/hostedPromotion";
 import { sendFollowedSignups } from "@/lib/playerFollows";
+import { startggQuietBy } from "@/lib/startgg";
 import { sendMissedWelcomes } from "@/lib/welcomeMessage";
 import { postClipsOfWeek } from "@/lib/clipsOfWeekPostRun";
 
 export const maxDuration = 300; // the majors scan can take a minute; give it room
+
+// The history fill's share of those five minutes, counted from the start of the job (round 1662).
+const QUIET_BY_MS = 140_000; // how long it waits for this server's start.gg minute to clear
+const QUIET_LOAD = 5; // ...down to this many requests in the last minute (the fill gives way above 25)
+const ARCHIVE_UNTIL_MS = 200_000; // results and standings start no request after this
+const FILL_UNTIL_MS = 240_000; // sets stop 20 seconds before this
 
 function allowed(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -67,10 +75,18 @@ export async function GET(request: Request) {
   const follows = await sendFollowedSignups({ until: Date.now() + 60_000 }).catch((e) => (console.error("Followed player alerts failed", e), "failed"));
   // Smash history: winners and top 8s of past majors nobody has opened yet, a few dozen a day. Last, so
   // it only uses the start.gg room the jobs above leave (it stops when start.gg is busy).
-  const archive = await fillArchive().catch((e) => (console.error("Smash history fill failed", e), "failed"));
+  // "Busy" is this server having sent more than a few requests in the last minute, and the jobs above send that many
+  // themselves: on 2026-12-25 both fill steps were over two seconds after the followed-player check, having saved
+  // nothing, as on the days before. So this server's minute gets time to clear first (round 1662), and the fill
+  // then has until FILL_UNTIL_MS: the year scans it starts and the chain's first run still need room after the answer.
+  const quiet = await startggQuietBy(started + QUIET_BY_MS, QUIET_LOAD);
+  const archive = await fillArchive({ until: started + ARCHIVE_UNTIL_MS }).catch((e) => (console.error("Smash history fill failed", e), "failed"));
   // ...then the sets played at past majors (head-to-head and characters), in whatever time is left.
-  const sets = await fillMajorSets({ until: started + 270_000 }).catch((e) => (console.error("Smash history sets failed", e), "failed"));
+  const sets = await fillMajorSets({ until: started + FILL_UNTIL_MS }).catch((e) => (console.error("Smash history sets failed", e), "failed"));
+  console.log("Smash history fill (daily job):", { quiet, archive, sets, seconds: Math.round((Date.now() - started) / 1000) });
   // ...and keeps filling in the quiet hours after this, a few minutes per run (round 583), until it's all saved.
-  after(() => startHistoryFill(1).catch((e) => console.error(e instanceof Error ? e.message : e)));
+  // Not before the database plan's new month, though (round 1662, historyFillChain.ts).
+  if (chainWaits(Date.now())) console.log("Smash history fill chain: waiting for the database plan's new month");
+  else after(() => startHistoryFill(1).catch((e) => console.error(e instanceof Error ? e.message : e)));
   return Response.json({ majors, reels, events, images, chats, reminders, ...regionsAndDigest, welcomes, trending, clipsPost, follows, archive, sets });
 }

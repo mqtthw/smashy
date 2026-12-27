@@ -6,7 +6,7 @@
 // animation with the stage pictures' colour rules (build-stages.mjs stageSurface), seen side-on as a fighter facing
 // right is (the model's Z across, Y up), glows added and see-through parts blended.
 //
-//   node tools/melee-disc/build-replay-effects.mjs "<disc image>" [--preview]
+//   node tools/melee-disc/build-replay-effects.mjs "<disc image>" [--preview | --timing]
 //
 // --preview writes a contact sheet per effect to the scratch folder named by EFFECT_PREVIEW_DIR instead.
 import fs from "node:fs";
@@ -49,7 +49,7 @@ function effectSurface(mat, uv) {
   return [c[0], c[1], c[2], alpha];
 }
 
-const PX = 4; // pixels a game unit, as the characters are painted (build-replay.mjs PAINT_CELLS)
+let PX = 4; // pixels a game unit, as the characters are painted (build-replay.mjs PAINT_CELLS)
 // Falco has no effect file of his own: his up-B and reflector run Fox's code (ftFx_*), which spawns Fox's effects.
 const FILES = {
   fox: ["EfFxData.dat", "effFoxDataTable"],
@@ -191,6 +191,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const [iso, ...flags] = process.argv.slice(2);
 if (!iso) throw new Error("Give the path to the disc image.");
 const preview = flags.includes("--preview");
+const timing = flags.includes("--timing"); // round 1664: only the power shield trainer's effects (the end of this file)
 const disc = openDisc(iso);
 
 /** One frame of an effect model: its triangles placed and coloured, drawn side-on into RGBA. */
@@ -268,7 +269,10 @@ function unturned(joints, world, j, p) {
 }
 
 /** Triangles drawn side-on (x = the model's Z, y = up, nearer = smaller X) into a w x h picture around (ox, oy). */
-function raster(tris, box, quads = []) {
+function raster(tris, box, quads = [], light = true) {
+  // Two triangles that meet both draw their shared edge by default, so no gap can show; on a big see-through picture
+  // that's a line across it, so the timing effects (round 1664) keep each to its own side, sampled just off centre.
+  const [SEAM, MID] = timing ? [0, 0.5013] : [0.005, 0.5];
   const [x0, x1, y0, y1] = box;
   const W = Math.max(1, Math.ceil((x1 - x0) * PX));
   const H = Math.max(1, Math.ceil((y1 - y0) * PX));
@@ -298,12 +302,12 @@ function raster(tris, box, quads = []) {
       const ye = Math.min(H - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
       for (let y = ys; y <= ye; y++) {
         for (let x = xs; x <= xe; x++) {
-          const px = x + 0.5;
+          const px = x + MID;
           const py = y + 0.5;
           const w0 = ((b[0] - px) * (c[1] - py) - (b[1] - py) * (c[0] - px)) / area;
           const w1 = ((c[0] - px) * (a[1] - py) - (c[1] - py) * (a[0] - px)) / area;
           const w2 = 1 - w0 - w1;
-          if (w0 < -0.005 || w1 < -0.005 || w2 < -0.005) continue;
+          if (w0 < -SEAM || w1 < -SEAM || w2 < -SEAM) continue;
           const va = q.alpha[ia] * w0 + q.alpha[ib] * w1 + q.alpha[ic] * w2;
           let t = [255, 255, 255, 255];
           if (tex) {
@@ -340,12 +344,12 @@ function raster(tris, box, quads = []) {
     const ye = Math.min(H - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
     for (let y = ys; y <= ye; y++) {
       for (let x = xs; x <= xe; x++) {
-        const px = x + 0.5;
+        const px = x + MID;
         const py = y + 0.5;
         const w0 = ((b[0] - px) * (c[1] - py) - (b[1] - py) * (c[0] - px)) / area;
         const w1 = ((c[0] - px) * (a[1] - py) - (c[1] - py) * (a[0] - px)) / area;
         const w2 = 1 - w0 - w1;
-        if (w0 < -0.005 || w1 < -0.005 || w2 < -0.005) continue;
+        if (w0 < -SEAM || w1 < -SEAM || w2 < -SEAM) continue;
         const z = w0 * a[2] + w1 * b[2] + w2 * c[2];
         const i = y * W + x;
         if (z >= depth[i]) continue;
@@ -384,6 +388,13 @@ function raster(tris, box, quads = []) {
   const rgba = Buffer.alloc(W * H * 4);
   for (let i = 0; i < W * H; i++) {
     const a = img[i * 4 + 3];
+    // `light` false (round 1664, the shield bubble): laid over what's behind it, not added, so its own see-through
+    // is kept (the colours were gathered already times it).
+    if (!light) {
+      for (let ch = 0; ch < 3; ch++) rgba[i * 4 + ch] = a > 0 ? Math.min(255, img[i * 4 + ch] / a) : 0;
+      rgba[i * 4 + 3] = a * 255;
+      continue;
+    }
     rgba[i * 4] = Math.min(255, img[i * 4]);
     rgba[i * 4 + 1] = Math.min(255, img[i * 4 + 1]);
     rgba[i * 4 + 2] = Math.min(255, img[i * 4 + 2]);
@@ -460,7 +471,7 @@ const COMMON_BANK = (() => {
   return readParticleBank(d, d.roots.effCommonDataTable);
 })();
 
-for (const [who, [file, table]] of Object.entries(FILES)) {
+for (const [who, [file, table]] of timing ? [] : Object.entries(FILES)) {
   const d = disc.dat(file);
   const t = d.roots[table];
   const { code, kind } = FIGHTERS[who];
@@ -643,7 +654,7 @@ for (const [who, [file, table]] of Object.entries(FILES)) {
 // shows the common table's model effect 9 (10 one time in 8), placed where the hit met and sized 0.04 x damage + 0.3
 // (0.3 to 1.5) by the player; a hit whose knockback reaches ftCommonData +0x3F0 (180) starts generator 0xB there
 // instead. Each is painted at the origin, the game's way up (no facing), into the "hits" sheet.
-{
+if (!timing) {
   const d = disc.dat("EfCoData.dat");
   const t = d.roots.effCommonDataTable;
   const toWorld = (q) => [-q[2], q[1], q[0]]; // world X across, as raster lays the fighter's Z
@@ -720,4 +731,84 @@ for (const [who, [file, table]] of Object.entries(FILES)) {
     fs.writeFileSync(`${OUT}/hits.json`, JSON.stringify(meta));
     console.log("hits sheet", `${SHEET}x${H}`, cells.length, "frames", Math.round(fs.statSync(`${OUT}/hits.webp`).size / 1024), "KB");
   }
+}
+
+// The power shield trainer's effects (round 1664, Matthew: "The art and characters needs to be accurate to melee"):
+// - "shield": the bubble (ftCo_Guard.c spawns 1048, efasync.c 0x418: the common table's model 0xC), a unit across its
+//   middle, which the game puts on the shield's joint and grows to the shield's size;
+// - "block": what an ordinary block shows in its place while it holds the hit off (ftCo_80092F2C spawns 1049: model 0xD);
+// - "reflect": what a power shield shows in its place (ftCo_80093790 spawns 1050, 0x41A: model 0xE), which swells to
+//   1.66 times that on its second frame;
+//   both coloured by the player's own colour (PlCo.dat ftLoadCommonData +0x48; here player 2's) through the texture's
+//   colour stage, as efLib_SetTevKonstColor sets it, and as see-through as a full press makes them;
+// - "muzzle": the Blaster's flash (1166: Fox's model 5, turned a quarter about Y and to the barrel's angle, and the
+//   particles its first joint starts), painted for a level barrel at the muzzle.
+if (timing) {
+  const dir = "public/outlines/melee/timing";
+  fs.mkdirSync(dir, { recursive: true });
+  const co = disc.dat("EfCoData.dat");
+  const pc = disc.dat("PlCo.dat");
+  const at = pc.u32(pc.roots.ftLoadCommonData + 0x48) + 4;
+  const you = [pc.data[at], pc.data[at + 1], pc.data[at + 2]];
+  const across = (q) => [-q[2], q[1], q[0]]; // effect X across the picture
+  const cells = [];
+  const states = {};
+  const keep = (name, box, pics, px) => {
+    states[name] = { unit: px, box: box.map((x) => Math.round(x * 1000) / 1000), frames: pics.map((p) => cells.push(p) - 1) };
+    console.log("timing", name, "frames", pics.length, "box", box.map((x) => x.toFixed(2)).join(","));
+  };
+  // The game colours the first mesh of the bubble and of the flash, and all seven of the ripple's (efasync.c).
+  for (const [name, i] of [["shield", 0xc], ["block", 0xd], ["reflect", 0xe]]) {
+    PX = 48;
+    const frames = readEffect(co, co.roots.effCommonDataTable, i);
+    const tris = frames.map((tr) => tr.map((x) => ({
+      ...x,
+      p: x.p.map(across),
+      mat: { ...x.mat, textures: x.mat.textures.map((q, n) => (n || !q.tev || !(name === "block" || x.t.dobj === 0) ? q : { ...q, tev: { ...q.tev, tev0: [...you, 255], konst: [255, 255, 255, 255] } })) },
+    })));
+    const box = [-1.7, 1.7, -1.7, 1.7];
+    keep(name, box, tris.map((tr) => trim(raster(tr, box, [], false))), PX);
+  }
+  {
+    PX = 8;
+    const d = disc.dat("EfFxData.dat");
+    const frames = readEffect(d, d.roots.effFoxDataTable, 5);
+    const sys = createSystem({ banks: { 0: COMMON_BANK, 3: readParticleBank(d, d.roots.effFoxDataTable) }, seed: 1 });
+    // The first joint's particle track on frame 0 (jobj.c type 40: bank the low 6 bits, generator the rest): 0x4080.
+    // The joint is turned a quarter about Y (efalt.c 0x48E), so its Z runs the way the barrel points.
+    sys.spawnGenerator(0x4080 & 0x3f, 0x4080 >> 6, { transform: [[0, 0, 1, 0], [0, 1, 0, 0], [-1, 0, 0, 0]] });
+    const quads = [];
+    const tris = [];
+    for (let g = 0; g < 24; g++) {
+      sys.step();
+      quads.push(sys.particles().filter((p) => p.visible).map((p) => {
+        const q = billboardQuad(p, { right: [1, 0, 0], up: [0, 1, 0] });
+        const tg = COMMON_BANK.texGroups[p.texGroup];
+        const rgba = p.textured && tg ? tg.texture(p.poseNum, p.palNum, p.kind) : null;
+        return { corners: q.corners.map(([x, y]) => [x, y]), uv: q.uv, alpha: q.alpha, wrap: q.wrap, tex: rgba ? { w: tg.w, h: tg.h, rgba } : null, prim: p.primCol, env: p.envCol, primEnv: !!(p.kind & KIND.PrimEnv), blend: p.blend };
+      }));
+      // Turned a quarter about Y, the model's Z runs across the picture.
+      tris.push(g < frames.length ? frames[g].map((x) => ({ ...x, p: x.p.map((q) => [q[0], q[1], q[2]]) })) : []);
+    }
+    const shown = tris.map((tr) => tr.filter((x) => (x.mat.alpha ?? 1) > 0.01));
+    const pts = [...shown.flat().flatMap((x) => x.p), ...quads.flat().flatMap((q) => q.corners.map(([x, y]) => [0, y, x]))];
+    console.log("muzzle: model frames", frames.length, "shown", shown.map((x) => x.length).join(" "), "alphas", frames.slice(0, 24).map((fr) => (fr[0]?.mat.alpha ?? -1).toFixed(2)).join(" "), "particles", quads.map((q) => q.length).join(" "));
+    const box = [Math.min(...pts.map((q) => q[2])) - 1, Math.max(...pts.map((q) => q[2])) + 1, Math.min(...pts.map((q) => q[1])) - 1, Math.max(...pts.map((q) => q[1])) + 1];
+    keep("muzzle", box, shown.map((tr, g) => trim(raster(tr, box, quads[g]))), PX);
+  }
+  const SHEET = 1024;
+  let [x, y, row] = [0, 0, 0];
+  const put = cells.map((p) => {
+    if (x + p.W > SHEET) [x, y, row] = [0, y + row + 1, 0];
+    const to = [x, y, p.W, p.H];
+    x += p.W + 1;
+    row = Math.max(row, p.H);
+    return to;
+  });
+  await sharp({ create: { width: SHEET, height: Math.max(1, y + row), channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite(cells.map((p, q) => ({ input: p.rgba, raw: { width: p.W, height: p.H, channels: 4 }, left: put[q][0], top: put[q][1] })))
+    .webp({ quality: 88, alphaQuality: 95 })
+    .toFile(`${dir}/effects.webp`);
+  fs.writeFileSync(`${dir}/effects.json`, JSON.stringify({ sprites: { sheets: ["effects.webp"] }, states: Object.fromEntries(Object.entries(states).map(([k, e]) => [k, { ...e, frames: e.frames.map((q) => [...put[q], cells[q].dx, cells[q].dy]) }])) }));
+  console.log("timing effects sheet", `${SHEET}x${y + row}`, Math.round(fs.statSync(`${dir}/effects.webp`).size / 1024), "KB");
 }

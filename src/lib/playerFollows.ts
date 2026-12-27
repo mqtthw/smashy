@@ -5,7 +5,9 @@ import "server-only";
 import { newSignups } from "./followedSignups";
 import { translatorsFor } from "./i18n/recipients";
 import { playersHidingStats } from "./playerStats";
-import { getPlayerUpcoming } from "./startggPlayers";
+import { errorText } from "./savedRead";
+import { startggWait } from "./startgg";
+import { fetchPlayerUpcoming } from "./startggPlayers";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 
@@ -36,25 +38,43 @@ export async function followsPlayer(userId: string | null, playerId: string): Pr
 /** Followed players looked at per daily run (one start.gg request each), longest-unchecked first. */
 export const SIGNUP_CHECKS_PER_RUN = 150;
 /**
- * Failed lookups in a row that end the run (start.gg busy or down). One failure alone only skips that player
- * (round 1252): it stays first in line, so stopping on it would block every other player's alerts each day.
+ * "start.gg has no room" answers in a row that end the run: the rest wait for tomorrow. (Until round 1662 this
+ * counted every kind of failed lookup; see OTHER_FAILURES_TO_STOP.)
  */
 export const FAILURES_TO_STOP = 3;
 /**
- * How long the run waits after a failed lookup before the next one (round 1616). The run starts right after the
+ * Lookups in a row that fail for another reason (start.gg down, or its answer for that player broken) before the run
+ * gives up. One such failure only skips that player (round 1252): they stay first in line, so stopping on them would
+ * block every other player's alerts each day. More than FAILURES_TO_STOP on purpose: three players start.gg can't
+ * answer for, first in line every day, would otherwise end every day's run before anyone else was looked at.
+ */
+export const OTHER_FAILURES_TO_STOP = 8;
+/**
+ * How long the run waits after a "no room" answer before asking again (round 1616). The run starts right after the
  * cron's region lists, which can leave start.gg's minute full; then every lookup failed at once ("busy") and
  * three in a few milliseconds ended the day's run (2026-12-22, 11:01 UTC). A pause lets the minute free up.
  */
 export const FAILURE_PAUSE_MS = 15_000;
 
+/** Whether a failed lookup was start.gg having no room (this server's minute or the whole site's is full), not something about the player. */
+export const lookupWasBusy = (e: unknown): boolean => /rate limited|busy/i.test(errorText(e));
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 /**
  * The daily job (round 799): for followed players, their upcoming tournaments on start.gg; a tournament not
  * seen before sends each follower an alert ("MkLeo signed up for Genesis X4", opening the tournament). The
  * first look at a player only remembers. Players who asked not to be listed, or hide their stats, are
- * skipped. Stops at `until`, or after FAILURES_TO_STOP failed lookups in a row (start.gg busy), pausing
- * `pauseMs` after each failure. Returns how many players were looked at and alerts sent.
+ * skipped. Stops at `until`. Returns how many players were looked at and alerts sent.
+ *
+ * start.gg having no room is not the player's fault (round 1662). The run follows the cron's other jobs, which
+ * can fill start.gg's minute, so the first lookup of the day was told "busy", the player was skipped, and, never
+ * having been looked at, they were first in line again the next day: the same player failed every day for a week
+ * and their followers got no alerts. Now the run waits for room before asking (`roomIn`: how long until this
+ * server may ask start.gg again), and a "no room" answer means wait `pauseMs` and ask about the same player
+ * again; FAILURES_TO_STOP of those in a row end the run. Any other failure skips just that player.
  */
-export async function sendFollowedSignups({ until, pauseMs = FAILURE_PAUSE_MS }: { until: number; pauseMs?: number }): Promise<{ players: number; alerts: number }> {
+export async function sendFollowedSignups({ until, pauseMs = FAILURE_PAUSE_MS, roomIn = startggWait }: { until: number; pauseMs?: number; roomIn?: () => number }): Promise<{ players: number; alerts: number }> {
   const db = createAdminClient();
   const { data: follows, error } = await db.from("player_follows").select("user_id, player_id, tag").limit(20000);
   if (error) throw error;
@@ -75,22 +95,37 @@ export async function sendFollowedSignups({ until, pauseMs = FAILURE_PAUSE_MS }:
 
   let players = 0;
   let alerts = 0;
-  let failures = 0;
-  for (const playerId of queue) {
+  let noRoom = 0; // "start.gg has no room" answers in a row
+  let failures = 0; // other failed lookups in a row
+  for (let next = 0; next < queue.length; ) {
+    const playerId = queue[next];
     if (Date.now() > until) break;
+    // Wait for this server's turn rather than ask into a full minute, unless that would pass `until`.
+    const wait = roomIn();
+    if (wait > 0) {
+      if (Date.now() + wait > until) break;
+      await sleep(wait);
+    }
     let upcoming;
     try {
-      upcoming = await getPlayerUpcoming(playerId);
+      // Asked now, not from the kept copy: today's answer, a real second try, and a failure that says why.
+      upcoming = await fetchPlayerUpcoming(playerId);
     } catch (e) {
-      // The message may be hidden in production (the lookup is a kept function), so say which player.
-      console.error(`Followed player check failed for ${playerId}`, e instanceof Error ? e.message : e);
-      if (++failures >= FAILURES_TO_STOP) break; // start.gg busy or down: the rest wait for tomorrow
-      // Wait for start.gg's minute to free up before trying the next player, unless that would pass `until`.
-      if (Date.now() + pauseMs > until) break;
-      await new Promise((r) => setTimeout(r, pauseMs));
+      if (lookupWasBusy(e)) {
+        console.warn(`Followed player check: start.gg had no room for ${playerId}, asking again`, errorText(e));
+        // Out of room for good, or no time left to wait: the rest (this player first) wait for tomorrow.
+        if (++noRoom >= FAILURES_TO_STOP || Date.now() + pauseMs > until) break;
+        await sleep(pauseMs);
+        continue; // the same player
+      }
+      console.error(`Followed player check failed for ${playerId}`, errorText(e));
+      if (++failures >= OTHER_FAILURES_TO_STOP) break; // start.gg is down: the rest wait for tomorrow
+      next++;
       continue;
     }
+    noRoom = 0;
     failures = 0;
+    next++;
     players++;
     const before = check.get(playerId);
     const { announce, remember } = newSignups(before ? before.known_slugs : null, upcoming.map((u) => u.slug));
