@@ -60,9 +60,23 @@ describe("getRecentSets: start.gg answering without the sets (round 1549)", () =
     expect(error).not.toHaveBeenCalled();
   });
 
+  it.each([
+    "start.gg didn't answer within 15 seconds (PlayerSets)",
+    "start.gg is busy right now (rate limited): Rate limit exceeded",
+  ])("turns %s into one warning and the same error outside the kept answer (round 1676)", async (message) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    startggQuery.mockRejectedValue(new Error(message));
+    await expect(getRecentSets("1")).rejects.toThrow(new Error(message));
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(error).not.toHaveBeenCalled();
+  });
+
   it("still throws other start.gg failures as they are", async () => {
-    startggQuery.mockRejectedValue(new Error("start.gg didn't answer within 15 seconds (PlayerSets)"));
-    await expect(getRecentSets("1")).rejects.toThrow("didn't answer within 15 seconds");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    startggQuery.mockRejectedValue(new Error("start.gg request failed: Something broke (PlayerSets)"));
+    await expect(getRecentSets("1")).rejects.toThrow("Something broke");
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("doesn't ask again for a player start.gg doesn't know", async () => {

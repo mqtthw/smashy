@@ -57,6 +57,15 @@ const QUERY = `query PlayerSets($p: ID!, $page: Int!, $per: Int!) { player(id: $
 /** start.gg answered a page of a player's sets twice without the sets (rounds 698, 1549). */
 class NoSetsInReply extends Error {}
 
+/**
+ * start.gg not answering within its 15 seconds, or still busy after the retries (startgg.ts's own messages):
+ * a passing hiccup like NoSetsInReply. Thrown inside the kept answer it showed up as a page error on /players
+ * and /history (round 1676), though every caller catches it.
+ */
+function isStartggHiccup(e: unknown): e is Error {
+  return e instanceof Error && /^start\.gg (didn't answer within|is busy right now)/.test(e.message);
+}
+
 /** One player's most recent finished 1v1 sets (singles only), newest first. */
 export async function getRecentSets(playerId: string): Promise<PlayerSet[]> {
   return orThrow(await keptRecentSets(playerId));
@@ -65,7 +74,8 @@ export async function getRecentSets(playerId: string): Promise<PlayerSet[]> {
 // The kept answer. start.gg answering twice without the sets used to throw in here, and Next.js logs every error
 // thrown inside a kept answer as an uncaught page error (about 20 a day, one per player, Dec 2026), though every
 // caller catches it. Now it returns round 1550's marker, kept for a few seconds only (one warning in the log), and
-// getRecentSets throws the same error outside, so callers behave as before. Other failures still throw (not kept).
+// getRecentSets throws the same error outside, so callers behave as before. start.gg timing out or busy is handled
+// the same way since round 1676. Other failures still throw (not kept).
 async function keptRecentSets(playerId: string): Promise<PlayerSet[] | Unreadable> {
   // Shared across server instances: one player's history is up to 7 start.gg requests, and a plain
   // "use cache" lives in one instance's memory, so each instance asked again (start.gg allows 80
@@ -105,7 +115,7 @@ async function keptRecentSets(playerId: string): Promise<PlayerSet[] | Unreadabl
     const first = await fetchPage(1);
     pages = first.length < PER_PAGE ? [first] : [first, ...(await Promise.all(Array.from({ length: PAGES - 1 }, (_, i) => fetchPage(i + 2))))];
   } catch (e) {
-    if (!(e instanceof NoSetsInReply)) throw e;
+    if (!(e instanceof NoSetsInReply) && !isStartggHiccup(e)) throw e;
     cacheLife("seconds");
     return unreadable(e.message);
   }
