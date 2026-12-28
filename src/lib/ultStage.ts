@@ -3,7 +3,8 @@
 // <stage>.json saying its scale and where the game's origin (the stage's middle, floor height) falls in it. Drawn
 // only when this browser has the Graphics switch on Detailed (stageDetail), as the Melee games' stage pictures are;
 // where the pictures aren't served (the open-source copy) nothing loads and the plain outline stays.
-export type UltStageName = "end" | "battlefield";
+// "battlefield-close" (round 1674): the middle of Battlefield at twice the sharpness, for the parry trainer's close view.
+export type UltStageName = "end" | "battlefield" | "battlefield-close";
 export type UltStagePicture = { img: HTMLImageElement; cells: number; left: number; top: number };
 
 const pictures: Partial<Record<UltStageName, UltStagePicture | null>> = {};

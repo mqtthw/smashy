@@ -518,8 +518,9 @@ export async function allBracketCharacters(): Promise<[string, Record<string, st
 
 /** The kept part of `allBracketCharacters`. A failed read isn't thrown in here: Next.js logs an error thrown inside a
  *  kept answer as a page error even when the caller catches it (every page reading these does). Wrapped in `{ rows }`
- *  so the answer can't look like the failure marker. */
-async function keptBracketCharacters(): Promise<{ rows: [string, Record<string, string[]>][] } | Unreadable> {
+ *  so the answer can't look like the failure marker. Other kept answers call this one directly and pass the marker on
+ *  (historyFirsts.ts, round 1675). */
+export async function keptBracketCharacters(): Promise<{ rows: [string, Record<string, string[]>][] } | Unreadable> {
   "use cache: remote";
   cacheTag(MAJORS_TAG);
   const db = createGuestClient();

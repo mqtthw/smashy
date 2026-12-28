@@ -11,6 +11,9 @@
 // The parry's flash (round 1448) is placed as the game's shared fighter scripts place it, on the Throw bone.
 // Half speed (round 1382, as the tech chase has it): the game's clock runs at half rate, so the window lasts twice as
 // long in real time; a half-speed round is practice and keeps no best score.
+// Round 1674 (Matthew: yes to making the trainer match its video): Detailed is what it starts on, on Battlefield, with
+// fighters painted twice as sharp. Each attack downloads only the poses it shows, and the next one's come while this
+// one's result is up.
 import GameStage from "@/components/arcade/GameStage";
 import { drawFrameAt } from "@/lib/frameLoop";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,6 +26,8 @@ import { showToast } from "@/components/ui/Toaster";
 import { characterName } from "@/lib/characters";
 import { useT } from "@/lib/i18n/client";
 import { figuresReady, loadOutlines, loopFrame, paintFigure, type Outlines } from "@/lib/outlines";
+import { drawUltStage, ultStage } from "@/lib/ultStage";
+import { stageDetail } from "@/lib/stageDraw";
 import { ultScale } from "@/lib/ultScale.data";
 import { PARRY_ROUND, attackFrame, judgeParry, nextAttack, type ParryPick, type ParryResult, type ParryWho } from "@/lib/parry";
 import { PARRY_CAST, PARRY_WINDOW } from "@/lib/parry.data";
@@ -43,6 +48,13 @@ const WAIT_MIN = 700;
 const WAIT_SPREAD = 900;
 /** How high the effects sit (game units above the floor): about chest high on these fighters. */
 const FX_HEIGHT = 8;
+
+/** What an attack shows of each fighter: the attacker's stand and move, the defender's stand, shield and being hit. */
+const SHIELDING = ["Wait", "GuardOn", "Guard", "GuardOff", "GuardDamage", "Damage"];
+const shown = (p: ParryPick) => [["Wait", PARRY_CAST[p.attacker].moves[p.move]!.state], SHIELDING];
+const filesFor = (p: ParryPick) => Promise.all([loadOutlines(p.attacker, "ultimate/parry"), loadOutlines(p.defender, "ultimate/parry")]);
+/** How long an attack waits for Battlefield's picture before starting without it. */
+const STAGE_WAIT = 2500;
 
 type Phase = "loading" | "ready" | "holding" | "attack" | "done";
 type Verdict = { result: ParryResult; gap: number | null; drop: number | null };
@@ -113,8 +125,28 @@ function draw(ctx: CanvasRenderingContext2D, pick: ParryPick, files: [Outlines |
   const dx = ax + apart * k;
   sharpen(ctx, W, H);
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = "rgba(190,200,255,0.5)";
-  ctx.fillRect(24, FLOOR, W - 48, 3);
+  const pic = stageDetail() ? ultStage("battlefield-close") : null;
+  if (pic) {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, "#1b2350");
+    sky.addColorStop(1, "#4a5488");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+    drawUltStage(ctx, pic, W / 2, FLOOR, k);
+    // Dimmed behind the fighters so they stand out, and more behind the words at the top and the strip at the bottom.
+    const shade = ctx.createLinearGradient(0, 0, 0, H);
+    shade.addColorStop(0, "rgba(8,8,30,0.72)");
+    shade.addColorStop(0.3, "rgba(8,8,30,0.45)");
+    shade.addColorStop(FLOOR / H - 0.02, "rgba(8,8,30,0.4)");
+    shade.addColorStop(FLOOR / H, "rgba(8,8,30,0.1)"); // the floor they stand on stays bright
+    shade.addColorStop(0.86, "rgba(8,8,30,0.8)");
+    shade.addColorStop(1, "rgba(8,8,30,0.88)");
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, W, H);
+  } else {
+    ctx.fillStyle = "rgba(190,200,255,0.5)";
+    ctx.fillRect(24, FLOOR, W - 48, 3);
+  }
 
   // The attacker: standing, then the move, then standing again.
   let aState = "Wait";
@@ -192,6 +224,23 @@ function draw(ctx: CanvasRenderingContext2D, pick: ParryPick, files: [Outlines |
   }
 }
 
+/**
+ * Draws what the attack is about to need, too faint to see (round 1674): the first draw from a big picture stood a slow
+ * phone still for a tenth of a second, just as the spark came up. Done as the shield goes up, before the attack starts.
+ */
+function warm(ctx: CanvasRenderingContext2D, pick: ParryPick, files: [Outlines | null, Outlines | null], fx: { parry: MoveFx | null; hit: Fx | null; move: MoveFx | null }) {
+  const move = PARRY_CAST[pick.attacker].moves[pick.move]!;
+  ctx.save();
+  ctx.globalAlpha = 0.004;
+  ctx.translate(W / 2, FLOOR);
+  for (const f of new Set([1, move.hit, move.frames])) paintFigure(ctx, files[0], `parry:${pick.attacker}`, move.state, f, 1.5, PLAIN);
+  for (const state of ["GuardOff", "Damage"]) paintFigure(ctx, files[1], `parry:${pick.defender}`, state, 1, 1.5, PLAIN);
+  drawMoveFx(ctx, fx.move, (fx.move?.at.findIndex((cell) => cell >= 0) ?? -1) + 1, 0, 0, 5);
+  drawMoveFx(ctx, fx.parry, 1, 0, 0, 5);
+  drawFx(ctx, fx.hit, 0, 0, 0, 5);
+  ctx.restore();
+}
+
 export default function Parry() {
   const t = useT();
   const look = GAME_LOOK.parry;
@@ -226,8 +275,11 @@ export default function Parry() {
   const hits = useMemo(() => results.map((r) => r.verdict.result === "parry"), [results]);
   const score = hits.filter(Boolean).length;
 
+  // The attack after this one, chosen early so its pictures are there by then (round 1674).
+  const upcoming = useRef<ParryPick | null>(null);
   const begin = useCallback((last: ParryPick | null) => {
-    setPick(nextAttack(Math.random, last ?? undefined));
+    setPick((last && upcoming.current) ?? nextAttack(Math.random, last ?? undefined));
+    upcoming.current = null;
     setAsked((n) => (last ? n + 1 : 1));
     setPhase("loading");
   }, []);
@@ -285,6 +337,7 @@ export default function Parry() {
     waitMs.current = WAIT_MIN + Math.random() * WAIT_SPREAD;
     let on = true;
     let raf = 0;
+    let warmed = false;
     let files: [Outlines | null, Outlines | null] = [null, null];
     const fx: { parry: MoveFx | null; hit: Fx | null; bubble: Fx | null; move: MoveFx | null } = { parry: null, hit: null, bubble: null, move: null };
     loadMoveFx(pick.attacker, pick.move).then((f) => (fx.move = f));
@@ -293,7 +346,9 @@ export default function Parry() {
     loadFx("bubble").then((f) => (fx.bubble = f));
     let loaded = false;
     let loadedAt = 0;
-    Promise.all([loadOutlines(pick.attacker, "ultimate/parry"), loadOutlines(pick.defender, "ultimate/parry")]).then((o) => {
+    if (stageDetail()) ultStage("battlefield-close");
+    let ahead: [Outlines | null, Outlines | null] | null = null; // the next attack's, once this one is judged
+    filesFor(pick).then((o) => {
       if (on) {
         files = o;
         loaded = true;
@@ -306,7 +361,8 @@ export default function Parry() {
       // The game's clock: real time at the chosen speed (every time kept for this attack is on it).
       const now = real * rate.current;
       const s = live.current;
-      if (s.phase === "loading" && loaded && figuresReady(files, performance.now() - loadedAt)) {
+      const waited = performance.now() - loadedAt;
+      if (s.phase === "loading" && loaded && figuresReady(files, waited, shown(pick)) && (!stageDetail() || waited > STAGE_WAIT || ultStage("battlefield-close"))) {
         s.phase = "ready";
         setPhase("ready");
       }
@@ -324,8 +380,19 @@ export default function Parry() {
           setPhase("done");
         }
       }
+      if (s.verdict && !upcoming.current) {
+        const next = nextAttack(Math.random, pick);
+        upcoming.current = next;
+        filesFor(next).then((o) => (ahead = o));
+        loadMoveFx(next.attacker, next.move);
+      }
+      if (ahead && upcoming.current && figuresReady(ahead, 0, shown(upcoming.current))) ahead = null;
       const ctx = canvas.current?.getContext("2d");
       if (ctx && loaded) draw(ctx, pick, files, s, now, look.color, fx);
+      if (ctx && !warmed && s.phase === "holding") {
+        warmed = true;
+        warm(ctx, pick, files, fx);
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -371,6 +438,7 @@ export default function Parry() {
 
   useBackFromAway(() => {
     if (!pick || live.current.phase !== "attack" || live.current.verdict) return;
+    upcoming.current = null;
     setPick(nextAttack(Math.random, pick));
     setPhase("loading");
   });
@@ -479,7 +547,7 @@ export default function Parry() {
       )}
       {half && <p className="text-meta text-muted">{t("history.arcade.tech.half")}</p>}
       {/* Under the result (as the replay quizzes since round 1347): above it, it pushed Next off a laptop's screen. */}
-      <DetailSwitch />
+      <DetailSwitch painted />
       {padOn && <p className="text-meta text-muted">{t("history.arcade.pa.pad")} {t("history.arcade.pad.start")}</p>}
       <p className="text-meta text-muted">{t("history.arcade.pa.note", { n: PARRY_WINDOW })}</p>
     </GameStage>

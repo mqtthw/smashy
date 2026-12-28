@@ -99,7 +99,8 @@ export function fetchOutlines(url: string, failed?: () => void): Promise<Outline
       // Start the pictures downloading now, so they're there by the time the game draws them.
       // (Not in the plain look, round 1154: nothing is downloaded until the details are switched on.)
       // The facing-left ones wait to be asked for (preloadMirrored), as most games never show them.
-      if (fighterDetail()) for (const s of o.sprites?.sheets.slice(0, o.sprites.far) ?? []) sheets.load(base + s);
+      // (The parry trainer's, round 1674, wait until it says which states it will show: figuresReady.)
+      if (fighterDetail() && !base.endsWith("/ultimate/parry/")) for (const s of o.sprites?.sheets.slice(0, o.sprites.far) ?? []) sheets.load(base + s);
       return { ...o, base };
     })
     .catch(() => {
@@ -161,15 +162,25 @@ export function sheetsIn(o: Outlines | null | undefined, which: Iterable<number>
  * every sheet of each file is downloaded and unpacked (and started downloading here if the switch was turned on after
  * the file came), so a round never starts on the outline and swaps mid-move; or after `waitedMs` passes 8 seconds,
  * when a slow or failed download gives way to the outline. True straight away with Plain.
+ * `states` (round 1674): for each file, the only states that will be shown, so only their sheets are downloaded.
  */
-export function figuresReady(files: (Outlines | null | undefined)[], waitedMs: number): boolean {
+export function figuresReady(files: (Outlines | null | undefined)[], waitedMs: number, states?: readonly (readonly string[])[]): boolean {
   if (!fighterDetail() || waitedMs > 8000) return true;
-  return files.every((o) => {
+  // Every file is asked for before any answer, so they download side by side.
+  const ready = files.map((o, i) => {
     if (!o?.sprites || !o.base) return true;
-    const all = o.sprites.sheets.keys();
-    preloadSprites(o, o.sprites.sheets.keys());
-    return sheetsIn(o, all);
+    const which = states ? sheetsFor(o, states[i]) : [...o.sprites.sheets.keys()];
+    preloadSprites(o, which);
+    return sheetsIn(o, which);
   });
+  return ready.every(Boolean);
+}
+
+/** The sheets (by number) that hold these states' painted frames, a partner's (Nana's) with them. */
+export function sheetsFor(o: Outlines, states: readonly string[]): number[] {
+  const which = new Set<number>();
+  for (const state of states) for (const name of [state, `${state}#partner`]) for (const f of o.sprites?.frames[name] ?? []) if (f) which.add(f[0]);
+  return [...which];
 }
 
 /** Keeps room for `pixels` of sheets unpacked at once (round 1140: the replay player's every sheet, so none is freed and

@@ -3,8 +3,9 @@
 // public/social/<name>.mp4. The list the daily post writer picks from is SHOWCASE_VIDEOS in src/lib/personaRules.ts:
 // add a line there for each new clip.
 //
-//   node tools/social-clips/record.mjs parry
 //   node tools/social-clips/record.mjs kill
+//
+// The parry clip is drawn, not filmed, since round 1673: parry.mjs.
 //
 // Remade in round 1641 for the new look: the phone page itself, filmed sharp through Chrome's screen feed (as tour.mjs
 // does), with the holiday look off so a clip made in December works in January. The kill quiz's questions are random:
@@ -25,40 +26,6 @@ const out = process.env.OUT ?? join(here, "../../public/social");
 /** Each clip: where to go, how to play it, the words drawn above and below the game, and how much of the page shows
  *  above and below the game's picture (`target`). */
 const CLIPS = {
-  parry: {
-    path: "/arcade/parry",
-    title: "Can you parry this?",
-    sub: "Let go of shield just before the hit",
-    foot: "Hit frames from Ultimate Hitboxes’ data",
-    target: "button[data-phase]",
-    above: 6,
-    below: 6,
-    seed: 7,
-    async play(page) {
-      // Let go of shield a set number of frames before the hit, timed inside the page.
-      await page.evaluate(() => {
-        window.__early = 2;
-        new MutationObserver(() => {
-          const b = document.querySelector("button[data-phase]");
-          if (b?.dataset.phase !== "attack") return;
-          const m = b.textContent.match(/hits on frame (\d+)/);
-          const hit = m ? Number(m[1]) : 12;
-          setTimeout(() => window.dispatchEvent(new KeyboardEvent("keyup", { key: "s", bubbles: true })), Math.max(0, ((hit - 1 - window.__early) * 1000) / 60));
-        }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-phase"] });
-      });
-      for (const early of [2, 2, -4, 2]) { // one late on purpose, so a miss shows
-        await page.waitForSelector('button[data-phase="ready"]', { timeout: 30000 });
-        await page.waitForTimeout(350);
-        await page.evaluate((e) => (window.__early = e), early);
-        await page.keyboard.down("s");
-        await page.waitForSelector('button[data-phase="done"]', { timeout: 30000 });
-        await page.keyboard.up("s");
-        await page.waitForTimeout(1100);
-        const next = page.getByRole("button", { name: /Next/ });
-        if (await next.count()) await next.click();
-      }
-    },
-  },
   kill: {
     path: "/arcade/kill",
     title: "Does it kill?",

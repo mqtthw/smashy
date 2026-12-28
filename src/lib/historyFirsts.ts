@@ -7,10 +7,11 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import type { GameKey } from "./games";
 import type { PlayerMajor, Top8Row } from "./majorEvents";
-import { allBracketCharacters, startggCharacterKey, tagOnly } from "./majorSets";
+import { keptBracketCharacters, startggCharacterKey, tagOnly } from "./majorSets";
 import { isSideEvent, pickMainEvent } from "./mainEvent";
 import { MAJOR_THRESHOLDS, MAJORS_TAG } from "./majors";
 import { getNameLinks, linksForGame, nameKey } from "./playerLinks";
+import { isUnreadable, orThrow, type Unreadable } from "./savedRead";
 import { createAdminClient } from "./supabase/admin";
 
 /** One major's main bracket of a game, with its date. */
@@ -374,10 +375,16 @@ export type CharacterWin = { majorSlug: string; majorName: string; startAt: stri
  * start.gg recorded for that bracket. Shared by every server, refreshed every few hours (character pages).
  */
 export async function characterWins(game: GameKey): Promise<{ wins: CharacterWin[]; majors: number }> {
+  return orThrow(await keptCharacterWins(game));
+}
+
+async function keptCharacterWins(game: GameKey): Promise<{ wins: CharacterWin[]; majors: number } | Unreadable> {
   "use cache: remote";
-  cacheLife("hours");
   cacheTag(MAJORS_TAG); // round 634
-  const { brackets, links, sets } = await characterSources(game);
+  const sources = await characterSources(game);
+  if (isUnreadable(sources)) return keptBriefly(sources);
+  cacheLife("hours");
+  const { brackets, links, sets } = sources;
   const winner = winnerOf(brackets, links);
   const main = mainBrackets(brackets, game);
   const wins: CharacterWin[] = [];
@@ -398,15 +405,26 @@ function rowCharacters(b: WinBracket, row: Top8Row, playerId: string | null, set
   return row.characters ?? (playerId ? fromSets?.[playerId] : undefined) ?? fromSets?.[`name:${nameKey(tagOnly(row.name))}`] ?? [];
 }
 
-/** A game's brackets, its name links and the characters saved from start.gg's sets. All kept, so cached callers can use it. */
-async function characterSources(game: GameKey) {
+/**
+ * A game's brackets, its name links and the characters saved from start.gg's sets. All kept, so cached callers can use it.
+ * Unreadable bracket characters come back as the marker, not thrown (round 1675): this runs inside the kept answers
+ * below, and Next.js logs an error thrown inside a kept answer as a page error even when the caller catches it (lib/savedRead.ts).
+ */
+async function characterSources(game: GameKey): Promise<{ brackets: WinBracket[]; links: Map<string, string>; sets: Map<string, Record<string, string[]>> } | Unreadable> {
   const [brackets, progress, allLinks] = await Promise.all([
     winBrackets(game),
-    allBracketCharacters(),
+    keptBracketCharacters(),
     getNameLinks().catch(() => new Map<string, string>()), // the kept list (round 1657); unreadable: no links, as before
   ]);
+  if (isUnreadable(progress)) return progress;
   const links = linksForGame(allLinks, game);
-  return { brackets, links, sets: new Map(progress) };
+  return { brackets, links, sets: new Map(progress.rows) };
+}
+
+/** A kept answer's failure marker, kept only a few seconds so the next visit asks again. (One cacheLife call per path.) */
+function keptBriefly(marker: Unreadable): Unreadable {
+  cacheLife("seconds");
+  return marker;
 }
 
 /** A major's main bracket with each top 8 placing's characters ([] where unknown). */
@@ -414,10 +432,16 @@ export type MajorTop8Characters = { majorSlug: string; startAt: string; rows: st
 
 /** Every major's top 8 characters in a game (characterWins' sources, every placing). Shared, refreshed every few hours. */
 export async function top8Characters(game: GameKey): Promise<MajorTop8Characters[]> {
+  return orThrow(await keptTop8Characters(game));
+}
+
+async function keptTop8Characters(game: GameKey): Promise<MajorTop8Characters[] | Unreadable> {
   "use cache: remote";
-  cacheLife("hours");
   cacheTag(MAJORS_TAG); // round 634
-  const { brackets, links, sets } = await characterSources(game);
+  const sources = await characterSources(game);
+  if (isUnreadable(sources)) return keptBriefly(sources);
+  cacheLife("hours");
+  const { brackets, links, sets } = sources;
   const who = winnerOf(brackets, links);
   return mainBrackets(brackets, game).map((b) => ({
     majorSlug: b.majorSlug,
@@ -482,10 +506,16 @@ export function firstCharacterWins(wins: CharacterWin[]): Map<string, CharacterW
  * finalists' mains by it, whatever spelling of their name that major's results use). Shared and refreshed like it.
  */
 export async function arcadeTopTwo(game: GameKey): Promise<Record<string, string[]>> {
+  return orThrow(await keptArcadeTopTwo(game));
+}
+
+async function keptArcadeTopTwo(game: GameKey): Promise<Record<string, string[]> | Unreadable> {
   "use cache: remote";
-  cacheLife("hours");
   cacheTag(MAJORS_TAG);
-  const { brackets, links } = await characterSources(game);
+  const sources = await characterSources(game);
+  if (isUnreadable(sources)) return keptBriefly(sources);
+  cacheLife("hours");
+  const { brackets, links } = sources;
   const who = winnerOf(brackets, links);
   const out: Record<string, string[]> = {};
   for (const b of mainBrackets(brackets, game)) out[b.majorSlug] = b.top8.filter((r) => r.place <= 8 && !r.name.includes(" / ")).slice(0, 2).map((r) => who(b, r).key);
@@ -502,10 +532,16 @@ export type ArcadePlayerRow = { key: string; playerId: string | null; name: stri
  * follow that setting): the page checks them at each visit (playersHidingStats).
  */
 export async function arcadePlayers(game: GameKey): Promise<ArcadePlayerRow[]> {
+  return orThrow(await keptArcadePlayers(game));
+}
+
+async function keptArcadePlayers(game: GameKey): Promise<ArcadePlayerRow[] | Unreadable> {
   "use cache: remote";
-  cacheLife("hours");
   cacheTag(MAJORS_TAG);
-  const { brackets, links, sets } = await characterSources(game);
+  const sources = await characterSources(game);
+  if (isUnreadable(sources)) return keptBriefly(sources);
+  cacheLife("hours");
+  const { brackets, links, sets } = sources;
   const who = winnerOf(brackets, links);
   const records = gameRecords(brackets, game, links);
   const wins = new Map(records.wins.map((w) => [w.key, w.wins]));

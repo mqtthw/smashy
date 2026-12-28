@@ -254,12 +254,20 @@ export class SpriteSheet {
     const left = (state) => Number(state.endsWith("<"));
     const rank = (state) => this.opts.rank?.(state.replace("<", "")) ?? 0; // most used first, when given (stable otherwise)
     let far = null;
+    let lastGroup;
     for (const [state, list] of Object.entries(this.frames).sort(([a], [b]) => left(a) - left(b) || rank(b) - rank(a))) {
       if (left(state) && far === null) {
         far = pages.length;
         pages.push([]);
         [x, y, row] = [0, 0, 0];
       }
+      // `group` (round 1674, the parry trainer): each group of states on sheets of its own, so a game downloads only those it shows.
+      const group = this.opts.group?.(state);
+      if (group !== lastGroup && pages.at(-1).length) {
+        pages.push([]);
+        [x, y, row] = [0, 0, 0];
+      }
+      lastGroup = group;
       // A frame not painted (round 1042: the replay paints every second one) shows the one before it.
       let last = 0;
       out[state] = Array.from(list, (im) => {

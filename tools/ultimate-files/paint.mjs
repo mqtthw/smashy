@@ -51,7 +51,7 @@ const RIM = 0.18;
 const LIN = new Float32Array(256).map((_, i) => (i / 255) ** 2.2); // sRGB to linear (near enough)
 const SRGB = (x) => 255 * Math.min(1, Math.max(0, x)) ** (1 / 2.2);
 // Textures are sampled at full size: a shrunken copy blurred the fur cards' edges into a dark mud (Fox's head).
-export const CELLS = 6; // final pixels per game unit
+export const CELLS = Number(process.env.CELLS) || 6; // final pixels per game unit (CELLS=24: tools/social-clips/parry-art.mjs, for a video)
 
 const WRAP = { Repeat: 0, MirroredRepeat: 1, ClampToEdge: 2, ClampToBorder: 2 };
 const wrapOne = (u, mode) => {
@@ -377,16 +377,34 @@ const [work, set, ...fighters] = run ? process.argv.slice(2) : [];
 const NAMES = JSON.parse(fs.readFileSync(new URL("./kill-cast.json", import.meta.url), "utf8"));
 // Round 1439: Pyra and Mythra, drawn as two fighters (kill-cast.json has neither: the kill trainer leaves them out).
 const SPLIT = { eflame: "pyra", elight: "mythra" };
+// Round 1674: the parry trainer starts on the painted look, so its pictures are sharper (CELLS=12) but fewer: only the
+// smashes the trainer uses, on sheets by what's shown together (standing; shielding and being hit; each smash), so an
+// attack downloads one fighter's stand and smash and the other's stand and shield. The slow loops keep every second or
+// third picture, and a smash every second one once it's well past its hit.
+const parry = set === "parry" ? (await import("../../src/lib/parry.data.ts")).PARRY_CAST : null;
+const parryGroup = (state) => (/^Wait/.test(state) ? "stand" : /^(Guard|Damage)/.test(state) ? "shield" : state.split("#")[0]);
+const parryKeeps = (moves, state, i) => {
+  const name = state.split("#")[0];
+  if (name === "Wait") return i % 2 === 0;
+  if (name === "Guard") return i % 3 === 0;
+  if (/^(Guard|Damage)/.test(name)) return true;
+  const move = Object.values(moves).find((m) => m.state === name);
+  return !!move && (i < move.hit + 8 || i % 2 === 0);
+};
+// `height`: short enough that lib/decodedImage.ts never cuts a sheet into strips, which big fighters would not fit.
+const OUT = process.env.OUT; // a folder to try settings in, leaving the site's files alone
 for (const game of fighters) {
   const who = NAMES[game] ?? SPLIT[game] ?? game;
-  const head = JSON.parse(fs.readFileSync(`${work}/${set}/${game}.paint.json`, "utf8"));
-  const bin = fs.readFileSync(`${work}/${set}/${game}.paint.bin`);
+  if (parry && !parry[who]) continue; // posed, but not in the trainer
+  const head = JSON.parse(fs.readFileSync(`${work}/${process.env.FROM ?? set}/${game}.paint.json`, "utf8"));
+  const bin = fs.readFileSync(`${work}/${process.env.FROM ?? set}/${game}.paint.bin`);
   const floats = new Float32Array(bin.buffer, bin.byteOffset, bin.byteLength / 4);
   const mats = await materials(head, `${work}/tex/${game}`);
-  const sheet = new SpriteSheet(null, null, CELLS);
+  const sheet = new SpriteSheet(null, null, CELLS, parry ? { group: parryGroup, height: 1344, quality: Number(process.env.QUALITY) || 76 } : {});
   let at = 0;
   for (const [state, frames] of Object.entries(head.states)) {
-    sheet.frames[state] = frames.map((ids) => {
+    const used = !parry || frames.some((_, i) => parryKeeps(parry[who].moves, state, i));
+    const painted = frames.map((ids, i) => {
       const shown = ids.map((oi) => {
         const n = head.objects[oi].n * 3;
         const pos = floats.subarray(at, at + n);
@@ -394,16 +412,19 @@ for (const game of fighters) {
         at += 2 * n;
         return [oi, pos, nrm];
       });
-      return paintFrame(head, mats, shown);
+      return !parry || parryKeeps(parry[who].moves, state, i) ? paintFrame(head, mats, shown) : undefined;
     });
+    if (used) sheet.frames[state] = painted;
   }
   if (at !== floats.length) throw new Error(`${game}: read ${at} of ${floats.length} numbers`);
-  const dir = `public/outlines/ultimate/${set}`;
+  const from = `public/outlines/ultimate/${set}/${who}.json`;
+  const dir = OUT ?? `public/outlines/ultimate/${set}`;
   const file = `${dir}/${who}.json`;
   for (const old of fs.readdirSync(dir).filter((f) => f.startsWith(`${who}.sprites-`))) fs.unlinkSync(`${dir}/${old}`);
   const { sprites, bytes } = await sheet.write(dir, who);
-  const o = JSON.parse(fs.readFileSync(file, "utf8"));
+  const o = JSON.parse(fs.readFileSync(from, "utf8"));
   o.sprites = sprites;
+  if (parry) for (const state of Object.keys(o.states)) if (!sprites.frames[state]) for (const part of [o.states, o.lines]) delete part?.[state];
   fs.writeFileSync(file, JSON.stringify(o));
   console.log(who, set, Object.values(sprites.frames).reduce((n, l) => n + l.length, 0), "frames,", sprites.sheets.length, "sheets,", Math.round(bytes / 1024), "KB");
 }
