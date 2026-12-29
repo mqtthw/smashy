@@ -1,6 +1,6 @@
 // The weekly "Clips of the week" post's words (round 843).
 import { describe, expect, it } from "vitest";
-import { compilationText, videoLinkIn, weekLabel } from "@/lib/clipsOfWeekPost";
+import { compilationText, readCompilation, videoLinkIn, weekLabel } from "@/lib/clipsOfWeekPost";
 
 describe("weekLabel", () => {
   it("names the 7 days before the Monday it's posted", () => {
@@ -34,5 +34,31 @@ describe("compilationText", () => {
   it("shortens long words", () => {
     const { body } = compilationText([{ handle: "a", tag: "a", words: "x".repeat(200), smashyUrl: "https://smashy.gg/post/1", videoUrl: null }], new Date("2026-11-30T11:00:00Z"));
     expect(body).toMatch(/x{79}… · by @a/);
+  });
+});
+
+describe("readCompilation", () => {
+  const now = new Date("2026-11-30T11:00:00Z");
+  it("reads back what compilationText wrote", () => {
+    const { body } = compilationText(
+      [
+        { handle: "mqtthw", tag: "mqtthw", words: "Steve dittos · by far the best", smashyUrl: "https://smashy.gg/post/71f63085-f979-487b-994c-174f60d42e7c", videoUrl: "https://x.com/a/status/2124429086789353494" },
+        { handle: null, tag: "Phoenix Smash", words: "ice cold", smashyUrl: "https://smashy.gg/reels/Abc-d_1", videoUrl: null },
+        { handle: "a", tag: "a", words: "", smashyUrl: "https://smashy.gg/reels/xyz", videoUrl: null },
+      ],
+      now,
+    );
+    const read = readCompilation(body)!;
+    expect(read.intro).toMatch(/^The most liked clips/);
+    expect(read.clips).toEqual([
+      { words: "1. Steve dittos · by far the best", by: "@mqtthw", href: "/post/71f63085-f979-487b-994c-174f60d42e7c", postId: "71f63085-f979-487b-994c-174f60d42e7c", reelId: null, videoUrl: "https://x.com/a/status/2124429086789353494" },
+      { words: "2. ice cold", by: "Phoenix Smash", href: "/reels/Abc-d_1", postId: null, reelId: "Abc-d_1", videoUrl: null },
+      { words: "3.", by: "@a", href: "/reels/xyz", postId: null, reelId: "xyz", videoUrl: null },
+    ]);
+  });
+  it("leaves any other text alone", () => {
+    expect(readCompilation("Just words")).toBeNull();
+    expect(readCompilation("Words\n\nA second paragraph")).toBeNull();
+    expect(readCompilation("Words\n\n1. a · by b\nhttps://smashy.gg/events/x")).toBeNull();
   });
 });

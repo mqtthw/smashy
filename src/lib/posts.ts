@@ -1,6 +1,8 @@
 import { badgeMain } from "./mainBadge";
 import type { ClipPlayer } from "./replayClip";
-import { CLIPS_POST_TITLE } from "./clipsOfWeekPost";
+import { CLIPS_POST_HANDLE, CLIPS_POST_TITLE, readCompilation } from "./clipsOfWeekPost";
+import type { PlayableClip } from "@/components/feed/WeekClips";
+import type { ReelPlatform } from "./reelLinks";
 import type { Main } from "./characters";
 // Loading posts for the feed and post pages (server-side, as the current user so privacy rules apply).
 import { characterName } from "./characters";
@@ -90,6 +92,8 @@ export type Post = {
   video: PostVideo | null; // the first video (finished ones only), for Reels and link previews
   media: PostMediaItem[]; // photos and videos together, in the order they were added (up to 4, at most 2 videos)
   poll: Poll | null;
+  /** Only on Smashy's weekly "Clips of the week" post: its opening line and its clips, ready to play. */
+  weekClips?: { intro: string; clips: PlayableClip[] } | null;
   card: null | {
     template: "placed" | "signed_up";
     tournamentSlug: string;
@@ -359,12 +363,44 @@ export async function postExtras(ids: string[], userId: string | null): Promise<
   return { reactions, polls, liked, reposted, saved };
 }
 
+/**
+ * The clips in Smashy's weekly compilations (round 1679), by post id. Read as the viewer: a clip that has been taken
+ * down, hidden or marked as a spoiler since then keeps its name and link, without a player.
+ */
+async function loadWeekClips(rows: Row[], userId: string | null): Promise<Map<string, { intro: string; clips: PlayableClip[] }>> {
+  const read = rows.flatMap((r) => {
+    const found = r.author?.handle === CLIPS_POST_HANDLE && !r.removed_at && r.title?.startsWith(CLIPS_POST_TITLE) ? readCompilation(r.body) : null;
+    return found ? [{ id: r.id, ...found }] : [];
+  });
+  if (!read.length) return new Map();
+  const clips = read.flatMap((p) => p.clips);
+  const postIds = [...new Set(clips.flatMap((c) => (c.postId && !c.videoUrl && /^[0-9a-f-]{36}$/i.test(c.postId) ? [c.postId] : [])))];
+  const reelIds = [...new Set(clips.flatMap((c) => (c.reelId ? [c.reelId] : [])))];
+  const supabase = await dbFor(userId);
+  const [posts, reels] = await Promise.all([
+    postIds.length
+      ? supabase.from("posts").select("id, videos:post_videos ( path, poster_path, width, height, duration_ms, position )").in("id", postIds).is("removed_at", null).eq("spoiler", false)
+      : null,
+    reelIds.length ? supabase.from("reels").select("clip_id, platform").in("clip_id", reelIds).eq("hidden", false).eq("unavailable", false) : null,
+  ]);
+  // A failed read isn't worth the page: the clips are links then.
+  const videos = new Map((posts?.data ?? []).map((p) => [p.id, postMedia([], p.videos as Row["videos"]).video]));
+  const platforms = new Map((reels?.data ?? []).map((r) => [r.clip_id, r.platform as ReelPlatform]));
+  return new Map(
+    read.map(({ id, intro, clips }) => [
+      id,
+      { intro, clips: clips.map((c) => ({ ...c, video: (c.postId && videos.get(c.postId)) || null, platform: (c.reelId && platforms.get(c.reelId)) || null })) },
+    ]),
+  );
+}
+
 async function toPosts(rows: Row[], userId: string | null, extrasStarted?: Promise<PostExtras>): Promise<Post[]> {
   const finishedEvents = [...new Set(rows.flatMap((r) => (r.hosted_event?.status === "completed" ? [r.hosted_event.id] : [])))];
-  const [{ reactions, polls, liked, reposted, saved }, podiums, players] = await Promise.all([
+  const [{ reactions, polls, liked, reposted, saved }, podiums, players, weekClips] = await Promise.all([
     extrasStarted ?? postExtras(rows.map((r) => r.id), userId),
     loadPodiums(finishedEvents, userId),
     realHandles(rows.flatMap((r) => mentionsIn(r.body)), userId),
+    loadWeekClips(rows, userId),
   ]);
   return rows
     .filter((r) => r.author) // author hidden by privacy rules -> hide the post too
@@ -393,6 +429,7 @@ async function toPosts(rows: Row[], userId: string | null, extrasStarted?: Promi
       reactions: reactions.get(r.id) ?? [],
       ...postMedia(r.images, r.videos),
       poll: polls.get(r.id) ?? null,
+      weekClips: weekClips.get(r.id) ?? null,
       mentioned: mentionsIn(r.body).filter((h) => players.has(h)),
       quote: !r.quote_of
         ? null

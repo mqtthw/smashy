@@ -29,6 +29,7 @@ import Icon from "@/components/ui/Icon";
 import { T } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n/core";
 import { flairKey } from "./flairKey";
+import WeekClips from "./WeekClips";
 import { TLink, TOrdinal, TShareButton, TSpoiler, TWith } from "./Translated";
 
 // Kept in sync with the reasons in lib/moderation.ts (that file is server-only).
@@ -111,17 +112,17 @@ export default function PostCard({
           )}
         </div>
       )}
-      {post.title && !full ? <LongText long={probablyLong(body)} className="mt-1">{text}</LongText> : <div className={post.title ? "mt-1" : "mt-0.5"}>{text}</div>}
+      {post.weekClips ? <WeekClips {...post.weekClips} players={post.mentioned} full={full} /> : post.title && !full ? <LongText long={probablyLong(body)} className="mt-1">{text}</LongText> : <div className={post.title ? "mt-1" : "mt-0.5"}>{text}</div>}
       {!post.removedReason && <TranslateButton text={post.title ? `${post.title}\n\n${post.body}` : post.body} source={{ kind: "post", id: post.id }} />}
       <PostMedia media={post.media} />
       {/* A clip cut from a Slippi replay (round 1043), played in the replay player. */}
       {post.replayClip && !post.removedReason && <div className="mt-2"><ReplayClipEmbed clip={post.replayClip} /></div>}
       {/* YouTube, Twitch and Streamable links play right in the post, up to 3 (round 450). */}
-      {!post.removedReason && playerLinks(post.body, 3).map((embed) => (
+      {!post.removedReason && !post.weekClips && playerLinks(post.body, 3).map((embed) => (
         <div key={embed.src} className="mt-2"><EmbedPlayer embed={embed} /></div>
       ))}
       {/* Linked tweets show as a Smashy-made card, up to 2 (round 622). */}
-      {!post.removedReason && tweetLinks(post.body, 2).map((tw) => (
+      {!post.removedReason && !post.weekClips && tweetLinks(post.body, 2).map((tw) => (
         <div key={tw.id} className="mt-2"><TweetEmbed id={tw.id} href={tw.href} /></div>
       ))}
       {post.poll && !post.removedReason && <PollCard postId={post.id} poll={post.poll} now={now} signedIn={!!viewerId} isMine={post.author.id === viewerId} />}

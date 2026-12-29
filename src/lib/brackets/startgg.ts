@@ -824,11 +824,30 @@ export type StartggTop8 = {
 };
 
 export async function getStartggTop8(eventId: string): Promise<StartggTop8 | null> {
+  return orThrow(await keptTop8(eventId));
+}
+
+// The kept answer. start.gg not answering ("didn't answer within 15 seconds (T)", on /events and /signin, Dec 2026) used
+// to be thrown in here, and Next.js logs an error thrown inside a kept answer as a page error, though every caller
+// catches it. Now it's one warning and a marker kept for a few seconds, and getStartggTop8 throws the same failure
+// outside, so callers behave as before (round 1680, as getMySets in round 1678). A StartggTop8 never has an
+// `unreadable` field, so it can't look like the marker.
+async function keptTop8(eventId: string): Promise<StartggTop8 | null | Unreadable> {
   "use cache: remote"; // shared by every server (round 524)
   if (!/^\d+$/.test(eventId)) {
     cacheLife(MISS_CACHE);
     return null;
   }
+  try {
+    return await fetchTop8(eventId);
+  } catch (e) {
+    cacheLife("seconds"); // not kept: the next visitor tries again
+    return unreadable(`start.gg top 8 unreadable: ${errorText(e)}`);
+  }
+}
+
+// Sets the kept answer's life itself: hours once the event is over, minutes before.
+async function fetchTop8(eventId: string): Promise<StartggTop8 | null> {
   const data = await startggQuery<{
     event: {
       name: string;

@@ -65,3 +65,36 @@ export function compilationText(clips: CompilationClip[], now: Date): { title: s
   ].join("\n\n");
   return { title, body };
 }
+
+export type WeekClip = {
+  /** "1. axe pops off" */
+  words: string;
+  /** "@mqtthw" or a channel's name. */
+  by: string;
+  /** Its page on Smashy, without the site's address: "/post/…" or "/reels/…". */
+  href: string;
+  postId: string | null;
+  reelId: string | null;
+  videoUrl: string | null;
+};
+
+/** A compilation's text read back into its opening line and its clips, so each can play under its own name; null if it isn't one. */
+export function readCompilation(body: string): { intro: string; clips: WeekClip[] } | null {
+  const [intro, ...blocks] = body.replace(/\r\n/g, "\n").split("\n\n");
+  const clips: WeekClip[] = [];
+  for (const block of blocks) {
+    const [line, url, videoUrl, ...more] = block.split("\n");
+    const said = line.match(/^(\d+\.)(?: (.+) ·)? by (.+)$/);
+    const page = url?.match(/^https?:\/\/[^/\s]+(\/(post|reels)\/([^/?#\s]+))$/);
+    if (!said || !page || more.length) return null;
+    clips.push({
+      words: said[2] ? `${said[1]} ${said[2]}` : said[1],
+      by: said[3],
+      href: page[1],
+      postId: page[2] === "post" ? page[3] : null,
+      reelId: page[2] === "reels" ? decodeURIComponent(page[3]) : null,
+      videoUrl: videoUrl ?? null,
+    });
+  }
+  return clips.length ? { intro, clips } : null;
+}
