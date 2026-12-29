@@ -309,6 +309,7 @@ export const en = {
   "feed.card.replies": "Replies",
   "feed.card.replyCount": "1 reply|{n} replies",
   "feed.card.share": "Share post",
+  "feed.card.showMore": "Show more",
   "feed.card.clipUnavailable": "This clip isn't available.",
   "feed.card.clipFrom": "Clip · {channel}",
   "feed.card.untitledClip": "Untitled clip",

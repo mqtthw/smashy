@@ -1062,6 +1062,7 @@ export const ja = {
   "feed.card.replies": "返信",
   "feed.card.replyCount": "返信 1件|返信 {n}件",
   "feed.card.share": "投稿をシェア",
+  "feed.card.showMore": "もっと見る",
   "feed.card.clipUnavailable": "このクリップは利用できません。",
   "feed.card.clipFrom": "クリップ · {channel}",
   "feed.card.untitledClip": "無題のクリップ",

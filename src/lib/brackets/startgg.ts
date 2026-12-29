@@ -684,7 +684,24 @@ type RawMyEvent = {
  * called for (with station/stream), what's next. Refreshes every ~30 seconds while an event is live.
  */
 export async function getMySets(startggUserId: number, startggPlayerId?: number | string | null): Promise<MyEvent[]> {
+  return orThrow(await keptMySets(startggUserId, startggPlayerId));
+}
+
+// The kept answer. start.gg not answering ("didn't answer within 15 seconds (MySets)") used to be thrown in here, and
+// Next.js logs an error thrown inside a kept answer as a page error (on /ladder and /players, Dec 2026), though every
+// caller catches it. Now it's one warning and a marker kept for a few seconds, and getMySets throws the same failure
+// outside, so callers behave as before (round 1678, as loadEvent in round 1642).
+async function keptMySets(startggUserId: number, startggPlayerId?: number | string | null): Promise<MyEvent[] | Unreadable> {
   "use cache: remote"; // shared by every server (round 557): asked on every signed-in Feed, Events and bracket page, about 6 start.gg requests each
+  try {
+    return await fetchMySets(startggUserId, startggPlayerId);
+  } catch (e) {
+    cacheLife("seconds"); // not kept: the next visitor tries again
+    return unreadable(`start.gg my sets unreadable: ${errorText(e)}`);
+  }
+}
+
+async function fetchMySets(startggUserId: number, startggPlayerId?: number | string | null): Promise<MyEvent[]> {
   const now = Math.floor(Date.now() / 1000);
   // start.gg's user.events can miss new sign-ups (The Contract #225 was missing for a registered player
   // while user.tournaments had it), so also look through their upcoming tournaments' events.

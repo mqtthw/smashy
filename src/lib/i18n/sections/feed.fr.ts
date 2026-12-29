@@ -59,6 +59,7 @@ export const feedFr: Record<keyof typeof feedEn, string> = {
   "feed.card.replies": "Réponses",
   "feed.card.replyCount": "1 réponse|{n} réponses",
   "feed.card.share": "Partager la publication",
+  "feed.card.showMore": "Voir plus",
   "feed.card.clipUnavailable": "Ce clip n'est pas disponible.",
   "feed.card.clipFrom": "Clip · {channel}",
   "feed.card.untitledClip": "Clip sans titre",

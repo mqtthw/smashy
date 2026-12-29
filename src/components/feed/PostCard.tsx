@@ -8,6 +8,7 @@ import LikeButton from "./LikeButton";
 import ReactionBar from "./ReactionBar";
 import RepostButton from "./RepostButton";
 import LinkifiedText from "./LinkifiedText";
+import LongText from "./LongText";
 import PostMedia from "./PostMedia";
 import ReplayClipEmbed from "@/components/slippi/ReplayClipEmbed";
 import EmbedPlayer from "@/components/highlights/EmbedPlayer";
@@ -22,6 +23,7 @@ import Spoiler, { InlineSpoiler } from "@/components/ui/Spoiler";
 import HostedEventCard from "@/components/host/HostedEventCard";
 import { POST_MAX_LENGTH, THREAD_MAX_LENGTH } from "@/lib/postConstants";
 import { hideInlineSpoilers, INLINE_SPOILER } from "@/lib/spoilerText";
+import { probablyLong } from "@/lib/longText";
 import { scoreText } from "@/lib/brackets/score";
 import Icon from "@/components/ui/Icon";
 import { T } from "@/lib/i18n/client";
@@ -87,6 +89,8 @@ export default function PostCard({
   full?: boolean; // the thread's own page: show a thread's whole text
   hideEventCard?: boolean; // on the event's own page, its card would repeat what's above
 }) {
+  const body = post.removedReason ? post.body : withoutEmbeddedLinkLines(post.body);
+  const text = <LinkifiedText text={body} game={post.game === "general" ? null : post.game} players={post.mentioned} />;
   const content = (
     <>
       {post.title && (
@@ -107,9 +111,7 @@ export default function PostCard({
           )}
         </div>
       )}
-      <div className={`${post.title ? "mt-1" : "mt-0.5"} ${post.title && !full ? "line-clamp-4" : ""}`}>
-        <LinkifiedText text={post.removedReason ? post.body : withoutEmbeddedLinkLines(post.body)} game={post.game === "general" ? null : post.game} players={post.mentioned} />
-      </div>
+      {post.title && !full ? <LongText long={probablyLong(body)} className="mt-1">{text}</LongText> : <div className={post.title ? "mt-1" : "mt-0.5"}>{text}</div>}
       {!post.removedReason && <TranslateButton text={post.title ? `${post.title}\n\n${post.body}` : post.body} source={{ kind: "post", id: post.id }} />}
       <PostMedia media={post.media} />
       {/* A clip cut from a Slippi replay (round 1043), played in the replay player. */}
