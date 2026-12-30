@@ -11,7 +11,7 @@ import { keptBracketCharacters, startggCharacterKey, tagOnly } from "./majorSets
 import { isSideEvent, pickMainEvent } from "./mainEvent";
 import { MAJOR_THRESHOLDS, MAJORS_TAG } from "./majors";
 import { getNameLinks, linksForGame, nameKey } from "./playerLinks";
-import { isUnreadable, orThrow, type Unreadable } from "./savedRead";
+import { errorText, isUnreadable, orThrow, unreadable, type Unreadable } from "./savedRead";
 import { createAdminClient } from "./supabase/admin";
 
 /** One major's main bracket of a game, with its date. */
@@ -179,18 +179,32 @@ export function majorReturns(brackets: WinBracket[], game: GameKey, links: Map<s
   return out;
 }
 
-/** Every saved main bracket of a game (all years), shared by every server and refreshed every few hours. */
+/**
+ * Every saved main bracket of a game (all years), shared by every server and refreshed every few hours.
+ * A failed read throws here, outside the kept answer (round 1681, as `allBracketCharacters` since round 1661).
+ */
 export async function winBrackets(game: GameKey): Promise<WinBracket[]> {
+  return orThrow(await keptWinBrackets(game));
+}
+
+/**
+ * The kept part of `winBrackets`. A failed read isn't thrown in here: Next.js logs an error thrown inside a kept answer
+ * as a page error even when the caller catches it (every page reading this does; lib/savedRead.ts). It comes back as the
+ * marker, kept a few seconds so the next visit asks again. `characterSources` calls this one directly and passes the
+ * marker on, since it runs inside other kept answers.
+ */
+async function keptWinBrackets(game: GameKey): Promise<WinBracket[] | Unreadable> {
   "use cache: remote";
-  cacheLife({ stale: 300, revalidate: 12 * 3600, expire: 48 * 3600 }); // was hourly: about 250 KB a game each time (rounds 1654, 1657)
   cacheTag(MAJORS_TAG); // round 634
   const db = createAdminClient();
   const [{ data: events, error }, { data: majors, error: majorsError }] = await Promise.all([
     db.from("major_events").select("major_slug, event_id, name, entrants, top8").eq("game", game).eq("teams", false).eq("online", false).limit(20000),
     db.from("majors").select("slug, name, start_at").eq("hidden", false).limit(20000),
   ]);
-  if (error) throw error;
-  if (majorsError) throw majorsError;
+  // Exactly one cacheLife call may run per call, so each path sets its own.
+  const failed = error ?? majorsError;
+  if (failed) return keptBriefly(unreadable(`Saved brackets unreadable (${game}): ${errorText(failed)}`));
+  cacheLife({ stale: 300, revalidate: 12 * 3600, expire: 48 * 3600 }); // was hourly: about 250 KB a game each time (rounds 1654, 1657)
   const bySlug = new Map((majors ?? []).map((m) => [m.slug as string, m]));
   return (events ?? []).flatMap((e) => {
     const m = bySlug.get(e.major_slug as string);
@@ -407,15 +421,16 @@ function rowCharacters(b: WinBracket, row: Top8Row, playerId: string | null, set
 
 /**
  * A game's brackets, its name links and the characters saved from start.gg's sets. All kept, so cached callers can use it.
- * Unreadable bracket characters come back as the marker, not thrown (round 1675): this runs inside the kept answers
+ * Unreadable brackets (round 1681) or bracket characters come back as the marker, not thrown (round 1675): this runs inside the kept answers
  * below, and Next.js logs an error thrown inside a kept answer as a page error even when the caller catches it (lib/savedRead.ts).
  */
 async function characterSources(game: GameKey): Promise<{ brackets: WinBracket[]; links: Map<string, string>; sets: Map<string, Record<string, string[]>> } | Unreadable> {
   const [brackets, progress, allLinks] = await Promise.all([
-    winBrackets(game),
+    keptWinBrackets(game), // the kept part: a failed read is the marker, not thrown in here (round 1681)
     keptBracketCharacters(),
     getNameLinks().catch(() => new Map<string, string>()), // the kept list (round 1657); unreadable: no links, as before
   ]);
+  if (isUnreadable(brackets)) return brackets;
   if (isUnreadable(progress)) return progress;
   const links = linksForGame(allLinks, game);
   return { brackets, links, sets: new Map(progress.rows) };
