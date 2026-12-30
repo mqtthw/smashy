@@ -26,6 +26,15 @@ if [ -z "$code" ]; then
   exit 0
 fi
 
+# The checks below read this folder, not the commit: wording made by the enClient test but left out of the
+# commit passes them and goes live without its words (round 1685).
+left=$(git diff --numstat HEAD -- src/lib/i18n/areas 'src/lib/i18n/*.client.ts' 2>/dev/null | cut -f3)
+if [ -n "$left" ]; then
+  echo "pre-push: generated wording isn't committed. Commit these first. Nothing was pushed."
+  printf '%s\n' "$left"
+  exit 1
+fi
+
 echo "pre-push: type check..."
 npm run typecheck --silent || { echo "pre-push: the type check failed. Nothing was pushed."; exit 1; }
 echo "pre-push: unit tests..."

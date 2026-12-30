@@ -4,7 +4,8 @@
 // saved lists (no start.gg request), and shows nothing when the region is unknown or has nothing else coming up.
 import Link from "next/link";
 import GameBadge from "@/components/GameBadge";
-import { getSavedUpcomingTournaments } from "@/lib/events";
+import { cityPath, citySlugFor } from "@/lib/cityEvents";
+import { getBusyCities, getSavedUpcomingTournaments } from "@/lib/events";
 import { dateBadgeParts } from "@/lib/format";
 import type { MessageKey, Values } from "@/lib/i18n/core";
 import { regionName } from "@/lib/regions";
@@ -12,11 +13,12 @@ import { signInPath } from "@/lib/returnTo";
 import { nearbyPicks } from "@/lib/nearbyPicks";
 
 /** `path`: the page to come back to after joining, when it isn't the tournament's own. */
-type Props = { region: string; slug: string; path?: string; signedIn: boolean; lang: string; t: (key: MessageKey, values?: Values) => string };
+type Props = { region: string; slug: string; /** The event's own city, for a link to that city's page (round 1684). */ city?: string | null; path?: string; signedIn: boolean; lang: string; t: (key: MessageKey, values?: Values) => string };
 
-export default async function NearbyEvents({ region, slug, path = `/events/${slug}`, signedIn, lang, t }: Props) {
+export default async function NearbyEvents({ region, slug, city, path = `/events/${slug}`, signedIn, lang, t }: Props) {
   const picks = nearbyPicks(await getSavedUpcomingTournaments(region).catch(() => []), slug);
   if (!picks.length) return null;
+  const own = city ? (await getBusyCities(region).catch(() => [])).find((c) => c.slug === citySlugFor(city)) : undefined;
   const place = regionName(region);
   return (
     <section className="card overflow-hidden">
@@ -43,6 +45,11 @@ export default async function NearbyEvents({ region, slug, path = `/events/${slu
           );
         })}
       </ul>
+      {own && (
+        <Link href={cityPath(region, own.slug)} className="block border-t border-line px-4 py-3 text-sm font-semibold text-brand hover:bg-surface">
+          {t("browse.city.title", { city: own.name })}
+        </Link>
+      )}
       <Link href={`/events?region=${encodeURIComponent(region)}`} className="block border-t border-line px-4 py-3 text-sm font-semibold text-brand hover:bg-surface">
         {t("browse.event.nearbyAll", { place })}
       </Link>

@@ -5,14 +5,26 @@ import GameBadge from "@/components/GameBadge";
 import EmptyNote from "@/components/social/EmptyNote";
 import Hint from "@/components/ui/Hint";
 import LocalTime from "@/components/ui/LocalTime";
+import NewTab from "@/components/ui/NewTab";
 import { GAMES } from "@/lib/games";
+import type { MessageKey } from "@/lib/i18n/core";
 import { getT } from "@/lib/i18n/server";
 import { getPublicPlayBoard } from "@/lib/playNow";
 import type { PlayGame } from "@/lib/playGames";
 import { signInPath } from "@/lib/returnTo";
 
+/** How each main game is played online at all. */
+const HOW: Partial<Record<PlayGame, MessageKey>> = { melee: "playnow.how.melee", ultimate: "playnow.how.ultimate", pplus: "playnow.how.pplus" };
+/** The app each computer game is played online with (the ones in lib/essentials.ts). */
+const APP: Partial<Record<PlayGame, { name: string; url: string }>> = {
+  melee: { name: "Slippi", url: "https://slippi.gg" },
+  pplus: { name: "Brawl Online", url: "https://brawlonline.net" },
+};
+
 export default async function GuestPlay({ game, room }: { game: PlayGame | null; room: string }) {
   const [t, board] = await Promise.all([getT(), getPublicPlayBoard(game)]);
+  const how = game ? HOW[game] : undefined;
+  const app = game ? APP[game] : undefined;
   const join = signInPath(`/play?room=${room}`);
   return (
     <>
@@ -24,6 +36,12 @@ export default async function GuestPlay({ game, room }: { game: PlayGame | null;
           <p className="text-muted">{t("playnow.now.noneGuest")}</p>
         ))}
         <Link prefetch={false} href={join} className="btn btn-lg btn-primary btn-hero self-start">{t("play.join")}</Link>
+        {/* What someone from a search needs first (round 1684): how this game is played online at all. */}
+        {how && (
+          <p className="text-sm text-muted">
+            {t(how)}{app && <> <a href={app.url} target="_blank" rel="noopener noreferrer" className="link">{t("playnow.how.get", { app: app.name })}<NewTab /></a></>}
+          </p>
+        )}
       </section>
       {board && (
         <section id="times" className="lobby scroll-mt-16">

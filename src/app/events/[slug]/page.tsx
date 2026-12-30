@@ -33,7 +33,7 @@ import { getGoing } from "@/lib/rsvps";
 import { getAttachedRulesets } from "@/lib/scenes";
 import { getUserId } from "@/lib/supabase/server";
 import { eventJsonLd } from "@/lib/eventSchema";
-import { siteUrl, resultsTitle } from "@/lib/siteMeta";
+import { SITE_IMAGE, siteUrl, resultsTitle } from "@/lib/siteMeta";
 import Icon from "@/components/ui/Icon";
 import { LangProvider } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
@@ -129,7 +129,7 @@ export async function generateMetadata({ params }: PageProps<"/events/[slug]">):
   return {
     title,
     description,
-    openGraph: { title: t.name, description, images: t.bannerUrl ?? t.imageUrl ?? undefined },
+    openGraph: { title: t.name, description, images: t.bannerUrl ?? t.imageUrl ?? [SITE_IMAGE] },
   };
 }
 
@@ -258,7 +258,7 @@ async function TournamentDetails({ params }: Pick<PageProps<"/events/[slug]">, "
             online: !t.venueAddress && !t.city,
             venueName: t.venueName,
             address: t.venueAddress ?? t.city,
-            image: t.bannerUrl ?? t.imageUrl,
+            image: t.bannerUrl ?? t.imageUrl ?? new URL(SITE_IMAGE.url, siteUrl()).toString(),
           }),
         }}
       />
@@ -370,7 +370,7 @@ async function TournamentDetails({ params }: Pick<PageProps<"/events/[slug]">, "
 
         {t.region && (
           <Suspense fallback={null}>
-            <NearbyEvents region={t.region} slug={t.slug} signedIn={!!userId} lang={lang} t={tr} />
+            <NearbyEvents region={t.region} city={t.city} slug={t.slug} signedIn={!!userId} lang={lang} t={tr} />
           </Suspense>
         )}
       </div>

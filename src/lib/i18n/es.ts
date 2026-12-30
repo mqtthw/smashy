@@ -120,6 +120,7 @@ export const es: Record<MessageKey, string> = {
   "signin.intro": "Publica, sigue a tu escena y presume tus resultados. Navegar sin cuenta siempre es gratis.",
   "signin.why.claim": "Crea una cuenta gratis y conecta start.gg para reclamar tu página.",
   "signin.why.host": "Crea una cuenta gratis para organizar tu bracket.",
+  "signin.why.result": "Crea una cuenta gratis para tener este recorrido en tu perfil.",
   "signin.why.follow": "Crea una cuenta gratis para seguir a jugadores.",
   "signin.why.replays": "Crea una cuenta gratis para guardar los números de tus replays en tu perfil.",
   "signin.why.arcade": "Crea una cuenta gratis para aparecer en la clasificación diaria.",

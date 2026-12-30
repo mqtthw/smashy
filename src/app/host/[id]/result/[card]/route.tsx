@@ -1,8 +1,9 @@
 // One player's result picture for a finished event hosted on Smashy: "3rd of 24" with their tag,
 // the event and the date, made for posting on X, Discord or Instagram. The address ends in the
 // player's handle: /host/<event>/result/<handle>.png. Built from what a signed-out visitor can see,
-// whoever asks: a player hidden from guests, a walk-in without an account, or someone who didn't
-// place has no picture (404). Same look as the event's Top 8 graphic (top8.png).
+// whoever asks: a player hidden from guests or someone who didn't place has no picture (404).
+// A walk-in or a team has its entry's id instead of a handle (round 1686): the event's page and its
+// Top 8 graphic already show visitors that name. Same look as the event's Top 8 graphic (top8.png).
 import { hiddenTeamCount } from "@/lib/hiddenTeams";
 import { GAMES, isGameKey } from "@/lib/games";
 import { HANDLE_RE } from "@/lib/handles";
@@ -24,19 +25,20 @@ export async function GET(request: Request, { params }: RouteContext<"/host/[id]
   const tr = (key: MessageKey, values?: Values) => translate(lang, key, values);
 
   const handle = card.endsWith(".png") ? card.slice(0, -4).toLowerCase() : "";
-  if (!isUuid(id) || !HANDLE_RE.test(handle) || !hasSupabase()) return none();
+  const entryId = isUuid(handle) ? handle : null;
+  if (!isUuid(id) || (!entryId && !HANDLE_RE.test(handle)) || !hasSupabase()) return none();
   const db = createGuestClient();
   const [{ data: eventData }, { data: profile }] = await Promise.all([
     db.from("hosted_events").select("name, game, starts_at, timezone, status, removed_at, entrants:hosted_entrants ( count ), guests:hosted_guests ( count )").eq("id", id).maybeSingle(),
-    db.from("profiles").select("id, tag").eq("handle", handle).maybeSingle(),
+    entryId ? db.from("hosted_guests").select("id, tag, placement").eq("event_id", id).eq("id", entryId).maybeSingle() : db.from("profiles").select("id, tag").eq("handle", handle).maybeSingle(),
   ]);
   const e = eventData as unknown as EventRow | null;
-  const player = profile as { id: string; tag: string } | null;
+  const player = profile as { id: string; tag: string; placement?: number | null } | null;
   if (!e || e.removed_at || e.status !== "completed" || !player) return none();
-  const { data: entrant } = await db.from("hosted_entrants").select("placement").eq("event_id", id).eq("user_id", player.id).maybeSingle();
-  let place = (entrant as { placement: number | null } | null)?.placement ?? null;
+  const { data: entrant } = entryId ? { data: player } : await db.from("hosted_entrants").select("placement").eq("event_id", id).eq("user_id", player.id).maybeSingle();
+  let place = (entrant as { placement?: number | null } | null)?.placement ?? null;
   let teamName: string | null = null;
-  if (!place) {
+  if (!place && !entryId) {
     // Doubles: the place is the team's. Read as a visitor too, so a team with a teen (hidden from
     // visitors) has no picture, the same as a hidden player.
     const { data: mine } = await db.from("hosted_team_members").select("team:hosted_guests!inner ( tag, placement, event_id )").eq("user_id", player.id).eq("team.event_id", id).maybeSingle();

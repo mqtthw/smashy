@@ -8,6 +8,15 @@ describe("shouldLogLoadFailure", () => {
     expect(shouldLogLoadFailure(new Error("start.gg is busy right now (rate limited): Rate limit exceeded - api-token"))).toBe(false);
   });
 
+  it("skips start.gg's busy answer passed on by a kept answer under its own name (round 1687)", () => {
+    expect(shouldLogLoadFailure(new Error("start.gg event unreadable: start.gg is busy right now (rate limited): too many requests waiting"))).toBe(false);
+    expect(shouldLogLoadFailure(new Error("start.gg top 8 unreadable: start.gg is busy right now (rate limited): Rate limit exceeded"))).toBe(false);
+    expect(logFailure(new Error("start.gg event unreadable: start.gg is busy right now (rate limited): too many requests waiting"))).toBe(console.warn);
+    // Only the busy answer itself: another failure that happens to mention it later on still counts.
+    expect(shouldLogLoadFailure(new Error("start.gg event unreadable: start.gg didn't answer within 15 seconds (E)"))).toBe(true);
+    expect(isStartggBusy(new Error("not start.gg is busy right now"))).toBe(false);
+  });
+
   it("skips the hidden copy of an error Next.js already logged", () => {
     const e = Object.assign(
       new Error("An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details."),

@@ -143,6 +143,7 @@ const main: Record<Exclude<MessageKey, SectionKey>, string> = {
   "signin.intro": "投稿したり、地元のシーンをフォローしたり、成績を見せたりできます。閲覧はアカウントなしでいつでも無料です。",
   "signin.why.claim": "無料アカウントを作って start.gg を連携すると、自分のページを登録できます。",
   "signin.why.host": "無料アカウントを作ると、ブラケットを開催できます。",
+  "signin.why.result": "無料アカウントを作ると、この戦績をプロフィールに載せられます。",
   "signin.why.follow": "無料アカウントを作ると、プレイヤーをフォローできます。",
   "signin.why.replays": "無料アカウントを作ると、リプレイの数字をプロフィールに残せます。",
   "signin.why.arcade": "無料アカウントを作ると、毎日のランキングに参加できます。",

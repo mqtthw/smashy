@@ -1,2 +1,7 @@
 # Git hooks are shell scripts: Windows line endings would break them.
 .githooks/* text eol=lf
+# Unit tests compare these byte for byte (sheetHashes, enClient), so Windows must not change their line endings (round 1683).
+public/outlines/**/*.json text eol=lf
+src/lib/i18n/areas/* text eol=lf
+src/lib/i18n/*.client.ts text eol=lf
+src/lib/gameFiles.data.ts text eol=lf

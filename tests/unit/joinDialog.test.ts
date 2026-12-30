@@ -46,6 +46,7 @@ describe("joinReason", () => {
   it("says why to join, matched to what they were doing", () => {
     expect(joinReason("/link/startgg")).toBe("signin.why.claim");
     expect(joinReason("/host/new")).toBe("signin.why.host");
+    expect(joinReason("/host/8d2f/player/marco")).toBe("signin.why.result");
     expect(joinReason("/players/1000?tab=sets")).toBe("signin.why.follow");
     expect(joinReason("/replays")).toBe("signin.why.replays");
     expect(joinReason("/arcade/kill")).toBe("signin.why.arcade");

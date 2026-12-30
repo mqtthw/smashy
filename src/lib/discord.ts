@@ -5,6 +5,7 @@
 // Everything here is "nice to have": nothing throws, so a slow or broken Discord never gets in the
 // way of running the bracket.
 import "server-only";
+import { findRunPath, shared } from "./entrantRuns";
 import { callsMessage, postDiscord, resultsMessage, startedMessage, type CalledSet } from "./discordMessages";
 import { siteUrl } from "./siteMeta";
 import { createAdminClient } from "./supabase/admin";
@@ -92,7 +93,7 @@ export async function discordResults(eventId: string, placements: { id: string; 
     if (!hook) return;
     const tags = await publicTags(placements.filter((p) => p.place <= 8).map((p) => p.id));
     // With the results graphic (the Top 8 picture), so the post is ready to share as it is.
-    await sendTo(hook, resultsMessage(hook.name, placements, (id) => tags.get(id) ?? null, link(`/host/${eventId}`)), link(`/host/${eventId}/top8.png`));
+    await sendTo(hook, resultsMessage(hook.name, placements, (id) => tags.get(id) ?? null, link(`/host/${eventId}`), link(shared(findRunPath(eventId)))), link(`/host/${eventId}/top8.png`));
   } catch (e) {
     console.error("discord: results post failed", e instanceof Error ? e.message : e);
   }

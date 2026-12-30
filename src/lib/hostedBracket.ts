@@ -467,7 +467,8 @@ export async function deleteBracket(eventId: string) {
 
 // ---------- Showing it ----------
 
-export type PlayerInfo = { tag: string; handle: string; avatarUrl: string | null; seed: number | null };
+/** `guest`: a walk-in or a doubles team, whose id is safe to show (a member hidden from the viewer has no handle either). */
+export type PlayerInfo = { tag: string; handle: string; avatarUrl: string | null; seed: number | null; guest?: true };
 
 /** `db`: read with this client instead of the viewer's (link previews pass the guest client). */
 export async function bracketPlayers(eventId: string, db?: SupabaseClient, strict = false): Promise<Map<string, PlayerInfo>> {
@@ -484,7 +485,7 @@ export async function bracketPlayers(eventId: string, db?: SupabaseClient, stric
   if (strict && (error || guestsError)) throw new Error("names unreadable");
   const out = new Map<string, PlayerInfo>();
   // Walk-ins: a tag only (no profile to link to).
-  for (const g of (guests ?? []) as { id: string; tag: string; seed: number | null }[]) out.set(g.id, { tag: g.tag, handle: "", avatarUrl: null, seed: g.seed });
+  for (const g of (guests ?? []) as { id: string; tag: string; seed: number | null }[]) out.set(g.id, { tag: g.tag, handle: "", avatarUrl: null, seed: g.seed, guest: true });
   for (const r of (data ?? []) as unknown as { user_id: string; seed: number | null; profile: { tag: string; handle: string; avatar_path: string | null } | null }[]) {
     out.set(r.user_id, { tag: r.profile?.tag ?? "Player", handle: r.profile?.handle ?? "", avatarUrl: avatarUrl(r.profile?.avatar_path ?? null), seed: r.seed });
   }

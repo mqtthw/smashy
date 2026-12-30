@@ -4,13 +4,20 @@ import { placeKey as ordinalKey } from "@/lib/i18n/core";
 import type { PlayerInfo, Results as ResultsData } from "@/lib/hostedBracket";
 import { getT } from "@/lib/i18n/server";
 import PlaceMark from "@/components/ui/PlaceMark";
+import { runPath } from "@/lib/entrantRuns";
 
 // Which ending a place takes in English ("1st", "12th"); each language fills in its own.
 
-/** Final placements (elimination), pool standings (round robin) or the Swiss table. `fold`: placements past this many sit behind "All N places". */
-export default async function Results({ results, players, limit, fold }: { results: ResultsData; players: Map<string, PlayerInfo>; limit?: number; fold?: number }) {
+/** Final placements (elimination), pool standings (round robin) or the Swiss table. `fold`: placements past this many sit behind "All N places". `runsOf`: the event whose players' own pages the names lead to (else a name leads to the profile). */
+export default async function Results({ results, players, limit, fold, runsOf }: { results: ResultsData; players: Map<string, PlayerInfo>; limit?: number; fold?: number; runsOf?: string }) {
   const t = await getT();
-  const name = (id: string) => players.get(id);
+  const name = (id: string) => {
+    const p = players.get(id);
+    const tag = p?.tag ?? t("event.results.player");
+    // A member hidden from this viewer has no page to lead to.
+    const href = !p ? null : runsOf && (p.handle || p.guest) ? runPath(runsOf, { id, handle: p.handle }) : p.handle ? `/u/${p.handle}` : null;
+    return href ? <Link href={href} prefetch={false} rel={runsOf ? "nofollow" : undefined} className="hover:underline">{tag}</Link> : tag;
+  };
   if (results.kind === "elimination") {
     const list = limit ? results.placements.slice(0, limit) : results.placements;
     if (!list.length) return null;
@@ -18,7 +25,7 @@ export default async function Results({ results, players, limit, fold }: { resul
       <li key={p.id} className="flex items-center gap-3 px-4 py-2">
         <span className="flex w-12 items-center gap-1.5 font-mono text-sm tabular-nums">{p.place <= 3 ? <PlaceMark place={p.place} size="sm" label={t(ordinalKey(p.place), { n: p.place })} /> : t(ordinalKey(p.place), { n: p.place })}</span>
         <span className="min-w-0 flex-1 truncate font-semibold">
-          {name(p.id)?.handle ? <Link href={`/u/${name(p.id)!.handle}`} className="hover:underline">{name(p.id)!.tag}</Link> : (name(p.id)?.tag ?? t("event.results.player"))}
+          {name(p.id)}
         </span>
       </li>
     );
@@ -60,7 +67,7 @@ export default async function Results({ results, players, limit, fold }: { resul
               <tr key={s.id}>
                 <td className="px-4 py-2 font-mono tabular-nums">{s.rank}</td>
                 <td className="px-2 py-2 font-semibold">
-                  {name(s.id)?.handle ? <Link href={`/u/${name(s.id)!.handle}`} className="hover:underline">{name(s.id)!.tag}</Link> : (name(s.id)?.tag ?? t("event.results.player"))}
+                  {name(s.id)}
                   {left.has(s.id) && <span className="ml-1.5 font-normal text-muted">{t("event.results.left")}</span>}
                 </td>
                 <td className="px-2 py-2 text-right font-mono tabular-nums">{s.wins}–{s.losses}</td>
@@ -93,7 +100,7 @@ export default async function Results({ results, players, limit, fold }: { resul
               {results.standings.filter((s) => s.pool === pool).map((s) => (
                 <tr key={s.id}>
                   <td className="px-4 py-2 font-mono tabular-nums">{s.place}</td>
-                  <td className="px-2 py-2 font-semibold">{name(s.id)?.tag ?? t("event.results.player")}</td>
+                  <td className="px-2 py-2 font-semibold">{name(s.id)}</td>
                   <td className="px-2 py-2 text-right font-mono tabular-nums">{s.wins}–{s.losses}</td>
                   <td className="px-4 py-2 text-right font-mono tabular-nums">{s.gameDiff > 0 ? `+${s.gameDiff}` : s.gameDiff}</td>
                 </tr>

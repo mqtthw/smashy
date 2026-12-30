@@ -14,6 +14,7 @@ import { PageSkeleton } from "@/components/ui/Skeleton";
 import { GAMES } from "@/lib/games";
 import { bracketParts, bracketPlayers, bracketResults, liveGameScores, loadEngineSets, pickPart, setStations, toBracket } from "@/lib/hostedBracket";
 import { getHostedEvent, formatSummary } from "@/lib/hostedEvents";
+import { findRunPath, shared } from "@/lib/entrantRuns";
 import { siteUrl } from "@/lib/siteMeta";
 import { isStreamSetup } from "@/lib/streamSet";
 import { getLang, getT } from "@/lib/i18n/server";
@@ -100,8 +101,6 @@ async function Screen({ params }: { params: PageProps<"/host/[id]/screen">["para
   const roundOf = new Map<string, string>();
   for (const part of parts.length ? parts : [{ label: "", pool: null }])
     for (const r of toBracket(event, sets, players, part.pool).rounds) for (const x of r.sets) roundOf.set(x.id, parts.length > 1 && part.pool !== null ? `${localRound(part.label, t)} · ${localRound(r.label, t)}` : localRound(r.label, t));
-  const bracketQr = await qrFor(`${origin}/host/${event.id}/bracket`);
-
   if (finished || event.status === "completed") {
     const results = bracketResults(event, sets);
     const place = "w-16 shrink-0 font-mono text-xl tabular-nums md:w-28 md:text-3xl";
@@ -158,7 +157,8 @@ async function Screen({ params }: { params: PageProps<"/host/[id]/screen">["para
               </div>
             )}
           </section>
-          <Qr svg={bracketQr} label={t("event.screen.qrBracket")} caption={t("event.screen.scanFull")} />
+          {/* Over: each player finds their own run (and from there the full bracket). Round 1686. */}
+          <Qr svg={await qrFor(`${origin}${shared(findRunPath(event.id))}`)} label={t("event.screen.qrRuns")} caption={t("event.screen.scanRuns")} />
         </div>
       </div>
     );
@@ -240,7 +240,7 @@ async function Screen({ params }: { params: PageProps<"/host/[id]/screen">["para
             </section>
           )}
         </div>
-        <Qr svg={bracketQr} label={t("event.screen.qrBracket")} caption={t("event.screen.scanReport")} />
+        <Qr svg={await qrFor(`${origin}/host/${event.id}/bracket`)} label={t("event.screen.qrBracket")} caption={t("event.screen.scanReport")} />
       </div>
     </div>
   );

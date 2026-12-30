@@ -77,6 +77,8 @@ describe("the messages", () => {
     ];
     const tags: Record<string, string> = { a: "Ada", b: "Ben", c: "Cy", d: "Dee", e: "Eli" };
     expect(resultsMessage("Weekly #3", places, (id) => tags[id] ?? null, "https://smashy.gg/host/1")).toBe("🏆 **Weekly #3**: results\n🥇 Ada\n🥈 Ben\n🥉 Cy, Dee\nFull bracket: <https://smashy.gg/host/1>");
+    // With the link where everyone who played finds their own run (round 1686).
+    expect(resultsMessage("Weekly #3", places.slice(0, 1), (id) => tags[id] ?? null, "https://smashy.gg/host/1", "https://smashy.gg/host/1/player?ref=result")).toBe("🏆 **Weekly #3**: results\n🥇 Ada\nFull bracket: <https://smashy.gg/host/1>\nPlayed in it? Your own run: <https://smashy.gg/host/1/player?ref=result>");
   });
 });
 

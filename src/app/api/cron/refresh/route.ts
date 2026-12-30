@@ -24,6 +24,8 @@ import { sendHostedReminders } from "@/lib/hostedPromotion";
 import { sendFollowedSignups } from "@/lib/playerFollows";
 import { startggQuietBy } from "@/lib/startgg";
 import { sendMissedWelcomes } from "@/lib/welcomeMessage";
+import { pingSearchEngines } from "@/lib/searchPing";
+import { sendLocalsPosts } from "@/lib/localsPostRun";
 import { postClipsOfWeek } from "@/lib/clipsOfWeekPostRun";
 
 export const maxDuration = 300; // the majors scan can take a minute; give it room
@@ -73,6 +75,12 @@ export async function GET(request: Request) {
   // fill takes what's left of start.gg's room.
   // Mondays: the week's most liked clips as a post from @smashyhq (round 843).
   const clipsPost = await postClipsOfWeek().catch((e) => (console.error("Clips of the week post failed", e), "failed"));
+  // Mondays: each connected Discord channel gets its area's week (round 1685), once the lists above are fresh.
+  const locals = await sendLocalsPosts().catch((e) => (console.error("Weekly locals posts failed", e instanceof Error ? e.message : e), "failed"));
+  if (locals !== "not Monday") console.log("Weekly locals posts to Discord:", locals);
+  // New event pages to Bing and the search engines it shares with (round 1684), once the lists above are fresh.
+  const search = await pingSearchEngines().catch((e) => (console.error("Telling Bing about new pages failed", e instanceof Error ? e.message : e), "failed"));
+  console.log("New pages to Bing:", search);
   const follows = await sendFollowedSignups({ until: Date.now() + 60_000 }).catch((e) => (console.error("Followed player alerts failed", e), "failed"));
   // Older members' videos to Cloudflare R2, once the database plan's new month starts (round 1670).
   const oldVideos = await moveOldVideos().catch((e) => (console.error("Moving older videos failed", e), "failed"));
@@ -92,5 +100,5 @@ export async function GET(request: Request) {
   // Not before the database plan's new month, though (round 1662, historyFillChain.ts).
   if (chainWaits(Date.now())) console.log("Smash history fill chain: waiting for the database plan's new month");
   else after(() => startHistoryFill(1).catch((e) => console.error(e instanceof Error ? e.message : e)));
-  return Response.json({ majors, reels, events, images, chats, reminders, ...regionsAndDigest, welcomes, trending, clipsPost, follows, oldVideos, archive, sets });
+  return Response.json({ majors, reels, events, images, chats, reminders, ...regionsAndDigest, welcomes, trending, clipsPost, locals, search, follows, oldVideos, archive, sets });
 }

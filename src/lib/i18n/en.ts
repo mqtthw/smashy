@@ -118,6 +118,7 @@ export const en = {
   "signin.intro": "Post, follow your scene, and show off your results. Browsing is always free without an account.",
   "signin.why.claim": "Free account, then connect start.gg to claim your page.",
   "signin.why.host": "Make a free account to run your bracket.",
+  "signin.why.result": "Make a free account to put this run on your profile.",
   "signin.why.follow": "Make a free account to follow players.",
   "signin.why.replays": "Make a free account to keep your replay numbers on your profile.",
   "signin.why.arcade": "Make a free account to get on the daily leaderboard.",

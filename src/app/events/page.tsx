@@ -12,7 +12,8 @@ import { getUserId } from "@/lib/supabase/server";
 import { getMyGames } from "@/lib/viewer";
 import EventsBrowser from "@/components/EventsBrowser";
 import { eventRows } from "@/lib/eventRows";
-import { dropFinished, getRegionEvents, refreshEventsIfStale, refreshRegionIfStale } from "@/lib/events";
+import { cityPath } from "@/lib/cityEvents";
+import { dropFinished, getBusyCities, getRegionEvents, refreshEventsIfStale, refreshRegionIfStale } from "@/lib/events";
 import { getOnlineTournaments, type SmashyTournament } from "@/lib/startgg";
 import RecentWinners from "@/components/events/RecentWinners";
 import FollowedPlayers from "@/components/events/FollowedPlayers";
@@ -87,10 +88,29 @@ async function RegionEvents({ searchParams }: { searchParams: PageProps<"/events
       <Suspense fallback={null}>
         <RegionSeasons region={region} label={regionName(region)} className="px-4 pb-3" />
       </Suspense>
+      <Suspense fallback={null}>
+        <RegionCities region={region} />
+      </Suspense>
       {/* A one-time setup, so it sits under the list rather than above it (round 867). */}
       <CalendarSubscribe region={region} regionLabel={regionName(region)} />
       {events.recent.length > 0 && <RecentResults tournaments={events.recent.slice(0, 10)} />}
     </>
+  );
+}
+
+/** The region's busiest cities, each with its own page (round 1684): regular locals, what's coming up, who's close by. */
+async function RegionCities({ region }: { region: string }) {
+  const [cities, t] = await Promise.all([getBusyCities(region).catch(() => []), getT()]);
+  if (cities.length < 2) return null;
+  return (
+    <section aria-labelledby="by-city" className="px-4 pb-4">
+      <h2 id="by-city" className="mb-2 text-lg font-bold">{t("browse.city.byCity")}</h2>
+      <ul className="flex flex-wrap gap-2">
+        {cities.slice(0, 16).map((c) => (
+          <li key={c.slug}><Link href={cityPath(region, c.slug)} className="chip">{c.name}</Link></li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -349,6 +369,7 @@ export default function EventsPage(props: PageProps<"/events">) {
               <Link href="/seasons"><T k="season.navLink" /></Link>
               <Link href="/history"><T k="history.navLink" /></Link>
               <Link href="/scenes"><T k="browse.events.scenesRulesets" /></Link>
+              <Link href="/events/discord"><T k="browse.dl.menu" /></Link>
               <Link href="/strike"><T k="browse.events.strikeStages" /></Link>
             </PageMore>
           }

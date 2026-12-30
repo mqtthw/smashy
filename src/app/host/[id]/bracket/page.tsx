@@ -161,7 +161,7 @@ async function HostedBracket({ params, searchParams }: PageProps<"/host/[id]/bra
           {!bracket.finished && results.kind === "swiss" && !results.roundDone && !!myId && sets.some((s) => s.bracket === "SW" && s.round === results.round && s.state === "bye" && s.p[0].id === myId) && (
             <p className="text-sm">{t("hostbracket.page.bye")}</p>
           )}
-          <Results results={results} players={players} fold={bracket.finished ? 3 : undefined} />
+          <Results results={results} players={players} fold={bracket.finished ? 3 : undefined} runsOf={bracket.finished ? event.id : undefined} />
           {bracket.finished && (
             <p className="text-sm text-muted">
               <Icon name="file" /> {t("hostbracket.page.forRanking")}{" "}

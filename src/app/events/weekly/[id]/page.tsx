@@ -178,7 +178,7 @@ async function WeeklyDetails({ params }: Pick<PageProps<"/events/weekly/[id]">, 
       {/* Someone from a search lands here and nowhere else (round 1640): what else is on nearby, and why to join. */}
       {region && (
         <Suspense fallback={null}>
-          <NearbyEvents region={region} slug={w.lastEdition.slug} path={`/events/weekly/${w.id}`} signedIn={!!userId} lang={lang} t={t} />
+          <NearbyEvents region={region} city={w.city} slug={w.lastEdition.slug} path={`/events/weekly/${w.id}`} signedIn={!!userId} lang={lang} t={t} />
         </Suspense>
       )}
     </article>

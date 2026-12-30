@@ -76,6 +76,7 @@ async function Content() {
         </section>
       )}
       <p className="text-meta text-muted">{t("hostrun.bot.privacy")}</p>
+      <Link href="/events/discord" className="link text-sm">{t("browse.dl.menu")}</Link>
     </>
   );
 }

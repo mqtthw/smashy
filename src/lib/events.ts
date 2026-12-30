@@ -12,6 +12,8 @@ import { logFailure } from "./pageLoadLog";
 import { acrossReleases } from "./acrossReleases";
 import { errorText, isUnreadable, orThrow, unreadable, type Unreadable } from "./savedRead";
 import { getRecentRegionTournaments, getRecentTexasTournaments, getRegionTournaments, getTexasTournaments, type SmashyTournament } from "./startgg";
+import { busyCities, cityPage, type City, type CityPage } from "./cityEvents";
+import { weekAhead, type Week } from "./localsPost";
 import { HOME_REGION, isRegion } from "./regions";
 import { createAdminClient } from "./supabase/admin";
 import { citySlug, postedEditions, postedFor, predictWeeklies, weeklyCity, type ExpectedWeekly } from "./weeklies";
@@ -86,8 +88,8 @@ export async function syncTexasEvents() {
 }
 
 /** Refreshes the saved copy in the background if it's due (call with after()). */
-export async function refreshEventsIfStale() {
-  await runRefresh("events", EVENTS_REFRESH_MINUTES, syncTexasEvents, { fromPageView: true });
+export async function refreshEventsIfStale(minutes = EVENTS_REFRESH_MINUTES) {
+  await runRefresh("events", minutes, syncTexasEvents, { fromPageView: true });
 }
 
 export async function getTexasEvents(): Promise<TexasEvents> {
@@ -232,10 +234,10 @@ export async function syncRegionEvents(region: string): Promise<Snapshot> {
  * Page views keep a region's saved list fresh (like Texas): if it's over 3 hours old and nobody else is
  * refreshing it right now, refresh it in the background (call with after()).
  */
-export async function refreshRegionIfStale(region: string) {
-  if (!isRegion(region) || region === HOME_REGION) return refreshEventsIfStale();
+export async function refreshRegionIfStale(region: string, minutes = EVENTS_REFRESH_MINUTES) {
+  if (!isRegion(region) || region === HOME_REGION) return refreshEventsIfStale(minutes);
   const db = createAdminClient();
-  const due = new Date(Date.now() - EVENTS_REFRESH_MINUTES * 60_000).toISOString();
+  const due = new Date(Date.now() - minutes * 60_000).toISOString();
   const stuck = new Date(Date.now() - 10 * 60_000).toISOString();
   // Claim the refresh (one at a time per region): only rows that are due and not already being refreshed.
   const { data: claimed } = await db
@@ -472,6 +474,88 @@ export async function savedEventLists(): Promise<{ lists: { region: string; tour
   }
   return { lists, failed };
 }
+
+/**
+ * A city's page (round 1684), from its region's saved list however old that is: never a start.gg request while someone
+ * waits, so search engines walking the city pages can't use up start.gg's limit. Null when the list has nothing there.
+ */
+export async function getCityPage(region: string, city: string): Promise<CityPage | null> {
+  return isRegion(region) ? orThrow(await keptCityPage(region, city)).page : null;
+}
+
+/** A region's cities with enough going on for a page worth linking to, the busiest first (round 1684). */
+export async function getBusyCities(region: string): Promise<City[]> {
+  return isRegion(region) ? orThrow(await keptBusyCities(region)).cities : [];
+}
+
+/** How long a city's answer is kept: the lists change every few hours, and "coming up" should drop what has finished. */
+const CITY_LIFE = { stale: 300, revalidate: 2 * 3600, expire: 24 * 3600 };
+
+/** A region's saved list for the city pages: `none` when nothing was ever saved. A few bytes unless it was saved since (round 1654). */
+async function listForCities(region: string): Promise<{ snapshot: Snapshot } | { none: true } | Unreadable> {
+  const db = createAdminClient({ forPage: true });
+  const { data, error } = region === HOME_REGION
+    ? await db.from("events_sync").select("saved_at").eq("id", 1).maybeSingle()
+    : await db.from("region_events").select("saved_at").eq("region", region).maybeSingle();
+  if (error) return unreadable(`Saved events unreadable for cities: ${error.message}`);
+  return data?.saved_at ? keptSnapshot(region, data.saved_at) : { none: true };
+}
+
+async function keptCityPage(region: string, city: string): Promise<{ page: CityPage | null } | Unreadable> {
+  "use cache: remote";
+  // Exactly one cacheLife call may run per call, so each path sets its own.
+  const list = await listForCities(region);
+  if (isUnreadable(list)) {
+    cacheLife("seconds");
+    return list;
+  }
+  cacheLife(CITY_LIFE);
+  return { page: "none" in list ? null : cityPage(listsOf(list.snapshot), city, Math.floor(Date.now() / 1000)) };
+}
+
+async function keptBusyCities(region: string): Promise<{ cities: City[] } | Unreadable> {
+  "use cache: remote";
+  const list = await listForCities(region);
+  if (isUnreadable(list)) {
+    cacheLife("seconds");
+    return list;
+  }
+  cacheLife(CITY_LIFE);
+  return { cities: "none" in list ? [] : busyCities(listsOf(list.snapshot)) };
+}
+
+/**
+ * What's on in the next seven days in a region, or around one of its cities, for the weekly Discord post (round 1685).
+ * Read as it is now, for sending it; a region nobody has opened yet is fetched first. Null for a city it doesn't have.
+ */
+export async function readWeekAhead(region: string, city: string | null): Promise<Week | null> {
+  if (!isRegion(region)) return null;
+  let list = orThrow(await listForCities(region));
+  if ("none" in list) {
+    await getRegionEvents(region);
+    list = orThrow(await listForCities(region));
+  }
+  return "none" in list ? null : weekAhead(listsOf(list.snapshot), city, Math.floor(Date.now() / 1000));
+}
+
+/** The same, kept for a couple of hours: the preview on /events/discord. */
+export async function getWeekAhead(region: string, city: string | null): Promise<Week | null> {
+  return isRegion(region) ? orThrow(await keptWeekAhead(region, city)).week : null;
+}
+
+async function keptWeekAhead(region: string, city: string | null): Promise<{ week: Week | null } | Unreadable> {
+  "use cache: remote";
+  // Exactly one cacheLife call may run per call, so each path sets its own.
+  const list = await listForCities(region);
+  if (isUnreadable(list)) {
+    cacheLife("seconds");
+    return list;
+  }
+  cacheLife(CITY_LIFE);
+  return { week: "none" in list ? null : weekAhead(listsOf(list.snapshot), city, Math.floor(Date.now() / 1000)) };
+}
+
+const listsOf = (s: Snapshot) => ({ tournaments: s.tournaments ?? [], recent: s.recent ?? [] });
 
 /**
  * Tournaments that finished in the last 7 days: the latest day first and, within a day,

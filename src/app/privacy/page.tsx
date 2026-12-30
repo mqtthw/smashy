@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Privacy policy", description: "What 
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="December 24, 2026">
+    <LegalPage title="Privacy policy" updated="December 30, 2026">
       <p>
         Smashy is a free community site for Super Smash Bros. players. This page explains, in plain words, what we
         collect, why, who else is involved, and how you can delete it. We don&apos;t sell your data, and we don&apos;t
@@ -72,7 +72,7 @@ export default function PrivacyPage() {
         <li><b>Supabase</b> stores Smashy&apos;s database, photos and sign-ins.</li>
         <li><b>Vercel</b> hosts the website, keeps short technical logs (like errors) and measures page speed (Speed Insights, no cookies).</li>
         <li><b>Gmail</b> (Google) sends Smashy&apos;s sign-in emails.</li>
-        <li><b>Discord</b>, if you sign in with Discord, and <b>Apple</b>, if you sign in with Apple. Discord servers that add the Smashy bot also get the event and bracket updates their organizers choose to post there.</li>
+        <li><b>Discord</b>, if you sign in with Discord, and <b>Apple</b>, if you sign in with Apple. Discord servers that add the Smashy bot also get the event and bracket updates their organizers choose to post there. If you connect a Discord channel, we keep its webhook link, private, until you disconnect it.</li>
         <li><b>Google Firebase</b> (Android app) and <b>Apple</b> (iPhone app) deliver notifications to your phone. They get the notification&apos;s text and your phone&apos;s notification address.</li>
         <li><b>start.gg and parry.gg</b> provide tournament, bracket and results information.</li>
         <li><b>Google Cloud Vision</b> checks uploaded photos and video frames.</li>

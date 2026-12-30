@@ -9,6 +9,7 @@ import LinkifiedText from "@/components/feed/LinkifiedText";
 import EntrantActions from "@/components/host/EntrantActions";
 import HostPanel from "@/components/host/HostPanel";
 import StartggImport from "@/components/host/StartggImport";
+import Hint from "@/components/ui/Hint";
 import Icon from "@/components/ui/Icon";
 import { MedalCounts } from "@/components/ui/PlaceMark";
 import LiveDot from "@/components/ui/LiveDot";
@@ -72,6 +73,7 @@ import { clockStart, noShowStatus, setStarted } from "@/lib/setups";
 import { getClaimState, getEventClaims, getPaidEntries, getWaitlist } from "@/lib/hostedExtras";
 import WalkInClaim from "@/components/host/WalkInClaim";
 import { claimOffer } from "@/lib/walkInClaims";
+import { findRunPath, runPath, shared } from "@/lib/entrantRuns";
 import ClaimRequests from "@/components/host/ClaimRequests";
 import { waitlistNames, waitlistPosition } from "@/lib/waitlist";
 import { entryIdFor } from "@/lib/hostedTeams";
@@ -362,6 +364,7 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
               online: event.online,
               address: event.location,
               canceled: event.status === "canceled",
+              image: new URL(`/host/${event.id}/opengraph-image`, siteUrl()).toString(), // its own link preview card
               // A finished event says who won (only names this viewer can see).
               description: [results && resultPlayers ? winnersLine(finalPlacements(sets), (pid) => resultPlayers.get(pid)?.tag ?? null) : null, event.description].filter(Boolean).join(". ") || null,
             }),
@@ -586,9 +589,18 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
             return champion.length === 1 ? <ChampionLine text={t("hostsetup.demo.wins", { tag: resultPlayers.get(champion[0].id)?.tag ?? t("event.player") })} mine={!!myId && champion[0].id === myId} eventId={event.id} /> : null;
           })()}
           <h2 id="final" className="font-bold">{results.kind !== "elimination" ? t("event.finalStandings") : t("event.top8")}</h2>
-          <Results results={results} players={resultPlayers} limit={8} />
-          <div>
-            <CopyResults text={resultsText(event.name, finalPlacements(sets), (id) => resultPlayers.get(id)?.tag ?? null, new URL(`/host/${event.id}`, siteUrl()).toString(), 8, { title: (n) => t("event.copy.title", { event: n }), full: (u) => t("event.copy.full", { url: u }) })} />
+          <Results results={results} players={resultPlayers} limit={8} runsOf={event.id} />
+          <div className="flex flex-wrap items-center gap-2">
+            <CopyResults text={resultsText(event.name, finalPlacements(sets), (id) => resultPlayers.get(id)?.tag ?? null, new URL(`/host/${event.id}`, siteUrl()).toString(), 8, { title: (n) => t("event.copy.title", { event: n }), full: (u) => `${t("event.copy.full", { url: u })}\n${t("event.copy.own", { url: new URL(shared(findRunPath(event.id)), siteUrl()).toString() })}` })} />
+            {/* The one link for everyone who played (round 1686): each finds their name, walk-ins claim theirs. */}
+            {isHost ? (
+              <>
+                <ShareButton path={shared(findRunPath(event.id))} title={t("event.run.findTitle", { event: event.name })} label={t("event.run.hostLink")} showLabel className="btn btn-md btn-outline" />
+                <Hint>{t("event.run.hostHint")}</Hint>
+              </>
+            ) : (
+              <Link href={findRunPath(event.id)} prefetch={false} className="btn btn-md btn-outline">{t(me ? "event.run.mine" : "event.run.find")}</Link>
+            )}
           </div>
           {/* Round robins copy too, when they're one pool (several pools aren't one bracket on Challonge). */}
           {/* One bracket only: not Swiss, and not pools or Swiss followed by a final bracket. */}
@@ -928,7 +940,7 @@ async function Event({ params }: { params: PageProps<"/host/[id]">["params"] }) 
                     ) : (
                       // The badge keeps its size; only a name that doesn't fit is cut.
                       <span className="flex min-w-0 flex-1 items-center gap-2 font-semibold">
-                        <span className="truncate">{x.tag}</span>
+                        {bracketStarted ? <Link href={runPath(event.id, { id: x.userId, handle: "" })} prefetch={false} rel="nofollow" className="truncate hover:underline">{x.tag}</Link> : <span className="truncate">{x.tag}</span>}
                         <span className="badge shrink-0 border border-line text-muted">{t("event.walkIn")}</span>
                       </span>
                     )}

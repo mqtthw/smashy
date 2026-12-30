@@ -484,6 +484,51 @@ export type Database = {
           },
         ]
       }
+      discord_locals: {
+        Row: {
+          city: string | null
+          created_at: string
+          created_by: string
+          game: string | null
+          id: string
+          lang: string
+          last_run_at: string | null
+          region: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          city?: string | null
+          created_at?: string
+          created_by: string
+          game?: string | null
+          id?: string
+          lang?: string
+          last_run_at?: string | null
+          region: string
+          url: string
+        }
+        Update: {
+          city?: string | null
+          created_at?: string
+          created_by?: string
+          game?: string | null
+          id?: string
+          lang?: string
+          last_run_at?: string | null
+          region?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "discord_locals_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       discord_servers: {
         Row: {
           guild_id: string

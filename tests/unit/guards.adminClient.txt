@@ -1,5 +1,7 @@
 src/app/admin/actions.ts
 src/app/api/persona/inbox/route.ts
+src/app/events/discord/actions.ts
+src/app/events/discord/page.tsx
 src/app/feed-actions.ts
 src/app/host/[id]/opengraph-image.tsx
 src/app/host/[id]/page.tsx
@@ -52,6 +54,7 @@ src/lib/hostedTeams.ts
 src/lib/i18n/recipients.ts
 src/lib/invites.ts
 src/lib/ladderData.ts
+src/lib/localsPostRun.ts
 src/lib/majorEvents.ts
 src/lib/majorSets.ts
 src/lib/majorStandings.ts

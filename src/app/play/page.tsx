@@ -28,7 +28,19 @@ import { getLang, getT } from "@/lib/i18n/server";
 import { pageMeta } from "@/lib/siteMeta";
 import PageHeader from "@/components/ui/PageHeader";
 
-export const metadata: Metadata = pageMeta("Find people to play Smash: netplay lobbies, chat and ladders", "Find people to play Super Smash Bros. with: open netplay lobbies and live chat for Ultimate, Melee and Project+, ranked ladders, and locals near you.");
+// Each main game's room has its own title and address for search engines (round 1684): "find melee players online".
+const ROOM_TEXT: Partial<Record<Room, { title: string; description: string }>> = {
+  melee: { title: "Find Melee players online: netplay lobbies and ladder", description: "Find people to play Super Smash Bros. Melee with online: see who's looking now, set a time, join or host a lobby with your Slippi code, or play ranked. Free." },
+  ultimate: { title: "Find Smash Ultimate players online: arenas and ladder", description: "Find people to play Super Smash Bros. Ultimate with online: see who's looking now, set a time, join or open an arena, or play ranked. Free." },
+  pplus: { title: "Find Project+ players online: netplay lobbies and ladder", description: "Find people to play Project+ with online: see who's looking now, set a time, join or host a netplay lobby, or play ranked. Free." },
+};
+
+export async function generateMetadata({ searchParams }: PageProps<"/play">): Promise<Metadata> {
+  const { room } = await searchParams;
+  const text = typeof room === "string" && Object.hasOwn(ROOM_TEXT, room) ? ROOM_TEXT[room as Room] : undefined;
+  if (text) return pageMeta(text.title, text.description, { alternates: { canonical: `/play?room=${room}` } });
+  return pageMeta("Find people to play Smash: netplay lobbies, chat and ladders", "Find people to play Super Smash Bros. with: open netplay lobbies and live chat for Ultimate, Melee and Project+, ranked ladders, and locals near you.", { alternates: { canonical: "/play" } });
+}
 
 /** Rooms to show as tabs: main games, older games this player plays (or is viewing), and General. */
 function roomTabs(myGames: string[], current: Room, general: string): { key: Room; label: string }[] {

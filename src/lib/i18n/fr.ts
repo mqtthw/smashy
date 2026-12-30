@@ -143,6 +143,7 @@ const main: Record<Exclude<MessageKey, SectionKey>, string> = {
   "signin.intro": "Publie, suis ta scène et montre tes résultats. Naviguer sans compte reste toujours gratuit.",
   "signin.why.claim": "Crée un compte gratuit, puis connecte start.gg pour récupérer ta page.",
   "signin.why.host": "Crée un compte gratuit pour organiser ton bracket.",
+  "signin.why.result": "Crée un compte gratuit pour ajouter ce parcours à ton profil.",
   "signin.why.follow": "Crée un compte gratuit pour suivre des joueurs.",
   "signin.why.replays": "Crée un compte gratuit pour garder les chiffres de tes replays sur ton profil.",
   "signin.why.arcade": "Crée un compte gratuit pour figurer au classement du jour.",

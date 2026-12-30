@@ -16,6 +16,7 @@ export function joinTarget(e: MouseEvent, here: Location): string | null {
 export function joinReason(next: string | null | undefined) {
   const path = (next ?? "").split(/[?#]/)[0];
   if (path === "/link/startgg") return "signin.why.claim";
+  if (/^\/host\/[^/]+\/player\//.test(path)) return "signin.why.result"; // "that's me" on a walk-in's run (round 1686)
   if (path === "/host" || path.startsWith("/host/")) return "signin.why.host";
   if (/^\/players\/\d+$/.test(path)) return "signin.why.follow";
   if (path === "/replays") return "signin.why.replays";

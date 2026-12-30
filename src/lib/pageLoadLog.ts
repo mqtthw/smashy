@@ -7,10 +7,14 @@ const BUSY = "start.gg is busy right now";
  *  Next.js has already logged the real one, with its message, where it was thrown. */
 const HIDDEN = "An error occurred in the Server Components render";
 
-/** start.gg's "busy" answer (Smashy's own limiter, or start.gg's "Rate limit exceeded"). */
+/**
+ * start.gg's "busy" answer (Smashy's own limiter, or start.gg's "Rate limit exceeded"), also when a kept answer passed
+ * it on under its own name ("start.gg event unreadable: start.gg is busy right now…", round 1687): since round 1642 a
+ * busy bracket page logged it as an error again.
+ */
 export function isStartggBusy(e: unknown): boolean {
   const message = e instanceof Error ? e.message : typeof e === "string" ? e : "";
-  return message.startsWith(BUSY);
+  return message.startsWith(BUSY) || message.includes(`: ${BUSY}`);
 }
 
 /**

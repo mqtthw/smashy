@@ -9,7 +9,8 @@ export type EventSchemaInput = {
   venueName?: string | null;
   address?: string | null;
   canceled?: boolean;
-  image?: string | null;
+  /** A full address. Required: Google asks for one on every event (Search Console, 2026-12-30). */
+  image: string;
   description?: string | null;
 };
 
@@ -26,7 +27,7 @@ export function eventJsonLd(e: EventSchemaInput): string {
     location: e.online
       ? { "@type": "VirtualLocation", url: e.url }
       : { "@type": "Place", name: e.venueName ?? e.address ?? "TBA", ...(e.address ? { address: e.address } : {}) },
-    ...(e.image ? { image: [e.image] } : {}),
+    image: [e.image],
     ...(e.description ? { description: e.description.slice(0, 500) } : {}),
   };
   return JSON.stringify(data).replace(/</g, "\\u003c");
