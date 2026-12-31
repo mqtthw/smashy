@@ -550,19 +550,6 @@ export async function resolveStartggLink(url: string): Promise<{ eventId: string
   return event ? { eventId: String(event.id), groupId: m[2] ?? null } : null;
 }
 
-/** The Melee/Ultimate/etc. events of a tournament, for "View bracket" links on event pages. */
-export async function getStartggTournamentEvents(slug: string): Promise<{ id: string; name: string; state: string | null }[]> {
-  "use cache: remote"; // shared by every server (round 524)
-  cacheLife("minutes");
-  const { tournament } = await startggQuery<{ tournament: { events: { id: string | number; name: string; state: string | null; videogame: { id: number } | null }[] | null } | null }>(
-    `query T($slug: String!) { tournament(slug: $slug) { events { id name state videogame { id } } } }`,
-    { slug },
-  );
-  return (tournament?.events ?? [])
-    .filter((e) => gameOfEvent(e))
-    .map((e) => ({ id: String(e.id), name: e.name, state: e.state }));
-}
-
 // ---------- Bringing an event's players over to a Smashy bracket ----------
 
 export type StartggEntrantList = {
