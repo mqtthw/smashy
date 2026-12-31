@@ -54,6 +54,30 @@ const CLIPS = {
       }
     },
   },
+  frames: {
+    path: "/frame-data",
+    warm: ["/frame-data/captain-falcon/fair", "/frame-data/captain-falcon"],
+    async play({ click, wait, page }) {
+      const box = page.locator('main input[type="search"]:visible').first();
+      await wait(700);
+      await click(box, 200);
+      await page.keyboard.type("falcon knee", { delay: 130 });
+      await wait(900);
+      await page.keyboard.press("Enter");
+      await page.waitForURL(/captain-falcon\/fair/);
+      await wait(3200);
+      const next = page.locator(".fr-keys button").nth(3);
+      await page.locator(".fr-keys button").first().click();
+      for (let i = 0; i < 16; i++) await click(next, 110);
+      await wait(1500);
+      await click(page.locator('main a[href="/frame-data/captain-falcon"]:visible').first(), 1500);
+      for (let i = 0; i < 12; i++) {
+        await page.mouse.wheel(0, 90);
+        await wait(120);
+      }
+      await wait(1200);
+    },
+  },
   "new-year": {
     path: "/?season=newyear",
     season: true,

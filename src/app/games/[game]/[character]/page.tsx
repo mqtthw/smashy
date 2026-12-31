@@ -145,6 +145,7 @@ async function CharacterHub({ params, searchParams }: Pick<PageProps<"/games/[ga
       <nav aria-label={name} className="scroll-fade -mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:flex-wrap">
         <a href="#matchups" className="chip shrink-0">{t("media.mu.title")}</a>
         {hasTrainers(game) && <a href="#trainers" className="chip shrink-0">{t("media.char.trainers")}</a>}
+        {game === "melee" && <Link href={`/frame-data/${character}`} className="chip shrink-0">{t("frames.short")} <Icon name="arrowRight" /></Link>}
         {(discord || cookbook || frameData.length > 0) && <a href="#links" className="chip shrink-0">{t("media.char.links")}</a>}
         {guideVideos.length > 0 && <a href="#guide-videos" className="chip shrink-0">{t("media.char.guideVideos", { name })}</a>}
         {library && <a href="#library" className="chip shrink-0">{t("media.char.library", { name })}</a>}
@@ -253,6 +254,8 @@ async function CharacterHub({ params, searchParams }: Pick<PageProps<"/games/[ga
             </Hint>
           </h2>
           <div className="flex flex-wrap gap-2">
+            {/* Smashy's own (round 1689); SmashWiki's stays beside it. */}
+            {game === "melee" && <Link href={`/frame-data/${character}`} className="btn btn-sm btn-primary">{t("media.char.frameData", { name })}</Link>}
             {discord && (
               <a href={discord.invite} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-primary">
                 {t("media.char.joinDiscord", { name })} <Icon name="external" />
@@ -265,7 +268,7 @@ async function CharacterHub({ params, searchParams }: Pick<PageProps<"/games/[ga
             )}
             {frameData.map((f) => (
               <a key={f.url} href={f.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline">
-                {frameData.length > 1 ? t("media.char.frameDataOf", { label: f.label }) : t("media.char.frameData", { name })} <Icon name="external" />
+                {frameData.length > 1 ? t("media.char.frameDataOf", { label: f.label }) : game === "melee" ? FRAME_DATA_SOURCE[game] : t("media.char.frameData", { name })} <Icon name="external" />
               <NewTab /></a>
             ))}
           </div>

@@ -17,10 +17,16 @@ const LOOK_BACK_DAYS = 7;
 
 export type PingResult = "not live" | "nothing new" | { sent: number; status: number };
 
-/** What to send and what to remember. After a failed read the last list is kept too, or its pages would look new next time. */
+/**
+ * What to send and what to remember. After a failed read the last list is kept too, or its pages would look new next time.
+ * New pages past the cap aren't remembered, so they still count as new, and go, the next day.
+ */
 export function newPages(today: string[], last: string[] | null, failed: boolean): { send: string[]; keep: string[] } {
   const known = new Set(last ?? []);
-  return { send: today.filter((path) => !known.has(path)).slice(0, MAX_URLS), keep: failed ? [...new Set([...(last ?? []), ...today])] : today };
+  const fresh = today.filter((path) => !known.has(path));
+  const later = new Set(fresh.slice(MAX_URLS));
+  const seen = (failed ? [...new Set([...(last ?? []), ...today])] : today).filter((path) => !later.has(path));
+  return { send: fresh.slice(0, MAX_URLS), keep: seen };
 }
 
 const dayName = (now: number, back: number) => new Date(now - back * 86400_000).toISOString().slice(0, 10);

@@ -59,6 +59,8 @@ export const SIDE_MENU: SideEntry[] = [
       tab("/improve"),
       { href: "/games", label: "media.games.title", icon: NAV_ICONS.characters },
       tab("/practice"),
+      // Melee's frame data (round 1689).
+      { href: "/frame-data", label: "frames.short", icon: NAV_ICONS.frames },
       { href: "/glossary", label: "nav.glossary", icon: NAV_ICONS.glossary },
       tab("/arcade"),
     ],

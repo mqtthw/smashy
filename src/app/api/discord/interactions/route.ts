@@ -3,6 +3,7 @@
 // except /next, which may need start.gg: Discord is told "thinking…" and the answer follows.
 import { after } from "next/server";
 import { answer, nextSetText, sendFollowup } from "@/lib/discordBot";
+import { suggestions } from "@/lib/discordFrames";
 import { commandOf, deferred, verifyDiscord, type Interaction } from "@/lib/discordInteractions";
 import { personaCommand, personaComponent } from "@/lib/personaInteractions";
 
@@ -35,6 +36,8 @@ export async function POST(request: Request) {
     const out = await personaComponent(i);
     return Response.json(out ?? { type: 4, data: { content: "…", flags: 64 } });
   }
+  // Suggestions for what's typed so far, on every key pressed (round 1690).
+  if (i.type === 4) return Response.json(suggestions(i));
   if (i.type !== 2) return Response.json({ type: 4, data: { content: "…", flags: 64 } });
   const assistant = await personaCommand(i);
   if (assistant) return Response.json(assistant);

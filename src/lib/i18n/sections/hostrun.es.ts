@@ -339,6 +339,7 @@ export const hostrunEs: Record<keyof typeof hostrunEn, string> = {
   "hostrun.bot.cmdResults": "el top 8 de tu último evento",
   "hostrun.bot.cmdSeason": "la clasificación de tu temporada (top 10); añade el tag de un jugador para ver solo su puesto",
   "hostrun.bot.cmdPlayer": "busca a cualquier jugador de Smashy por su tag (funciona en cualquier servidor)",
+  "hostrun.bot.cmdFrames": "frame data de Melee, con imágenes animadas (funciona en cualquier servidor)",
   "hostrun.bot.cmdNext": "su propio próximo set, solo para ellos (si inician sesión en Smashy con Discord)",
   "hostrun.bot.linked": "Servidores vinculados a ti",
   "hostrun.bot.server": "Servidor de Discord {id}",

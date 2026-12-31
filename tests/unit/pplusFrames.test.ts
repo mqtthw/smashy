@@ -36,7 +36,7 @@ describe("Project+'s move frames (round 1193)", () => {
     for (const [char, moves] of Object.entries(MELEE_MOVES)) {
       for (const [key, m] of Object.entries(moves)) {
         const p = PPLUS_FRAMES[char]?.[key as keyof typeof moves];
-        if (!p) continue;
+        if (!p || (char === "ganondorf" && key === "utilt")) continue; // Project+ made it a quick move: frame 25, not 81
         all++;
         if (p.start === m!.start) same++;
       }

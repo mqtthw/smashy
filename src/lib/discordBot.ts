@@ -15,6 +15,7 @@ import { currentSeasonOf, getSeasonEvents, getStandings, seasonRanksFor, seasons
 import { characterName, parseMains } from "./characters";
 import { GAMES } from "./games";
 import { findStandingRow, movementMark, standingRowId, standingsText } from "./seasonsMath";
+import { FRAME_COMMANDS, framesAnswer } from "./discordFrames";
 import { commandOf, canManageServer, readCode, reply, userIdOf, type Interaction } from "./discordInteractions";
 import { OFFICIAL_HANDLE } from "./officialHost";
 import { getPlayerMajors } from "./majorEvents";
@@ -208,6 +209,7 @@ export async function answer(i: Interaction): Promise<object> {
       await createAdminClient().from("discord_servers").delete().eq("guild_id", i.guild_id ?? "");
       return reply(t("alert.bot.disconnected"));
     }
+    if (FRAME_COMMANDS.includes(path[0])) return await framesAnswer(i, path[0], options);
     if (path[0] === "player") return reply(await playerText(options.tag ?? "", t, lang));
     if (path[0] === "h2h") return reply(await headToHeadText(options.player1 ?? "", options.player2 ?? "", t));
     const host = await linkedHost(i.guild_id);

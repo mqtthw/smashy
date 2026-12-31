@@ -44,6 +44,7 @@ import "./look/home.css";
 import "./look/events.css";
 import "./look/stats.css";
 import "./look/learn.css";
+import "./look/frames.css";
 import "./look/social.css";
 import "./look/arcade.css";
 import "./look/icons.css";

@@ -12,6 +12,7 @@ import { T } from "@/lib/i18n/client";
 import SafeForm from "@/components/ui/SafeForm";
 import { unlinkDiscordServer } from "./actions";
 import DiscordCode from "./DiscordCode";
+import { discordServerInvite } from "@/lib/discordInvite";
 import NewTab from "@/components/ui/NewTab";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -20,8 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 async function Content() {
   const [userId, t, lang] = await Promise.all([getUserId(), getT(), getLang()]);
-  const appId = process.env.DISCORD_APP_ID;
-  const invite = appId && /^\d{5,25}$/.test(appId) ? `https://discord.com/oauth2/authorize?client_id=${appId}&scope=applications.commands` : null;
+  const invite = discordServerInvite();
   if (!userId) {
     return (
       <div className="card flex flex-col gap-3 p-4">
@@ -53,6 +53,7 @@ async function Content() {
             <li><code>/season</code> · {t("hostrun.bot.cmdSeason")}</li>
             <li><code>/player</code> · {t("hostrun.bot.cmdPlayer")}</li>
             <li><code>/next</code> · {t("hostrun.bot.cmdNext")}</li>
+            <li><code>/move</code>, <code>/crouchcancel</code>, <code>/character</code> · {t("hostrun.bot.cmdFrames")}</li>
           </ul>
         </li>
       </ol>

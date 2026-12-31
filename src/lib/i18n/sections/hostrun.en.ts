@@ -337,6 +337,7 @@ export const hostrunEn = {
   "hostrun.bot.cmdResults": "the top 8 of your last event",
   "hostrun.bot.cmdSeason": "your season's standings (top 10); add a player's tag for just their rank",
   "hostrun.bot.cmdPlayer": "look up any Smashy player by tag (works in any server)",
+  "hostrun.bot.cmdFrames": "Melee frame data, with moving pictures (works in any server)",
   "hostrun.bot.cmdNext": "their own next set, only to them (if they sign in to Smashy with Discord)",
   "hostrun.bot.linked": "Servers linked to you",
   "hostrun.bot.server": "Discord server {id}",

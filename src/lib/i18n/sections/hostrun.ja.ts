@@ -339,6 +339,7 @@ export const hostrunJa: Record<keyof typeof hostrunEn, string> = {
   "hostrun.bot.cmdResults": "前回の大会のトップ8",
   "hostrun.bot.cmdSeason": "シーズンの順位表（トップ10）。プレイヤー名を入れるとその人の順位だけ",
   "hostrun.bot.cmdPlayer": "タグでSmashyプレイヤーを検索（どのサーバーでも使えます）",
+  "hostrun.bot.cmdFrames": "DXのフレームデータと動く画像（どのサーバーでも使えます）",
   "hostrun.bot.cmdNext": "自分の次の試合（本人だけに表示。DiscordでSmashyにログインしている場合）",
   "hostrun.bot.linked": "あなたと連携しているサーバー",
   "hostrun.bot.server": "Discordサーバー {id}",

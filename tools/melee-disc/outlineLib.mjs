@@ -22,6 +22,11 @@ export const DEFAULT_PARTS = {
   "dr-mario": { 0: 0 }, // ftdrmario.c (round 1001)
 };
 
+// Parts each character's code starts hidden (-1) for costume 0 (ftParts_80074A4C in the decompilation's
+// ft/kinds/*/); every other part shows its first variant. The trainers' characters keep their own list.
+export const HIDDEN = { Gw: [1, 4, 5, 6, 7, 8, 9, 10], Gn: [1], Pe: [3, 1, 6], Fe: [2], Pc: [1, 2, 3], Zd: [1], Sk: [1] };
+// Where a character keeps its table of outline pieces (round 1164, outlineLib.mjs partTables): the item slot.
+export const OUTLINE_ITEM = { Gw: 10 };
 export const CELLS = 6; // grid cells a unit
 export const STORE = 4; // stored points a unit
 

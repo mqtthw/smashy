@@ -6,16 +6,6 @@ import type { ReactNode } from "react";
 import { addEnglish } from "../base";
 
 addEnglish({
-  "lang.note": "Posts and names stay as written.",
-  "profile.guestTitle": "Your profile",
-  "profile.guest": "You're browsing as a guest.",
-  "profile.guestBody": "Make a free account to set your tag, follow your scene, and show your tournament history.",
-  "people.signin.changeEmail": "Change email",
-  "people.signin.newEmail": "New email address",
-  "people.signin.sendLinks": "Send links",
-  "people.signin.emailSent": "Almost done: we sent a link to {old} and one to {new}. Open both to switch.",
-  "people.signin.sameEmail": "That's already your email.",
-  "people.signin.emailInUse": "That email is already used by another Smashy account.",
   "people.mainIcons.title": "Main icons next to names",
   "people.mainIcons.body": "Each player's main beside their name.",
   "people.majors.title": "Majors going live",

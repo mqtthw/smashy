@@ -18,6 +18,7 @@ import { seasonEn } from "./sections/season.en";
 import { leagueEn } from "./sections/league.en";
 import { historyEn } from "./sections/history.en";
 import { playnowEn } from "./sections/playnow.en";
+import { framesEn } from "./sections/frames.en";
 import { practiceEn } from "./sections/practice.en";
 export const en = {
   // Language switch
@@ -208,6 +209,7 @@ export const en = {
   ...leagueEn,
   ...historyEn,
   ...playnowEn,
+  ...framesEn,
   ...practiceEn,
 } as const;
 

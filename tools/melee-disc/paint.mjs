@@ -297,7 +297,7 @@ export class SpriteSheet {
       const name = this.opts.name ? this.opts.name(n) : `${who}.sprites-${n}.webp`;
       const img = await sharp({ create: { width: this.opts.width, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
         .composite(page.map(({ im, x: px, y: py }) => ({ input: Buffer.from(im.rgba.buffer, im.rgba.byteOffset, im.rgba.byteLength), raw: { width: im.w, height: im.h, channels: 4 }, left: px, top: py })))
-        .webp({ quality: this.opts.quality, alphaQuality: 90, effort: 5 })
+        .webp({ quality: this.opts.quality, alphaQuality: this.opts.alphaQuality ?? 90, effort: 5 })
         .toBuffer();
       (await import("node:fs")).writeFileSync(`${dir}/${name}`, img);
       bytes += img.length;

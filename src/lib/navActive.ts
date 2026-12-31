@@ -15,7 +15,7 @@ const SECTIONS: [NavSection, string[]][] = [
   ["discuss", ["/discuss"]],
   ["events", ["/events", "/brackets", "/host", "/leagues", "/seasons", "/pickem", "/my-sets", "/sets", "/scenes"]],
   ["play", ["/play", "/ladder", "/online", "/strike", "/rulesets"]],
-  ["learn", ["/new", "/improve", "/games", "/practice", "/glossary", "/arcade"]],
+  ["learn", ["/new", "/improve", "/games", "/practice", "/frame-data", "/glossary", "/arcade"]],
   ["watch", ["/reels", "/videos", "/vods", "/clips", "/highlights", "/replays"]],
   ["history", ["/history", "/rankings", "/players"]],
 ];

@@ -57,6 +57,10 @@ async function entries(): Promise<MetadataRoute.Sitemap> {
     { url: url("/practice"), changeFrequency: "monthly", priority: 0.6 }, // the practice tool
     { url: url("/controller"), changeFrequency: "monthly", priority: 0.4 }, // using a GameCube controller (round 1395)
     { url: url("/glossary"), changeFrequency: "weekly", priority: 0.6 },
+    // Melee's frame data (round 1689): each character's page links to their moves, so those aren't listed.
+    { url: url("/frame-data"), changeFrequency: "monthly", priority: 0.7 },
+    { url: url("/frame-data/crouch-cancel"), changeFrequency: "monthly", priority: 0.6 },
+    ...CHARACTERS.melee.map((c) => ({ url: url(`/frame-data/${c.key}`), changeFrequency: "monthly" as const, priority: 0.6 })),
     { url: url("/replays"), changeFrequency: "monthly", priority: 0.5 },
     { url: url("/arcade"), changeFrequency: "daily", priority: 0.8 },
     ...ARCADE_PAGES.map((p) => ({ url: url(`/arcade/${p}`), changeFrequency: "monthly" as const, priority: 0.6 })),

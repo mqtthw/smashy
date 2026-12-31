@@ -128,7 +128,8 @@ export function englishAreas(need: Set<string>): Map<string, string[]> {
   const core = new Set<string>();
   for (const f of reach(CORE_SEEDS)) keysIn(files.get(f)!, core);
   const users = new Map<string, Set<string>>();
-  for (const dir of readdirSync(`${SRC}/app`).filter((n) => statSync(`${SRC}/app/${n}`).isDirectory())) {
+  // Not api: it shows no page, so what it says (the Discord bot's answers, round 1690) never needs a browser's copy.
+  for (const dir of readdirSync(`${SRC}/app`).filter((n) => n !== "api" && statSync(`${SRC}/app/${n}`).isDirectory())) {
     const keys = new Set<string>();
     for (const f of reach([...files.keys()].filter((f) => f.startsWith(`${SRC}/app/${dir}/`)))) keysIn(files.get(f)!, keys);
     for (const k of keys) (users.get(k) ?? users.set(k, new Set()).get(k)!).add(dir);

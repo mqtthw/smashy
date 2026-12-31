@@ -22,6 +22,7 @@ import type { seasonEn } from "./sections/season.en";
 import type { leagueEn } from "./sections/league.en";
 import type { historyEn } from "./sections/history.en";
 import type { playnowEn } from "./sections/playnow.en";
+import type { framesEn } from "./sections/frames.en";
 import type { practiceEn } from "./sections/practice.en";
 import { eventFr } from "./sections/event.fr";
 import { enteringFr } from "./sections/entering.fr";
@@ -40,9 +41,10 @@ import { seasonFr } from "./sections/season.fr";
 import { leagueFr } from "./sections/league.fr";
 import { historyFr } from "./sections/history.fr";
 import { playnowFr } from "./sections/playnow.fr";
+import { framesFr } from "./sections/frames.fr";
 import { practiceFr } from "./sections/practice.fr";
 
-type SectionKey = keyof typeof eventEn | keyof typeof enteringEn | keyof typeof setroomEn | keyof typeof hostsetupEn | keyof typeof hostrunEn | keyof typeof hostbracketEn | keyof typeof feedEn | keyof typeof peopleEn | keyof typeof playEn | keyof typeof browseEn | keyof typeof mediaEn | keyof typeof uiEn | keyof typeof alertEn | keyof typeof seasonEn | keyof typeof leagueEn | keyof typeof historyEn | keyof typeof playnowEn | keyof typeof practiceEn;
+type SectionKey = keyof typeof eventEn | keyof typeof enteringEn | keyof typeof setroomEn | keyof typeof hostsetupEn | keyof typeof hostrunEn | keyof typeof hostbracketEn | keyof typeof feedEn | keyof typeof peopleEn | keyof typeof playEn | keyof typeof browseEn | keyof typeof mediaEn | keyof typeof uiEn | keyof typeof alertEn | keyof typeof seasonEn | keyof typeof leagueEn | keyof typeof historyEn | keyof typeof playnowEn | keyof typeof framesEn | keyof typeof practiceEn;
 
 const main: Record<Exclude<MessageKey, SectionKey>, string> = {
   // Language switch
@@ -236,5 +238,6 @@ export const fr: Record<MessageKey, string> = {
   ...leagueFr,
   ...historyFr,
   ...playnowFr,
+  ...framesFr,
   ...practiceFr,
 };

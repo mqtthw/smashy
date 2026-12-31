@@ -18,7 +18,7 @@ import zlib from "node:zlib";
 import { actionRows, actions, boneTables, openDisc, stateAnims } from "./disc.mjs";
 import { allTracks, valueAt } from "./figatree.mjs";
 import { apply, readModel, worldMatrices } from "./model.mjs";
-import { DEFAULT_PARTS, ROOT, STORE, clothChains, frameShapes, hiddenMeshes, partTables } from "./outlineLib.mjs";
+import { HIDDEN, OUTLINE_ITEM, DEFAULT_PARTS, ROOT, STORE, clothChains, frameShapes, hiddenMeshes, partTables } from "./outlineLib.mjs";
 import { SpriteSheet } from "./paint.mjs";
 import { readMaterials } from "./texture.mjs";
 
@@ -47,11 +47,6 @@ export const REPLAY_CHARS = [
   [18, "Ms", "marth"], [19, "Zd", "zelda"], [20, "Cl", "young-link"], [21, "Dr", "dr-mario"], [22, "Fc", "falco"], [23, "Pc", "pichu"],
   [24, "Gw", "game-and-watch"], [25, "Gn", "ganondorf"], [26, "Fe", "roy"],
 ];
-// Parts each character's code starts hidden (-1) for costume 0 (ftParts_80074A4C in the decompilation's
-// ft/kinds/*/); every other part shows its first variant. The trainers' characters keep their own list.
-const HIDDEN = { Gw: [1, 4, 5, 6, 7, 8, 9, 10], Gn: [1], Pe: [3, 1, 6], Fe: [2], Pc: [1, 2, 3], Zd: [1], Sk: [1] };
-// Where a character keeps its table of outline pieces (round 1164, outlineLib.mjs partTables): the item slot.
-const OUTLINE_ITEM = { Gw: 10 };
 const MAX_FRAMES = 240;
 const SIMPLIFY = 1.4;
 const LINE_SIMPLIFY = 0.8;

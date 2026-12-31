@@ -33,6 +33,8 @@ export const NAV_ICONS = {
   learn: { main: "M12 2.5 23.5 8.7 12 15 .5 8.7z", accent: "M4.8 13 12 17l7.2-4v5l-3 3H7.8l-3-3zM20.7 12.2l2-1.1V19h-2z" },
   /** The select screen: slots, picked ones lit. */
   characters: { main: "M2.5 2.5h8.7v8.7H2.5zM12.8 12.8h8.7v5.7l-3 3h-5.7z", accent: "M12.8 2.5h8.7v8.7h-8.7zM2.5 12.8h8.7v8.7H2.5z" },
+  /** A move's frames, the ones that hit lit. */
+  frames: { main: "M1.5 6.5h4.2v11H1.5zM18.3 6.5h4.2v8l-3 3h-1.2z", accent: "M7.1 3h4.2v18H7.1zM12.7 3h4.2v18h-4.2z" },
   /** An open book. */
   glossary: { main: "M1.5 3.5 11.2 5.6v16L1.5 19.5zM4 8v2l4.7 1V9zM4 12v2l4.7 1v-2z", accent: "M22.5 3.5 12.8 5.6v16l6.7-1.4 3-3.6z" },
   /** A screen. */

@@ -19,6 +19,7 @@ import { seasonEs } from "./sections/season.es";
 import { leagueEs } from "./sections/league.es";
 import { historyEs } from "./sections/history.es";
 import { playnowEs } from "./sections/playnow.es";
+import { framesEs } from "./sections/frames.es";
 import { practiceEs } from "./sections/practice.es";
 
 export const es: Record<MessageKey, string> = {
@@ -210,5 +211,6 @@ export const es: Record<MessageKey, string> = {
   ...leagueEs,
   ...historyEs,
   ...playnowEs,
+  ...framesEs,
   ...practiceEs,
 };

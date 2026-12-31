@@ -17,6 +17,7 @@ import { cleanupEmptyConversations } from "@/lib/messages";
 import { cleanupPostImages } from "@/lib/postImages";
 import { cleanupPostVideos } from "@/lib/postVideos";
 import { moveOldVideos } from "@/lib/videoHome";
+import { registerCommands } from "@/lib/discordRegister";
 import { runRefresh } from "@/lib/refreshJobs";
 import { sendEventReminders } from "@/lib/rsvps";
 import { sendWeeklyDigests } from "@/lib/digest";
@@ -81,6 +82,9 @@ export async function GET(request: Request) {
   // New event pages to Bing and the search engines it shares with (round 1684), once the lists above are fresh.
   const search = await pingSearchEngines().catch((e) => (console.error("Telling Bing about new pages failed", e instanceof Error ? e.message : e), "failed"));
   console.log("New pages to Bing:", search);
+  // The Discord bot's commands, so a new one shows up by itself (round 1690).
+  const commands = await registerCommands().catch((e) => (console.error("Registering the Discord commands failed", e instanceof Error ? e.message : e), "failed" as const));
+  console.log("Discord commands registered:", commands);
   const follows = await sendFollowedSignups({ until: Date.now() + 60_000 }).catch((e) => (console.error("Followed player alerts failed", e), "failed"));
   // Older members' videos to Cloudflare R2, once the database plan's new month starts (round 1670).
   const oldVideos = await moveOldVideos().catch((e) => (console.error("Moving older videos failed", e), "failed"));
@@ -100,5 +104,5 @@ export async function GET(request: Request) {
   // Not before the database plan's new month, though (round 1662, historyFillChain.ts).
   if (chainWaits(Date.now())) console.log("Smash history fill chain: waiting for the database plan's new month");
   else after(() => startHistoryFill(1).catch((e) => console.error(e instanceof Error ? e.message : e)));
-  return Response.json({ majors, reels, events, images, chats, reminders, ...regionsAndDigest, welcomes, trending, clipsPost, locals, search, follows, oldVideos, archive, sets });
+  return Response.json({ majors, reels, events, images, chats, reminders, ...regionsAndDigest, welcomes, trending, clipsPost, locals, search, commands, follows, oldVideos, archive, sets });
 }

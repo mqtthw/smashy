@@ -65,6 +65,18 @@ describe("telling Bing about new pages (round 1684)", () => {
     expect(newPages(["/a", "/b"], keep, false).send).toEqual([]);
   });
 
+  it("sends new pages past the 5,000 cap the next day, rather than forgetting them", () => {
+    const today = Array.from({ length: 5003 }, (_, i) => `/p${i}`);
+    const first = newPages(today, ["/p0"], false);
+    expect(first.send).toHaveLength(5000);
+    expect(first.send[0]).toBe("/p1");
+    const second = newPages(today, first.keep, false);
+    expect(second.send).toEqual(["/p5001", "/p5002"]);
+    expect(newPages(today, second.keep, false).send).toEqual([]);
+    // After a failed read too.
+    expect(newPages(today, newPages(today, ["/old"], true).keep, true).send).toEqual(["/p5000", "/p5001", "/p5002"]);
+  });
+
   it("stays quiet anywhere but the live site", async () => {
     vi.stubEnv("VERCEL_ENV", "preview");
     expect(await pingSearchEngines(NOW)).toBe("not live");

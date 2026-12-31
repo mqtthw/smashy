@@ -11,7 +11,8 @@
 // - an animation's length in frames is the float at +8 of its figatree;
 // - a script is a list of commands, 4 bytes each except effects and hitboxes (20), sounds (12) and jumps (8);
 //   "08 NN" waits until frame NN, "04 NN" waits NN frames, "68 ...02" / "68 ...00" turns intangibility on / off,
-//   "0C NN" starts a loop of NN turns and "10" ends it, "14"/"1C"/"18" jump, call and return;
+//   "0C NN" starts a loop of NN turns and "10" ends it, "14"/"18"/"1C" call, return and jump (round 1689: call and
+//   jump were read the other way round, so a script that called another stopped there: Mr. Game & Watch's Judge);
 //   "2C" makes a hitbox and "40" clears them, "5C" lets the character act again (the move can be interrupted),
 //   "7C" shows one variant of a switchable model part (Marth's sword in his hand or in its sheath).
 // - a hitbox command's five words (lb/types.h, spawn_hitbox_0..4): word 0 ends with the damage (10 bits); word 3
@@ -124,21 +125,45 @@ export function parseDat(b) {
   return { data, roots, u32: (o) => data.readUInt32BE(o), s32: (o) => data.readInt32BE(o), f32: (o) => data.readFloatBE(o) };
 }
 
-/** A character's actions by name ("DownStandU", "Passive", ...): the animation's length and what its script does when. */
+/** How many words each script command from 0x0a on is long (ftaction.c ftAction_803C0870); 0x00-0x09 are the shared ones. */
+const COMMAND_WORDS = [5, 5, 1, 1, 1, 1, 1, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1, 7, 4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 3, 2, 1, 4];
+
+/**
+ * A character's own joint numbers as joints of its model (round 1689). Kirby's, Link's and Young Link's lists count a few
+ * joints their models don't have (PlCo.dat ftLoadCommonData +0x14; ftparts.c ftParts_SetupParts steps over them), so the
+ * numbers their scripts and hurtboxes use run ahead of the model's: Kirby's hand, 38, is joint 25. -1: not in the model.
+ */
+export function ownJoint(disc, code) {
+  const kind = { Kb: 4, Lk: 6, Cl: 20 }[code];
+  if (kind === undefined) return (j) => j;
+  const d = disc.dat("PlCo.dat");
+  const o = d.u32(d.u32(d.roots.ftLoadCommonData + 0x14) + kind * 4);
+  const skip = Array.from({ length: d.u32(o + 4) }, (_, i) => d.data[d.u32(o) + i * 4]);
+  return (j) => (skip.includes(j) ? -1 : j - skip.filter((x) => x < j).length);
+}
+
+/**
+ * A character's actions by name ("DownStandU", "Passive", ...): the animation's length and what its script does when.
+ * Several rows can share a name (the first is the one the map has); `rows` (round 1689) has every one, by row number,
+ * with its name.
+ */
 export function actions(disc, code) {
+  const joint = ownJoint(disc, code);
   const d = disc.dat(`Pl${code}.dat`);
   const aj = disc.bytes(`Pl${code}AJ.dat`);
   const root = Object.entries(d.roots).find(([n]) => n.startsWith("ftData"))[1];
   const table = d.u32(root + 0x0c);
   const out = new Map();
-  for (let i = 0; i < 400; i++) {
+  out.rows = [];
+  for (let i = 0; i < 420; i++) {
     const e = table + i * 0x18;
+    if (e + 0x18 > d.data.length) break;
     const namePtr = d.u32(e);
     if (!namePtr || namePtr >= d.data.length) continue;
     let end = namePtr;
     while (d.data[end]) end++;
     const m = d.data.toString("latin1", namePtr, end).match(/_ACTION_(\w+?)_figatree$/);
-    if (!m || out.has(m[1])) continue; // the first row of a name is the fighter's own
+    if (!m) continue;
     const animOff = d.u32(e + 4);
     const animSize = d.u32(e + 8);
     let frames = null;
@@ -153,7 +178,11 @@ export function actions(disc, code) {
     }
     // Walk the script, keeping the frame it has reached.
     const events = [];
+    // `clock` is what the script counts, `frame` the frame it is really on: told to wait for a frame that has passed
+    // ("wait until 13" on frame 14), the game carries on at once and counts later waits from the 13 (round 1689:
+    // Captain Falcon's up air makes hitboxes on 14 and clears them on the same frame, so nobody is ever hit by them).
     let frame = 0;
+    let clock = 0;
     // Loops ("0C NN" ... "10": repeat NN times) and subroutines are followed, so a drill's every hit is seen
     // (round 962: Jigglypuff's down air read as one hit, and Samus's forward air as two, because the loop wasn't run).
     const loops = [];
@@ -171,10 +200,10 @@ export function actions(disc, code) {
           continue;
         }
         loops.pop();
-      } else if (cmd === 0x05) {
+      } else if (cmd === 0x07) {
         p = d.u32(p + 4);
         continue;
-      } else if (cmd === 0x07) {
+      } else if (cmd === 0x05) {
         calls.push(p + 8);
         p = d.u32(p + 4);
         continue;
@@ -182,9 +211,24 @@ export function actions(disc, code) {
         if (!calls.length) break;
         p = calls.pop();
         continue;
-      } else if (cmd === 0x02) frame = w & 0xffffff;
-      else if (cmd === 0x01) frame += w & 0xffffff;
-      else if (cmd === 0x1a) events.push({ frame, what: (w & 3) === 0 ? "vulnerable" : "intangible" });
+      } else if (cmd === 0x02 || cmd === 0x01) {
+        clock = (cmd === 0x01 ? clock : 0) + (w & 0xffffff);
+        frame = Math.max(frame, clock);
+      }
+      else if (cmd === 0x1a) events.push({ frame, what: (w & 3) === 0 ? "vulnerable" : "intangible", state: w & 3 });
+      // Round 1689: every hurtbox at once ("6C") or one bone's ("70"): 0 can be hit, 1 invincible, 2 intangible.
+      else if (cmd === 0x1b) events.push({ frame, what: "hurtAll", state: w & 3 });
+      else if (cmd === 0x1c) events.push({ frame, what: "hurtOne", bone: joint((w >>> 18) & 0xff), state: w & 3 });
+      // Round 1689: a number the character's own code reads ("4C": which of its four, and what it's set to), the
+      // flags it reads ("50" the throw's release, "54"-"60"), and a throw's own hit ("88", lb/types.h: 0 the throw).
+      else if (cmd === 0x13) events.push({ frame, what: "var", id: (w >>> 24) & 3, value: w & 0xffffff });
+      else if (cmd === 0x14) events.push({ frame, what: "release", id: w & 0x3ffffff });
+      else if (cmd === 0x16 || cmd === 0x18) events.push({ frame, what: "flag2", id: cmd });
+      else if (cmd === 0x22) {
+        const w1 = d.u32(p + 4);
+        const w2 = d.u32(p + 8);
+        events.push({ frame, what: "throw", id: (w >>> 23) & 7, damage: w & 0x7fffff, angle: w1 >>> 23, growth: (w1 >>> 14) & 0x1ff, set: (w1 >>> 5) & 0x1ff, base: w2 >>> 23, element: (w2 >>> 19) & 0xf });
+      }
       else if (cmd === 0x0b) {
         const w3 = d.u32(p + 12);
         // Also the bone it is on (8 bits from bit 11) and its size (word 1's top 16 bits, in 1/256 units), round 975.
@@ -194,7 +238,7 @@ export function actions(disc, code) {
         // fighter is being thrown (ftaction.c ftAction_8007121C): the launched states' body hitbox.
         // Its offset from the bone, in the bone's own x, y, z (round 1005, ftaction.c ftAction_8007121C: x is word 1's low
         // half, at +6, and z is at +10; until round 1005 this read them the other way round).
-        events.push({ frame, what: "hitbox", id: (w >>> 23) & 7, bone: (w >>> 11) & 0xff, size: d.u32(p + 4) >>> 16, offset: [d.data.readInt16BE(p + 6) / 256, d.data.readInt16BE(p + 8) / 256, d.data.readInt16BE(p + 10) / 256], damage: w & 0x3ff, angle: w3 >>> 23, growth: (w3 >>> 14) & 0x1ff, set: (w3 >>> 5) & 0x1ff, base: d.u32(p + 16) >>> 23, element: (d.u32(p + 16) >>> 18) & 0x1f, thrownOnly: (w3 >>> 3) & 1 });
+        events.push({ frame, what: "hitbox", id: (w >>> 23) & 7, bone: joint((w >>> 11) & 0xff), size: d.u32(p + 4) >>> 16, offset: [d.data.readInt16BE(p + 6) / 256, d.data.readInt16BE(p + 8) / 256, d.data.readInt16BE(p + 10) / 256], damage: w & 0x3ff, angle: w3 >>> 23, growth: (w3 >>> 14) & 0x1ff, set: (w3 >>> 5) & 0x1ff, base: d.u32(p + 16) >>> 23, element: (d.u32(p + 16) >>> 18) & 0x1f, ground: (d.u32(p + 16) >>> 1) & 1, air: d.u32(p + 16) & 1, thrownOnly: (w3 >>> 3) & 1 });
       } else if (cmd === 0x17) events.push({ frame, what: "free" });
       else if (cmd === 0x10) events.push({ frame, what: "clear" });
       // Round 1005 (lb/types.h): "3C" switches off one hitbox by its number; "30" / "34" change one's damage / size.
@@ -218,10 +262,12 @@ export function actions(disc, code) {
       }
       // "B8": a color animation laid over the fighter (ftAction_80072CB0: replayColour.ts has what they are).
       else if (cmd === 0x2e) events.push({ frame, what: "color", id: (w << 6) >>> 24 });
-      p += cmd === 0x0a || cmd === 0x0b ? 20 : cmd === 0x11 ? 12 : 4;
+      p += 4 * (cmd >= 0x0a ? (COMMAND_WORDS[cmd - 0x0a] ?? 1) : 1);
     }
     // The animation's own bytes, for figatree.mjs to read movement from (round 973); kept in memory only.
-    out.set(m[1], { frames, events, anim: animSize ? aj.subarray(animOff, animOff + animSize) : null });
+    const action = { name: m[1], frames, events, anim: animSize ? aj.subarray(animOff, animOff + animSize) : null };
+    out.rows[i] = action;
+    if (!out.has(m[1])) out.set(m[1], action); // the first row of a name is the fighter's own
   }
   return out;
 }

@@ -82,6 +82,7 @@ async function GameHub({ params, searchParams }: Pick<PageProps<"/games/[game]">
         {lessons.length > 0 && <a href="#guide-lessons" className="chip shrink-0">{t("media.dir.learn")}</a>}
         {directory.length > 0 && <a href="#link-directory" className="chip shrink-0">{t("media.char.links")}</a>}
         {/* The door for players past the basics (round 1259). */}
+        {game === "melee" && <Link href="/frame-data" className="chip shrink-0">{t("frames.short")} <Icon name="arrowRight" /></Link>}
         {game === "melee" && <Link href="/improve" className="chip shrink-0">{t("media.improve.title")} <Icon name="arrowRight" /></Link>}
       </nav>
       {/* The roster is the page: a character select screen, before the reading. */}

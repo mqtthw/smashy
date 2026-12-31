@@ -272,6 +272,7 @@ export const SHOWCASE_VIDEOS = [
   { slug: "host-demo", shows: "Smashy's practice bracket: striking a stage, then the organizer's screen.", page: "smashy.gg/host/demo", game: "melee", width: 1920, height: 1080 },
   { slug: "wobble", shows: "Wobble, a rhythm game in Smashy's Arcade: Popo and Nana keep hitting a held Fox on the beat, up to 300%.", page: "smashy.gg/arcade/wobble", game: "melee", width: 1920, height: 1080 },
   { slug: "powershield", shows: "The power shield trainer in Smashy's Arcade: Falco and Fox fire at Marth, three lasers reflected and one shielded too early.", page: "smashy.gg/arcade/powershield", game: "melee", width: 1920, height: 1080 },
+  { slug: "frames", shows: "Smashy's Melee frame data: searching falcon knee, then stepping through its hitboxes a frame at a time.", page: "smashy.gg/frame-data", game: "melee", width: 1920, height: 1080 },
 ] as const;
 export type ShowcaseVideo = (typeof SHOWCASE_VIDEOS)[number];
 export const showcaseVideo = (slug: unknown) => SHOWCASE_VIDEOS.find((v) => v.slug === slug) ?? null;
@@ -297,6 +298,8 @@ const PAGE_CARDS: readonly (readonly [path: string, title: string, line: string,
   ["/arcade/parry", "Parry trainer", "Let go of shield just before the hit.", "parry"],
   ["/arcade/kill", "Does it kill?", "Call it before the launch plays.", "kill"],
   ["/arcade", "Smashy Arcade", "Free Smash games and trainers in your browser.", "arcade"],
+  ["/frame-data/crouch-cancel", "Crouch cancel calculator", "From what percent each Melee move knocks down."],
+  ["/frame-data", "Melee frame data", "Every move's frames and hitboxes, one frame at a time."],
   ["/glossary", "Smash terms and tech", "What Smash players mean, in plain words."],
   ["/games", "Characters", "Community guides and videos for every fighter."],
   ["/events", "Find a tournament", "Locals and majors, near you and online."],

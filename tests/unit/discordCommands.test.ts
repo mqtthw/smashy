@@ -7,7 +7,13 @@ const all = (list: Cmd[]): Cmd[] => list.flatMap((c) => [c, ...all(c.options ?? 
 
 describe("Discord commands", () => {
   it("has every command the bot answers", () => {
-    expect((COMMANDS as Cmd[]).map((c) => c.name).sort()).toEqual(["assistant", "bracket", "h2h", "next", "player", "results", "season", "smashy", "upcoming"]);
+    expect((COMMANDS as Cmd[]).map((c) => c.name).sort()).toEqual(["assistant", "bracket", "character", "crouchcancel", "h2h", "move", "next", "player", "results", "season", "smashy", "upcoming"]);
+  });
+  it("keeps a server's commands in servers, and the rest work anywhere (round 1691)", () => {
+    const where = (COMMANDS as (Cmd & { integration_types: number[]; contexts: number[] })[]).map((c) => [c.name, c.integration_types.join(), c.contexts.join()]);
+    const anywhere = where.filter(([, types, contexts]) => types === "0,1" && contexts === "0,1,2").map(([name]) => name);
+    expect(anywhere.sort()).toEqual(["character", "crouchcancel", "h2h", "move", "next", "player"]);
+    for (const [name, types, contexts] of where) if (!anywhere.includes(name)) expect([types, contexts], name).toEqual(["0", "0"]);
   });
   it("describes everything in English, Spanish, Japanese and French, under 100 characters", () => {
     for (const c of all(COMMANDS as Cmd[])) {

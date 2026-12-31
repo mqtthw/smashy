@@ -91,7 +91,7 @@ export const MELEE_MOVES: Record<MoveChar, Partial<Record<MoveKey, MoveData>>> =
     nair: {start: 7, end: 29, total: 44, damage: 7, hits: [[7, 12, 6], [20, 29, 7]], kill: {damage: 7, angle: 361, base: 40, growth: 100}},
     fair: {start: 14, end: 30, total: 35, damage: 18, hits: [[14, 30, 18]], kill: {damage: 18, angle: 32, base: 24, growth: 100}},
     bair: {start: 10, end: 17, total: 28, damage: 14, hits: [[10, 17, 14]], kill: {damage: 14, angle: 361, base: 20, growth: 100}},
-    uair: {start: 6, end: 12, total: 29, damage: 13, hits: [[6, 12, 13]], kill: {damage: 13, angle: 361, base: 10, growth: 100}},
+    uair: {start: 6, end: 13, total: 29, damage: 13, hits: [[6, 13, 13]], kill: {damage: 13, angle: 361, base: 10, growth: 100}},
     dair: {start: 16, end: 20, total: 37, damage: 16, hits: [[16, 20, 16]], kill: {damage: 16, angle: 270, base: 40, growth: 100}},
     grab: {start: 7, end: 8, total: 30, damage: 0, hits: [[7, 8, 0]], kill: null},
     dashGrab: {start: 11, end: 12, total: 40, damage: 0, hits: [[11, 12, 0]], kill: null},
@@ -99,7 +99,7 @@ export const MELEE_MOVES: Record<MoveChar, Partial<Record<MoveKey, MoveData>>> =
   "peach": {
     jab: {start: 2, end: 3, total: 15, damage: 3, hits: [[2, 3, 3]], kill: null},
     dashAttack: {start: 6, end: 20, total: 35, damage: 12, hits: [[6, 20, 12]], kill: {damage: 12, angle: 80, base: 70, growth: 70}},
-    utilt: {start: 9, end: 13, total: 39, damage: 12, hits: [[9, 13, 12]], kill: {damage: 12, angle: 80, base: 48, growth: 72}},
+    utilt: {start: 9, end: 13, total: 36, damage: 12, hits: [[9, 13, 12]], kill: {damage: 12, angle: 80, base: 48, growth: 72}},
     dtilt: {start: 12, end: 13, total: 25, damage: 12, hits: [[12, 13, 12]], kill: {damage: 12, angle: 270, base: 60, growth: 100}},
     usmash: {start: 13, end: 22, total: 44, damage: 19, hits: [[13, 22, 19]], kill: {damage: 19, angle: 90, base: 40, growth: 100}},
     dsmash: {start: 5, end: 22, total: 39, damage: 14, hits: [[5, 6, 14], [9, 10, 14], [13, 14, 14], [17, 18, 14], [21, 22, 14]], kill: {damage: 14, angle: 140, base: 40, growth: 80}},
@@ -163,8 +163,9 @@ export const MELEE_MOVES: Record<MoveChar, Partial<Record<MoveKey, MoveData>>> =
   },
   "ganondorf": {
     jab: {start: 3, end: 5, total: 18, damage: 8, hits: [[3, 5, 8]], kill: {damage: 8, angle: 361, base: 30, growth: 100}},
-    dashAttack: {start: 7, end: 16, total: 39, damage: 14, hits: [[7, 16, 14]], kill: {damage: 14, angle: 115, base: 40, growth: 80}},
+    dashAttack: {start: 7, end: 16, total: 37, damage: 14, hits: [[7, 16, 14]], kill: {damage: 14, angle: 115, base: 40, growth: 80}},
     ftilt: {start: 9, end: 11, total: 29, damage: 13, hits: [[9, 11, 13]], kill: {damage: 13, angle: 361, base: 20, growth: 100}},
+    utilt: {start: 81, end: 83, total: 112, damage: 27, hits: [[81, 83, 27]], kill: {damage: 27, angle: 361, base: 110, growth: 80}},
     dtilt: {start: 10, end: 12, total: 34, damage: 12, hits: [[10, 12, 12]], kill: {damage: 12, angle: 80, base: 30, growth: 100}},
     usmash: {start: 21, end: 29, total: 39, damage: 22, hits: [[21, 23, 22], [26, 29, 19]], kill: {damage: 22, angle: 90, base: 50, growth: 80}},
     dsmash: {start: 19, end: 32, total: 46, damage: 14, hits: [[19, 22, 8], [29, 32, 14]], kill: {damage: 14, angle: 120, base: 60, growth: 110}},

@@ -14,9 +14,9 @@ export function verifyDiscord(body: string, signature: string | null, timestamp:
   }
 }
 
-export type Option = { name: string; type: number; value?: string | number | boolean; options?: Option[] };
+export type Option = { name: string; type: number; value?: string | number | boolean; focused?: boolean; options?: Option[] };
 export type Interaction = {
-  type: number; // 1 ping, 2 command, 3 button, 5 form (modal) sent
+  type: number; // 1 ping, 2 command, 3 button, 4 suggestions while typing, 5 form (modal) sent
   token?: string;
   application_id?: string;
   guild_id?: string;
