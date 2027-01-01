@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { takeGuestPage } from "@/lib/guestPages";
 import { getVerifiedUserId } from "@/lib/supabase/server";
 import { bracketPathForLink } from "@/lib/brackets";
-import { findStartggEntrantPools } from "@/lib/brackets/startgg";
+import { findStartggEntrantPools, startggSinglesEvents } from "@/lib/brackets/startgg";
+import { GAMES } from "@/lib/games";
+import { RANKED_GAMES } from "@/lib/rankingQuery";
 import { getT } from "@/lib/i18n/server";
 import { isSource } from "@/lib/brackets";
 import { playerEventPath, type EventPathPart } from "@/lib/brackets/eventPath";
@@ -35,6 +37,28 @@ export async function openBracketLink(_prev: { error?: string }, formData: FormD
   if (path === undefined) return { error: (await getT())("browse.bracket.loadFailed", { source: /start\.gg\//i.test(link) ? "start.gg" : "parry.gg" }) };
   if (!path) return { error: (await getT())("browse.brackets.errNotFound") };
   redirect(path);
+}
+
+export type SeedLinkState = { error?: string; events?: { id: string; name: string; game: string; entrants: number | null }[] };
+
+/** Paste a start.gg link, land on its seeds by rating (round 1693). A tournament's own link lists its brackets in games
+ *  with ratings, or goes straight there when it has one. */
+export async function openSeedingLink(_prev: SeedLinkState, formData: FormData): Promise<SeedLinkState> {
+  const link = String(formData.get("link") ?? "").slice(0, 500);
+  const t = await getT();
+  if (!/start\.gg\/tournament\/[^/?#\s]+/i.test(link)) return { error: t("browse.seed.errLink") };
+  if (await guestOverAllowance()) return { error: t("browse.past.limit") };
+  const found = await startggSinglesEvents(link).catch((e) => {
+    console.warn("Seeding link not looked up:", e instanceof Error ? e.message : e);
+    return undefined;
+  });
+  if (found === undefined) return { error: t("browse.bracket.loadFailed", { source: "start.gg" }) };
+  if (!found) return { error: t("browse.seed.errNotFound") };
+  // A link to one event goes to it whatever its game: the page says when it has no ratings.
+  const events = found.one ? found.events : found.events.filter((e) => e.game && RANKED_GAMES.includes(e.game));
+  if (!events.length) return { error: t("browse.seed.noGame") };
+  if (events.length === 1) redirect(`/brackets/startgg/${events[0].id}/seeding`);
+  return { events: events.map((e) => ({ id: e.id, name: e.name, game: e.game ? GAMES[e.game].short : "", entrants: e.entrants })) };
 }
 
 /** "Find a player" found nobody in this pool: which pools of the event they're in (start.gg, round 456).

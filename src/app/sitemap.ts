@@ -10,6 +10,7 @@ import { GAME_KEYS } from "@/lib/games";
 import { LADDER_GAMES } from "@/lib/ladder";
 import { majorHref } from "@/lib/handMajors";
 import { eventPages } from "@/lib/searchPages";
+import { RANKED_GAMES } from "@/lib/rankingQuery";
 import { siteUrl } from "@/lib/siteMeta";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createGuestClient, hasSupabase } from "@/lib/supabase/guest";
@@ -38,6 +39,9 @@ async function entries(): Promise<MetadataRoute.Sitemap> {
     { url: url("/host/discord"), changeFrequency: "monthly", priority: 0.5 },
     { url: url("/events/discord"), changeFrequency: "monthly", priority: 0.5 },
     { url: url("/brackets"), changeFrequency: "daily", priority: 0.7 },
+    { url: url("/seeding"), changeFrequency: "monthly", priority: 0.6 }, // round 1693
+    { url: url("/rankings"), changeFrequency: "daily", priority: 0.7 },
+    ...RANKED_GAMES.map((g) => ({ url: url(`/rankings?game=${g}&amp;view=rating`), changeFrequency: "daily" as const, priority: 0.6 })),
     { url: url("/privacy"), changeFrequency: "yearly", priority: 0.2 },
     { url: url("/terms"), changeFrequency: "yearly", priority: 0.2 },
     { url: url("/seasons"), changeFrequency: "daily", priority: 0.7 },

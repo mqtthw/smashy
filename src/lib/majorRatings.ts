@@ -53,11 +53,46 @@ export type PlayerRating = {
   last: number;
   /** Their rating after each week they played: [week start ms, rating]. */
   history: [number, number][];
+  /** Who they've played most lately (`mainsAt`), most played first. Left out when start.gg rarely had it. */
+  chars?: string[];
 };
+/**
+ * The Rating list as it stood at the end of a month (round 1693): [player id, rating, deviation, characters joined by
+ * "+"], best first. Kept as short rows: there are over a hundred months a game.
+ */
+export type PastMonth = { month: string; rows: [string, number, number, string?][] };
 export type Upset = { at: number; winnerId: string; winnerName: string; loserId: string; loserName: string; chance: number; winnerRating: number; loserRating: number; major: string; majorName: string; round: string | null };
 
-/** Every player's rating after all the sets (pure: the cached reader below feeds it). Upsets are all sets whose winner had at most UPSET_CHANCE. */
-export function rateSets(sets: RatingSet[]): { players: Map<string, PlayerRating>; upsets: Upset[]; characters: CharacterVsRating[] } {
+/** A player's characters count from this far back, and a month's list needs this many players to be worth showing. */
+const MAINS_DAYS = 730;
+export const PAST_MIN = 10;
+export const BOARD_LIST = 200;
+
+/** Who someone mostly played up to `at`: the character most of their recorded sets had (two at least), and a second one
+ *  when it's a quarter of them (three at least). `picks`: [when, character] of each set start.gg has a character for. */
+export function mainsAt(picks: [number, string][] | undefined, at: number): string[] {
+  const n = new Map<string, number>();
+  let all = 0;
+  for (const [t, key] of picks ?? []) {
+    if (t > at || t <= at - MAINS_DAYS * DAY) continue;
+    n.set(key, (n.get(key) ?? 0) + 1);
+    all++;
+  }
+  const by = [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  return by.slice(0, 2).filter(([, k], i) => (i ? k >= 3 && k >= all / 4 : k >= 2)).map(([key]) => key);
+}
+
+/** The first moment of the month after the one `ms` is in. */
+const nextMonth = (ms: number) => Date.UTC(new Date(ms).getUTCFullYear(), new Date(ms).getUTCMonth() + 1, 1);
+/** "2023-12": the month that ended at `end` (the first moment of the next one). */
+const monthBefore = (end: number) => new Date(end - 1).toISOString().slice(0, 7);
+
+/**
+ * Every player's rating after all the sets (pure: the cached reader below feeds it). Upsets are all sets whose winner had
+ * at most UPSET_CHANCE. With `until` (now), also the list as it stood at the end of every finished month up to then: only
+ * weeks that were over by the month's end count, so nothing played later leaks in.
+ */
+export function rateSets(sets: RatingSet[], until?: number): { players: Map<string, PlayerRating>; upsets: Upset[]; characters: CharacterVsRating[]; past: PastMonth[] } {
   const byWeek = new Map<number, RatingSet[]>();
   for (const s of sets) if (s.a !== s.b) (byWeek.get(weekOf(s.at)) ?? byWeek.set(weekOf(s.at), []).get(weekOf(s.at))!).push(s);
   const players = new Map<string, PlayerRating & { week: number }>();
@@ -69,7 +104,27 @@ export function rateSets(sets: RatingSet[]): { players: Map<string, PlayerRating
     c.expected += chance;
     if (won) c.wins++;
   };
-  for (const week of [...byWeek.keys()].sort((x, y) => x - y)) {
+  const picks = new Map<string, [number, string][]>();
+  const past: PastMonth[] = [];
+  const weeks = [...byWeek.keys()].sort((x, y) => x - y);
+  let monthEnd = weeks.length ? nextMonth(weekStart(weeks[0])) : Infinity;
+  /** Notes the list for each month that ended by `by`. */
+  const noteMonths = (by: number) => {
+    if (until === undefined) return;
+    for (; monthEnd <= Math.min(by, until); monthEnd = nextMonth(monthEnd)) {
+      const rows = ratingList(players.values(), monthEnd).slice(0, BOARD_LIST);
+      if (rows.length < PAST_MIN) continue;
+      past.push({
+        month: monthBefore(monthEnd),
+        rows: rows.map((r) => {
+          const mains = mainsAt(picks.get(r.playerId), monthEnd).join("+");
+          return mains ? [r.playerId, r.rating, r.rd, mains] : [r.playerId, r.rating, r.rd];
+        }),
+      });
+    }
+  };
+  for (const week of weeks) {
+    noteMonths(weekStart(week + 1) - 1);
     const list = byWeek.get(week)!;
     const before = new Map<string, Glicko>();
     const prior = (id: string): Glicko => {
@@ -90,6 +145,8 @@ export function rateSets(sets: RatingSet[]): { players: Map<string, PlayerRating
       (results.get(s.b) ?? results.set(s.b, []).get(s.b)!).push({ opp: a, score: s.winner === 2 ? 1 : 0 });
       names.set(s.a, s.aName);
       names.set(s.b, s.bName);
+      if (s.ca) (picks.get(s.a) ?? picks.set(s.a, []).get(s.a)!).push([s.at, s.ca]);
+      if (s.cb) (picks.get(s.b) ?? picks.set(s.b, []).get(s.b)!).push([s.at, s.cb]);
       // Only between two players whose ratings meant something going in.
       const [w, l, wId, lId, wName, lName] = s.winner === 1 ? [a, b, s.a, s.b, s.aName, s.bName] : [b, a, s.b, s.a, s.bName, s.aName];
       const chance = winChance(w, l);
@@ -118,12 +175,15 @@ export function rateSets(sets: RatingSet[]): { players: Map<string, PlayerRating
       });
     }
   }
+  noteMonths(Infinity);
   const out = new Map<string, PlayerRating>();
+  const latest = until ?? Infinity;
   for (const [id, { week, ...p }] of players) {
     void week; // only needed while rating
-    out.set(id, p);
+    const chars = mainsAt(picks.get(id), latest === Infinity ? p.last : latest);
+    out.set(id, chars.length ? { ...p, chars } : p);
   }
-  return { players: out, upsets, characters: [...chars.values()].map((c) => ({ ...c, expected: Math.round(c.expected * 10) / 10 })) };
+  return { players: out, past, upsets, characters: [...chars.values()].map((c) => ({ ...c, expected: Math.round(c.expected * 10) / 10 })) };
 }
 
 /** A rating as of now: unsure grows with each week away. */
@@ -142,7 +202,7 @@ export function ratingAt(p: PlayerRating, at: number): number | null {
   return r;
 }
 
-export type RatedRow = { rank: number; playerId: string; name: string; rating: number; rd: number; sets: number; wins: number; peak: number | null; last: number; climb: number | null };
+export type RatedRow = { rank: number; playerId: string; name: string; rating: number; rd: number; sets: number; wins: number; peak: number | null; last: number; climb: number | null; chars?: string[] };
 
 /** The ranked list now: settled, recently active players by rating; `climb`: change over CLIMB_DAYS (null: new). */
 export function ratingList(players: Iterable<PlayerRating>, now: number): RatedRow[] {
@@ -155,7 +215,7 @@ export function ratingList(players: Iterable<PlayerRating>, now: number): RatedR
     .sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
   return rows.map((p, i) => {
     const then = ratingAt(p, climbFrom);
-    return { rank: i + 1, playerId: p.playerId, name: p.name, rating: Math.round(p.rating), rd: Math.round(p.rd), sets: p.sets, wins: p.wins, peak: p.peak, last: p.last, climb: then === null ? null : Math.round(p.rating) - then };
+    return { rank: i + 1, playerId: p.playerId, name: p.name, rating: Math.round(p.rating), rd: Math.round(p.rd), sets: p.sets, wins: p.wins, peak: p.peak, last: p.last, climb: then === null ? null : Math.round(p.rating) - then, ...(p.chars && { chars: p.chars }) };
   });
 }
 
@@ -168,7 +228,7 @@ export function tierOf(rank: number, total: number): Tier {
   return rank <= upTo(0.01) ? "s" : rank <= upTo(0.05) ? "a" : rank <= upTo(0.15) ? "b" : rank <= upTo(0.4) ? "c" : "d";
 }
 
-type Ratings = { players: PlayerRating[]; upsets: Upset[]; characters: CharacterVsRating[] };
+type Ratings = { players: PlayerRating[]; upsets: Upset[]; characters: CharacterVsRating[]; past: PastMonth[] };
 const KEPT_A_DAY = { stale: 3600, revalidate: 86400, expire: 7 * 86400 };
 
 /** Every rated player at a game's majors, and the upsets. Kept for a day and shared; a history change clears it. */
@@ -194,6 +254,19 @@ async function keptMajorRatings(game: GameKey): Promise<{ ratings: Ratings } | U
   }
 }
 
+/**
+ * The players worth keeping (round 1693): sure enough to be used anywhere, on a past month's list, or with a character
+ * to show. The rest, most of them, played a set or two at one major: no page uses their rating, and with every month's
+ * list beside them the whole would near the 2 MB a kept answer may be.
+ */
+export function keptPlayers(players: Map<string, PlayerRating>, past: PastMonth[]): PlayerRating[] {
+  const listed = new Set(past.flatMap((m) => m.rows.map((r) => r[0])));
+  const short = (x: number, digits: number) => Number(x.toFixed(digits));
+  return [...players.values()]
+    .filter((p) => p.rd < SETTLED_RD || listed.has(p.playerId) || p.chars)
+    .map((p) => ({ ...p, rating: short(p.rating, 2), rd: short(p.rd, 2), vol: short(p.vol, 6), history: p.rd < SETTLED_RD ? p.history : [] }));
+}
+
 async function readRatings(game: GameKey): Promise<Ratings> {
   const db = createGuestClient();
   const [links, majors, rows] = await Promise.all([getNameLinks(), allRows<{ slug: string; name: string; start_at: string }>((from, to) => db.from("majors").select("slug, name, start_at").eq("hidden", false).order("slug").range(from, to)), gameSets(game)]);
@@ -211,10 +284,10 @@ async function readRatings(game: GameKey): Promise<Ratings> {
     if (!a || !b || !(at > 0) || (r.winner !== 1 && r.winner !== 2)) continue;
     sets.push({ a, b, aName: tagOnly(r.p1_name), bName: tagOnly(r.p2_name), winner: r.winner, at, major: r.major_slug, majorName: major.name, round: r.round, ca: main(r.p1_chars), cb: main(r.p2_chars) });
   }
-  const { players, upsets, characters } = rateSets(sets);
+  const { players, upsets, characters, past } = rateSets(sets, Date.now());
   // Kept small: the biggest upsets of the last two years.
   const recent = Date.now() - 2 * 365 * DAY;
-  return { players: [...players.values()], upsets: upsets.filter((u) => u.at >= recent).sort((x, y) => x.chance - y.chance).slice(0, 200), characters };
+  return { players: keptPlayers(players, past), upsets: upsets.filter((u) => u.at >= recent).sort((x, y) => x.chance - y.chance).slice(0, 200), characters, past };
 }
 
 /** A rating's path by month (the last rating each month they played), the last `months` months: [month start ms, rating]. */
@@ -230,9 +303,23 @@ export function monthlyHistory(history: [number, number][], now: number, months 
   return [...byMonth];
 }
 
-/** The list (with each listed player's path by month, for their player page), the climbers and last year's upsets. */
-export type RatingBoard = { list: (RatedRow & { months: [number, number][] })[]; climbers: RatedRow[]; upsets: Upset[]; players: number; characters: CharacterVsRating[] };
-export const BOARD_LIST = 200;
+/** Each listed player's place at the end of each of the last RANK_MONTHS months: `null` when they weren't listed. */
+export const RANK_MONTHS = 36;
+export function placesByMonth(past: PastMonth[], ids: string[]): { months: string[]; places: Map<string, (number | null)[]> } {
+  const recent = past.slice(-RANK_MONTHS);
+  const places = new Map(ids.map((id) => [id, recent.map((): number | null => null)]));
+  recent.forEach((m, i) => m.rows.forEach(([id], k) => {
+    const row = places.get(id);
+    if (row) row[i] = k + 1;
+  }));
+  return { months: recent.map((m) => m.month), places };
+}
+
+/**
+ * The list (with each listed player's path by month, for their player page), the climbers and last year's upsets.
+ * `places` goes with `placeMonths`; `pastMonths` are all the months the list can be looked at for, oldest first.
+ */
+export type RatingBoard = { list: (RatedRow & { months: [number, number][]; places: (number | null)[] })[]; placeMonths: string[]; pastMonths: string[]; climbers: RatedRow[]; upsets: Upset[]; players: number; characters: CharacterVsRating[] };
 
 /** What the Rankings page shows, small enough to read on every visit: the list, the climbers and last year's upsets. */
 export async function ratingBoard(game: GameKey): Promise<RatingBoard> {
@@ -249,19 +336,70 @@ async function keptRatingBoard(game: GameKey): Promise<{ board: RatingBoard } | 
     return read;
   }
   cacheLife(KEPT_A_DAY);
-  const { players, upsets, characters } = read.ratings;
+  const { players, upsets, characters, past } = read.ratings;
   const now = Date.now();
   const list = ratingList(players, now);
   const yearAgo = now - 365 * DAY;
   const byId = new Map(players.map((p) => [p.playerId, p]));
+  const shown = list.slice(0, BOARD_LIST);
+  const { months, places } = placesByMonth(past, shown.map((r) => r.playerId));
   const board: RatingBoard = {
-    list: list.slice(0, BOARD_LIST).map((r) => ({ ...r, months: monthlyHistory(byId.get(r.playerId)?.history ?? [], now) })),
+    list: shown.map((r) => ({ ...r, months: monthlyHistory(byId.get(r.playerId)?.history ?? [], now), places: places.get(r.playerId)! })),
+    placeMonths: months,
+    pastMonths: past.map((m) => m.month),
     climbers: list.filter((r) => r.climb !== null && r.climb > 0).sort((a, b) => b.climb! - a.climb! || a.rank - b.rank).slice(0, 30),
     upsets: upsets.filter((u) => u.at >= yearAgo).slice(0, 40),
     players: list.length,
     characters,
   };
   return { board };
+}
+
+export type PastRow = { rank: number; playerId: string; name: string; rating: number; rd: number; climb: number | null; chars?: string[] };
+
+/** A past month's list, with each player's change over the three months before it (null: not listed then). */
+export function pastList(past: PastMonth[], month: string, nameOf: (id: string) => string): PastRow[] | null {
+  const at = past.findIndex((m) => m.month === month);
+  if (at < 0) return null;
+  const [y, m] = month.split("-").map(Number);
+  const before = new Date(Date.UTC(y, m - 1 - 3, 1)).toISOString().slice(0, 7);
+  const then = new Map(past.find((p) => p.month === before)?.rows.map(([id, r]) => [id, r]));
+  return past[at].rows.map(([playerId, rating, rd, chars], i) => ({ rank: i + 1, playerId, name: nameOf(playerId), rating, rd, climb: then.has(playerId) ? rating - then.get(playerId)! : null, ...(chars && { chars: chars.split("+") }) }));
+}
+
+/** The Rating list as it stood at the end of `month` ("2023-12"; ask only for one of the board's `pastMonths`). */
+export async function pastRatings(game: GameKey, month: string): Promise<PastRow[] | null> {
+  return orThrow(await keptPast(game, month)).list;
+}
+
+async function keptPast(game: GameKey, month: string): Promise<{ list: PastRow[] | null } | Unreadable> {
+  "use cache: remote";
+  cacheTag(MAJORS_TAG);
+  const read = await keptMajorRatings(game);
+  if (isUnreadable(read)) {
+    cacheLife("seconds");
+    return read;
+  }
+  cacheLife(KEPT_A_DAY);
+  const names = new Map(read.ratings.players.map((p) => [p.playerId, p.name]));
+  return { list: pastList(read.ratings.past, month, (id) => names.get(id) ?? id) };
+}
+
+/** Who each player in the saved sets mostly plays, by player id, for lists that aren't the ratings'. */
+export async function playerMains(game: GameKey): Promise<Record<string, string[]>> {
+  return orThrow(await keptMains(game)).mains;
+}
+
+async function keptMains(game: GameKey): Promise<{ mains: Record<string, string[]> } | Unreadable> {
+  "use cache: remote";
+  cacheTag(MAJORS_TAG);
+  const read = await keptMajorRatings(game);
+  if (isUnreadable(read)) {
+    cacheLife("seconds");
+    return read;
+  }
+  cacheLife(KEPT_A_DAY);
+  return { mains: Object.fromEntries(read.ratings.players.flatMap((p) => (p.chars ? [[p.playerId, p.chars]] : []))) };
 }
 
 /** Ratings now for these players, leaving out ones less sure than `maxRd` (the seeding helper's input). */

@@ -13,7 +13,7 @@ export type NavSection = "feed" | "discuss" | "events" | "play" | "learn" | "wat
 const SECTIONS: [NavSection, string[]][] = [
   ["feed", ["/", "/post", "/tags"]],
   ["discuss", ["/discuss"]],
-  ["events", ["/events", "/brackets", "/host", "/leagues", "/seasons", "/pickem", "/my-sets", "/sets", "/scenes"]],
+  ["events", ["/events", "/brackets", "/host", "/leagues", "/seasons", "/pickem", "/my-sets", "/sets", "/scenes", "/seeding"]],
   ["play", ["/play", "/ladder", "/online", "/strike", "/rulesets"]],
   ["learn", ["/new", "/improve", "/games", "/practice", "/frame-data", "/glossary", "/arcade"]],
   ["watch", ["/reels", "/videos", "/vods", "/clips", "/highlights", "/replays"]],

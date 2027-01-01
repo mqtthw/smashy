@@ -550,6 +550,21 @@ export async function resolveStartggLink(url: string): Promise<{ eventId: string
   return event ? { eventId: String(event.id), groupId: m[2] ?? null } : null;
 }
 
+/** The singles brackets a start.gg link leads to: the one event it names (`one`), or all of a tournament's, biggest
+ *  first. Null when there's no such event or tournament. */
+export async function startggSinglesEvents(url: string): Promise<{ one: boolean; events: { id: string; name: string; game: GameKey | null; entrants: number | null }[] } | null> {
+  const event = await resolveStartggLink(url);
+  if (event) return { one: true, events: [{ id: event.eventId, name: "", game: null, entrants: null }] };
+  const m = url.match(/start\.gg\/(tournament\/[^/?#\s]+)(\/event\/)?/i);
+  if (!m || m[2]) return null; // an event link start.gg doesn't know
+  type Raw = { tournament: { events: { id: string | number; name: string; type: number | null; numEntrants: number | null; videogame: { id: string | number } | null }[] | null } | null };
+  const { tournament } = await startggQuery<Raw>(`query E($slug: String!) { tournament(slug: $slug) { events { id name type numEntrants videogame { id } } } }`, { slug: m[1].toLowerCase() });
+  if (!tournament) return null;
+  // Type 1 is singles (5 is teams).
+  const events = (tournament.events ?? []).filter((e) => e.type === 1).map((e) => ({ id: String(e.id), name: e.name, game: gameOfEvent(e), entrants: e.numEntrants }));
+  return { one: false, events: events.sort((a, b) => (b.entrants ?? 0) - (a.entrants ?? 0)) };
+}
+
 // ---------- Bringing an event's players over to a Smashy bracket ----------
 
 export type StartggEntrantList = {

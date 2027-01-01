@@ -1,13 +1,18 @@
 // A player's rating from majors (round 1084, lib/majorRatings.ts) on their player page: for each game they're in the
 // Rating list for, the tier, rating, place, 90-day change, peak and a small line of their rating by month. Read from the
 // small shared list (the top 200 per game), not the whole set, since player pages are opened often. The page only
-// renders this for players who may be shown.
+// renders this for players who may be shown. Round 1693, after StartSeeder: their place among each of their characters'
+// players, and their place month by month (RankChart).
 import MoveMark from "@/components/ui/MoveMark";
 import Link from "next/link";
 import { GAMES, type GameKey } from "@/lib/games";
 import { placeIn } from "@/lib/i18n/core";
 import { getLang, getT } from "@/lib/i18n/server";
+import CharacterIcon from "@/components/CharacterIcon";
+import { characterName } from "@/lib/characters";
 import { CLIMB_DAYS, ratingBoard, type RatingBoard } from "@/lib/majorRatings";
+import { monthName, onlyCharacter, rankHref } from "@/lib/rankingQuery";
+import RankChart, { type RankPoint } from "./RankChart";
 import RatingTier from "./RatingTier";
 
 const GAMES_RATED: GameKey[] = ["melee", "ultimate", "pplus", "smash64"];
@@ -31,12 +36,21 @@ function Spark({ months, label }: { months: [number, number][]; label: string })
   );
 }
 
+/** From the first month they were listed. */
+const since = (points: RankPoint[]) => points.slice(points.findIndex((p) => p.rank));
+
 export default async function PlayerRating({ playerId }: { playerId: string }) {
   const boards = await Promise.all(GAMES_RATED.map((g) => ratingBoard(g).catch((): RatingBoard | null => null)));
   const rows = GAMES_RATED.flatMap((game, i) => {
     const board = boards[i];
     const row = board?.list.find((r) => r.playerId === playerId);
-    return board && row ? [{ game, row, total: board.players }] : [];
+    if (!board || !row) return [];
+    // Their place among each character's players; a character only they play says nothing.
+    const mains = (row.chars ?? []).flatMap((key) => {
+      const same = onlyCharacter(board.list, (r) => r.chars, key);
+      return same.length > 1 ? [{ key, rank: same.find((r) => r.playerId === playerId)!.rank, of: same.length }] : [];
+    });
+    return [{ game, row, mains, total: board.players, months: board.placeMonths }];
   });
   if (!rows.length) return null;
   const [t, lang] = await Promise.all([getT(), getLang()]);
@@ -44,8 +58,9 @@ export default async function PlayerRating({ playerId }: { playerId: string }) {
     <section aria-labelledby="player-rating" className="flex flex-col gap-2 px-4 pt-4">
       <h2 id="player-rating" className="font-bold">{t("history.rank.player.title")}</h2>
       <ul className="card rec">
-        {rows.map(({ game, row, total }) => (
-          <li key={game} className="flex items-center gap-3 px-4 py-2.5">
+        {rows.map(({ game, row, mains, total, months }) => (
+          <li key={game} className="flex flex-col gap-3 px-4 py-2.5">
+            <div className="flex items-center gap-3">
             <RatingTier rank={row.rank} total={total} t={t} />
             <span className="min-w-0 flex-1">
               <span className="fig block">
@@ -56,8 +71,17 @@ export default async function PlayerRating({ playerId }: { playerId: string }) {
                 {t("history.rank.player.place", { rank: lang === "fr" ? placeIn("fr", row.rank) : row.rank, n: total, game: GAMES[game].short })}
                 {row.peak && row.peak > row.rating ? ` · ${t("history.rank.player.peak", { peak: row.peak.toLocaleString(lang) })}` : ""}
               </Link>
+              {mains.map((m) => (
+                // Not for crawlers: a page for every character of every game is the same players again.
+                <Link key={m.key} href={rankHref({ game, view: "rating", char: m.key })} rel="nofollow" prefetch={false} className="mt-0.5 flex w-fit items-center gap-1.5 text-meta text-muted hover:underline">
+                  <CharacterIcon game={game} character={m.key} size={18} />
+                  {t("history.rank.player.character", { rank: lang === "fr" ? placeIn("fr", m.rank) : m.rank, n: m.of, character: characterName(game, m.key) ?? m.key })}
+                </Link>
+              ))}
             </span>
             <Spark months={row.months} label={t("history.rank.player.chart", { game: GAMES[game].short })} />
+            </div>
+            <RankChart label={t("history.rank.player.places", { game: GAMES[game].short })} points={since(months.map((m, i): RankPoint => ({ month: monthName(m, lang, "short"), rank: row.places[i] })).concat({ month: t("history.rank.today"), rank: row.rank }))} />
           </li>
         ))}
       </ul>

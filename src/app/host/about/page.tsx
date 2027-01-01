@@ -110,6 +110,7 @@ export default function HostAboutPage() {
         <Link href="/host/demo" className="btn btn-md btn-outline"><T k="hostsetup.about.tryDemo" /></Link>
         <Link href="/scenes" className="btn btn-md btn-ghost"><T k="hostsetup.about.rulesets" /></Link>
         <Link href="/host/guide" className="btn btn-md btn-ghost"><T k="hostsetup.about.checklist" /></Link>
+        <Link href="/seeding" className="btn btn-md btn-ghost"><T k="browse.seed.title" /></Link>
         <Link href="/host/results-file" className="btn btn-md btn-ghost"><T k="hostsetup.about.resultsFile" /></Link>
       </div>
     </article>

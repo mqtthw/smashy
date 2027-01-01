@@ -364,6 +364,7 @@ export default function EventsPage(props: PageProps<"/events">) {
               {/* For someone who has never entered one (the menu skin, round 910). */}
               <Link href="/new#first-local"><T k="browse.events.firstTime" /></Link>
               <Link href="/brackets"><T k="browse.events.openAnyBracket" /></Link>
+              <Link href="/seeding"><T k="browse.seed.title" /></Link>
               <Link href="/my-sets"><T k="browse.events.mySets" /></Link>
               <Link href="/leagues"><T k="league.title" /></Link>
               <Link href="/seasons"><T k="season.navLink" /></Link>

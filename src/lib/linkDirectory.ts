@@ -20,6 +20,8 @@ const SMASH_MAP: DirEntry = { title: "Smash Map", note: "Where players and event
 const OBS: DirEntry = { title: "OBS", note: "Free software to stream or record your games.", links: [go("Download", "https://obsproject.com/download")] };
 const TSH: DirEntry = { title: "Tournament Stream Helper", note: "Keeps player names, characters and scores on stream up to date, and can pull them from a start.gg bracket.", links: [go("Download", "https://github.com/joaorb64/TournamentStreamHelper")] };
 const EDITING: DirEntry = { title: "Video editing", note: "Free editing software and copyright-free music for clips and streams.", links: [go("DaVinci Resolve", "https://www.blackmagicdesign.com/products/davinciresolve/"), go("StreamBeats", "https://www.streambeats.com/")] };
+export const STARTSEEDER = "https://www.startseeder.com";
+const startSeeder = (path: string): DirEntry => ({ title: "StartSeeder", note: "Every player ranked from start.gg brackets, locals included, by region and character, and a tool that seeds your bracket from it.", links: [go("Rankings", `${STARTSEEDER}/global/${path}`), go("Seeding", `${STARTSEEDER}/seeding`)] });
 const TOP8: DirEntry = { title: "Top 8 graphics", note: "Make a top 8 results graphic by hand or from a start.gg bracket.", links: [go("Top8er", "https://www.top8er.com/")] };
 
 export const LINK_DIRECTORY: Partial<Record<GameKey, DirGroup[]>> = {
@@ -41,6 +43,7 @@ export const LINK_DIRECTORY: Partial<Record<GameKey, DirGroup[]>> = {
         { title: "Melee Discord servers", note: "A list of Melee community Discords and handy bots for your own server.", links: [go("Discord list", "https://melee.tv/discord")] },
         { title: "Majors and online events", note: "Upcoming Melee majors, plus a shared calendar of online events.", links: [go("Melee Majors", "https://meleemajors.gg/"), go("Online calendar", "https://calendar.google.com/calendar/u/0/embed?src=4k5refm631gogeoa8kacsb0ifs@group.calendar.google.com&ctz=America/New_York")] },
         SMASH_MAP,
+        startSeeder("melee"),
         { title: "Upsets.gg", note: "Fantasy brackets for big Melee events: pick winners and score points.", links: [go("Play", "https://upsets.gg/")] },
         { title: "Slippi card generator", note: "Make a shareable image with your Slippi tag and player info.", links: [go("Make a card", "https://slippicardgenerator.voidslayer.com/")] },
         { title: "Forums and Reddit", note: "Longer discussions on SmashBoards and r/SSBM.", links: [go("SmashBoards", "https://smashboards.com/forums/melee-discussion.12/"), go("r/SSBM", "https://reddit.com/r/SSBM")] },
@@ -103,6 +106,7 @@ export const LINK_DIRECTORY: Partial<Record<GameKey, DirGroup[]>> = {
       entries: [
         { title: "Reddit", note: "r/smashbros for everything Smash, r/CrazyHand for competitive Ultimate questions and help.", links: [go("r/smashbros", "https://www.reddit.com/r/smashbros"), go("r/CrazyHand", "https://www.reddit.com/r/CrazyHand")] },
         { title: "Liquipedia", note: "Results, brackets and player pages for big tournaments.", links: [go("Liquipedia Smash", "https://liquipedia.net/smash/Main_Page")] },
+        startSeeder("ultimate"),
         { title: "Live on Twitch", note: "Everyone streaming Ultimate right now.", links: [go("Browse streams", "https://www.twitch.tv/directory/category/super-smash-bros-ultimate")] },
         SMASH_MAP,
       ],
@@ -143,6 +147,7 @@ export const LINK_DIRECTORY: Partial<Record<GameKey, DirGroup[]>> = {
         { title: "r/SSBPM", note: "The P+ subreddit.", links: [go("r/SSBPM", "https://www.reddit.com/r/ssbpm")] },
         { title: "Liquipedia", note: "Results, brackets and player pages for P+ tournaments.", links: [go("Project+ on Liquipedia", "https://liquipedia.net/smash/Project_Plus")] },
         { title: "DubsRank", note: "All-time P+ and Project M player rankings from start.gg and Challonge brackets, with filters for country, state and character.", links: [go("P+ rankings", "https://dubsrank.gg/p+")] },
+        startSeeder("project-plus"),
         { title: "Streams and videos", note: "P+ streams on Twitch and the official YouTube channel.", links: [go("Twitch", "https://www.twitch.tv/search?term=Project%2B"), go("YouTube", "https://www.youtube.com/@ProjectPlusGame")] },
         SMASH_MAP,
       ],
