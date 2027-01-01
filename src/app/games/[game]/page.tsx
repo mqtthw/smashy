@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: PageProps<"/games/[game]">): 
   const { game } = await params;
   if (!isGame(game)) return { title: "Not found" };
   return {
-    title: `${GAMES[game].short} characters, guides & combos`,
+    title: `${GAMES[game].short} characters: guides, matchups & frame data`,
     description: `${GAMES[game].name} guides, combo videos, matchup notes, and tech for every character.`,
   };
 }

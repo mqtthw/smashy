@@ -201,3 +201,6 @@
 20270126060000_walk_in_claims.sql
 20270126080000_play_times.sql
 20270126100000_discord_locals.sql
+20270126120000_email_reminders.sql
+20270126140000_melee_results.sql
+20270126160000_melee_mains.sql

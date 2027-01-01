@@ -7,16 +7,19 @@ import GameBadge from "@/components/GameBadge";
 import EventRulesets from "@/components/scenes/EventRulesets";
 import { findWeekly } from "@/lib/events";
 import { weeklyTitle } from "@/lib/eventTitles";
+import FirstTime from "@/components/events/FirstTime";
 import NearbyEvents from "@/components/events/NearbyEvents";
 import { formatEventDate, formatEventTime } from "@/lib/format";
 import { getTournamentWinners, type EventWinners } from "@/lib/startgg";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import EventHeader from "@/components/events/EventHeader";
+import EmailReminders from "@/components/email/EmailReminders";
 import GoingButton from "@/components/events/GoingButton";
 import EventTimes, { zoneLabel } from "@/components/events/EventTimes";
 import { getGoing, weeklyRef } from "@/lib/rsvps";
 import { getUserId } from "@/lib/supabase/server";
 import Icon from "@/components/ui/Icon";
+import JoinReason from "@/components/ui/JoinReason";
 import { LangProvider } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
 import type { Lang, MessageKey, Values } from "@/lib/i18n/core";
@@ -78,6 +81,7 @@ async function WeeklyDetails({ params }: Pick<PageProps<"/events/weekly/[id]">, 
   const ref = weeklyRef(w.id, w.startAt);
   const going = await getGoing("weekly", ref, userId);
 
+  const usual = Math.max(0, ...w.games.map((g) => g.typicalEntrants));
   const mapsUrl = w.venueAddress
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(w.venueAddress)}`
     : null;
@@ -107,6 +111,7 @@ async function WeeklyDetails({ params }: Pick<PageProps<"/events/weekly/[id]">, 
               </>
             ),
           },
+          usual > 0 && { icon: "users", main: t("browse.weekly.about", { n: usual }), sub: <span className="mt-0.5 flex flex-wrap gap-1">{w.games.map((g) => <GameBadge key={g.game} game={g.game} />)}</span> },
         ]}
       />
 
@@ -117,14 +122,20 @@ async function WeeklyDetails({ params }: Pick<PageProps<"/events/weekly/[id]">, 
         </section>
       )}
 
-      <section className="card p-4 text-sm">
-        <p className="font-semibold">{t("browse.weekly.notPosted")}</p>
-        <p className="mt-1 text-muted">
-          {t("browse.weekly.runs", { series: w.seriesName, schedule: scheduleText(w.startAt, w.timezone, w.intervalDays, t, lang), n: w.editionsSeen })}
-        </p>
+      {/* The answer first (round 1698): when it runs, then where that comes from. */}
+      <section className="card p-4">
+        <p className="font-semibold">{t("browse.weekly.runs", { series: w.seriesName, schedule: scheduleText(w.startAt, w.timezone, w.intervalDays, t, lang) })}</p>
+        <p className="mt-1 text-sm text-muted">{t("browse.weekly.runsNote", { n: w.editionsSeen })}</p>
       </section>
 
       <GoingButton kind="weekly" eventRef={ref} {...going} signedIn={!!userId} calendarHref={`/events/weekly/${w.id}/calendar.ics`} />
+      {userId && going.mine && (
+        <Suspense fallback={null}>
+          <EmailReminders userId={userId} button />
+        </Suspense>
+      )}
+
+      {!userId && <JoinReason why={t("browse.event.joinPitch")} next={`/events/weekly/${w.id}`} t={t} />}
 
       {w.events?.some((e) => e.startAt) && (
         <section className="card p-4">
@@ -134,6 +145,8 @@ async function WeeklyDetails({ params }: Pick<PageProps<"/events/weekly/[id]">, 
         </section>
       )}
 
+      {/* One game's size is already at the top. */}
+      {(w.games.length > 1 || usual === 0) && (
       <section className="card p-4">
         <h2 className="mb-2 font-bold">{t("browse.weekly.usually")}</h2>
         <ul className="flex flex-col gap-2">
@@ -147,17 +160,9 @@ async function WeeklyDetails({ params }: Pick<PageProps<"/events/weekly/[id]">, 
           ))}
         </ul>
       </section>
+      )}
 
-      {/* The skill gap is what keeps people from a first or second local (Matthew's own story, round 1621). */}
-      <section className="card p-4">
-        <h2 className="mb-2 font-bold">{t("browse.weekly.first")}</h2>
-        <ul className="flex list-disc flex-col gap-2 pl-5 text-sm marker:text-muted">
-          <li>{t("people.new.local.s2")}</li>
-          <li>{t("browse.weekly.first.normal")}</li>
-          <li>{t("browse.weekly.first.goal")}</li>
-        </ul>
-        <Link href="/new#first-local" className="mt-2 inline-block text-sm text-brand">{t("browse.weekly.first.more")}</Link>
-      </section>
+      <FirstTime t={t} />
 
       <EventRulesets games={w.games.map((g) => g.game)} seriesId={w.id} seriesName={w.seriesName} />
 
@@ -175,10 +180,10 @@ async function WeeklyDetails({ params }: Pick<PageProps<"/events/weekly/[id]">, 
         </Suspense>
       </section>
 
-      {/* Someone from a search lands here and nowhere else (round 1640): what else is on nearby, and why to join. */}
+      {/* Someone from a search lands here and nowhere else (round 1640): what else is on nearby. */}
       {region && (
         <Suspense fallback={null}>
-          <NearbyEvents region={region} city={w.city} slug={w.lastEdition.slug} path={`/events/weekly/${w.id}`} signedIn={!!userId} lang={lang} t={t} />
+          <NearbyEvents region={region} city={w.city} slug={w.lastEdition.slug} lang={lang} t={t} />
         </Suspense>
       )}
     </article>

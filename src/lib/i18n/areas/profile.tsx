@@ -82,7 +82,6 @@ addEnglish({
   "people.err.openToEveryone": "Smashy is open to everyone now: just share the link.",
   "people.err.inviteFailed": "Couldn't make an invite. Please try again.",
   "people.err.tooManyMuted": "You can mute up to {n} words.",
-  "people.err.couldntSave": "Couldn't save. Please try again.",
   "people.err.pickPicture": "Pick a picture first.",
   "people.err.cityLong": "City name is too long.",
   "people.err.tagContact": "No links or contact info in your tag.",

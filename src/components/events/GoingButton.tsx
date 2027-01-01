@@ -21,10 +21,12 @@ type Props = {
   friends: { tag: string; handle: string; avatarUrl: string | null }[];
   signedIn: boolean;
   calendarHref: string;
+  /** Inside a card of its own (the page made for a new member, round 1696): no second card around it. */
+  bare?: boolean;
 };
 
 /** "I'm going" and "Interested" + how many are each (and which mutuals are going), plus Add to calendar. */
-export default function GoingButton({ kind, eventRef, total, interested, mine, friends, signedIn, calendarHref }: Props) {
+export default function GoingButton({ kind, eventRef, total, interested, mine, friends, signedIn, calendarHref, bare = false }: Props) {
   const t = useT();
   const [state, setOptimistic] = useOptimistic({ total, interested, mine });
   // Pressing the answer you already gave takes it back; pressing the other one switches.
@@ -46,7 +48,7 @@ export default function GoingButton({ kind, eventRef, total, interested, mine, f
   const others = state.total - (going ? 1 : 0);
 
   return (
-    <section className="card flex flex-col gap-3 p-4" aria-label={t("browse.going.label")}>
+    <section className={`flex flex-col gap-3 ${bare ? "" : "card p-4"}`} aria-label={t("browse.going.label")}>
       <div className="flex flex-wrap items-center gap-2">
         {signedIn ? (
           <>

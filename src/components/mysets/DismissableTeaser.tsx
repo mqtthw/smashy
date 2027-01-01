@@ -9,9 +9,9 @@ const subscribe = (fn: () => void) => {
   listeners.add(fn);
   return () => listeners.delete(fn);
 };
-const read = () => {
+const read = (key: string) => {
   try {
-    return window.localStorage.getItem(KEY);
+    return window.localStorage.getItem(key);
   } catch {
     return null;
   }
@@ -20,10 +20,11 @@ const read = () => {
 /**
  * Wraps the Feed's "You're up" bar with a close button (round 916, Matthew: it "should be dismissable").
  * Closing it hides the bar for that one set (`id`) in this browser; the next set, or the next call, has
- * another id and shows again. `glow` says it sits on the gold "you're up" bar.
+ * another id and shows again. `glow` says it sits on the gold "you're up" bar. `store`: where the closing is kept, for
+ * another kind of bar (round 1696).
  */
-export default function DismissableTeaser({ id, label, glow, children }: { id: string; label: string; glow?: boolean; children: React.ReactNode }) {
-  const dismissed = useSyncExternalStore(subscribe, read, () => null);
+export default function DismissableTeaser({ id, label, glow, store = KEY, children }: { id: string; label: string; glow?: boolean; store?: string; children: React.ReactNode }) {
+  const dismissed = useSyncExternalStore(subscribe, () => read(store), () => null);
   if (dismissed === id) return null;
   return (
     <div className="relative mx-4 mt-3">
@@ -34,7 +35,7 @@ export default function DismissableTeaser({ id, label, glow, children }: { id: s
         title={label}
         onClick={() => {
           try {
-            window.localStorage.setItem(KEY, id);
+            window.localStorage.setItem(store, id);
           } catch {}
           listeners.forEach((fn) => fn());
         }}

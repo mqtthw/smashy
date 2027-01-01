@@ -15,8 +15,9 @@ export function refusal(res: { status: number; headers: { get(name: string): str
   return [String(res.status), firewall && `stopped by Vercel's firewall (${firewall})`, vercel && `Vercel says ${vercel}`].filter(Boolean).join(", ");
 }
 
-export async function startHistoryFill(run = 1): Promise<void> {
-  const url = new URL(`${FILL_PATH}?run=${run}`, siteUrl());
+/** `meleeOnly`: the majors are all filled, so the run does only the results from every Melee event (round 1700). */
+export async function startHistoryFill(run = 1, meleeOnly = false): Promise<void> {
+  const url = new URL(`${FILL_PATH}?run=${run}${meleeOnly ? "&only=melee" : ""}`, siteUrl());
   const res = await fetch(url, { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` }, signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`Smash history fill run ${run} wasn't started: ${refusal(res)}`);
 }

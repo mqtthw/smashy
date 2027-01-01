@@ -625,6 +625,7 @@ export const historyFr: Record<keyof typeof historyEn, string> = {
   "history.arcade.react.rank.good": "Des mains rapides.",
   "history.arcade.react.rank.low": "Restez vigilant et recommencez.",
   "history.arcade.lc.title": "Entraînement au L-cancel",
+  "history.arcade.lc.all": "Tous",
   "history.arcade.lc.line": "Un aérien tombe. Appuyez juste avant l’atterrissage.",
   "history.arcade.lc.how": "Un personnage reste en l’air, puis tombe en faisant un aérien. Appuyez sur l’image (ou une touche) juste avant qu’il atterrisse : l’image de l’atterrissage ou les six précédentes comptent, comme dans Melee. Chaque personnage tombe à sa propre vitesse, et la moitié des chutes sont des chutes rapides. Dix chutes.",
   "history.arcade.lc.press": "L-cancel",

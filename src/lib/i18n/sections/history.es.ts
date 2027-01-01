@@ -625,6 +625,7 @@ export const historyEs: Record<keyof typeof historyEn, string> = {
   "history.arcade.react.rank.good": "Manos rápidas.",
   "history.arcade.react.rank.low": "Mantente atento y vuelve a intentarlo.",
   "history.arcade.lc.title": "Entrenador de L-cancel",
+  "history.arcade.lc.all": "Todos",
   "history.arcade.lc.line": "Cae un aéreo. Pulsa justo antes de aterrizar.",
   "history.arcade.lc.how": "Un personaje queda en el aire y luego cae haciendo un aéreo. Pulsa la imagen (o cualquier tecla) justo antes de que aterrice: cuenta el fotograma del aterrizaje o los seis anteriores, como en Melee. Cada personaje cae a su propia velocidad, y la mitad de las caídas son caídas rápidas. Diez caídas.",
   "history.arcade.lc.press": "L-cancel",

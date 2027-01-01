@@ -291,6 +291,8 @@ export const mediaJa: Record<keyof typeof mediaEn, string> = {
   "media.char.search": "検索",
   "media.char.librarySections": "ライブラリの項目",
   "media.char.frameData": "{name}のフレームデータ",
+  "media.char.join": "{name}を使っていますか？Smashyに登録すると、次の地元の大会、練習メニュー、フォローしたい上位プレイヤーをまとめたあなた専用のページができます。",
+  "media.char.joinLocal": "{name}を使っていますか？登録すると、Smashyが次の地元の大会を見つけます。",
   "media.char.ov.playstyle": "プレイスタイル",
   "media.char.ov.traits": "{name}ならではの特徴",
   "media.char.ov.strengths": "強み",

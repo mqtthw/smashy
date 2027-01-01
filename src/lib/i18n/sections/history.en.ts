@@ -625,6 +625,7 @@ export const historyEn = {
   "history.arcade.react.rank.good": "Quick hands.",
   "history.arcade.react.rank.low": "Stay on your toes and run it back.",
   "history.arcade.lc.title": "L-cancel trainer",
+  "history.arcade.lc.all": "Everyone",
   "history.arcade.lc.line": "An aerial falls. Press just before it lands.",
   "history.arcade.lc.how": "A character hangs in the air, then falls doing an aerial. Press the picture (or any key) just before they land: the landing frame or the six before it count, as in Melee. Each character falls at their own speed, and half the falls are fast falls. Ten falls.",
   "history.arcade.lc.press": "L-cancel",

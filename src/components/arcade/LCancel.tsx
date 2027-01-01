@@ -9,19 +9,21 @@ import GameStage from "@/components/arcade/GameStage";
 import { drawFrameAt } from "@/lib/frameLoop";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GAME_LOOK } from "@/components/arcade/ArcadeArt";
-import { Pips, Reveal } from "@/components/arcade/ArcadeBits";
+import { Picker, Pips, Reveal } from "@/components/arcade/ArcadeBits";
 import DetailSwitch from "@/components/arcade/DetailSwitch";
 import { MOVE_STATES, loadMoves, type MoveFile } from "@/components/arcade/MoveReplay";
 import { EndCard, GoButton, SAID, StartCard, useBackFromAway } from "@/components/arcade/TrainerCards";
 import { usePad } from "@/components/arcade/usePad";
 import { showToast } from "@/components/ui/Toaster";
 import { characterName } from "@/lib/characters";
+import { stockIconUrl } from "@/lib/mainBadge";
 import { padEdges } from "@/lib/gamepad";
 import type { MessageKey } from "@/lib/i18n/base";
 import { useT } from "@/lib/i18n/client";
-import { LCANCEL_ROUND, MISSED_AFTER, judgeCancel, lagAfter, nextDrop, pressFrame, type CancelVerdict, type Drop } from "@/lib/lcancel";
+import { LCANCEL_CAST, LCANCEL_ROUND, MISSED_AFTER, judgeCancel, lagAfter, nextDrop, pressFrame, type CancelVerdict, type Drop, type LcancelWho } from "@/lib/lcancel";
 import { LCANCEL_WINDOW, type Aerial } from "@/lib/lcancel.data";
 import { loadOutlines, loopFrame, paintFigure, picturesReady, type Outlines } from "@/lib/outlines";
+import { useLinkPick } from "@/lib/useLinkPick";
 import { useStoredState } from "@/lib/useStoredState";
 import { sharpen } from "@/lib/sharpCanvas";
 
@@ -109,6 +111,10 @@ export default function LCancel() {
   const [results, setResults] = useState<{ drop: Drop; result: Result }[]>([]);
   const [over, setOver] = useState(false);
   const [before, setBefore] = useState(0); // the best when this round began (round 1625: "New best!")
+  // Round 1696: one character to practice, or all of them ("all"). The best is shared: the window is the same for everyone.
+  const [whoStored, setWho] = useStoredState("arcade.lcancel.who", "all");
+  const who = (LCANCEL_CAST as string[]).includes(whoStored) ? (whoStored as LcancelWho) : null;
+  useLinkPick(LCANCEL_CAST, setWho);
   const [bestStored, setBest] = useStoredState("arcade.lcancel.best", "0");
   const best = Number(bestStored) || 0;
   // Read through a ref (round 1625): saving a new best must not run the last try's effect again, which dealt an 11th try.
@@ -126,9 +132,9 @@ export default function LCancel() {
   const score = hits.filter(Boolean).length;
 
   const begin = useCallback((last: Drop | null) => {
-    setRound({ drop: nextDrop(Math.random, last), hang: Math.round(HANG_MIN + Math.random() * (HANG_MAX - HANG_MIN)) });
+    setRound({ drop: nextDrop(Math.random, last, who), hang: Math.round(HANG_MIN + Math.random() * (HANG_MAX - HANG_MIN)) });
     setPhase("loading");
-  }, []);
+  }, [who]);
 
   const end = useCallback((of: Round, result: Result) => {
     if (live.current.phase === "done") return;
@@ -243,9 +249,13 @@ export default function LCancel() {
           : t("history.arcade.lc.missed", { ...said(drop), lag: drop.lag });
 
   const style = { "--tile": look.color } as React.CSSProperties;
+  const picker = <Picker label={t("history.arcade.di.victim")} options={[{ key: "all", label: t("history.arcade.lc.all") }, ...LCANCEL_CAST.map((c) => ({ key: c as string, label: characterName("melee", c) ?? c, icon: stockIconUrl({ game: "melee", character: c }) }))]} value={who ?? "all"} onPick={setWho} />;
   if (!started) {
     return (
-      <StartCard style={style} how={t("history.arcade.lc.how")} best={best} total={LCANCEL_ROUND} onPlay={() => { setStarted(true); begin(null); setBefore(best); }} />
+      <div className="flex flex-col gap-3">
+        {picker}
+        <StartCard style={style} how={t("history.arcade.lc.how")} best={best} total={LCANCEL_ROUND} onPlay={() => { setStarted(true); begin(null); setBefore(best); }} />
+      </div>
     );
   }
   if (over) {

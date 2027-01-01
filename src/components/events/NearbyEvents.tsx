@@ -1,6 +1,6 @@
 // "More smash in Texas" at the bottom of an event page (round 704): most visitors arrive from a Google search
 // for one tournament and leave after that page, so it lists up to 4 other upcoming tournaments in the same
-// region, plus a link to all of them. Guests also get one line on why to make an account. Reads only the
+// region, plus a link to all of them. Reads only the
 // saved lists (no start.gg request), and shows nothing when the region is unknown or has nothing else coming up.
 import Link from "next/link";
 import GameBadge from "@/components/GameBadge";
@@ -9,13 +9,11 @@ import { getBusyCities, getSavedUpcomingTournaments } from "@/lib/events";
 import { dateBadgeParts } from "@/lib/format";
 import type { MessageKey, Values } from "@/lib/i18n/core";
 import { regionName } from "@/lib/regions";
-import { signInPath } from "@/lib/returnTo";
 import { nearbyPicks } from "@/lib/nearbyPicks";
 
-/** `path`: the page to come back to after joining, when it isn't the tournament's own. */
-type Props = { region: string; slug: string; /** The event's own city, for a link to that city's page (round 1684). */ city?: string | null; path?: string; signedIn: boolean; lang: string; t: (key: MessageKey, values?: Values) => string };
+type Props = { region: string; slug: string; /** The event's own city, for a link to that city's page (round 1684). */ city?: string | null; lang: string; t: (key: MessageKey, values?: Values) => string };
 
-export default async function NearbyEvents({ region, slug, city, path = `/events/${slug}`, signedIn, lang, t }: Props) {
+export default async function NearbyEvents({ region, slug, city, lang, t }: Props) {
   const picks = nearbyPicks(await getSavedUpcomingTournaments(region).catch(() => []), slug);
   if (!picks.length) return null;
   const own = city ? (await getBusyCities(region).catch(() => [])).find((c) => c.slug === citySlugFor(city)) : undefined;
@@ -53,12 +51,6 @@ export default async function NearbyEvents({ region, slug, city, path = `/events
       <Link href={`/events?region=${encodeURIComponent(region)}`} className="block border-t border-line px-4 py-3 text-sm font-semibold text-brand hover:bg-surface">
         {t("browse.event.nearbyAll", { place })}
       </Link>
-      {!signedIn && (
-        <div className="flex items-center gap-3 border-t border-line bg-surface px-4 py-3">
-          <p className="min-w-0 flex-1 text-sm text-muted">{t("browse.event.joinPitch")}</p>
-          <Link prefetch={false} href={signInPath(path)} className="btn btn-sm btn-primary shrink-0">{t("browse.event.join")}</Link>
-        </div>
-      )}
     </section>
   );
 }

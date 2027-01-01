@@ -43,9 +43,6 @@ addEnglish({
   "play.pickem.err.finishProfile": "Finish setting up your profile first.",
   "play.pickem.err.saveFailed": "Couldn't save your picks. Please try again.",
   "play.pickem.err.clearFailed": "Couldn't clear your picks. Please try again.",
-  "play.pickem.err.champion": "Pick a champion from the list.",
-  "play.pickem.err.top8List": "Pick your top 8 from the list.",
-  "play.pickem.err.top8Count": "Your top 8 is 8 players, your champion included.",
   "play.pickem.sets.open": "Pick now",
   "play.pickem.sets.live": "Underway",
   "play.pickem.sets.done": "Finished",
@@ -58,9 +55,6 @@ addEnglish({
   "play.pickem.sets.right": "Right",
   "play.pickem.sets.wrong": "Wrong",
   "play.pickem.sets.signIn": "Sign in to pick sets",
-  "play.pickem.sets.err.notFound": "That set isn't in this bracket.",
-  "play.pickem.sets.err.locked": "That set has started: picks for it are closed.",
-  "play.pickem.sets.err.player": "Pick one of the two players.",
   "play.pickem.sets.err.saveFailed": "Couldn't save that pick. Please try again.",
 });
 

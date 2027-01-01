@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { contactInfoReason } from "@/lib/guardrails";
 import { cleanTag, handleProblem, tagProblem } from "@/lib/handles";
 import { handleIdeas, tagIdea } from "@/lib/tagIdeas";
-import { WELCOME_STEPS, WELCOME_TOTAL, readStep, stepAfter, stepNumber, worthReturningTo } from "@/lib/welcomeSteps";
+import { picksFrom, WELCOME_STEPS, WELCOME_TOTAL, readStep, stepAfter, stepNumber, worthReturningTo } from "@/lib/welcomeSteps";
 
 describe("the steps", () => {
   it("run from the tag to done, each counted once", () => {
@@ -21,7 +21,7 @@ describe("the steps", () => {
   });
   it("goes back to what someone was doing, but not just to the home page or their own profile", () => {
     for (const p of ["/host/new", "/players/1000?tab=sets", "/profiles", "/link/startgg"]) expect(worthReturningTo(p)).toBe(p);
-    for (const p of ["/", "/?game=melee", "/profile", "/profile#startgg", null]) expect(worthReturningTo(p)).toBeNull();
+    for (const p of ["/", "/start", "/start?main=melee.fox", "/?game=melee", "/profile", "/profile#startgg", null]) expect(worthReturningTo(p)).toBeNull();
   });
 });
 
@@ -43,5 +43,19 @@ describe("made-up names", () => {
       for (const h of ideas) expect(handleProblem(h), h).toBeNull();
     }
     expect(handleIdeas("マンゴー")[0]).toMatch(/^player\d{5}$/);
+  });
+});
+
+describe("picks from the page they joined from (round 1698)", () => {
+  it("knows a character's page, its Join button and a game's page", () => {
+    const fox = { games: ["melee"], mains: [{ game: "melee", character: "fox" }] };
+    expect(picksFrom("/games/melee/fox")).toMatchObject(fox);
+    expect(picksFrom("/start?main=melee.fox")).toMatchObject(fox);
+    expect(picksFrom("/start?main=ultimate.mr-game-and-watch").games).toEqual(["ultimate"]);
+    expect(picksFrom("/games/ultimate")).toEqual({ games: ["ultimate"], mains: [] });
+  });
+  it("picks nothing it isn't sure of", () => {
+    for (const p of [null, "/", "/start", "/start?main=chess.queen", "/events/melee", "/games/melee/fox/vs/marth"]) expect(picksFrom(p)).toEqual({ games: [], mains: [] });
+    expect(picksFrom("/start?main=melee.steve").mains).toEqual([]);
   });
 });

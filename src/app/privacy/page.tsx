@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Privacy policy", description: "What 
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="December 30, 2026">
+    <LegalPage title="Privacy policy" updated="January 1, 2027">
       <p>
         Smashy is a free community site for Super Smash Bros. players. This page explains, in plain words, what we
         collect, why, who else is involved, and how you can delete it. We don&apos;t sell your data, and we don&apos;t
@@ -38,6 +38,7 @@ export default function PrivacyPage() {
         <li><b>Invites:</b> which invite code you joined with, and the codes you make for friends (so admins can see who invited whom during the beta).</li>
         <li><b>Your settings</b>, like which notifications you want.</li>
         <li><b>Notification addresses:</b> when you turn notifications on, the address your browser or phone gives us for sending them (one per device). Turning notifications off deletes it, and one that stops working (say, the app was removed) is deleted the next time we send.</li>
+        <li><b>Emails about your locals</b>, only if you turn them on: that you did, and when the last one went out. We send them to the address you sign in with, about events you said you&apos;re going to and events in your city. Every email has a link that stops them, and you can switch them off on your profile.</li>
         <li><b>Messages:</b> your direct and group messages (text and photos) and reactions, kept until you or a moderator deletes them. Only the people in the chat can read them. Smashy staff look at a message only if someone in the chat reports it (the report includes the few messages before it). &ldquo;Typing…&rdquo; and &ldquo;Seen&rdquo; are sent live to the people in the chat and aren&apos;t stored.</li>
         <li><b>Your start.gg link</b>, if you connect it: your start.gg player ID, tag and results, used to show your tournament history and sets. If you don&apos;t have a Smashy picture yet, we copy your start.gg profile picture (after the same safety check); you can change or remove it any time.</li>
         <li><b>Reports</b> you send about posts, clips or chats, and moderators&apos; decisions.</li>
@@ -71,7 +72,7 @@ export default function PrivacyPage() {
       <ul>
         <li><b>Supabase</b> stores Smashy&apos;s database, photos and sign-ins.</li>
         <li><b>Vercel</b> hosts the website, keeps short technical logs (like errors) and measures page speed (Speed Insights, no cookies).</li>
-        <li><b>Gmail</b> (Google) sends Smashy&apos;s sign-in emails.</li>
+        <li><b>Resend</b> sends Smashy&apos;s emails: sign-in links and, if you turn them on, emails about your locals. It gets your email address and the email&apos;s text.</li>
         <li><b>Discord</b>, if you sign in with Discord, and <b>Apple</b>, if you sign in with Apple. Discord servers that add the Smashy bot also get the event and bracket updates their organizers choose to post there. If you connect a Discord channel, we keep its webhook link, private, until you disconnect it.</li>
         <li><b>Google Firebase</b> (Android app) and <b>Apple</b> (iPhone app) deliver notifications to your phone. They get the notification&apos;s text and your phone&apos;s notification address.</li>
         <li><b>start.gg and parry.gg</b> provide tournament, bracket and results information.</li>

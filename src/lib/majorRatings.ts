@@ -13,6 +13,7 @@ import { gameSets } from "./gameSets";
 import { idle, NEW_PLAYER, update, winChance, type Glicko } from "./glicko2";
 import { sideId, startggCharacterKey, tagOnly } from "./majorSets";
 import { MAJORS_TAG } from "./majors";
+import { meleeCharacterCounts } from "./meleeMains";
 import { getNameLinks } from "./playerLinks";
 import { errorText, isUnreadable, orThrow, unreadable, type Unreadable } from "./savedRead";
 import { allRows } from "./supabase/allRows";
@@ -72,13 +73,17 @@ export const BOARD_LIST = 200;
  *  when it's a quarter of them (three at least). `picks`: [when, character] of each set start.gg has a character for. */
 export function mainsAt(picks: [number, string][] | undefined, at: number): string[] {
   const n = new Map<string, number>();
-  let all = 0;
   for (const [t, key] of picks ?? []) {
     if (t > at || t <= at - MAINS_DAYS * DAY) continue;
     n.set(key, (n.get(key) ?? 0) + 1);
-    all++;
   }
-  const by = [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  return mainsOf([...n]);
+}
+
+/** The same from counts: [character, sets]. */
+export function mainsOf(counts: [string, number][]): string[] {
+  const all = counts.reduce((sum, [, k]) => sum + k, 0);
+  const by = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   return by.slice(0, 2).filter(([, k], i) => (i ? k >= 3 && k >= all / 4 : k >= 2)).map(([key]) => key);
 }
 
@@ -285,6 +290,15 @@ async function readRatings(game: GameKey): Promise<Ratings> {
     sets.push({ a, b, aName: tagOnly(r.p1_name), bName: tagOnly(r.p2_name), winner: r.winner, at, major: r.major_slug, majorName: major.name, round: r.round, ca: main(r.p1_chars), cb: main(r.p2_chars) });
   }
   const { players, upsets, characters, past } = rateSets(sets, Date.now());
+  // Melee players whose sets at majors never said who they use: from their sets at every other event (round 1701).
+  if (game === "melee") {
+    const counts = await meleeCharacterCounts([...players.values()].filter((p) => !p.chars && p.rd < SETTLED_RD).map((p) => p.playerId));
+    for (const [id, list] of counts) {
+      const chars = mainsOf(list);
+      const p = players.get(id);
+      if (p && chars.length) players.set(id, { ...p, chars });
+    }
+  }
   // Kept small: the biggest upsets of the last two years.
   const recent = Date.now() - 2 * 365 * DAY;
   return { players: keptPlayers(players, past), upsets: upsets.filter((u) => u.at >= recent).sort((x, y) => x.chance - y.chance).slice(0, 200), characters, past };

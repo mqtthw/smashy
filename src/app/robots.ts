@@ -19,7 +19,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/admin", "/api/", "/auth/", "/messages", "/notifications", "/saved", "/profile", "/my-sets", "/welcome", "/invite", "/link/", "/discuss/new", "/discuss?*sort=", "/discuss?*flair=", "/discuss?*nr=", "/highlights/new", "/reels/share", "/design", "/sets/", "/players/compare", "/brackets/", "/*/calendar.ics", "/*?*tab=players", "/*?*before=", "/*?*at="],
+        disallow: ["/admin", "/api/", "/auth/", "/messages", "/notifications", "/saved", "/profile", "/my-sets", "/welcome", "/start", "/invite", "/link/", "/discuss/new", "/discuss?*sort=", "/discuss?*flair=", "/discuss?*nr=", "/highlights/new", "/reels/share", "/design", "/email/", "/sets/", "/players/compare", "/brackets/", "/*/calendar.ics", "/*?*tab=players", "/*?*before=", "/*?*at="],
       },
     ],
     sitemap: `${base}/sitemap.xml`,

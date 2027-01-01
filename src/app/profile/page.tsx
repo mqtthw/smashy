@@ -20,6 +20,7 @@ import MyInvites from "./MyInvites";
 import GettingStarted from "./GettingStarted";
 import MyInviteLink from "./MyInviteLink";
 import NotificationSettings from "./NotificationSettings";
+import EmailReminders from "@/components/email/EmailReminders";
 import MainIconsToggle from "./MainIconsToggle";
 import SpoilerModeToggle from "./SpoilerModeToggle";
 import DockSetting from "./DockSetting";
@@ -312,6 +313,9 @@ async function ProfileContent({ searchParams }: { searchParams: PageProps<"/prof
         <h2 className="text-meta font-semibold uppercase tracking-wide text-muted">{t("people.profile.notifications")}</h2>
         <PushToggle />
         <MajorAlertsToggle on={Boolean(profile.notify_majors)} />
+        <Suspense fallback={null}>
+          <EmailReminders userId={userId} />
+        </Suspense>
         <NotificationSettings muted={(profile.notification_mutes as string[] | null) ?? []} />
       </section>
 

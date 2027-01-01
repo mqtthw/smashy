@@ -13,6 +13,7 @@ import { LCANCEL_CHARS, LCANCEL_DIVIDE, LCANCEL_WINDOW, type Aerial, type Lcance
 import { SCREEN_FRAMES } from "@/lib/reactionTest";
 
 export const LCANCEL_ROUND = 10;
+export const LCANCEL_CAST = Object.keys(LCANCEL_CHARS) as LcancelWho[];
 export const AERIALS: Aerial[] = ["nair", "fair", "bair", "uair", "dair"];
 export type LcancelWho = keyof typeof LCANCEL_CHARS;
 /** How many frames a fall lasts: a random count between these. */
@@ -49,9 +50,9 @@ export function heightFor(c: Pick<LcancelChar, "gravity" | "fall" | "fastFall">,
 
 export type Drop = { who: LcancelWho; move: Aerial; fast: boolean; height: number; ys: number[]; /** The frame they land on. */ land: number; lag: number };
 
-/** The next fall: a character and aerial (not the same pair as the last), fast-falling half the time, lasting long enough to time by eye. */
-export function nextDrop(random: () => number, last?: Pick<Drop, "who" | "move"> | null): Drop {
-  const names = Object.keys(LCANCEL_CHARS) as LcancelWho[];
+/** The next fall: a character and aerial (not the same pair as the last), fast-falling half the time, lasting long enough to time by eye. `only`: one character (round 1696). */
+export function nextDrop(random: () => number, last?: Pick<Drop, "who" | "move"> | null, only?: LcancelWho | null): Drop {
+  const names = only ? [only] : LCANCEL_CAST;
   let who = names[Math.floor(random() * names.length)];
   let move = AERIALS[Math.floor(random() * AERIALS.length)];
   if (last && who === last.who && move === last.move) {

@@ -263,6 +263,7 @@ addEnglish({
   "history.arcade.name.rank.top": "You know the top players by their play.",
   "history.arcade.name.rank.good": "You know your top players.",
   "history.arcade.name.rank.low": "Watch more sets and run it back.",
+  "history.arcade.lc.all": "Everyone",
   "history.arcade.lc.how": "A character hangs in the air, then falls doing an aerial. Press the picture (or any key) just before they land: the landing frame or the six before it count, as in Melee. Each character falls at their own speed, and half the falls are fast falls. Ten falls.",
   "history.arcade.lc.press": "L-cancel",
   "history.arcade.lc.hint": "Press the picture or any key just before the landing.",

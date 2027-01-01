@@ -37,6 +37,7 @@ src/lib/digest.ts
 src/lib/discord.ts
 src/lib/discordBot.ts
 src/lib/discovery.ts
+src/lib/emailReminders.ts
 src/lib/errorLog.ts
 src/lib/events.ts
 src/lib/guestLookup.ts
@@ -54,6 +55,7 @@ src/lib/hostedTeams.ts
 src/lib/i18n/recipients.ts
 src/lib/invites.ts
 src/lib/ladderData.ts
+src/lib/localEmailRun.ts
 src/lib/localsPostRun.ts
 src/lib/majorEvents.ts
 src/lib/majorSets.ts
@@ -61,6 +63,8 @@ src/lib/majorStandings.ts
 src/lib/majorSuggestions.ts
 src/lib/majorVods.ts
 src/lib/majors.ts
+src/lib/meleeFill.ts
+src/lib/meleeMains.ts
 src/lib/messages.ts
 src/lib/moderation.ts
 src/lib/official.ts

@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { followPlayer, unfollowPlayer } from "@/app/players/actions";
 import { useT } from "@/lib/i18n/client";
 
-export default function FollowPlayerButton({ playerId, tag, following, signedIn }: { playerId: string; tag: string; following: boolean; signedIn: boolean }) {
+export default function FollowPlayerButton({ playerId, tag, following, signedIn, compact = false }: { playerId: string; tag: string; following: boolean; signedIn: boolean; /** In a list (round 1696): says who it follows, and no line under it. */ compact?: boolean }) {
   const t = useT();
   const [on, setOn] = useState(following);
   const [error, setError] = useState<string | null>(null);
@@ -39,10 +39,10 @@ export default function FollowPlayerButton({ playerId, tag, following, signedIn 
 
   return (
     <div className="flex flex-col items-center gap-1">
-      <button type="button" onClick={toggle} disabled={pending} aria-pressed={on} className={`btn btn-md ${on ? "btn-outline" : "btn-primary"}`}>
+      <button type="button" onClick={toggle} disabled={pending} aria-pressed={on} aria-label={compact ? `${t("people.follow.button")}: ${tag}` : undefined} className={`btn ${compact ? "btn-sm" : "btn-md"} ${on ? "btn-outline" : "btn-primary"}`}>
         {on ? t("people.follow.following") : t("people.follow.button")}
       </button>
-      {on && !error && <p className="text-meta text-muted">{t("people.follow.private")}</p>}
+      {on && !error && !compact && <p className="text-meta text-muted">{t("people.follow.private")}</p>}
       {error && <p role="alert" className="text-meta text-danger">{error}</p>}
     </div>
   );

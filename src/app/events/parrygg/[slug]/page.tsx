@@ -9,7 +9,6 @@ import { Suspense } from "react";
 import GameBadge from "@/components/GameBadge";
 import NearbyEvents from "@/components/events/NearbyEvents";
 import { REGIONS, regionFromGeo } from "@/lib/regions";
-import { getUserId } from "@/lib/supabase/server";
 import { LiveDot } from "@/components/majors/MajorParts";
 import NewTab from "@/components/ui/NewTab";
 import EventHeader from "@/components/events/EventHeader";
@@ -36,8 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** "More smash in Florida": other upcoming tournaments in the same region, as on start.gg tournaments' pages. */
 async function ParryNearby({ region, slug, lang }: { region: string; slug: string; lang: string }) {
-  const [userId, tr] = await Promise.all([getUserId(), getT()]);
-  return <NearbyEvents region={region} slug={slug} signedIn={!!userId} lang={lang} t={tr} />;
+  return <NearbyEvents region={region} slug={slug} lang={lang} t={await getT()} />;
 }
 
 async function Details({ params }: Props) {

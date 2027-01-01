@@ -625,6 +625,7 @@ export const historyJa: Record<keyof typeof historyEn, string> = {
   "history.arcade.react.rank.good": "手が速い。",
   "history.arcade.react.rank.low": "集中して、もう一回！",
   "history.arcade.lc.title": "着地キャンセル練習",
+  "history.arcade.lc.all": "全員",
   "history.arcade.lc.line": "空中攻撃で落下。着地の直前に押そう。",
   "history.arcade.lc.how": "キャラクターが空中で止まり、空中攻撃をしながら落ちてきます。着地の直前に画面（または好きなキー）を押してください。Meleeと同じく、着地フレームとその前の6フレームが有効です。落下速度はキャラクターごとに違い、半分は急降下です。全10回。",
   "history.arcade.lc.press": "着地キャンセル",

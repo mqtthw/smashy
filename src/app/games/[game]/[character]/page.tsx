@@ -11,6 +11,10 @@ import { unixNow } from "@/lib/format";
 import { logError } from "@/lib/errorLog";
 import { GAMES, GAME_KEYS, type GameKey } from "@/lib/games";
 import { getMatchupCounts, getTopHighlights } from "@/lib/highlights";
+import { RANKED_GAMES } from "@/lib/rankingQuery";
+import { ratingBoard } from "@/lib/majorRatings";
+import TopPlayers from "@/components/stats/TopPlayers";
+import JoinReason from "@/components/ui/JoinReason";
 import { characterContent } from "@/lib/matchupPairs";
 import MatchupGrid from "@/components/hub/MatchupGrid";
 import CharacterHistory, { characterHistoryData } from "@/components/history/CharacterHistory";
@@ -65,10 +69,28 @@ export async function generateMetadata({ params }: PageProps<"/games/[game]/[cha
   const { game, character } = await params;
   const name = isGame(game) ? characterName(game, character) : null;
   if (!isGame(game) || !name) return { title: "Not found" };
+  const rated = RANKED_GAMES.includes(game) ? ((await ratingBoard(game).catch(() => null))?.list.filter((r) => r.chars?.includes(character)).length ?? 0) : 0;
+  const topics = characterTopics(game, character, rated >= 2);
   return {
-    title: `${name} (${GAMES[game].short}) guides, combos & tech`,
-    description: `Community ${name} resources for ${GAMES[game].name}: guides, combo videos, matchup notes, tech, and frame data, ranked by upvotes.`,
+    title: `${name} (${GAMES[game].short}) guide: ${topics.slice(0, 3).join(", ")}`,
+    description: `${name} in ${GAMES[game].name}: ${topics.join(", ")}, all on one page.`,
   };
+}
+
+/** What a character's page really has, in the words people search (round 1698). English only, like the other page titles. */
+function characterTopics(game: GameKey, character: string, players: boolean): string[] {
+  const overview = characterOverview(game, character);
+  const has = (list: unknown[] | undefined) => !!list?.length;
+  return [
+    (has(overview?.strengths) || has(overview?.weaknesses)) && "strengths and weaknesses",
+    !overview?.strengths.length && !!overview && "playstyle",
+    "matchups",
+    (game === "melee" || frameDataLinks(game, character, "").length > 0) && "frame data",
+    players && "top players",
+    has(ultimateGuides(game, character)) && "guide videos",
+    !!CHARACTER_LIBRARIES[game]?.[character] && "combo and tech links",
+    !!characterDiscord(game, character) && "the character's Discord",
+  ].filter((x): x is string => !!x);
 }
 
 async function CharacterHub({ params, searchParams }: Pick<PageProps<"/games/[game]/[character]">, "params" | "searchParams">) {
@@ -238,6 +260,16 @@ async function CharacterHub({ params, searchParams }: Pick<PageProps<"/games/[ga
           </p>
         </section>
       )}
+
+      {/* "Who's the best Fox?" (round 1698): from Smashy's ratings, when at least two are rated. */}
+      {RANKED_GAMES.includes(game) && (
+        <Suspense fallback={null}>
+          <TopPlayers game={game} character={character} userId={userId} lang={lang} t={t} />
+        </Suspense>
+      )}
+
+      {/* One reason to join, after the answers. It opens the page made for them, with this character already picked. */}
+      {!userId && <JoinReason why={t(RANKED_GAMES.includes(game) ? "media.char.join" : "media.char.joinLocal", { name })} next={`/start?main=${game}.${character}`} t={t} />}
 
       <GameTrainers game={game} t={t} />
 
@@ -455,7 +487,6 @@ async function CharacterHub({ params, searchParams }: Pick<PageProps<"/games/[ga
           </div>
         )}
       </section>
-      {!userId && <p className="text-center text-xs text-muted">{t("media.signedInMore")}</p>}
     </LangProvider>
   );
 }

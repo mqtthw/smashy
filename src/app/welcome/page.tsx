@@ -1,23 +1,22 @@
-import IntentLink from "@/components/ui/IntentLink";
 import { getRegionEvents } from "@/lib/events";
-import { whenLabel } from "@/lib/format";
-import { parseMains } from "@/lib/characters";
-import { isGameKey } from "@/lib/games";
+import { parseMains, type Main } from "@/lib/characters";
+import { isGameKey, type GameKey } from "@/lib/games";
 import { tagFromSignIn } from "@/lib/signupPrefill";
 import { detectedRegion } from "@/lib/viewerRegion";
-import { HOME_REGION, isRegion, regionName } from "@/lib/regions";
+import { HOME_REGION, isRegion } from "@/lib/regions";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { Suspense, type CSSProperties } from "react";
+import { Suspense } from "react";
 import { INVITE_COOKIE } from "@/lib/invites";
 import { RETURN_COOKIE, safeReturnPath } from "@/lib/returnTo";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { AreaStep, BirthdayStep, PlayStep, SlotCard, TagStep } from "./steps";
 import { PageSkeleton } from "@/components/ui/Skeleton";
+import MadeForYou, { StartDoors } from "@/components/start/MadeForYou";
 import { LangProvider } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
-import { readStep, worthReturningTo } from "@/lib/welcomeSteps";
+import { picksFrom, readStep, worthReturningTo } from "@/lib/welcomeSteps";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT())("ui.title.welcome") };
@@ -63,47 +62,28 @@ async function Step({ searchParams }: Props) {
 
   const region = isRegion(profile.region) ? profile.region : ((await detectedRegion()) ?? HOME_REGION);
   const me = { tag: profile.tag, handle: profile.handle, city: profile.home_city, games: (profile.games ?? []).filter(isGameKey), mains: parseMains(profile.mains) };
-  if (step === "play") return <PlayStep key={JSON.stringify([me.games, me.mains])} me={me} />;
+  if (step === "play") {
+    const start = me.games.length || me.mains.length ? me : { ...me, ...picksFrom(back) }; // what the page they came from says
+    return <PlayStep key={JSON.stringify([start.games, start.mains])} me={start} />;
+  }
   if (step === "birthday") return <BirthdayStep me={me} currentYear={new Date().getFullYear()} />;
   if (step === "area") return <AreaStep key={JSON.stringify([region, me.city])} me={me} region={region} cities={await citiesIn(region)} />;
 
-  // Done. Someone who was in the middle of something goes back to it; everyone else gets places to start.
+  // Done. Someone who was in the middle of something goes back to it (the Feed points them to /start later); everyone
+  // else gets the page made for them (round 1696: a next local, one trainer, players to follow).
   const task = worthReturningTo(back);
   if (task) redirect(task);
-  return <Done me={me} region={region} />;
+  return <Done me={me} region={region} userId={userId} />;
 }
 
-async function Done({ me, region }: { me: Parameters<typeof SlotCard>[0]; region: string }) {
-  const [t, lang, events] = await Promise.all([getT(), getLang(), getRegionEvents(region).catch(() => null)]);
-  const plays = me.games ?? [];
-  const coming = events?.tournaments ?? [];
-  // The next one with a game they play, else simply the next one.
-  const next = (plays.length ? coming.find((e) => e.events.some((x) => plays.includes(x.game))) : undefined) ?? coming[0];
-  const doors = [
-    { href: "/events", title: t("ui.guest.new.s.local"), sub: next ? `${next.name} · ${whenLabel(next, undefined, lang)}` : t("ui.guest.new.s.localText") },
-    { href: "/new", title: t("feed.discuss.newToSmash"), sub: t("ui.guest.new.s.startText") },
-    { href: "/profile#startgg", title: t("feed.welcome.claim"), sub: t("feed.welcome.claimNote") },
-  ];
+async function Done({ me, region, userId }: { me: { tag: string; city: string | null; games: GameKey[]; mains: Main[] } & Parameters<typeof SlotCard>[0]; region: string; userId: string }) {
+  const [t, lang] = await Promise.all([getT(), getLang()]);
   return (
     <div className="flex flex-col gap-5">
       <SlotCard {...me} land />
-      <header>
-        <h1 className="text-2xl font-bold">{t("feed.welcome.in", { tag: me.tag })}</h1>
-        {coming.length > 0 && <p className="mt-1 text-muted">{t("feed.welcome.coming", { n: coming.length, region: regionName(region) })}</p>}
-      </header>
-      <ul className="menu-list" style={{ "--rows": doors.length, gridTemplateColumns: "minmax(0, 1fr)" } as CSSProperties}>
-        {doors.map((d) => (
-          <li key={d.href}>
-            <IntentLink href={d.href} className="menu-bar">
-              <span className="menu-bar-text pr-6">
-                <span className="menu-bar-title">{d.title}</span>
-                <span className="menu-bar-sub line-clamp-2">{d.sub}</span>
-              </span>
-            </IntentLink>
-          </li>
-        ))}
-      </ul>
-      <IntentLink href="/" className="btn btn-lg btn-outline">{t("feed.welcome.toFeed")}</IntentLink>
+      <h1 className="text-2xl font-bold">{t("feed.welcome.in", { tag: me.tag })}</h1>
+      <MadeForYou me={{ userId, city: me.city, games: me.games, mains: me.mains, region }} lang={lang} t={t} />
+      <StartDoors t={t} />
     </div>
   );
 }

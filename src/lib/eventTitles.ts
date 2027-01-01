@@ -39,3 +39,11 @@ export function regionEventsText(code: string): { title: string; description: st
     description: `Upcoming Super Smash Bros. tournaments and weeklies in ${place}: dates, places, sign-ups and results for Ultimate, Melee and more.`,
   };
 }
+
+/** An upcoming tournament's description: "Sun, Jan 3 at 2:30 PM CST · Spider House, 2908 Fruth St, Austin, TX · Melee, P+ · 23 signed up, sign-ups open". */
+export function upcomingText(t: { date: string; time: string; venue: string | null; address: string | null; city: string | null; games: string; signedUp: number | null; open: boolean }): string {
+  const place = t.address ?? t.city;
+  const where = [t.venue && !(place && has(place, t.venue)) ? t.venue : null, place].filter(Boolean).join(", ") || "Location TBA";
+  const signups = [t.signedUp ? `${t.signedUp} signed up` : null, t.open ? "sign-ups open" : null].filter(Boolean).join(", ");
+  return [`${t.date} at ${t.time}`, where, t.games, signups].filter(Boolean).join(" · ");
+}

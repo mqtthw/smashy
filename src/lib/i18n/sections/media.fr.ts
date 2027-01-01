@@ -291,6 +291,8 @@ export const mediaFr: Record<keyof typeof mediaEn, string> = {
   "media.char.search": "Rechercher",
   "media.char.librarySections": "Sections de la bibliothèque",
   "media.char.frameData": "Frame data de {name}",
+  "media.char.join": "Tu joues {name} ? Inscris-toi pour une page faite pour toi : ton prochain local, de quoi t'entraîner et les meilleurs joueurs à suivre.",
+  "media.char.joinLocal": "Tu joues {name} ? Inscris-toi et Smashy trouvera ton prochain local.",
   "media.char.ov.playstyle": "Style de jeu",
   "media.char.ov.traits": "Ce qui rend {name} différent",
   "media.char.ov.strengths": "Points forts",

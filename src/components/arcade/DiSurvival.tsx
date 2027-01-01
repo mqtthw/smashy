@@ -27,6 +27,7 @@ import { loadOutlines, paintFigure, picturesReady, type Outlines, lessMotion, lo
 import type { MessageKey } from "@/lib/i18n/base";
 import { useT } from "@/lib/i18n/client";
 import { FPS, framesAt } from "@/lib/techChase";
+import { useLinkPick } from "@/lib/useLinkPick";
 import { useStoredState } from "@/lib/useStoredState";
 import { padEdges } from "@/lib/gamepad";
 import { usePad } from "@/components/arcade/usePad";
@@ -276,6 +277,7 @@ export default function DiSurvival() {
   // Round 1625: remembered in this browser, as the tech chase remembers who you play.
   const [victimStored, setVictim] = useStoredState("arcade.di.victim", "fox");
   const victim: Victim = (DI_VICTIMS as readonly string[]).includes(victimStored) ? (victimStored as Victim) : "fox";
+  useLinkPick(DI_VICTIMS, setVictim); // ?as=fox (round 1696)
   const [stageStored, setStage] = useStoredState("arcade.di.stage", "fd");
   const stage: StageKey = (STAGE_KEYS as readonly string[]).includes(stageStored) ? (stageStored as StageKey) : "fd";
   // Set to go on from a result early (round 1019); the frame loop reads it.

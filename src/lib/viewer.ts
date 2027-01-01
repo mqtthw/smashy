@@ -7,11 +7,11 @@ import { createClient } from "./supabase/server";
  * (round 749: the Feed and Events used to read it three times, once for each). Null: no profile yet.
  * A failed read throws, so each asker below picks its own safe answer.
  */
-const myProfile = cache(async (userId: string): Promise<{ games: string[]; region: string | null; homeCity: string | null } | null> => {
+const myProfile = cache(async (userId: string): Promise<{ games: string[]; region: string | null; homeCity: string | null; joined: string | null } | null> => {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("profiles").select("games, region, home_city").eq("id", userId).maybeSingle();
+  const { data, error } = await supabase.from("profiles").select("games, region, home_city, created_at").eq("id", userId).maybeSingle();
   if (error) throw new Error(error.message);
-  return data ? { games: (data.games as string[] | null) ?? [], region: data.region ?? null, homeCity: data.home_city ?? null } : null;
+  return data ? { games: (data.games as string[] | null) ?? [], region: data.region ?? null, homeCity: data.home_city ?? null, joined: data.created_at ?? null } : null;
 });
 
 /**
@@ -50,6 +50,16 @@ export async function getMyGames(userId: string | null): Promise<string[]> {
     return (await myProfile(userId))?.games ?? [];
   } catch {
     return [];
+  }
+}
+
+/** When the signed-in player made their profile (null for guests, none, or a failed read). */
+export async function getMyJoinDate(userId: string | null): Promise<string | null> {
+  if (!userId) return null;
+  try {
+    return (await myProfile(userId))?.joined ?? null;
+  } catch {
+    return null;
   }
 }
 

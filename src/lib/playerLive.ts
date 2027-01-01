@@ -5,6 +5,7 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import { gameOfEvent, type GameKey } from "./games";
 import { startggQuery } from "./startgg";
+import { errorText, orThrow, unreadable, type Unreadable } from "./savedRead";
 import { summarizeRun, type LiveRun, type LiveRunSet, type LiveSetSide } from "./playerLiveSummary";
 
 export type PlayerLive = LiveRun & {
@@ -36,8 +37,27 @@ const side = (s: RawSlot | undefined): LiveSetSide => ({
 });
 
 export async function getPlayerLive(playerId: string): Promise<PlayerLive | null> {
+  return orThrow(await keptPlayerLive(playerId));
+}
+
+// The kept answer. start.gg not answering ("didn't answer within 15 seconds (R)") used to be thrown in here, and
+// Next.js logs an error thrown inside a kept answer as a page error (on /players/[id], 35 in a month by Dec 2026),
+// though the one caller (PlayerLiveCard) catches it and leaves the card out. Now it's one warning and a marker kept
+// for a few seconds, and getPlayerLive throws the same failure outside, so callers behave as before (round 1702, as
+// getMySets in round 1678). A PlayerLive never has an `unreadable` field, so it can't look like the marker.
+async function keptPlayerLive(playerId: string): Promise<PlayerLive | null | Unreadable> {
   "use cache: remote";
-  cacheLife(LIVE);
+  try {
+    const live = await fetchPlayerLive(playerId);
+    cacheLife(LIVE);
+    return live;
+  } catch (e) {
+    cacheLife("seconds"); // not kept: the next visitor tries again
+    return unreadable(`start.gg player live unreadable: ${errorText(e)}`);
+  }
+}
+
+async function fetchPlayerLive(playerId: string): Promise<PlayerLive | null> {
   if (!/^\d+$/.test(playerId)) return null;
 
   // Their latest sets say which event they're in; the first one start.gg calls ACTIVE wins.

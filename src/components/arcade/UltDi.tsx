@@ -30,6 +30,7 @@ import { drawFx, drawMoveFx, loadFx, loadMoveFx, type Fx, type MoveFx } from "@/
 import { partsAt, type UltPart } from "@/lib/ultIntangible";
 import { dealUltHit, resolveUltHit, ultDiQueuedFits, ultFlyPose, ultHeard, ULT_DI_STAGE, ULT_DI_WHO, type UltDiHit, type UltDiSolved } from "@/lib/ultDi";
 import { showToast } from "@/components/ui/Toaster";
+import { useLinkPick } from "@/lib/useLinkPick";
 import { useStoredState } from "@/lib/useStoredState";
 import { sharpen } from "@/lib/sharpCanvas";
 
@@ -249,6 +250,7 @@ export default function UltDi() {
   // Round 1625: remembered in this browser, as the tech chase remembers who you play.
   const [victimStored, setVictim] = useStoredState("arcade.di.ult.victim", "fox");
   const victim: UltDiWho = (ULT_DI_WHO as readonly string[]).includes(victimStored) ? (victimStored as UltDiWho) : "fox";
+  useLinkPick(ULT_DI_WHO, setVictim); // ?as=fox (round 1696)
   const game = useRef<Game>({ phase: "idle", hit: null, at: 0, loadedAt: 0, solved: null, stick: { x: 0, y: 0 }, analog: false, used: { x: 0, y: 0 }, lives: LIVES, survived: 0, victim: "fox" });
   const held = useRef(new Set<string>());
   const skip = useRef(false);

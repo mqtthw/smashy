@@ -32,10 +32,14 @@ export const CHAIN_WAITS_UNTIL = Date.UTC(2027, 0, 8);
 /** Whether the chain is still waiting for the database plan's new month. */
 export const chainWaits = (now: number): boolean => now < CHAIN_WAITS_UNTIL;
 
-export type FillResult = { saved: number; standings: number; brackets: number; players?: number };
+/** `melee`: what the run did for results from every Melee event (round 1700, lib/meleeFill.ts). */
+export type FillResult = { saved: number; standings: number; brackets: number; players?: number; melee?: number };
+
+/** Whether a run found nothing left to do for majors: the runs after it that day leave them out, and the reading that takes. */
+export const majorsDone = (r: FillResult | null): boolean => !!r && r.saved + r.standings + r.brackets + (r.players ?? 0) === 0;
 
 /** Whether run number `run` (1 = the first) should start the next one, given what it saved. */
 export function shouldContinue(run: number, result: FillResult | null): boolean {
   if (!result || run >= MAX_RUNS) return false;
-  return result.saved + result.standings + result.brackets + (result.players ?? 0) > 0;
+  return result.saved + result.standings + result.brackets + (result.players ?? 0) + (result.melee ?? 0) > 0;
 }

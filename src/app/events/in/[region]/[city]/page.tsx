@@ -8,7 +8,9 @@ import { after } from "next/server";
 import { Suspense } from "react";
 import GameBadge from "@/components/GameBadge";
 import AllEventsLink from "@/components/events/AllEventsLink";
+import FirstTime from "@/components/events/FirstTime";
 import Icon from "@/components/ui/Icon";
+import JoinReason from "@/components/ui/JoinReason";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { CITY_MIN, cityPath, cityPlace, cityText } from "@/lib/cityEvents";
 import { distanceLabel } from "@/lib/distance";
@@ -19,7 +21,6 @@ import { localeFor } from "@/lib/i18n/core";
 import { LangProvider } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
 import { isRegion, regionName } from "@/lib/regions";
-import { signInPath } from "@/lib/returnTo";
 import { pageMeta } from "@/lib/siteMeta";
 import { getUserId } from "@/lib/supabase/server";
 
@@ -126,23 +127,11 @@ async function CityDetails({ params }: Pick<Props, "params">) {
           <Link href={`/events/discord?region=${encodeURIComponent(region)}&city=${encodeURIComponent(slug)}`} className="block border-t border-line px-4 py-3 text-sm font-semibold text-brand hover:bg-surface">
             {t("browse.dl.menu")}
           </Link>
-          {!userId && (
-            <div className="flex items-center gap-3 border-t border-line bg-surface px-4 py-3">
-              <p className="min-w-0 flex-1 text-sm text-muted">{t("browse.event.joinPitch")}</p>
-              <Link prefetch={false} href={signInPath(cityPath(region, slug))} className="btn btn-sm btn-primary shrink-0">{t("browse.event.join")}</Link>
-            </div>
-          )}
         </section>
 
-        {/* The skill gap is what keeps people from a first local (round 1621). */}
-        <section className="card p-4">
-          <h2 className="mb-2 font-bold">{t("browse.weekly.first")}</h2>
-          <ul className="flex list-disc flex-col gap-2 pl-5 text-sm marker:text-muted">
-            <li>{t("people.new.local.s2")}</li>
-            <li>{t("browse.weekly.first.normal")}</li>
-          </ul>
-          <Link href="/new#first-local" className="mt-2 inline-block text-sm text-brand">{t("browse.weekly.first.more")}</Link>
-        </section>
+        {!userId && <JoinReason why={t("browse.event.joinPitch")} next={cityPath(region, slug)} t={t} />}
+
+        <FirstTime t={t} goal={false} />
 
         {results.length > 0 && (
           <section className="card overflow-hidden" aria-labelledby="results">

@@ -23,6 +23,7 @@ import { createClient, getUserId } from "@/lib/supabase/server";
 import TabBar from "@/components/ui/TabBar";
 import { LiveMajorsBanner } from "@/components/majors/MajorParts";
 import MySetsTeaser from "@/components/mysets/MySetsTeaser";
+import StartTeaser from "@/components/start/StartTeaser";
 import { getMajors, majorsFor, refreshMajorsIfStale } from "@/lib/majors";
 import { GAMES, gamesFor } from "@/lib/games";
 import { getMyGames, getMyHomeCity, needsProfile } from "@/lib/viewer";
@@ -266,6 +267,8 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
       {userId && pageNum === 0 && !before && (
         <Suspense fallback={null}>
           <FeedTicker userId={userId} majors={majors.upcoming} />
+          {/* A new member's first two weeks: the page made for them (round 1696). One row, and it can be closed. */}
+          <StartTeaser userId={userId} />
           {/* Smashy's own next online bracket, while it's taking sign-ups (round 1615); guests get it in the welcome. */}
           <NextOnlineCard className="m-3" />
         </Suspense>

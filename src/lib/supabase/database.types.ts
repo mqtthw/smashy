@@ -559,6 +559,35 @@ export type Database = {
           },
         ]
       }
+      email_reminders: {
+        Row: {
+          created_at: string
+          token: string
+          user_id: string
+          weekly_sent_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          token?: string
+          user_id: string
+          weekly_sent_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          token?: string
+          user_id?: string
+          weekly_sent_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_reminders_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       error_reports: {
         Row: {
           count: number
@@ -602,6 +631,7 @@ export type Database = {
       event_rsvps: {
         Row: {
           created_at: string
+          emailed_at: string | null
           event_kind: string
           event_name: string
           event_ref: string
@@ -613,6 +643,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          emailed_at?: string | null
           event_kind: string
           event_name: string
           event_ref: string
@@ -623,6 +654,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          emailed_at?: string | null
           event_kind?: string
           event_name?: string
           event_ref?: string
@@ -2576,6 +2608,173 @@ export type Database = {
           running_since?: string | null
         }
         Relationships: []
+      }
+      melee_events: {
+        Row: {
+          country: string | null
+          entrants: number
+          event_id: number
+          name: string
+          page: number | null
+          per: number | null
+          region: string | null
+          sets: number
+          slug: string
+          start_at: string
+          state: number
+          tournament: string
+          tries: number
+        }
+        Insert: {
+          country?: string | null
+          entrants?: number
+          event_id: number
+          name: string
+          page?: number | null
+          per?: number | null
+          region?: string | null
+          sets?: number
+          slug: string
+          start_at: string
+          state?: number
+          tournament: string
+          tries?: number
+        }
+        Update: {
+          country?: string | null
+          entrants?: number
+          event_id?: number
+          name?: string
+          page?: number | null
+          per?: number | null
+          region?: string | null
+          sets?: number
+          slug?: string
+          start_at?: string
+          state?: number
+          tournament?: string
+          tries?: number
+        }
+        Relationships: []
+      }
+      melee_fill: {
+        Row: {
+          busy_until: string | null
+          found_week: number
+          id: number
+          rated_week: number
+        }
+        Insert: {
+          busy_until?: string | null
+          found_week: number
+          id?: number
+          rated_week: number
+        }
+        Update: {
+          busy_until?: string | null
+          found_week?: number
+          id?: number
+          rated_week?: number
+        }
+        Relationships: []
+      }
+      melee_rating_months: {
+        Row: {
+          month: string
+          player_id: number
+          rating: number
+          rd: number
+        }
+        Insert: {
+          month: string
+          player_id: number
+          rating: number
+          rd: number
+        }
+        Update: {
+          month?: string
+          player_id?: number
+          rating?: number
+          rd?: number
+        }
+        Relationships: []
+      }
+      melee_ratings: {
+        Row: {
+          peak: number | null
+          player_id: number
+          rating: number
+          rd: number
+          sets: number
+          vol: number
+          week: number
+          wins: number
+        }
+        Insert: {
+          peak?: number | null
+          player_id: number
+          rating: number
+          rd: number
+          sets: number
+          vol: number
+          week: number
+          wins: number
+        }
+        Update: {
+          peak?: number | null
+          player_id?: number
+          rating?: number
+          rd?: number
+          sets?: number
+          vol?: number
+          week?: number
+          wins?: number
+        }
+        Relationships: []
+      }
+      melee_sets: {
+        Row: {
+          c1: string | null
+          c2: string | null
+          event_id: number
+          p1: number
+          p2: number
+          s1: number | null
+          s2: number | null
+          set_id: number
+          winner: number
+        }
+        Insert: {
+          c1?: string | null
+          c2?: string | null
+          event_id: number
+          p1: number
+          p2: number
+          s1?: number | null
+          s2?: number | null
+          set_id: number
+          winner: number
+        }
+        Update: {
+          c1?: string | null
+          c2?: string | null
+          event_id?: number
+          p1?: number
+          p2?: number
+          s1?: number | null
+          s2?: number | null
+          set_id?: number
+          winner?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "melee_sets_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "melee_events"
+            referencedColumns: ["event_id"]
+          },
+        ]
       }
       message_reactions: {
         Row: {
@@ -5667,6 +5866,24 @@ export type Database = {
         }[]
       }
       mark_conversation_read: { Args: { conv: string }; Returns: undefined }
+      melee_fill_start: { Args: { seconds: number }; Returns: Json }
+      melee_found: { Args: { events: Json; week: number }; Returns: undefined }
+      melee_mains: { Args: { players: number[] }; Returns: Json }
+      melee_rated: {
+        Args: { ratings: Json; sure: number; week: number }
+        Returns: undefined
+      }
+      melee_save: {
+        Args: {
+          done: number[]
+          failed: number[]
+          part: Json
+          players: Json
+          sets: Json
+        }
+        Returns: undefined
+      }
+      melee_week: { Args: { week: number }; Returns: Json }
       messageable_people: {
         Args: { q?: string }
         Returns: {

@@ -21,6 +21,19 @@ describe("seeding by rating", () => {
   });
 });
 
+describe("before the seeds are set", () => {
+  const ratings = new Map([["mid", { rating: 1700, rd: 80 }], ["top", { rating: 1900, rd: 80 }]]);
+  it("puts rated entrants first, best first, with no moves", () => {
+    const rows = seedByRating([e("a", null), e("b", null, null), e("mid", null), e("top", null)], ratings);
+    expect(rows.map((x) => x.name)).toEqual(["top", "mid", "a", "b"]);
+    expect(rows.map((x) => x.suggested)).toEqual([1, 2, 3, 4]);
+    expect(rows.every((x) => x.moved === null)).toBe(true);
+  });
+  it("keeps seeded entrants ahead of late ones", () => {
+    expect(seedByRating([e("late", null), e("mid", null), e("s2", 2), e("s1", 1)], ratings).map((x) => x.name)).toEqual(["s1", "s2", "mid", "late"]);
+  });
+});
+
 describe("event strength", () => {
   it("averages the best eight and all rated entrants, or says nothing with too few", async () => {
     const { eventStrength } = await import("@/lib/seedByRating");

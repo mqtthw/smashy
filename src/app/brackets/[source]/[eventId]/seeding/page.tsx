@@ -71,7 +71,7 @@ async function Seeding(props: PageProps<"/brackets/[source]/[eventId]/seeding">)
       ) : (
         <>
           <p className="text-meta text-muted">
-            {t("browse.seed.summary", { rated, n: list.entrants.length })} · {t("browse.seed.moving", { n: moved })}
+            {t("browse.seed.summary", { rated, n: list.entrants.length })} · {list.entrants.every((e) => e.seed === null) ? t("browse.seed.unset") : t("browse.seed.moving", { n: moved })}
             {list.total > list.entrants.length ? ` · ${t("browse.seed.cut", { n: list.entrants.length })}` : ""}
           </p>
           {/* Round 1091: how strong the field is, from its rated entrants. */}

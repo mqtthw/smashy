@@ -8,9 +8,11 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import GameBadge from "@/components/GameBadge";
 import EventRulesets from "@/components/scenes/EventRulesets";
-import { upcomingTitle } from "@/lib/eventTitles";
+import { upcomingText, upcomingTitle } from "@/lib/eventTitles";
+import FirstTime from "@/components/events/FirstTime";
 import NearbyEvents from "@/components/events/NearbyEvents";
 import LiveStream from "@/components/majors/LiveStream";
+import WhoToWatch from "@/components/majors/WhoToWatch";
 import { LiveDot } from "@/components/majors/MajorParts";
 import { getMajor, type Major } from "@/lib/majors";
 import { getMajorEvents, type MajorEvent } from "@/lib/majorEvents";
@@ -24,9 +26,11 @@ import { seriesIdFor, seriesNameFor } from "@/lib/weeklies";
 import { currentBracket, formatEventDate, formatEventTime, isRunning, otherYear, unixNow, yearIn } from "@/lib/format";
 import { GAMES } from "@/lib/games";
 import { getTournament, getTournamentResults, getTournamentWinners, type EventWinners } from "@/lib/startgg";
-import { PageSkeleton } from "@/components/ui/Skeleton";
+import { CardListSkeleton, PageSkeleton } from "@/components/ui/Skeleton";
 import EventHeader from "@/components/events/EventHeader";
 import GoingButton from "@/components/events/GoingButton";
+import EmailReminders from "@/components/email/EmailReminders";
+import JoinReason from "@/components/ui/JoinReason";
 import ShareButton from "@/components/ui/ShareButton";
 import { bareTime, bracketName, byStart, weekdayLabel, zoneLabel } from "@/components/events/EventTimes";
 import { getGoing } from "@/lib/rsvps";
@@ -112,11 +116,14 @@ export async function generateMetadata({ params }: PageProps<"/events/[slug]">):
   await connection(); // "finished" depends on the current time
   // A tournament from another year says which year (old majors open from Smash history).
   const date = formatEventDate(t.startAt, t.timezone, undefined, { year: otherYear(t.startAt) });
-  let description = `${date} · ${t.city ?? "Location TBA"} · ${games}`;
+  // Before it, everything someone asks about it (round 1698): the time, the place, how many are in, whether sign-ups are open.
+  let description = upcomingText({ date, time: formatEventTime(t.startAt, t.timezone), venue: t.venueName, address: t.venueAddress, city: t.city, games, signedUp: t.numAttendees, open: t.isRegistrationOpen });
   // A finished tournament's title says what the page has (round 802): people search "<name> results"
   // and "<name> top 8", and the name alone was the whole title. The link preview keeps the plain name.
   // Before it, the game and the city (round 1640): people search "smash ultimate tournament san francisco".
   let title = upcomingTitle({ name: t.name, city: t.city, online: !t.city && !t.venueAddress, games: t.events.map((e) => e.game) });
+  // A major is searched by name: what its page has instead of the game and the city (round 1699).
+  if (!isOver(t.startAt, t.endAt) && (await getMajor(slug).catch(() => null))) title = `${t.name}: who to watch, brackets and pick'em`;
   if (isOver(t.startAt, t.endAt)) {
     title = resultsTitle(t.name, yearIn(t.startAt, t.timezone));
     const winners = await getTournamentWinners(t.slug).catch(() => ({}) as Record<string, EventWinners>);
@@ -132,6 +139,9 @@ export async function generateMetadata({ params }: PageProps<"/events/[slug]">):
     openGraph: { title: t.name, description, images: t.bannerUrl ?? t.imageUrl ?? [SITE_IMAGE] },
   };
 }
+
+/** Up to this many sign-ups an event reads as a local, and its page explains a first one. */
+const LOCAL_UP_TO = 120;
 
 /** True once the tournament has finished. */
 function isOver(startAt: number, endAt: number | null) {
@@ -259,6 +269,7 @@ async function TournamentDetails({ params }: Pick<PageProps<"/events/[slug]">, "
             venueName: t.venueName,
             address: t.venueAddress ?? t.city,
             image: t.bannerUrl ?? t.imageUrl ?? new URL(SITE_IMAGE.url, siteUrl()).toString(),
+            description: over ? null : upcomingText({ date: formatEventDate(t.startAt, t.timezone, undefined, { year: otherYear(t.startAt) }), time: formatEventTime(t.startAt, t.timezone), venue: t.venueName, address: t.venueAddress, city: t.city, games: [...new Set(t.events.map((e) => GAMES[e.game].name))].join(", "), signedUp: t.numAttendees, open: t.isRegistrationOpen }),
           }),
         }}
       />
@@ -339,6 +350,21 @@ async function TournamentDetails({ params }: Pick<PageProps<"/events/[slug]">, "
         {going && (
           <GoingButton kind="tournament" eventRef={t.slug} {...going} signedIn={!!userId} calendarHref={`/events/${t.slug}/calendar.ics`} />
         )}
+        {/* The page has answered when and where by now: one reason to join (round 1698; it was at the very bottom). */}
+        {!userId && <JoinReason why={tr(over ? "browse.event.joinPlayed" : "browse.event.joinPitch")} next={`/events/${t.slug}`} t={tr} />}
+        {/* Just after saying so: an email before it, for anyone who wants one (round 1697). */}
+        {userId && going?.mine && (
+          <Suspense fallback={null}>
+            <EmailReminders userId={userId} button />
+          </Suspense>
+        )}
+
+        {/* A major coming up or on now (round 1699): who to watch, with each bracket, its pick'em and a picture to share. */}
+        {major && !over && (
+          <Suspense fallback={<CardListSkeleton count={2} />}>
+            <WhoToWatch slug={t.slug} lang={lang} t={tr} />
+          </Suspense>
+        )}
 
         <Suspense fallback={null}>
           <SeasonsCounting source="startgg" refs={t.events.map((e) => String(e.id))} />
@@ -360,6 +386,9 @@ async function TournamentDetails({ params }: Pick<PageProps<"/events/[slug]">, "
           )}
         </section>
 
+        {/* Someone asking about a small local may never have been to one. */}
+        {!over && !major && !t.events.every((e) => e.online) && (t.numAttendees ?? 0) < LOCAL_UP_TO && <FirstTime t={tr} />}
+
         <EventRulesets
           games={[...new Set(t.events.map((e) => e.game))]}
           tournamentSlug={t.slug}
@@ -370,7 +399,7 @@ async function TournamentDetails({ params }: Pick<PageProps<"/events/[slug]">, "
 
         {t.region && (
           <Suspense fallback={null}>
-            <NearbyEvents region={t.region} city={t.city} slug={t.slug} signedIn={!!userId} lang={lang} t={tr} />
+            <NearbyEvents region={t.region} city={t.city} slug={t.slug} lang={lang} t={tr} />
           </Suspense>
         )}
       </div>

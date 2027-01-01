@@ -289,6 +289,8 @@ export const mediaEn = {
   "media.char.search": "Search",
   "media.char.librarySections": "Library sections",
   "media.char.frameData": "{name} frame data",
+  "media.char.join": "Play {name}? Join for one page made for you: your next local, something to practice and top players to follow.",
+  "media.char.joinLocal": "Play {name}? Join and Smashy finds your next local.",
   "media.char.ov.playstyle": "Playstyle",
   "media.char.ov.traits": "What makes {name} different",
   "media.char.ov.strengths": "Strengths",
