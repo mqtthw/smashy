@@ -109,11 +109,30 @@ type RawStanding = {
 
 /**
  * A player's latest placements on start.gg (newest first), in the games Smashy covers: one
- * request, kept in the shared cache for an hour.
+ * request, kept in the shared cache for an hour. Fails when start.gg doesn't answer (every caller
+ * catches that and carries on without them).
  */
 export async function getPlayerResults(playerId: string): Promise<PlayerResult[]> {
+  return orThrow(await keptPlayerResults(playerId));
+}
+
+// The kept part. start.gg not answering ("didn't answer within 15 seconds (PlayerResults)") used to be thrown in here,
+// and Next.js logs an error thrown inside a kept answer as a page error (on /players/[id]), though every caller catches
+// it. Now it's one warning and a marker kept for a few seconds, and getPlayerResults throws the same failure outside
+// (round 1704, as getPlayerUpcoming in round 1662 and getPlayerLive in round 1702). A list is never the marker.
+async function keptPlayerResults(playerId: string): Promise<PlayerResult[] | Unreadable> {
   "use cache: remote";
-  cacheLife(HOURS);
+  try {
+    const results = await fetchPlayerResults(playerId);
+    cacheLife(HOURS); // exactly one cacheLife call may run per call, so each path sets its own
+    return results;
+  } catch (e) {
+    cacheLife("seconds"); // not kept: the next visitor tries again
+    return unreadable(`start.gg player results unreadable (player ${playerId}): ${errorText(e)}`);
+  }
+}
+
+async function fetchPlayerResults(playerId: string): Promise<PlayerResult[]> {
   if (!/^\d{1,12}$/.test(playerId)) return [];
   const { player } = await startggQuery<{ player: { recentStandings: RawStanding[] | null } | null }>(
     `query PlayerResults($id: ID!) { player(id: $id) { recentStandings(limit: 20) { placement entrant { event {

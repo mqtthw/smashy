@@ -12,7 +12,7 @@ import { logFailure } from "./pageLoadLog";
 import { acrossReleases } from "./acrossReleases";
 import { errorText, isUnreadable, orThrow, unreadable, type Unreadable } from "./savedRead";
 import { getRecentRegionTournaments, getRecentTexasTournaments, getRegionTournaments, getTexasTournaments, type SmashyTournament } from "./startgg";
-import { busyCities, cityPage, type City, type CityPage } from "./cityEvents";
+import { CITY_MIN, citiesIn, cityPage, type City, type CityPage } from "./cityEvents";
 import { weekAhead, type Week } from "./localsPost";
 import { HOME_REGION, isRegion } from "./regions";
 import { createAdminClient } from "./supabase/admin";
@@ -485,7 +485,12 @@ export async function getCityPage(region: string, city: string): Promise<CityPag
 
 /** A region's cities with enough going on for a page worth linking to, the busiest first (round 1684). */
 export async function getBusyCities(region: string): Promise<City[]> {
-  return isRegion(region) ? orThrow(await keptBusyCities(region)).cities : [];
+  return (await getCities(region)).filter((c) => c.total >= CITY_MIN);
+}
+
+/** Every city in a region's list, the busiest first, with where it is on the map (round 1703: how far a member's next local is). */
+export async function getCities(region: string): Promise<City[]> {
+  return isRegion(region) ? orThrow(await keptCities(region)).cities : [];
 }
 
 /** How long a city's answer is kept: the lists change every few hours, and "coming up" should drop what has finished. */
@@ -513,7 +518,7 @@ async function keptCityPage(region: string, city: string): Promise<{ page: CityP
   return { page: "none" in list ? null : cityPage(listsOf(list.snapshot), city, Math.floor(Date.now() / 1000)) };
 }
 
-async function keptBusyCities(region: string): Promise<{ cities: City[] } | Unreadable> {
+async function keptCities(region: string): Promise<{ cities: City[] } | Unreadable> {
   "use cache: remote";
   const list = await listForCities(region);
   if (isUnreadable(list)) {
@@ -521,7 +526,7 @@ async function keptBusyCities(region: string): Promise<{ cities: City[] } | Unre
     return list;
   }
   cacheLife(CITY_LIFE);
-  return { cities: "none" in list ? [] : busyCities(listsOf(list.snapshot)) };
+  return { cities: "none" in list ? [] : citiesIn(listsOf(list.snapshot)) };
 }
 
 /**

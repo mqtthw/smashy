@@ -13,6 +13,30 @@ describe("the page made for a member", () => {
     expect(nextLocal(rows, { city: "Houston", games: ["melee"] }, 100)).toMatchObject({ row: { key: "dallas" }, near: false });
     expect(nextLocal(rows, { city: null, games: [] }, 100)).toMatchObject({ row: { key: "dallas" }, near: false });
   });
+  it("prefers a normal drive over the soonest far away, and says how far", () => {
+    const austin = { lat: 30.27, lng: -97.74 };
+    const mcallen = row("mcallen", 110, { city: "McAllen", lat: 26.2, lng: -98.23 });
+    const waco = row("waco", 120, { city: "Waco", lat: 31.55, lng: -97.15 });
+    const sanMarcos = row("sm", 130, { city: "San Marcos", expected: true }); // a weekly has no pin: its city's is used
+    const cityAt = (c: string | null) => (c === "San Marcos" ? { lat: 29.88, lng: -97.94 } : null);
+    const me = { city: "Round Rock", games: ["melee" as const] };
+    const close = nextLocal([mcallen, waco, sanMarcos], me, 100, austin, cityAt)!;
+    expect(close).toMatchObject({ row: { key: "sm" }, near: true });
+    expect(Math.round(close.km!)).toBe(47);
+    expect(nextLocal([mcallen, waco], me, 100, austin)).toMatchObject({ row: { key: "waco" }, near: false });
+    expect(nextLocal([mcallen, waco], me, 100)).toMatchObject({ row: { key: "mcallen" }, near: false, km: null }); // not on the map
+  });
+  it("looks three weeks ahead first, but a later one they can reach beats a far one", () => {
+    const at = { lat: 30.27, lng: -97.74 };
+    const later = 100 + 40 * 86_400;
+    const close = row("close", 200, { city: "Round Rock", lat: 30.5, lng: -97.68 });
+    const far = row("far", 150, { city: "McAllen", lat: 26.2, lng: -98.23 });
+    const me = { city: "Austin", games: ["melee" as const] };
+    expect(nextLocal([row("home", later), close, far], me, 100, at)?.row.key).toBe("close");
+    expect(nextLocal([row("home", later), far], me, 100, at)).toMatchObject({ row: { key: "home" }, near: true, km: null });
+    const farLater = row("farLater", later, { city: "Waco", lat: 31.55, lng: -97.15 });
+    expect(nextLocal([farLater, far], me, 100, at)?.row.key).toBe("far");
+  });
   it("falls back to any game, and never picks one that started or a weekly a holiday may skip", () => {
     const rows = [row("running", 90, { live: true }), row("maybe", 105, { expected: true, holiday: true }), row("next", 130)];
     expect(nextLocal(rows, { city: null, games: ["brawl"] }, 100)?.row.key).toBe("next");
@@ -26,7 +50,7 @@ describe("the page made for a member", () => {
     expect(trainerFor({ game: "melee", character: "fox" }, null)).toMatchObject({ href: "/arcade/l-cancel?as=fox", own: true });
     expect(trainerFor({ game: "melee", character: "pichu" }, null)).toMatchObject({ href: "/arcade/l-cancel", own: false });
     expect(trainerFor(null, "ultimate")).toMatchObject({ href: "/arcade/di?game=ultimate", own: false });
-    expect(trainerFor(null, null).href).toBe("/arcade");
+    expect(trainerFor(null, null).href).toBe("/arcade/react");
     expect(trainerFor({ game: "ultimate", character: "mii-brawler" }, null)).toMatchObject({ href: "/arcade/di?game=ultimate", own: false });
     for (const { key } of CHARACTERS.ultimate) {
       const as = new URLSearchParams(trainerFor({ game: "ultimate", character: key }, null).href.split("?")[1]).get("as");

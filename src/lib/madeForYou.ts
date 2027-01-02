@@ -2,23 +2,38 @@
 // their character, and top players of that character. Plain logic, so it can be tested.
 import type { Main } from "./characters";
 import { sameCity } from "./cityMatch";
+import { NEAR_KM, kmBetween, type Point } from "./distance";
 import type { EventRow } from "./eventRows";
 import type { GameKey } from "./games";
 import type { MessageKey } from "./i18n/core";
 import { LCANCEL_CHARS } from "./lcancel.data";
 
+/** How far ahead "next" reaches while there's something in that time: nobody plans a first local for two months from now. */
+const SOON_DAYS = 21;
+
 /**
- * The next event to go to: one in their city with a game they play, else the next in the region with one. Without games
- * picked (or with none of theirs coming up), any game counts. Never one that has started, or a weekly a holiday may skip.
- * `near`: it's in their own city.
+ * The next event to go to, among those with a game they play (else any game): in their city, else within a normal drive of
+ * it, in the next three weeks or else later; then the closest one in those three weeks. When their city isn't on the map
+ * (`at` null), the soonest. Never one that has started, or a weekly a holiday may skip.
+ * `near`: in their city or a normal drive away. `km`: how far from their city, when it's another one and that's known.
  */
-export function nextLocal(rows: EventRow[], me: { city: string | null; games: readonly GameKey[] }, now: number): { row: EventRow; near: boolean } | null {
-  const coming = rows.filter((r) => !r.holiday && !r.live && r.startAt > now).sort((a, b) => a.startAt - b.startAt);
-  const mine = me.games.length ? coming.filter((r) => r.games.some((g) => me.games.includes(g.game))) : [];
+export function nextLocal(rows: EventRow[], me: { city: string | null; games: readonly GameKey[] }, now: number, at: Point | null = null, cityAt: (city: string | null) => Point | null = () => null): { row: EventRow; near: boolean; km: number | null } | null {
+  const coming = rows
+    .filter((r) => !r.holiday && !r.live && r.startAt > now)
+    .sort((a, b) => a.startAt - b.startAt)
+    .map((row) => {
+      const home = !!me.city && sameCity(me.city, row.city);
+      const spot = typeof row.lat === "number" && typeof row.lng === "number" ? { lat: row.lat, lng: row.lng } : cityAt(row.city);
+      const km = !home && at && spot ? kmBetween(at, spot) : null;
+      return { row, near: home || (km !== null && km <= NEAR_KM), km, home, soon: row.startAt <= now + SOON_DAYS * 86_400 };
+    });
+  const mine = me.games.length ? coming.filter((c) => c.row.games.some((g) => me.games.includes(g.game))) : [];
   for (const list of [mine, coming]) {
-    const home = me.city ? list.find((r) => sameCity(me.city, r.city)) : undefined;
-    if (home) return { row: home, near: true };
-    if (list.length) return { row: list[0], near: false };
+    const closest = [...list].filter((c) => c.km !== null).sort((a, b) => a.km! - b.km!);
+    const pick =
+      list.find((c) => c.home && c.soon) ?? list.find((c) => c.near && c.soon) ?? list.find((c) => c.near) ?? // later, but reachable
+      closest.find((c) => c.soon) ?? closest[0] ?? list[0];
+    if (pick) return { row: pick.row, near: pick.near, km: pick.km };
   }
   return null;
 }
@@ -48,7 +63,7 @@ export function trainerFor(main: Pick<Main, "game" | "character"> | null, game: 
     return { href: `/arcade/di?game=ultimate${own ? `&as=${ULT_AS[main!.character] ?? main!.character}` : ""}`, title: "history.arcade.di.title", own };
   }
   if (g === "pplus") return { href: "/arcade/kill", title: "history.arcade.fq.kill.title", own: false };
-  return { href: "/arcade", title: "history.arcade.title", own: false };
+  return { href: "/arcade/react", title: "history.arcade.react.title", own: false }; // reactions count in every game
 }
 
 /** The best players of a character; when fewer than two are listed, of the whole game (`own` false). */
